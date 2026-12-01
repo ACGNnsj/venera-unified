@@ -218,6 +218,16 @@ and exact libc 0.2.189 iOS compatibility pin remain unchanged. The full
 RustSec audit and fresh cloud native/platform checks validate this update;
 no vulnerability exclusion is added.
 
+## Cookie security update (2026-12-01)
+
+The lockfile updates `cookie` 0.18.1 to 0.18.3 for
+[RUSTSEC-2026-0594](https://rustsec.org/advisories/RUSTSEC-2026-0594.html).
+The crates.io checksum is
+`d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a`.
+The application does not enable the affected `private` feature; this update keeps the
+complete dependency audit on the patched release. Direct dependency declarations,
+the generated Dart bridge and all other lockfile entries remain unchanged.
+
 ## Building the patched source
 
 Windows/Linux CMake, Android Gradle and iOS/macOS pod scripts all invoke the
