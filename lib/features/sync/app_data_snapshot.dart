@@ -21,7 +21,7 @@ Future<List<String>> createAppDataSnapshot(
   entries.add('appdata.json');
   final sourceDirectory = Directory(p.join(dataPath, 'comic_source'));
   for (final file in sourceDirectory.listSync()) {
-    if (file is! File) continue;
+    if (file is! File || p.basename(file.path).endsWith('.tmp')) continue;
     final name = 'comic_source/${p.basename(file.path)}';
     final destination = File(p.join(destinationPath, name));
     destination.parent.createSync(recursive: true);

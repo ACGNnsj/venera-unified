@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/features/comic_source/source_transaction_journal.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/history/history.dart';
+import 'package:venera_unified/features/sync/app_data_snapshot.dart';
 import 'package:venera_unified/features/sync/app_data_transfer.dart';
 import 'package:venera_unified/features/sync/data_sync_content_fingerprint.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -48,6 +50,56 @@ void main() {
             DataSyncContentFingerprint.settings(changed, excluded),
           );
         }
+      }
+    },
+  );
+
+  test(
+    'snapshot staging keeps normal files and excludes only lowercase tmp',
+    () async {
+      final root = Directory.systemTemp.createTempSync('app-data-staging-');
+      final data = Directory('${root.path}/data')..createSync();
+      final destination = Directory('${root.path}/destination')..createSync();
+      for (final name in ['history.db', 'local_favorite.db', 'cookie.db']) {
+        sqlite3.open('${data.path}/$name')
+          ..execute('CREATE TABLE snapshot_probe (value TEXT);')
+          ..close();
+      }
+      final sources = Directory('${data.path}/comic_source')..createSync();
+      final names = [
+        'example.data',
+        'example.js',
+        'example.bak',
+        'example.TMP',
+        'example.data.tmp',
+        'example.js.tmp',
+      ];
+      for (final name in names) {
+        File('${sources.path}/$name').writeAsStringSync(name);
+      }
+      try {
+        final entries = await createAppDataSnapshot(
+          data.path,
+          destination.path,
+          settingsJson: '{}',
+        );
+        final retained = names.where((name) => !name.endsWith('.tmp'));
+        for (final name in retained) {
+          expect(entries, contains('comic_source/$name'));
+          expect(
+            File('${destination.path}/comic_source/$name').readAsStringSync(),
+            name,
+          );
+        }
+        expect(entries.where((entry) => entry.endsWith('.tmp')), isEmpty);
+        for (final name in names.where((name) => name.endsWith('.tmp'))) {
+          expect(
+            File('${destination.path}/comic_source/$name').existsSync(),
+            isFalse,
+          );
+        }
+      } finally {
+        root.deleteSync(recursive: true);
       }
     },
   );
