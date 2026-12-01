@@ -2,6 +2,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/foundation/app_language.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 
@@ -10,6 +11,25 @@ void main() {
 
   // The persisted default remains 'system'.
   const defaultLanguage = 'system';
+
+  test(
+    'language registry keeps IDs, options, locales and resource keys aligned',
+    () {
+      expect(AppLanguage.preferenceIds, ['system', 'zh-CN', 'zh-TW', 'en-US']);
+      expect(AppLanguage.options.keys, AppLanguage.preferenceIds);
+      expect(
+        AppLanguage.supportedLocales,
+        AppLanguage.values.map((language) => language.locale),
+      );
+      expect(
+        AppLanguage.values.map((language) => language.translationKey).toSet(),
+        {'zh_CN', 'zh_TW', 'en_US'},
+      );
+      for (final language in AppLanguage.values) {
+        expect(resolveAppLanguage(language.preference, const []), language);
+      }
+    },
+  );
 
   setUp(() {
     appdata.settings['language'] = defaultLanguage;

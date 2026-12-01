@@ -519,6 +519,7 @@
     "features/webdav_library/webdav_library_transport.dart",
     "foundation/app.dart",
     "foundation/app_data_operations.dart",
+    "foundation/app_language.dart",
     "foundation/app_locale.dart",
     "foundation/appdata.dart",
     "foundation/application_update_service.dart",
@@ -826,6 +827,7 @@
   ],
   "acyclic_business_files": [
     "foundation/app.dart",
+    "foundation/app_language.dart",
     "foundation/app_locale.dart",
     "foundation/appdata.dart",
     "foundation/log.dart",
@@ -1120,6 +1122,7 @@
     "foundation/app.dart",
     "foundation/app_data_operations.dart",
     "foundation/app_data_sync_fields.dart",
+    "foundation/app_language.dart",
     "foundation/app_locale.dart",
     "foundation/app_profile.dart",
     "foundation/app_shortcuts.dart",

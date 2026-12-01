@@ -7,30 +7,40 @@ https://github.com/EhTagTranslation/Database/tree/master/database
 
 import 'dart:convert';
 import 'package:flutter/services.dart';
+import 'package:venera_unified/foundation/app_language.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/extensions.dart';
 
 extension TagsTranslation on String {
-  static final Map<String, Map<String, String>> _data = {};
+  static final Map<String, Map<String, String>> _dataCN = {};
+  static final Map<String, Map<String, String>> _dataTW = {};
+
+  static Map<String, Map<String, String>> get _data =>
+      appLanguage == AppLanguage.traditionalChinese ? _dataTW : _dataCN;
 
   static Future<void> readData() async {
-    var fileName = appLocale.countryCode == 'TW'
-        ? "assets/tags_tw.json"
-        : "assets/tags.json";
-    var data = await rootBundle.load(fileName);
-    List<int> bytes = data.buffer.asUint8List(
-      data.offsetInBytes,
-      data.lengthInBytes,
-    );
-    const JsonDecoder().convert(const Utf8Decoder().convert(bytes)).forEach((
-      key,
-      value,
-    ) {
-      _data[key] = {};
-      value.forEach((key1, value1) {
-        _data[key]?[key1] = value1;
+    Future<void> load(
+      String fileName,
+      Map<String, Map<String, String>> target,
+    ) async {
+      final data = await rootBundle.load(fileName);
+      final bytes = data.buffer.asUint8List(
+        data.offsetInBytes,
+        data.lengthInBytes,
+      );
+      const JsonDecoder().convert(const Utf8Decoder().convert(bytes)).forEach((
+        key,
+        value,
+      ) {
+        target[key] = {};
+        value.forEach((key1, value1) {
+          target[key]?[key1] = value1;
+        });
       });
-    });
+    }
+
+    await load('assets/tags.json', _dataCN);
+    await load('assets/tags_tw.json', _dataTW);
   }
 
   static bool _haveNamespace(String key) {

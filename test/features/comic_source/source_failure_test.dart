@@ -8,6 +8,36 @@ import 'package:venera_unified/foundation/translations.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'bundled translations cover every source failure presentation',
+    () async {
+      final previousLanguage = appdata.settings['language'];
+      final previousTranslations = AppTranslation.translations;
+      addTearDown(() {
+        appdata.settings['language'] = previousLanguage;
+        AppTranslation.translations = previousTranslations;
+      });
+      await AppTranslation.init();
+      for (final (preference, translationKey) in [
+        ('zh-CN', 'zh_CN'),
+        ('zh-TW', 'zh_TW'),
+        ('en-US', 'en_US'),
+      ]) {
+        appdata.settings['language'] = preference;
+        for (final code in SourceFailureCode.values) {
+          final dictionary = AppTranslation.translations[translationKey];
+          if (translationKey != 'en_US') {
+            expect(dictionary, contains(code.message), reason: code.name);
+          }
+          expect(
+            sourceFailureMessage(SourceFailure(code)),
+            dictionary?[code.message] ?? code.message,
+          );
+        }
+      }
+    },
+  );
+
   test('repository failure keeps its reason across presentation languages', () {
     final language = appdata.settings['language'];
     final translations = AppTranslation.translations;
