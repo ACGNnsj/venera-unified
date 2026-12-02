@@ -36,14 +36,13 @@ void main() {
     if (!_canDecodeHere()) return;
     // A host without the HEIF/AV1 extension cannot create any AVIF decoder;
     // that is a platform gap rather than a decoder bug, so the suite skips.
-    final first = File('test/fixtures/avif/${fixtures.first}').readAsBytesSync();
-    if (decodeAvifWithWic(first) == null && isAvifCodecMissing) {
-      markTestSkipped('no AVIF codec component on this host ($lastWicFailure)');
-      return;
-    }
     for (final name in fixtures) {
       final bytes = File('test/fixtures/avif/$name').readAsBytesSync();
       final decoded = decodeAvifWithWic(bytes);
+      if (decoded == null && isAvifCodecMissing) {
+        markTestSkipped('no AVIF codec component here ($lastWicFailure)');
+        return;
+      }
       expect(
         decoded,
         isNotNull,
