@@ -49,6 +49,7 @@ import 'components/window_selection_task.dart';
 import 'foundation/app.dart';
 import 'foundation/app_profile.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
+import 'foundation/app_language.dart';
 import 'foundation/app_locale.dart';
 import 'foundation/appdata.dart';
 import 'foundation/text_scale.dart';
@@ -475,11 +476,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             GlobalCupertinoLocalizations.delegate,
           ],
           locale: appLocale,
-          supportedLocales: const [
-            Locale('zh', 'CN'),
-            Locale('zh', 'TW'),
-            Locale('en'),
-          ],
+          supportedLocales: AppLanguage.supportedLocales,
           builder: (context, widget) {
             ErrorWidget.builder = (details) {
               Log.error(

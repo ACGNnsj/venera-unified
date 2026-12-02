@@ -95,6 +95,8 @@ jobs:
             'storeFile=../debug.keystore' \
             > android/key.properties
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 构建 Android Debug APK
         env:
           ANDROID_FLAVOR: ${{ matrix.flavor }}
@@ -127,6 +129,8 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python .github/scripts/patch_sqlite3_hook.py
       - name: 构建 Windows Debug 应用
         run: flutter build windows --debug
       - name: 验证桌面 WebView 第三方声明随应用分发
@@ -197,13 +201,13 @@ jobs:
             target: linux
             architecture: x64
           - platform: macOS
-            runner: macos-15
+            runner: macos-26-intel
             target: macos
-            architecture: arm64
+            architecture: x64
           - platform: iOS
-            runner: macos-15
+            runner: macos-26-intel
             target: ios
-            architecture: arm64
+            architecture: x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
@@ -227,14 +231,14 @@ jobs:
             -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 \
             -o Acquire::https::Timeout=20 install -y --no-install-recommends \
-            ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsqlite3-dev
+            ninja-build pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev libsqlite3-dev libayatana-appindicator3-dev
       - name: 准备 Linux Rust 工具链
         if: ${{ matrix.target == 'linux' }}
         run: python3 .github/scripts/prepare_rust_toolchain.py
       - name: 准备 macOS 原生工具链
         if: ${{ matrix.target != 'linux' }}
         run: |
-          sudo xcode-select --switch /Applications/Xcode_16.4.app
+          sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           python3 .github/scripts/prepare_rust_toolchain.py \
             --target aarch64-apple-darwin --target x86_64-apple-darwin \
             --target aarch64-apple-ios --target aarch64-apple-ios-sim --target x86_64-apple-ios
@@ -247,6 +251,8 @@ jobs:
           echo "RUSTUP_LOCK_FILE=$RUNNER_TEMP/venera-rustup.lock" >> "$GITHUB_ENV"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 编译桌面应用及全部原生插件
         if: ${{ matrix.target != 'ios' }}
         run: flutter build ${{ matrix.target }} --debug

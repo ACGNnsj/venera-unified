@@ -77,7 +77,7 @@ Silent installation and upgrades do not launch the app automatically. Interactiv
 Native startup logging begins before Dart initialization:
 
 ```text
-%LOCALAPPDATA%\com.github.cyrilpeng\VeneraNext\logs\windows-startup.log
+%LOCALAPPDATA%\io.github.venera.unified\VeneraUnified\logs\windows-startup.log
 ```
 
 The log records UTC timestamps, process IDs, startup stages, and applicable Windows error codes. It does not record comic content, accounts, or command-line arguments. Each log is limited to 128 KiB, with at most one rotated `windows-startup.previous.log`. An unwritable directory or a locked log does not prevent startup. Loader failures before the application entry point, such as missing DLLs, may occur before a log can be created; also inspect the Windows error message in those cases.

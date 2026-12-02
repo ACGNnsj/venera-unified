@@ -1,12 +1,8 @@
+import 'app_language.dart';
 import 'preferences.dart';
 
 abstract final class AppPreferences {
-  static const language = ChoicePreference('language', 'system', [
-    'system',
-    'zh-CN',
-    'zh-TW',
-    'en-US',
-  ]);
+  static const language = AppLanguage.choicePreference;
   static const checkUpdateOnStart = BoolPreference('checkUpdateOnStart', false);
   // The editor range is not a storage limit: older settings may retain history
   // longer. 100 million days fit DateTime/Duration without integer overflow.

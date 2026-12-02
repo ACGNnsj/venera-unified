@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import struct
 import subprocess
 import tempfile
@@ -552,6 +553,24 @@ class FullAppTests(unittest.TestCase):
                     'gtk': '2.2.0'}
         for name, version in sdk_pins.items():
             self.assertEqual(versions.get(name), version, name)
+
+    def test_onnxruntime_lock_matches_main(self):
+        pattern = (
+            r'  flutter_onnxruntime:\n'
+            r'    dependency: "direct main"\n'
+            r'    description:\n'
+            r'      name: flutter_onnxruntime\n'
+            r'      sha256: "([0-9a-f]{64})"\n'
+            r'      url: "https://pub.dev"\n'
+            r'    source: hosted\n'
+            r'    version: "([^"]+)"'
+        )
+        main_match = re.search(pattern, (ROOT / 'pubspec.lock').read_text(encoding='utf-8'))
+        template_path = Path(__file__).with_name('app') / 'pubspec.lock.template'
+        template_match = re.search(pattern, template_path.read_text(encoding='utf-8'))
+        self.assertIsNotNone(main_match)
+        self.assertIsNotNone(template_match)
+        self.assertEqual(main_match.groups(), template_match.groups())
 
 
 if __name__ == '__main__':

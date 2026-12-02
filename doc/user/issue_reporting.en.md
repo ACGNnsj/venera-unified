@@ -51,7 +51,7 @@ Select unavailable, explain that in the diagnostic field, and complete both:
 - **Why diagnostics are unavailable**: attempted collection method and concrete obstacle, such as immediate exit before Settings and no startup log in the documented location. “I do not know how,” “no logs” and “later” are insufficient.
 - **Alternative evidence**: redacted errors/screenshots, system/installation diagnostics, or detailed circumstances with time, failure stage and frequency.
 
-Windows records native startup before Dart in `%LOCALAPPDATA%\com.github.cyrilpeng\VeneraNext\logs\windows-startup.log`, with a possible `windows-startup.previous.log`. This is separate from app logs. Missing-DLL loader errors may precede log creation; retain the system error instead. See [Windows startup diagnostics](../distribution/windows.en.md#startup-validation-and-diagnostics).
+Windows records native startup before Dart in `%LOCALAPPDATA%\io.github.venera.unified\VeneraUnified\logs\windows-startup.log`, with a possible `windows-startup.previous.log`. This is separate from app logs. Missing-DLL loader errors may precede log creation; retain the system error instead. See [Windows startup diagnostics](../distribution/windows.en.md#startup-validation-and-diagnostics).
 
 Android, iOS and HarmonyOS can use existing crash notifications, installation errors or app-specific diagnostics. Complete device logs, root/jailbreak, reduced security settings and signing keys are unnecessary. Detailed circumstances are accepted when system logs are not readily available.
 

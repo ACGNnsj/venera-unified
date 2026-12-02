@@ -144,6 +144,8 @@ jobs:
       - name: 检查 rust-toolchain.toml
         run: rustup show
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 构建隔离的 Android 安装包
         env:
           ANDROID_FLAVOR: ${{ steps.profile.outputs.flavor }}
@@ -255,6 +257,7 @@ jobs:
           MSIX_DISPLAY_NAME: ${{ vars.MSIX_DISPLAY_NAME }}
         run: |
           flutter pub get --enforce-lockfile
+          python .github/scripts/patch_sqlite3_hook.py
           python windows/build.py
       - name: 验证 Windows 平台、原生与窗口生命周期
         shell: pwsh
@@ -439,7 +442,7 @@ jobs:
 
   Build_MacOS:
     if: ${{ inputs.build_macos }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -449,7 +452,8 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
-      - run: sudo xcode-select --switch /Applications/Xcode_16.4.app || sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: 选择最新 Xcode
+        run: sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: 准备 Rust 工具链
         run: |
           python3 .github/scripts/prepare_rust_toolchain.py \
@@ -466,6 +470,8 @@ jobs:
           echo "RUSTUP_LOCK_FILE=$RUNNER_TEMP/venera-rustup.lock" >> "$GITHUB_ENV"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 检查 rust-toolchain.toml
         run: rustup show
       - name: 构建 Flutter macOS 应用
@@ -506,7 +512,7 @@ jobs:
 
   Build_IOS:
     if: ${{ inputs.build_ios }}
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -516,7 +522,8 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
-      - run: sudo xcode-select --switch /Applications/Xcode_16.4.app
+      - name: 选择最新 Xcode
+        run: sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: 准备 Rust 工具链
         run: |
           python3 .github/scripts/prepare_rust_toolchain.py \
@@ -534,6 +541,8 @@ jobs:
           echo "RUSTUP_LOCK_FILE=$RUNNER_TEMP/venera-rustup.lock" >> "$GITHUB_ENV"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 构建 venera 静态库
         run: python3 .github/scripts/build_venera_native.py ios --out ios/VeneraNativeLibs
       - name: 构建 iOS 应用
@@ -608,6 +617,8 @@ jobs:
       - name: 准备 Rust 工具链
         run: python3 .github/scripts/prepare_rust_toolchain.py
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 安装 Linux 构建依赖
         run: |
           sudo apt-get update -y
@@ -674,6 +685,8 @@ jobs:
           done
           echo "::error::flutter pub get 连续 4 次失败"
           exit 1
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 安装 Linux 构建依赖
         run: |
           sudo apt-get update -y

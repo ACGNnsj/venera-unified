@@ -1,3 +1,4 @@
+import 'package:venera_unified/foundation/app_language.dart';
 import 'package:venera_unified/foundation/app_sync_preferences.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'dart:async';
@@ -165,12 +166,7 @@ class _AppSettingsState extends State<AppSettings> {
         SelectSetting.preference(
           title: "Language".tl,
           preference: AppPreferences.language,
-          optionTranslation: const {
-            "system": "System",
-            "zh-CN": "简体中文",
-            "zh-TW": "繁體中文",
-            "en-US": "English",
-          },
+          optionTranslation: AppLanguage.options,
           onChanged: () {
             appNavigation.forceRebuild();
           },
