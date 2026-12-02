@@ -201,11 +201,11 @@ jobs:
             target: linux
             architecture: x64
           - platform: macOS
-            runner: macos-15
+            runner: macos-26
             target: macos
             architecture: arm64
           - platform: iOS
-            runner: macos-15
+            runner: macos-26
             target: ios
             architecture: arm64
     runs-on: ${{ matrix.runner }}
@@ -238,7 +238,7 @@ jobs:
       - name: 准备 macOS 原生工具链
         if: ${{ matrix.target != 'linux' }}
         run: |
-          sudo xcode-select --switch /Applications/Xcode_16.4.app
+          sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           python3 .github/scripts/prepare_rust_toolchain.py \
             --target aarch64-apple-darwin --target x86_64-apple-darwin \
             --target aarch64-apple-ios --target aarch64-apple-ios-sim --target x86_64-apple-ios

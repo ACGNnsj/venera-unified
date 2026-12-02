@@ -452,7 +452,8 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
-      - run: sudo xcode-select --switch /Applications/Xcode_16.4.app || sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: 选择最新 Xcode
+        run: sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: 准备 Rust 工具链
         run: |
           python3 .github/scripts/prepare_rust_toolchain.py \
@@ -511,7 +512,7 @@ jobs:
 
   Build_IOS:
     if: ${{ inputs.build_ios }}
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -521,7 +522,8 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
-      - run: sudo xcode-select --switch /Applications/Xcode_16.4.app
+      - name: 选择最新 Xcode
+        run: sudo xcode-select --switch "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
       - name: 准备 Rust 工具链
         run: |
           python3 .github/scripts/prepare_rust_toolchain.py \
