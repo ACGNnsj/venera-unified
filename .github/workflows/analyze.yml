@@ -163,6 +163,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 准备并验证独立代码审查工具
         working-directory: tool/code_audit
         run: |
@@ -204,6 +206,8 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 提早运行不依赖原生库的完整快速组
         run: >-
           python3 .github/scripts/run_flutter_tests.py --partition fast --concurrency 4
@@ -234,6 +238,8 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - uses: actions/download-artifact@v8
         with:
           name: linux-rhttp-test-library
@@ -296,6 +302,8 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - uses: actions/download-artifact@v8
         with:
           name: linux-flutter-test-libraries
@@ -335,6 +343,8 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - uses: actions/download-artifact@v8
         with:
           name: linux-flutter-test-libraries

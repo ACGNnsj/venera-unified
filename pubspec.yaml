@@ -81,8 +81,9 @@ dependencies:
   unorm_dart: ^0.3.2
   # Native ONNX Runtime bundler for page translation (Dart bypasses its
   # channels via foundation/image_translation/ort_ffi.dart). Exact pin:
-  # 1.9.0 ships ORT 1.28.x and requires iOS 16 (see task-41 report).
-  flutter_onnxruntime: 1.9.0
+  # 1.10.0 ships ORT 1.28.0, requires iOS 16, and uses the maintained
+  # masicai/onnxruntime-binaries release mirror with SHA-256 verification.
+  flutter_onnxruntime: 1.10.0
 
 dev_dependencies:
   flutter_test:

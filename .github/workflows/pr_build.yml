@@ -95,6 +95,8 @@ jobs:
             'storeFile=../debug.keystore' \
             > android/key.properties
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 构建 Android Debug APK
         env:
           ANDROID_FLAVOR: ${{ matrix.flavor }}
@@ -127,6 +129,8 @@ jobs:
           architecture: x64
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python .github/scripts/patch_sqlite3_hook.py
       - name: 构建 Windows Debug 应用
         run: flutter build windows --debug
       - name: 验证桌面 WebView 第三方声明随应用分发
@@ -247,6 +251,8 @@ jobs:
           echo "RUSTUP_LOCK_FILE=$RUNNER_TEMP/venera-rustup.lock" >> "$GITHUB_ENV"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
       - name: 编译桌面应用及全部原生插件
         if: ${{ matrix.target != 'ios' }}
         run: flutter build ${{ matrix.target }} --debug
