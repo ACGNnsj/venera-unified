@@ -442,7 +442,7 @@ jobs:
 
   Build_MacOS:
     if: ${{ inputs.build_macos }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -512,7 +512,7 @@ jobs:
 
   Build_IOS:
     if: ${{ inputs.build_ios }}
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

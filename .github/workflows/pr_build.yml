@@ -201,13 +201,13 @@ jobs:
             target: linux
             architecture: x64
           - platform: macOS
-            runner: macos-26
+            runner: macos-26-intel
             target: macos
-            architecture: arm64
+            architecture: x64
           - platform: iOS
-            runner: macos-26
+            runner: macos-26-intel
             target: ios
-            architecture: arm64
+            architecture: x64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:

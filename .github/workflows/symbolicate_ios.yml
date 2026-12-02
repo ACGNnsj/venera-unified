@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   verify-dsym:
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
       - name: 下载 IPA 与 dSYM
