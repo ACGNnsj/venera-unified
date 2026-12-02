@@ -13,15 +13,15 @@
       "bundleIdentifier": "io.github.venera.unified",
       "developerName": "ACGNnsj/venera-unified",
       "subtitle": "A comic reader that supports reading local and network comics",
-      "version": "1.22.0",
-      "versionDate": "2026-11-14",
-      "versionDescription": "\u53d1\u5e03\u8bf4\u660e\n\n\u2022 \u6b63\u5f0f\u7248 \"1.22.0+249\"\u3002\u53ef\u4ece v1.21.x \u76f4\u63a5\u8986\u76d6\u5b89\u88c5\uff08\u5305\u540d\u3001\u7b7e\u540d\u8bc1\u4e66\u4e00\u81f4\uff09\u3002\n\u2022 TV \u5b89\u88c5\u5305\u9996\u6b21\u968f\u7a33\u5b9a\u7248\u53d1\u5e03\uff1a\u624b\u673a\u7248\u4e0e TV \u7248\u5404 4 \u4e2a APK\uff08universal\uff0farm64-v8a\uff0farmeabi-v7a\uff0fx86_64\uff09\uff0cTV \u7248\u53ef\u4e0e\u624b\u673a\u7248\u5171\u5b58\uff0c\u6570\u636e\u72ec\u7acb\uff0c\u66f4\u65b0\u68c0\u67e5\u5728 TV \u4e0a\u5173\u95ed\u3002\n\u2022 \u9e3f\u8499\uff08HarmonyOS NEXT\uff09\u672a\u7b7e\u540d\u6d4b\u8bd5\u7248 HAP \u9996\u6b21\u968f\u7a33\u5b9a\u7248\u53d1\u5e03\uff1a\"VeneraUnified-1.22.0-harmonyos-arm64-unsigned.hap\"\uff0c\u9644 \"harmonyos-manifest.json\" \u4e0e \"harmonyos-SHA256SUMS\"\uff0c\u5b89\u88c5\u6307\u5357\u89c1\u4ed3\u5e93 \"doc/distribution/harmonyos-reader.zh.md\"\u3002\u672a\u7b7e\u540d\uff0c\u9700\u81ea\u884c\u7b7e\u540d\u4fa7\u8f7d\uff1b\u5b9e\u673a\u9605\u8bfb\u5c1a\u672a\u9a8c\u6536\u3002\n\u2022 \u5347\u7ea7\u524d\u5efa\u8bae\u7167\u5e38\u5907\u4efd\u5e94\u7528\u6570\u636e\u3002\n\n\u65b0\u589e\n\n\u2022 Android TV \u8fdb\u5165\u4e3b\u7ebf\u5e76\u968f\u7248\u53d1\u5e03\uff1a\u72ec\u7acb\u7535\u89c6\u5165\u53e3\u3001\u56fa\u5b9a\u6a2a\u5c4f\u3001\u9065\u63a7\u5668\u7126\u70b9\u5bfc\u822a\uff0c\u4f4e\u5185\u5b58\u6a21\u5f0f\uff08\u5355\u9875\u30011 \u9875\u9884\u52a0\u8f7d\u300164 MiB \u56fe\u7247\u7f13\u5b58\uff09\u4ec5\u5b58\u672c\u673a\u3002\n\u2022 \u9e3f\u8499 HAP \u53d1\u5e03\u7ba1\u7ebf\uff1a\u4e0e\u4e3b\u7ebf\u540c\u63d0\u4ea4\u6784\u5efa\u3001\u53ef\u590d\u73b0\u7684\u672a\u7b7e\u540d HAP\uff0c\u968f\u7248\u9644\u7248\u672c\u6e05\u5355\u4e0e\u6458\u8981\u6838\u9a8c\u3002\n\n\u4fee\u590d\n\n\u2022 \u9e3f\u8499\u6784\u5efa\u8865\u9f50\u7740\u8272\u5668\u8d44\u6e90\uff0cpdfium hook \u6539\u8d70\u7528\u6237\u5b8f\uff0csqlite3 \u8d70\u7cfb\u7edf\u52a0\u8f7d\u5668\uff0c\u9501\u6a21\u677f\u4e0e ohos SDK \u57fa\u7ebf\u5bf9\u9f50\u3002\n",
-      "downloadURL": "https://github.com/ACGNnsj/venera-unified/releases/download/v1.22.0/VeneraUnified-ios-1.22.0%2B249.ipa",
+      "version": "1.22.1",
+      "versionDate": "2026-12-02",
+      "versionDescription": "\u53d1\u5e03\u8bf4\u660e\n\n\u2022 \u6b63\u5f0f\u8865\u4e01\u7248 \"1.22.1+250\"\u3002\u53ef\u4ece v1.22.0 \u76f4\u63a5\u8986\u76d6\u5b89\u88c5\uff08\u5305\u540d\u3001\u7b7e\u540d\u8bc1\u4e66\u4e00\u81f4\uff09\u3002\n\u2022 \u5347\u7ea7\u524d\u5efa\u8bae\u7167\u5e38\u5907\u4efd\u5e94\u7528\u6570\u636e\u3002\n\n\u5b89\u5168\n\n\u2022 \u5c06 Rust cookie \u4f9d\u8d56\u5347\u7ea7\u5230 0.18.3\uff0c\u4fee\u590d RUSTSEC-2026-0594\u3002\n\n\u4fee\u590d\n\n\u2022 \u5e94\u7528\u6570\u636e\u540c\u6b65\u5907\u4efd\u4e0d\u518d\u590d\u5236\u6216\u6253\u5305 \".tmp\" \u4e34\u65f6\u5feb\u7167\u6587\u4ef6\uff0c\u5176\u4ed6\u6587\u4ef6\u6269\u5c55\u540d\u4fdd\u6301\u4e0d\u53d8\u3002\n\u2022 \u7edf\u4e00\u7b80\u7e41\u4e2d\u6587\u4e0e\u82f1\u6587\u7684\u8bed\u8a00 ID\u3001Flutter locale \u548c\u7ffb\u8bd1\u952e\uff1b\u4fee\u590d\u82f1\u6587\u4e66\u6e90 locale \u8fd4\u56de \"en_null\"\u3001\u7b80\u7e41\u6807\u7b7e\u5207\u6362\u4e0d\u66f4\u65b0\u53ca\u7ffb\u8bd1\u53c2\u6570\u66ff\u6362\u4e0d\u5b8c\u6574\u7684\u95ee\u9898\u3002\n\n\u9e3f\u8499\u7ee7\u7eed\u901a\u8fc7\u72ec\u7acb Actions \u5de5\u4f5c\u6d41\u63d0\u4f9b\u672a\u7b7e\u540d Beta \u6d4b\u8bd5\u5305\uff1a[HarmonyOS Beta](https://github.com/ACGNnsj/venera-unified/actions/workflows/harmonyos-release.yml)\u3002\u672c\u6b21\u6b63\u5f0f\u7248\u4e0d\u5305\u542b HAP\uff0c\u9e3f\u8499\u8bbe\u5907\u9a8c\u6536\u4ecd\u5f85\u5b8c\u6210\u3002\n",
+      "downloadURL": "https://github.com/ACGNnsj/venera-unified/releases/download/v1.22.1/VeneraUnified-ios-1.22.1%2B250.ipa",
       "localizedDescription": "A comic reader that supports reading local and network comics",
       "iconURL": "https://raw.githubusercontent.com/ACGNnsj/venera-unified/main/assets/app_icon.png",
       "tintColor": "#0784FC",
       "category": "utilities",
-      "size": 38262906,
+      "size": 38268368,
       "appPermissions": {
         "entitlements": [
           "application-identifier",
@@ -39,6 +39,14 @@
         }
       },
       "versions": [
+        {
+          "version": "1.22.1",
+          "date": "2026-12-02",
+          "localizedDescription": "\u53d1\u5e03\u8bf4\u660e\n\n\u2022 \u6b63\u5f0f\u8865\u4e01\u7248 \"1.22.1+250\"\u3002\u53ef\u4ece v1.22.0 \u76f4\u63a5\u8986\u76d6\u5b89\u88c5\uff08\u5305\u540d\u3001\u7b7e\u540d\u8bc1\u4e66\u4e00\u81f4\uff09\u3002\n\u2022 \u5347\u7ea7\u524d\u5efa\u8bae\u7167\u5e38\u5907\u4efd\u5e94\u7528\u6570\u636e\u3002\n\n\u5b89\u5168\n\n\u2022 \u5c06 Rust cookie \u4f9d\u8d56\u5347\u7ea7\u5230 0.18.3\uff0c\u4fee\u590d RUSTSEC-2026-0594\u3002\n\n\u4fee\u590d\n\n\u2022 \u5e94\u7528\u6570\u636e\u540c\u6b65\u5907\u4efd\u4e0d\u518d\u590d\u5236\u6216\u6253\u5305 \".tmp\" \u4e34\u65f6\u5feb\u7167\u6587\u4ef6\uff0c\u5176\u4ed6\u6587\u4ef6\u6269\u5c55\u540d\u4fdd\u6301\u4e0d\u53d8\u3002\n\u2022 \u7edf\u4e00\u7b80\u7e41\u4e2d\u6587\u4e0e\u82f1\u6587\u7684\u8bed\u8a00 ID\u3001Flutter locale \u548c\u7ffb\u8bd1\u952e\uff1b\u4fee\u590d\u82f1\u6587\u4e66\u6e90 locale \u8fd4\u56de \"en_null\"\u3001\u7b80\u7e41\u6807\u7b7e\u5207\u6362\u4e0d\u66f4\u65b0\u53ca\u7ffb\u8bd1\u53c2\u6570\u66ff\u6362\u4e0d\u5b8c\u6574\u7684\u95ee\u9898\u3002\n\n\u9e3f\u8499\u7ee7\u7eed\u901a\u8fc7\u72ec\u7acb Actions \u5de5\u4f5c\u6d41\u63d0\u4f9b\u672a\u7b7e\u540d Beta \u6d4b\u8bd5\u5305\uff1a[HarmonyOS Beta](https://github.com/ACGNnsj/venera-unified/actions/workflows/harmonyos-release.yml)\u3002\u672c\u6b21\u6b63\u5f0f\u7248\u4e0d\u5305\u542b HAP\uff0c\u9e3f\u8499\u8bbe\u5907\u9a8c\u6536\u4ecd\u5f85\u5b8c\u6210\u3002\n",
+          "downloadURL": "https://github.com/ACGNnsj/venera-unified/releases/download/v1.22.1/VeneraUnified-ios-1.22.1%2B250.ipa",
+          "size": 38268368,
+          "buildVersion": "250"
+        },
         {
           "version": "1.22.0",
           "date": "2026-11-14",
@@ -59,6 +67,16 @@
       "tintColor": "#0784FC",
       "title": "v1.22.0 - Venera Unified  14/11/26",
       "url": "https://github.com/ACGNnsj/venera-unified/releases/tag/v1.22.0"
+    },
+    {
+      "appID": "io.github.venera.unified",
+      "caption": "Update of Venera Unified just got released!",
+      "date": "2026-12-02T19:22:58Z",
+      "identifier": "release-v1.22.1",
+      "notify": true,
+      "tintColor": "#0784FC",
+      "title": "v1.22.1 - Venera Unified  02/12/26",
+      "url": "https://github.com/ACGNnsj/venera-unified/releases/tag/v1.22.1"
     }
   ]
 }
