@@ -85,6 +85,9 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
         _loadedComics = result;
         _loading = false;
         sortImageFavorites();
+        // Stored favorites may have moved; the old selection no longer applies.
+        multiSelectMode = false;
+        selectedImageFavorites.clear();
       });
     } catch (error, stack) {
       Log.error('Image Favorites', error, stack);
@@ -102,12 +105,18 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
     bool current() => mounted && identical(owner, _manager);
     setState(() => _deleting = true);
     try {
-      await owner.deleteImageFavorite(selectedImageFavorites.keys);
+      final missed = await owner.deleteImageFavorite(
+        selectedImageFavorites.keys,
+      );
       if (!current()) return;
       setState(() {
         multiSelectMode = false;
         selectedImageFavorites.clear();
       });
+      if (missed > 0 && mounted) {
+        // Some selections no longer matched a saved chapter.
+        context.showMessage(message: 'Error'.tl);
+      }
     } catch (error, stack) {
       Log.error('Image Favorites', error, stack);
       if (mounted && identical(owner, _manager)) {

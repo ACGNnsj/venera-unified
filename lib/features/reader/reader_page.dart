@@ -434,9 +434,8 @@ class ReaderState extends State<Reader>
         mode == currentMode &&
         identical(ComicSource.find(comicType.sourceKey), source) &&
         (sources == null || identical(ComicSourceManager.current, sources)) &&
-        identical(widget.chapters, chapters) &&
-        listEquals(chapters?.ids.toList(growable: false), ids) &&
-        listEquals(chapters?.titles.toList(growable: false), titles) &&
+        listEquals(widget.chapters?.ids.toList(growable: false), ids) &&
+        listEquals(widget.chapters?.titles.toList(growable: false), titles) &&
         pageLayout.sameScreensAs(layout) &&
         preferences.enableDoubleTapToZoom == settings.enableDoubleTapToZoom &&
         preferences.enableTapToTurnPages == settings.enableTapToTurnPages &&
@@ -751,6 +750,9 @@ class ReaderState extends State<Reader>
     final access = imageFavorites.capture();
     final comic = cid, comicType = type, chapterId = eid, ep = chapter;
     final source = ComicSource.find(comicType.sourceKey);
+    final chapters = widget.chapters;
+    final ids = chapters?.ids.toList(growable: false);
+    final titles = chapters?.titles.toList(growable: false);
     final snapshot = List<String>.unmodifiable(originalImages);
     final title = history?.title ?? widget.name,
         subtitle = history?.subtitle ?? '';
@@ -759,7 +761,7 @@ class ReaderState extends State<Reader>
     final translatedTags = tags
         .map((tag) => tag.translateTagsToCN)
         .toList(growable: false);
-    final epName = widget.chapters?.titles.elementAtOrNull(ep - 1) ?? 'E$ep';
+    final epName = titles?.elementAtOrNull(ep - 1) ?? 'E$ep';
     bool current() =>
         mounted &&
         !_sessionFrozen &&
@@ -771,6 +773,9 @@ class ReaderState extends State<Reader>
         chapter == ep &&
         identical(images, originalImages) &&
         listEquals(images, snapshot) &&
+        identical(widget.chapters, chapters) &&
+        listEquals(chapters?.ids.toList(growable: false), ids) &&
+        listEquals(chapters?.titles.toList(growable: false), titles) &&
         identical(ComicSource.find(comicType.sourceKey), source);
     return ReaderImageFavoriteRequest(
       supported: !snapshot.first.startsWith('file://'),
@@ -796,6 +801,8 @@ class ReaderState extends State<Reader>
             page: index + 1,
             imageKey: snapshot[index],
             coverKey: snapshot.first,
+            chapterIds: ids ?? const [],
+            chapterTitles: titles ?? const [],
           ),
           checkActive: checkActive,
         );

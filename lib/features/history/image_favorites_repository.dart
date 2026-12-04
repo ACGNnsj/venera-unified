@@ -146,34 +146,61 @@ class ImageFavoritesRepository {
 
   /// Re-read under the caller's admission and commit all selected removals in
   /// one transaction. Source/chapter/page identity retains legacy semantics.
-  void removeImages(Iterable<ImageFavorite> images) =>
-      runSqliteTransaction(db, () {
-        final comics = <ImageFavoritesComic>{};
-        for (final image in images) {
-          final comic =
-              comics
-                  .where(
-                    (comic) =>
-                        comic.id == image.id &&
-                        comic.sourceKey == image.sourceKey,
-                  )
-                  .firstOrNull ??
-              find(image.id, image.sourceKey);
-          if (comic == null) continue;
-          final chapter = comic.imageFavoritesEp
-              .where((ep) => ep.ep == image.ep)
-              .firstOrNull;
-          if (chapter == null) continue;
-          chapter.imageFavorites.remove(image);
-          if (chapter.imageFavorites.isEmpty) {
-            comic.imageFavoritesEp.remove(chapter);
-          }
-          comics.add(comic);
+  /// Returns the number of images that no longer matched a saved chapter.
+  int removeImages(Iterable<ImageFavorite> images) {
+    var missed = 0;
+    runSqliteTransaction(db, () {
+      final comics = <ImageFavoritesComic>{};
+      for (final image in images) {
+        final comic =
+            comics
+                .where(
+                  (comic) =>
+                      comic.id == image.id &&
+                      comic.sourceKey == image.sourceKey,
+                )
+                .firstOrNull ??
+            find(image.id, image.sourceKey);
+        if (comic == null) {
+          missed++;
+          continue;
         }
-        for (final comic in comics) {
-          save(comic);
+        // The chapter ID identifies the owner even when the stored position
+        // is stale; legacy chapters without an ID fall back to the position.
+        final chapter = image.eid.isEmpty
+            ? comic.imageFavoritesEp
+                  .where((ep) => ep.ep == image.ep)
+                  .firstOrNull
+            : comic.imageFavoritesEp
+                  .where((ep) => ep.eid == image.eid)
+                  .firstOrNull;
+        if (chapter == null) {
+          missed++;
+          continue;
         }
-      }, immediate: true);
+        final index = chapter.imageFavorites.indexWhere(
+          (candidate) =>
+              candidate.page == image.page &&
+              (image.eid.isEmpty
+                  ? candidate.ep == image.ep
+                  : candidate.eid == image.eid),
+        );
+        if (index < 0) {
+          missed++;
+          continue;
+        }
+        chapter.imageFavorites.removeAt(index);
+        if (chapter.imageFavorites.isEmpty) {
+          comic.imageFavoritesEp.remove(chapter);
+        }
+        comics.add(comic);
+      }
+      for (final comic in comics) {
+        save(comic);
+      }
+    }, immediate: true);
+    return missed;
+  }
 
   void saveAll(Iterable<ImageFavoritesComic> comics) =>
       runSqliteTransaction(db, () {
