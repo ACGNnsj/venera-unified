@@ -44,11 +44,24 @@ class ImportComic {
       ),
     );
     if (file == null) return false;
+    return importSingleCbz(operation, file);
+  }
+
+  /// Consume one selected archive. The operation owns the selection for the
+  /// whole asynchronous import.
+  Future<bool> importSingleCbz(
+    SelectionOperation operation,
+    FileSelection file,
+  ) async {
     final controller = presentation.showLoading(allowCancel: false);
     try {
-      await operation.useFile(
+      // A SAF grant can be revoked while the archive is still being extracted,
+      // so the document is copied into a private working file before the
+      // asynchronous extraction starts.
+      await operation.useFileCopy(
         file,
-        (source) => CBZ.import(
+        cacheDirectory: Directory(App.cachePath),
+        consume: (source) => CBZ.import(
           source,
           registerComic: (comic) =>
               service.registerComic(comic, folder: selectedFolder),
