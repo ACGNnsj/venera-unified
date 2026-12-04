@@ -60,6 +60,48 @@ void main() {
     },
   );
 
+  test('restored bounds require a usable size and a connected display', () {
+    const displays = [
+      Rect.fromLTWH(0, 0, 1920, 1080),
+      Rect.fromLTWH(-1920, 0, 1920, 1080),
+    ];
+    expect(
+      WindowPlacement.overlapsDisplays(
+        const Rect.fromLTWH(-1500, 100, 900, 600),
+        displays,
+      ),
+      isTrue,
+    );
+    expect(
+      WindowPlacement.overlapsDisplays(
+        const Rect.fromLTWH(5000, 5000, 900, 600),
+        displays,
+      ),
+      isFalse,
+    );
+    expect(WindowPlacement.overlapsDisplays(Rect.zero, displays), isFalse);
+    expect(
+      WindowPlacement.overlapsDisplays(
+        const Rect.fromLTWH(-100, 100, 100, 50),
+        displays,
+      ),
+      isTrue,
+    );
+    expect(
+      WindowPlacement.overlapsDisplays(
+        const Rect.fromLTWH(-99, 100, 100, 50),
+        displays,
+      ),
+      isFalse,
+    );
+  });
+
+  test('unavailable displays cannot validate restored bounds', () {
+    const rect = Rect.fromLTWH(100, 120, 900, 600);
+    expect(WindowPlacement.overlapsDisplays(rect, const []), isFalse);
+    expect(WindowPlacement.overlapsDisplays(Rect.zero, const []), isFalse);
+  });
+
   testWidgets('start waits for ready and its first 100ms tick', (tester) async {
     final ready = Completer<void>();
     var reads = 0;
