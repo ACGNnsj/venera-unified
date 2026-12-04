@@ -192,14 +192,21 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
       );
       await dir.create(recursive: true);
       final ext = selected.name.contains('.')
-          ? selected.name.split('.').last
+          ? selected.name.split('.').last.toLowerCase()
           : 'jpg';
       // Named per collection and replaced in place, so re-picking doesn't leave
       // the previous file behind. The timestamp busts the image cache, which
       // keys on the path.
       final name = '${c.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      if (!ComicCollectionStore.isValidCoverFileName(name)) {
+        throw FormatException('Invalid collection cover file name', name);
+      }
       final target = FilePath.join(dir.path, name);
-      await file.copyMem(target);
+      // Stage under a temporary name and publish with a rename, so an
+      // interrupted copy never leaves a half-written cover behind.
+      final staging = '$target.tmp';
+      await file.copyMem(staging);
+      await File(staging).rename(target);
       // Drop any earlier cover of this collection now the new one is written.
       for (final e in dir.listSync()) {
         if (e is File && e.path != target && e.name.startsWith('${c.id}_')) {

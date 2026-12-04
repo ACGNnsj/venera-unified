@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
+import 'package:venera_unified/features/sync/app_data_import_journal.dart';
 import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/features/sync/app_data_transfer.dart';
 import 'package:venera_unified/features/sync/data_sync_commit.dart';
@@ -17,6 +19,7 @@ import 'package:zip_flutter/zip_flutter.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  _directoryFailureTests();
 
   for (final corruptPhase in [false, true]) {
     test(
@@ -207,6 +210,105 @@ void main() {
       },
     );
   }
+}
+
+void _directoryFailureTests() {
+  late Directory root;
+  late Directory data;
+  late Directory incoming;
+  late AppDataImportJournal journal;
+
+  setUp(() {
+    root = Directory.systemTemp.createTempSync('import-journal-directory-');
+    data = Directory(p.join(root.path, 'data'))..createSync();
+    incoming = Directory(p.join(root.path, 'incoming'))..createSync();
+    journal = AppDataImportJournal.open(data.path);
+  });
+
+  tearDown(() {
+    journal.close();
+    root.deleteSync(recursive: true);
+  });
+
+  for (final damage in ['missing', 'modified']) {
+    test(
+      'a $damage collection cover backup cannot overwrite the live covers',
+      () async {
+        final covers = Directory(p.join(data.path, 'collection_covers'))
+          ..createSync();
+        File(
+          p.join(covers.path, 'old.png'),
+        ).writeAsStringSync('original cover');
+        final incomingCovers = Directory(
+          p.join(incoming.path, 'collection_covers'),
+        )..createSync();
+        File(
+          p.join(incomingCovers.path, 'new.png'),
+        ).writeAsStringSync('incoming cover');
+
+        final transaction = await journal.prepare(
+          resources: {'collection_covers'},
+        );
+        await transaction.replaceDirectory('collection_covers', incomingCovers);
+        expect(File(p.join(covers.path, 'new.png')).existsSync(), isTrue);
+
+        final backup = Directory(
+          p.join(transaction.directoryPath, 'before', 'collection_covers'),
+        );
+        if (damage == 'missing') {
+          backup.deleteSync(recursive: true);
+        } else {
+          File(p.join(backup.path, 'old.png')).writeAsStringSync('damaged');
+        }
+
+        final failures = await transaction.restore();
+        expect(failures, hasLength(1));
+        expect(failures.single.error, isA<FileSystemException>());
+        expect(transaction.unrestoredResources, contains('collection_covers'));
+        expect(transaction.state, DataSyncCommitState.recoveryRequired);
+        // A damaged backup must not delete or half-restore the live directory.
+        expect(
+          File(p.join(covers.path, 'new.png')).readAsStringSync(),
+          'incoming cover',
+        );
+        expect(File(p.join(covers.path, 'old.png')).existsSync(), isFalse);
+      },
+    );
+  }
+
+  test(
+    'a collection cover replacement refuses a directory changed after preparation',
+    () async {
+      final covers = Directory(p.join(data.path, 'collection_covers'))
+        ..createSync();
+      File(p.join(covers.path, 'old.png')).writeAsStringSync('original cover');
+      final incomingCovers = Directory(
+        p.join(incoming.path, 'collection_covers'),
+      )..createSync();
+      File(
+        p.join(incomingCovers.path, 'new.png'),
+      ).writeAsStringSync('incoming cover');
+
+      final transaction = await journal.prepare(
+        resources: {'collection_covers'},
+      );
+      File(p.join(covers.path, 'local.png')).writeAsStringSync('local cover');
+
+      await expectLater(
+        transaction.replaceDirectory('collection_covers', incomingCovers),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(
+        File(p.join(covers.path, 'old.png')).readAsStringSync(),
+        'original cover',
+      );
+      expect(
+        File(p.join(covers.path, 'local.png')).readAsStringSync(),
+        'local cover',
+      );
+      expect(File(p.join(covers.path, 'new.png')).existsSync(), isFalse);
+    },
+  );
 }
 
 void _writeDatabase(String path, String value) {

@@ -104,6 +104,53 @@ void main() {
     },
   );
 
+  test('snapshot stages only referenced collection covers', () async {
+    final root = Directory.systemTemp.createTempSync('app-data-covers-');
+    final data = Directory('${root.path}/data')..createSync();
+    final destination = Directory('${root.path}/destination')..createSync();
+    for (final name in ['history.db', 'local_favorite.db', 'cookie.db']) {
+      sqlite3.open('${data.path}/$name')
+        ..execute('CREATE TABLE snapshot_probe (value TEXT);')
+        ..close();
+    }
+    Directory('${data.path}/comic_source').createSync();
+    final covers = Directory('${data.path}/collection_covers')..createSync();
+    File('${covers.path}/referenced.png').writeAsStringSync('referenced');
+    File('${covers.path}/unreferenced.png').writeAsStringSync('unreferenced');
+    File('${covers.path}/escaped.png').writeAsStringSync('escaped');
+    try {
+      final entries = await createAppDataSnapshot(
+        data.path,
+        destination.path,
+        settingsJson: jsonEncode({
+          'settings': {
+            'comicCollections': [
+              {'id': 'a', 'customCover': 'collection://referenced.png'},
+              {'id': 'b', 'customCover': 'collection://../escaped.png'},
+            ],
+          },
+        }),
+      );
+      expect(entries, contains('collection_covers/referenced.png'));
+      expect(
+        File(
+          '${destination.path}/collection_covers/referenced.png',
+        ).readAsStringSync(),
+        'referenced',
+      );
+      expect(entries, isNot(contains('collection_covers/unreferenced.png')));
+      expect(entries, isNot(contains('collection_covers/escaped.png')));
+      expect(
+        File(
+          '${destination.path}/collection_covers/unreferenced.png',
+        ).existsSync(),
+        isFalse,
+      );
+    } finally {
+      root.deleteSync(recursive: true);
+    }
+  });
+
   test(
     'export awaits accepted history and stages current filtered settings',
     () async {

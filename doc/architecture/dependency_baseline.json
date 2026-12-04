@@ -291,6 +291,10 @@
     ],
     [
       "sync",
+      "comic_collection"
+    ],
+    [
+      "sync",
       "comic_source"
     ],
     [
