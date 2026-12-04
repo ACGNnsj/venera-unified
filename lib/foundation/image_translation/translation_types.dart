@@ -344,17 +344,31 @@ class LlmProvider {
     'kind': kind.token,
   };
 
+  /// Legacy default names that earlier builds persisted for the public
+  /// free service, mapped to the unified public free label of the same
+  /// locale. Custom names and other kinds are left untouched.
+  static const Map<String, String> legacyPublicFreeNames = {
+    'Google Translate (no key)': 'Public free (no setup)',
+    '谷歌翻译（免 Key）': '公共免费（免配置）',
+    '谷歌翻譯（免 Key）': '公共免費（免設定）',
+  };
+
   static LlmProvider? fromJson(dynamic json) {
     if (json is! Map) return null;
     var id = json['id'];
     if (id is! String || id.isEmpty) return null;
+    final kind = LlmProviderKind.fromToken(json['kind']);
+    var name = (json['name'] as String?)?.trim() ?? '';
+    if (kind == LlmProviderKind.publicFree) {
+      name = legacyPublicFreeNames[name] ?? name;
+    }
     return LlmProvider(
       id: id,
-      name: (json['name'] as String?)?.trim() ?? '',
+      name: name,
       url: (json['url'] as String?)?.trim() ?? '',
       key: (json['key'] as String?)?.trim() ?? '',
       model: (json['model'] as String?)?.trim() ?? '',
-      kind: LlmProviderKind.fromToken(json['kind']),
+      kind: kind,
     );
   }
 }
