@@ -4,6 +4,12 @@ import 'package:dio/dio.dart' show CancelToken, DioException;
 import 'package:venera_unified/network/request_scope.dart';
 
 import 'package:venera_unified/foundation/image_work.dart';
+import 'package:venera_unified/foundation/operation_failure.dart';
+
+/// A chapter that resolves to zero images cannot be laid out or paged.
+const emptyReaderChapter = OperationFailure(
+  message: 'This chapter has no images',
+);
 
 /// Navigation capabilities shared by gallery and continuous view adapters.
 abstract interface class ReaderNavigationViewport {
@@ -122,6 +128,7 @@ class ReaderController {
       if (!setContentImages(attempt, images)) {
         return ReaderContentLoadResult.ignored;
       }
+      if (images.isEmpty) throw emptyReaderChapter;
       await prepareMode();
       return completeContentLoad(attempt)
           ? ReaderContentLoadResult.ready
