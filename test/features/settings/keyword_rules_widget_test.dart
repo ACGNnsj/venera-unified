@@ -587,4 +587,38 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets(
+    'deleting a rule from the editor removes it and closes the editor',
+    (tester) async {
+      final root = _prepare();
+      appdata.settings['blockedWords'] = ['bl'];
+      await tester.pumpWidget(_host(const KeywordBlockingSettings()));
+      await _tap(tester, find.widgetWithText(ListTile, 'bl'));
+      final deleteButton = find.byKey(const ValueKey('keyword-rule-delete'));
+      expect(deleteButton, findsOneWidget);
+      await _tap(tester, deleteButton);
+      expect(find.text('Delete rule'.tl), findsOneWidget);
+      // Cancelling the confirmation keeps the rule.
+      await _tap(tester, find.widgetWithText(TextButton, 'Cancel'.tl));
+      expect(appdata.settings['blockedWords'], ['bl']);
+      await _tap(tester, deleteButton);
+      await tester.tap(
+        find.byKey(const ValueKey('keyword-rule-delete-confirm')),
+      );
+      await tester.pump();
+      for (var i = 0; i < 200 && deleteButton.evaluate().isNotEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      await _flush(tester, appdata.saveData(false));
+      expect(appdata.settings['blockedWords'], isEmpty);
+      expect(_saved(root)['blockedWords'] ?? const <String>[], isEmpty);
+      expect(find.widgetWithText(ListTile, 'bl'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
