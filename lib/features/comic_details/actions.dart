@@ -259,33 +259,51 @@ abstract mixin class ComicPageActions {
   ///
   /// [group] the chapter group number, start from 1
   void read([int? ep, int? page, int? group]) {
-    appNavigation.rootContext
-        .to(
-          () => Reader(
-            onClosed: ReaderSessionScope.onClosedOf(appNavigation.rootContext),
-            type: comic.comicType,
-            cid: comic.id,
-            name: comic.title,
-            chapters: comic.chapters,
-            initialChapter: ep,
-            initialPage: page,
-            initialChapterGroup: group,
-            history: history ?? History.fromModel(model: comic, ep: 0, page: 0),
-            author: comic.findAuthor() ?? '',
-            tags: comic.plainTags,
-          ),
-        )
-        .then((_) {
-          onReadEnd();
-        });
+    if (_openingReader) return;
+    _openingReader = true;
+    Future<void> opening;
+    try {
+      opening = openReader(ep, page, group);
+    } catch (error) {
+      _openingReader = false;
+      rethrow;
+    }
+    opening.whenComplete(() => _openingReader = false).then((_) {
+      onReadEnd();
+    });
   }
 
-  void continueRead() {
-    var ep = history?.ep ?? 1;
-    var page = history?.page ?? 1;
-    var group = history?.group;
-    read(ep, page, group);
+  /// Pushes the reader route. Kept apart from [read] so the re-entry guard
+  /// can be exercised without opening a real reader.
+  Future<void> openReader(int? ep, int? page, int? group) async {
+    await appNavigation.rootContext.to<void>(
+      () => Reader(
+        onClosed: ReaderSessionScope.onClosedOf(appNavigation.rootContext),
+        type: comic.comicType,
+        cid: comic.id,
+        name: comic.title,
+        chapters: comic.chapters,
+        initialChapter: ep,
+        initialPage: page,
+        initialChapterGroup: group,
+        history: history ?? History.fromModel(model: comic, ep: 0, page: 0),
+        author: comic.findAuthor() ?? '',
+        tags: comic.plainTags,
+      ),
+    );
   }
+
+  /// Whether a reader opened from this page is still open.
+  bool _openingReader = false;
+
+  void continueRead() {
+    final latest = latestHistory() ?? history;
+    read(latest?.ep ?? 1, latest?.page ?? 1, latest?.group);
+  }
+
+  /// The freshest progress for this comic. The detail page re-reads the shared
+  /// history cache so a stale snapshot cannot send the reader back.
+  History? latestHistory() => history;
 
   void onReadEnd();
 
