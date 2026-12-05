@@ -272,6 +272,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _interactiveBindings.windowHotkey?.removeListener(_hotkeyChanged);
     appNavigation.registerForceRebuild(null);
+    appNavigation.clearPendingNavigation();
     hideContentOverlay?.remove();
     hideContentOverlay = null;
     unawaited(

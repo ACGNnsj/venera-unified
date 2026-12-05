@@ -114,6 +114,18 @@ void main() {
     );
   }
 
+  test('a chapter without images reports a retryable failure', () async {
+    final result = await controller.loadContent(
+      controller.beginContentLoad(),
+      beforeLoad: () async {},
+      loadImages: (_) async => const <String>[],
+      prepareMode: () async {},
+    );
+    expect(result, ReaderContentLoadResult.failed);
+    expect(controller.content.error, emptyReaderChapter.message);
+    expect(controller.content.images, isEmpty);
+  });
+
   test(
     'owned content suppresses cancellation sentinels after the original phase ends',
     () async {

@@ -1,3 +1,17 @@
+/// Whether the continuous view must be rebuilt for [next].
+///
+/// The waterfall layout is cached in the view segments, so the page margin has
+/// to be compared by value.
+bool continuousDataChanged(
+  ReaderContinuousData old,
+  ReaderContinuousData next,
+) =>
+    old.comicId != next.comicId ||
+    old.sourceKey != next.sourceKey ||
+    old.maxChapter != next.maxChapter ||
+    old.crossChapter != next.crossChapter ||
+    old.pageMargin != next.pageMargin;
+
 /// Settings and comic identity captured for one continuous-view build.
 /// Active chapter/content remain in the injected navigation controller.
 class ReaderContinuousData {
