@@ -139,6 +139,11 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   @override
+  History? latestHistory() => HistoryScope.read(
+    context,
+  ).find(widget.id, ComicType.fromKey(widget.sourceKey));
+
+  @override
   Widget buildLoading() {
     return _ComicPageLoadingPlaceHolder(
       cover: widget.cover,
@@ -600,7 +605,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               iconColor: context.useTextColor(Colors.deepOrange),
               text: "Updated since last reading".tl,
             ).toAlign(Alignment.centerLeft),
-          if (history != null)
+          if (hasHistory)
             _StatusPill(
               icon: Icons.history,
               iconColor: context.useTextColor(Colors.teal),
