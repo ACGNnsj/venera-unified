@@ -68,6 +68,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        // singleTask reuses this instance; getIntent() must report the new one.
+        setIntent(intent)
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_SEND) {
             if (intent.type == "text/plain") {
