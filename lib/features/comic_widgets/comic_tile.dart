@@ -169,6 +169,28 @@ void _openComicPage({
   );
 }
 
+/// Opens the configured comic details page on the navigator that owns [context].
+///
+/// Callers inside a dialog should pass their own context so the details route
+/// is pushed above that dialog instead of behind it.
+void openComicPage({
+  required BuildContext context,
+  required String id,
+  required String sourceKey,
+  String? cover,
+  String? title,
+  int? heroID,
+}) {
+  _openComicPage(
+    context: context,
+    id: id,
+    sourceKey: sourceKey,
+    cover: cover,
+    title: title,
+    heroID: heroID,
+  );
+}
+
 Future<void> _addComicToFavorites(BuildContext context, List<Comic> comics) {
   final handler =
       _addComicFavoriteHandler ??
@@ -202,6 +224,9 @@ void _warmCollectionCover(String collectionId) {
     }
   });
 }
+
+/// Resolves the image provider used by [ComicTile.buildImage].
+ImageProvider? comicTileImageProvider(Comic comic) => _findImageProvider(comic);
 
 ImageProvider? _findImageProvider(Comic comic) {
   // A collection's cover is resolved from the store, not from the passed-in
@@ -527,28 +552,37 @@ class ComicTile extends StatelessWidget {
     );
   }
 
-  Widget buildImage(BuildContext context) {
+  Widget buildImage(
+    BuildContext context, {
+    ImageProvider? image,
+    void Function(Object, StackTrace?)? onError,
+  }) {
     // A collection's cover arrives asynchronously the first time its members
     // load, so this tile has to rebuild when the store fills it in.
     if (_isCollection) {
       return ListenableBuilder(
         listenable: ComicCollectionStore.changes,
-        builder: (context, _) => _buildImageInner(),
+        builder: (context, _) =>
+            _buildImageInner(image: image, onError: onError),
       );
     }
-    return _buildImageInner();
+    return _buildImageInner(image: image, onError: onError);
   }
 
-  Widget _buildImageInner() {
-    var image = _findImageProvider(comic);
-    if (image == null) {
+  Widget _buildImageInner({
+    ImageProvider? image,
+    void Function(Object, StackTrace?)? onError,
+  }) {
+    final provider = image ?? _findImageProvider(comic);
+    if (provider == null) {
       return const SizedBox();
     }
     return AnimatedImage(
-      image: image,
+      image: provider,
       fit: BoxFit.cover,
       width: double.infinity,
       height: double.infinity,
+      onError: onError,
     );
   }
 
