@@ -459,10 +459,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.imageWork, widget.imageWork) ||
         !identical(oldWidget.navigation, widget.navigation) ||
-        oldWidget.data.comicId != data.comicId ||
-        oldWidget.data.sourceKey != data.sourceKey ||
-        oldWidget.data.maxChapter != data.maxChapter ||
-        oldWidget.data.crossChapter != data.crossChapter) {
+        continuousDataChanged(oldWidget.data, widget.data)) {
       unawaited(_imageDownloads.dispose());
       unawaited(_imagePrecache.dispose());
       _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
