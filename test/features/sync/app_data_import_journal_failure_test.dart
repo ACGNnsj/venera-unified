@@ -15,7 +15,8 @@ import 'package:venera_unified/foundation/app_sync_preferences.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/network/request_scope.dart';
 import 'package:venera_unified/network/webdav.dart';
-import 'package:zip_flutter/zip_flutter.dart';
+
+import '../../support/zip_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -55,14 +56,22 @@ void main() {
                 'searchHistory': ['incoming import'],
               }),
             );
-          final archive = File('${root.path}/snapshot.venera');
-          final zip = ZipFile.open(archive.path);
-          try {
-            zip.addFile('history.db', incoming);
-            zip.addFile('appdata.json', metadata.path);
-          } finally {
-            zip.close();
-          }
+          // The import path decodes archives with the pure-Dart archive
+          // package, so build the fixture the same way instead of pulling
+          // in the zip_flutter native library.
+          final archive = File('${root.path}/snapshot.venera')
+            ..writeAsBytesSync(
+              zipFixture([
+                ZipFixtureEntry(
+                  utf8.encode('history.db'),
+                  File(incoming).readAsBytesSync(),
+                ),
+                ZipFixtureEntry(
+                  utf8.encode('appdata.json'),
+                  metadata.readAsBytesSync(),
+                ),
+              ]),
+            );
           final transfer = _ImportTransfer(archive);
           controller = DataSyncController(
             preferences: createAppSyncPreferences(appdata),
