@@ -780,4 +780,58 @@ void main() {
     expect(task.timer, isNull);
     expect(LocalManager().downloadingTasks, isNot(contains(task)));
   });
+
+  test(
+    'image cancellation in a reused library directory removes only its own chapters',
+    () async {
+      final root = Directory.systemTemp.createTempSync('image-reused-output-');
+      App.dataPath = root.path;
+      App.cachePath = root.path;
+      LocalManager(initializeSources: () async {});
+      final manager = LocalManager();
+      await manager.init();
+      final directory = Directory('${manager.path}/existing')..createSync();
+      final kept = Directory('${directory.path}/kept')..createSync();
+      final keptFile = File('${kept.path}/keep.jpg')..writeAsBytesSync([7]);
+      final owned = Directory('${directory.path}/new_a')..createSync();
+      final ownedFile = File('${owned.path}/partial.jpg')
+        ..writeAsBytesSync([8]);
+      final foreign = File('${directory.path}/notes.txt')
+        ..writeAsStringSync('other task');
+      final task = ImagesDownloadTask(
+        storage: LocalManager(),
+        source: ComicSource.find(sourceKey)!,
+        comicId: 'reused',
+        comic: archiveDownloadComic(sourceKey, id: 'reused'),
+        chapters: const ['kept', 'new/a'],
+      )..path = directory.path;
+      await manager.add(
+        LocalComic(
+          id: task.id,
+          title: 'Reused',
+          subtitle: '',
+          tags: [],
+          directory: 'existing',
+          chapters: const ComicChapters({'kept': 'Kept', 'new/a': 'New'}),
+          cover: '',
+          comicType: task.comicType,
+          downloadedChapters: const ['kept'],
+          createdAt: DateTime(2026),
+        ),
+      );
+      manager.restorePausedDownloads([task]);
+      addTearDown(() async {
+        await manager.pendingDownloadTaskWrites;
+        LocalManager.current?.dispose();
+        root.deleteSync(recursive: true);
+      });
+      task.cancel();
+      await task.pendingCleanup;
+      expect(keptFile.readAsBytesSync(), [7]);
+      expect(foreign.readAsStringSync(), 'other task');
+      expect(directory.existsSync(), isTrue);
+      expect(ownedFile.existsSync(), isFalse);
+      expect(manager.find(task.id, task.comicType), isNotNull);
+    },
+  );
 }
