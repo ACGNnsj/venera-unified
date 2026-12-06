@@ -23,8 +23,13 @@ class ReaderBottomBar extends StatelessWidget {
     this.progressIdentity,
     this.previousTooltip,
     this.nextTooltip,
+    this.compact = false,
   });
   static const height = 105.0;
+
+  /// Compact landscape bars drop the 8px spacer so short windows keep more
+  /// of the page visible.
+  static const compactHeight = 96.0;
   final String? label;
   final List<Widget> actions;
   final int page;
@@ -37,13 +42,16 @@ class ReaderBottomBar extends StatelessWidget {
   final Object? progressIdentity;
   final String? previousTooltip, nextTooltip;
 
+  /// Whether the bar renders in the compact landscape layout.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     Widget child = SizedBox(
-      height: height,
+      height: compact ? compactHeight : height,
       child: Column(
         children: [
-          const SizedBox(height: 8),
+          if (!compact) const SizedBox(height: 8),
           if (maxPage > 0)
             Row(
               children: [

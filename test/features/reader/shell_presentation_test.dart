@@ -343,9 +343,13 @@ void main() {
       }
       await tester.tap(find.byTooltip('Reader brightness'));
       await tester.pump();
+      final bottomBarHeight =
+          ReaderScaffoldState.useCompactLayout(scenario.size)
+          ? ReaderBottomBar.compactHeight
+          : ReaderBottomBar.height;
       expect(
         tester.getRect(find.byType(ReaderBrightnessPanel)).bottom,
-        scenario.size.height - ReaderBottomBar.height - 20 - 12,
+        scenario.size.height - bottomBarHeight - 20 - 12,
       );
       await tester.tap(find.byTooltip('Reader brightness'));
       await tester.pump();

@@ -146,6 +146,17 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
 
   static const kTopBarHeight = 56.0;
 
+  /// Compact landscape chrome keeps more of the page visible on short
+  /// landscape windows.
+  static const kCompactTopBarHeight = 48.0;
+
+  /// Whether the reader chrome should collapse into compact mode.
+  ///
+  /// Thresholds mirror upstream Venera Prime: wide enough, landscape and
+  /// short enough that the bars would eat the page.
+  static bool useCompactLayout(Size size) =>
+      size.width >= 520 && size.width > size.height && size.height <= 600;
+
   bool get isOpen => _isOpen;
 
   bool get isMenuLocked => _isMenuLocked;
@@ -357,7 +368,12 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final titleScale = [12.0, 16.0, 18.0]
         .map((size) => scaler.scale(size) / size)
         .fold(1.0, (largest, scale) => scale > largest ? scale : largest);
-    final topBarHeight = kTopBarHeight * titleScale;
+    final compact = useCompactLayout(MediaQuery.sizeOf(context));
+    final topBarHeight =
+        (compact ? kCompactTopBarHeight : kTopBarHeight) * titleScale;
+    final bottomBarHeight = compact
+        ? ReaderBottomBar.compactHeight
+        : ReaderBottomBar.height;
     return TvReaderInput(
       menuOpen: _isOpen,
       contentInteractive: isOnChapterCommentsPage,
@@ -396,8 +412,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             duration: menuDuration,
             bottom: _isOpen
                 ? 0
-                : -(ReaderBottomBar.height +
-                      MediaQuery.of(context).padding.bottom),
+                : -(bottomBarHeight + MediaQuery.of(context).padding.bottom),
             left: 0,
             right: 0,
             child: _menuRegion(
@@ -413,7 +428,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             curve: Curves.easeOut,
             right: 16 + context.padding.right,
             bottom: brightnessPanelVisible
-                ? ReaderBottomBar.height + context.padding.bottom + 12
+                ? bottomBarHeight + context.padding.bottom + 12
                 : -context.height,
             child: _menuRegion(
               visible: brightnessPanelVisible,
@@ -718,6 +733,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     }
 
     return ReaderBottomBar(
+      compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
       actions: _bottomActions!,
       page: progress.page,
