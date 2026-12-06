@@ -78,9 +78,17 @@ def verify_desktop(bundle: Path, platform: str, expected: bytes):
         raise ValueError(f"{bundle}: expected exactly one compiled native codec library")
     binary = binaries.pop()
     if platform in ("macos", "ios"):
-        architectures = subprocess.check_output(["lipo", "-archs", str(binary)], text=True).split()
-        if "arm64" not in architectures:
-            raise ValueError(f"{binary}: missing ARM64 architecture")
+        architectures = set(subprocess.check_output(["lipo", "-archs", str(binary)], text=True).split())
+        # Compare against the architectures the application itself ships rather
+        # than a fixed one: Debug smoke builds on Intel runners are x86_64-only,
+        # so requiring arm64 there would reject a correct single-arch build.
+        executable = (bundle / "Contents/MacOS" / bundle.stem
+                      if platform == "macos" else bundle / bundle.stem)
+        expected_archs = set(subprocess.check_output(
+            ["lipo", "-archs", str(executable)], text=True).split())
+        missing = expected_archs - architectures
+        if missing:
+            raise ValueError(f"{binary}: missing {sorted(missing)} architecture")
     require_exports(binary, platform)
     notices = {file.resolve() for file in bundle.rglob(NOTICE)}
     if not notices or any(file.read_bytes() != expected for file in notices):
