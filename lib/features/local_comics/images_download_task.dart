@@ -22,6 +22,8 @@ import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/file_type.dart';
+import 'package:venera_unified/foundation/image_processing.dart'
+    as image_processing;
 import 'package:venera_unified/foundation/file_interaction.dart';
 
 import 'download_task.dart';
@@ -883,7 +885,7 @@ class _ImageDownloadWrapper {
 
   Future<void> _download() async {
     int lastBytes = 0;
-    String? unsupportedMime;
+    String? unsupportedReason;
     final imageIterator = StreamIterator(
       task._loadImage(image, task.source.key, task.comicId, chapter),
     );
@@ -907,6 +909,12 @@ class _ImageDownloadWrapper {
               appdata.settings,
             ).read(ReaderPreferences.upscaleApplyToDownloads),
           );
+          if (bytes.isEmpty) {
+            throw OperationFailure.message(
+              "Downloaded image is empty",
+              kind: FailureKind.unsupported,
+            );
+          }
           final uri = Uri.tryParse(image);
           final imagePath = uri?.path ?? image.split('?').first;
           final fallbackExtension = p.extension(imagePath);
@@ -918,7 +926,14 @@ class _ImageDownloadWrapper {
           );
           var fileName = "$index${fileType.ext}";
           if (!isComicImageFileName(fileName)) {
-            unsupportedMime = fileType.mime;
+            unsupportedReason = fileType.mime;
+            continue;
+          }
+          // A conclusive magic number is enough; otherwise the payload
+          // has to decode as an image before it may be written.
+          if (!hasImageMagicNumber(bytes) &&
+              !await image_processing.Image.isDecodableImage(bytes)) {
+            unsupportedReason = 'undecodable';
             continue;
           }
           var file = saveTo.joinFile(fileName);
@@ -942,9 +957,9 @@ class _ImageDownloadWrapper {
         }
       }
       if (!isComplete && !isCancelled) {
-        if (unsupportedMime != null) {
+        if (unsupportedReason != null) {
           throw OperationFailure.message(
-            "Unsupported image data: $unsupportedMime",
+            "Unsupported image data: $unsupportedReason",
             kind: FailureKind.unsupported,
           );
         }

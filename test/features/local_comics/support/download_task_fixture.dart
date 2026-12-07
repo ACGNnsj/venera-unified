@@ -150,12 +150,26 @@ ComicDetails archiveDownloadComic(String source, {String id = 'archive'}) =>
       'comicId': id,
     });
 
+/// Minimal ZIP header: enough for the archive type check.
+const zipArchiveBytes = [0x50, 0x4b, 0x03, 0x04];
+
 class ControlledArchiveDownloader extends FileDownloader {
-  ControlledArchiveDownloader(super.url, super.savePath, this.statuses);
+  ControlledArchiveDownloader(
+    super.url,
+    super.savePath,
+    this.statuses, {
+    List<int>? payload,
+  }) : payload = payload ?? zipArchiveBytes;
   final Stream<DownloadingStatus> statuses;
+
+  /// Bytes the fake downloader writes to [savePath].
+  final List<int> payload;
   bool stopped = false;
   @override
-  Stream<DownloadingStatus> start() => statuses;
+  Stream<DownloadingStatus> start() {
+    File(savePath).writeAsBytesSync(payload);
+    return statuses;
+  }
 
   @override
   Future<void> stop() async {
