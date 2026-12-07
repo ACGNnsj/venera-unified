@@ -591,6 +591,28 @@ abstract mixin class ComicPageActions {
   }
 }
 
+/// Chapter indices covered by a 1-based inclusive chapter number range.
+///
+/// The range is clamped to the available chapters and already downloaded
+/// chapters are skipped, so only downloadable chapters remain.
+List<int> chapterRangeIndices({
+  required int start,
+  required int end,
+  required int chapterCount,
+  required Iterable<int> downloaded,
+}) {
+  final from = start <= end ? start : end;
+  final to = start <= end ? end : start;
+  final first = from < 1 ? 1 : from;
+  final last = to > chapterCount ? chapterCount : to;
+  if (first > last) return const [];
+  final skip = downloaded.toSet();
+  return [
+    for (var index = first - 1; index < last; index++)
+      if (!skip.contains(index)) index,
+  ];
+}
+
 class _SelectDownloadChapter extends StatefulWidget {
   const _SelectDownloadChapter(
     this.eps,
@@ -612,6 +634,15 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
   NavigatorState? _navigator;
   Object _generation = Object();
   bool _confirming = false;
+  final TextEditingController _startController = TextEditingController();
+  final TextEditingController _endController = TextEditingController();
+
+  @override
+  void dispose() {
+    _startController.dispose();
+    _endController.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -650,6 +681,19 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
     }
   }
 
+  void _submitRange(Object generation, int chapterCount, List<int> downloaded) {
+    final start = int.tryParse(_startController.text.trim()) ?? 1;
+    final end = int.tryParse(_endController.text.trim()) ?? chapterCount;
+    final selection = chapterRangeIndices(
+      start: start,
+      end: end,
+      chapterCount: chapterCount,
+      downloaded: downloaded,
+    );
+    if (selection.isEmpty) return;
+    _submit(generation, selection);
+  }
+
   @override
   Widget build(BuildContext context) {
     final generation = _generation;
@@ -686,6 +730,43 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                         },
                 );
               },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chapter-range-start'),
+                    controller: _startController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: "Start".tl,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chapter-range-end'),
+                    controller: _endController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: "End".tl,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: !active
+                      ? null
+                      : () => _submitRange(generation, eps.length, downloaded),
+                  child: Text("Select".tl),
+                ),
+              ],
             ),
           ),
           Container(

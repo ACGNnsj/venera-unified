@@ -313,7 +313,7 @@ void main() {
           extractArchive: (archive, outputPath) async {
             started[index].complete();
             await gates[index].future;
-            expect(File(archive).readAsStringSync(), 'zip-$index');
+            expect(File(archive).readAsBytesSync(), zipArchiveBytes);
             File('$outputPath/cover.jpg').writeAsBytesSync([1]);
           },
         )..path = output.path;
@@ -343,7 +343,7 @@ void main() {
       gates[0].complete();
       await tasks[0].pendingRun;
       expect(File(paths['0']!).parent.existsSync(), isFalse);
-      expect(File(paths['1']!).readAsStringSync(), 'zip-1');
+      expect(File(paths['1']!).readAsBytesSync(), zipArchiveBytes);
       expect(File('${paths['1']}.download').existsSync(), isTrue);
       gates[1].complete();
       await tasks[1].pendingRun;
@@ -469,4 +469,54 @@ void main() {
       expect(manager.find(task.id, task.comicType), isNotNull);
     },
   );
+
+  test('archive download rejects a package that is not an archive', () async {
+    final root = Directory.systemTemp.createTempSync('archive-invalid-');
+    App.dataPath = root.path;
+    App.cachePath = root.path;
+    final storage = DownloadStorageFixture(root.path);
+    var extracted = false;
+    final task = ArchiveDownloadTask(
+      'https://example.invalid/book.zip',
+      archiveDownloadComic(sourceKey),
+      storage: storage,
+      createDownloader: (url, path) => ControlledArchiveDownloader(
+        url,
+        path,
+        Stream.value(const DownloadingStatus(1, 1, 0, true)),
+        payload: const [
+          0x3c,
+          0x21,
+          0x44,
+          0x4f,
+          0x43,
+          0x54,
+          0x59,
+          0x50,
+          0x45,
+          0x20,
+          0x68,
+          0x74,
+          0x6d,
+          0x6c,
+          0x3e,
+        ],
+      ),
+      extractArchive: (_, path) async {
+        extracted = true;
+        File('$path/cover.jpg').writeAsBytesSync([1]);
+      },
+    );
+    addTearDown(() async {
+      task.pause();
+      await task.pendingCleanup;
+      root.deleteSync(recursive: true);
+    });
+    task.resume();
+    await task.pendingRun;
+    expect(task.isError, isTrue);
+    expect(task.message, contains('not a valid archive'));
+    expect(extracted, isFalse);
+    expect(storage.completed, isEmpty);
+  });
 }
