@@ -135,15 +135,7 @@ class MainActivity : FlutterFragmentActivity() {
             when (call.method) {
                 "getProxy" -> res.success(getProxy())
                 "setSecureWindow" -> {
-                    val set = call.argument<Boolean>("set") ?: false
-                    if (set) {
-                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                    } else {
-                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-                    }
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        setRecentsScreenshotEnabled(!set)
-                    }
+                    applySecureWindow(call.argument<Boolean>("set") ?: false)
                     res.success(null)
                 }
                 "getSupportedAbis" -> res.success(Build.SUPPORTED_ABIS.toList())
@@ -277,6 +269,18 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> res.notImplemented()
                 }
             }
+    }
+
+    /// Blocks screenshots and blanks the recents thumbnail while enabled.
+    private fun applySecureWindow(set: Boolean) {
+        if (set) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!set)
+        }
     }
 
     // In-app updates: validates the downloaded APK (private cache path,
