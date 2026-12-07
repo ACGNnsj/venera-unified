@@ -213,7 +213,6 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    /// Registers the auxiliary channels (volume, storage, files, share, upscale, e-ink).
     /// Registers the auxiliary channels used by platform features.
     private fun installAuxiliaryChannels(flutterEngine: FlutterEngine) {
         installVolumeChannel(flutterEngine)
@@ -242,13 +241,15 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+    }
 
+    private fun installStorageChannel(flutterEngine: FlutterEngine) {
         val storageChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/storage")
         storageChannel.setMethodCallHandler { _, res ->
             requestStoragePermission { result ->
                 res.success(result)
             }
-    }
+        }
     }
 
     private fun installFileChannel(flutterEngine: FlutterEngine) {
@@ -261,7 +262,7 @@ class MainActivity : FlutterFragmentActivity() {
                 "releaseFile" -> releaseSelectedFile(res, req.arguments<Map<String, String>>()!!)
                 else -> res.notImplemented()
             }
-    }
+        }
     }
 
     private fun installShareChannel(flutterEngine: FlutterEngine) {
