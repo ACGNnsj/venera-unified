@@ -17,6 +17,7 @@ import 'package:venera_unified/app_runtime/webdav_library.dart';
 import 'package:venera_unified/features/reader/reader.dart'
     show ReaderPlatformEffectsScope, ReaderSessionScope;
 import 'package:venera_unified/features/follow_updates/follow_updates.dart';
+import 'package:venera_unified/features/follow_updates/follow_update_background.dart';
 import 'package:venera_unified/app_runtime/background_sync.dart';
 import 'package:venera_unified/app_runtime/interactive_platform_bindings.dart';
 import 'package:venera_unified/app_runtime/window_placement.dart';
@@ -302,6 +303,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _dataSync.checkForAutomaticSync();
       _library.source.synchronizer.checkForAutomaticSync();
+    }
+    if (state == AppLifecycleState.paused && App.isAndroid) {
+      // One background follow-up pass; the follow_update keep-alive tag keeps
+      // the process alive until the check finishes.
+      unawaited(FollowUpdateBackground.trigger());
     }
     if (!App.isMobile ||
         !GlobalPreferenceStore(
