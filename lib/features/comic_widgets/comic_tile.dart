@@ -577,12 +577,25 @@ class ComicTile extends StatelessWidget {
     if (provider == null) {
       return const SizedBox();
     }
-    return AnimatedImage(
-      image: provider,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-      onError: onError,
+    // Decode the cover at the tile's own size: a full-resolution bitmap
+    // per tile wastes memory, and the badges on top repaint on scroll.
+    return RepaintBoundary(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cacheWidth = coverCacheWidth(
+            logicalWidth: constraints.maxWidth,
+            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+          );
+          return AnimatedImage(
+            image: provider,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: double.infinity,
+            cacheWidth: cacheWidth,
+            onError: onError,
+          );
+        },
+      ),
     );
   }
 
