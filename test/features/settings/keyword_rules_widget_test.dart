@@ -157,7 +157,11 @@ void main() {
         KeywordMatchMode.wholeWord,
       );
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Ignore case'),
+            )
+            .value,
         isTrue,
       );
       await _tap(tester, find.text('Test match'));
@@ -193,7 +197,11 @@ void main() {
       await tester.pumpWidget(_host(const KeywordBlockingSettings()));
       await _tap(tester, find.widgetWithText(ListTile, 'bl'));
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester
+            .widget<SwitchListTile>(
+              find.widgetWithText(SwitchListTile, 'Ignore case'),
+            )
+            .value,
         isFalse,
       );
       await _tap(tester, find.text('Test match'));
@@ -271,7 +279,7 @@ void main() {
       );
       await _tap(tester, find.text('Edit rule').first);
       await _mode(tester, 'Whole word');
-      await _tap(tester, find.byType(SwitchListTile));
+      await _tap(tester, find.widgetWithText(SwitchListTile, 'Ignore case'));
       await _save(tester);
       expect(
         find.text('No comics in this list are hidden by keywords.'),
