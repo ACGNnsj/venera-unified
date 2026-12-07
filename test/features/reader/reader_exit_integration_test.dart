@@ -209,6 +209,44 @@ void main() {
     );
   }
 
+  testWidgets('reader progress is durable after the reader exits', (
+    tester,
+  ) async {
+    final fixture = await ReaderIntegrationFixture.create(tester);
+    var closes = 0;
+    final host = await readerFixtureHost(() => closes++);
+    final saving = Completer<void>();
+    try {
+      await fixture.mount(
+        tester,
+        pushed: false,
+        registry: host.selections,
+        finalize: (drain) => host.close(drain: drain),
+      );
+      final reader = fixture.readerKey.currentState!;
+      fixture.history.onProgress = (_) => saving.future;
+      reader.toPage(2, animated: false);
+      fixture.closeWindow(tester);
+      await tester.pump();
+      // The pending progress write owns the exit: the reader stays
+      // mounted until the write commits, so no progress is left to a
+      // background write that could outlive the reader.
+      expect(fixture.exits, 0);
+      expect(reader.controller.isDisposed, isFalse);
+      saving.complete();
+      await pumpReaderUntil(tester, () => fixture.exits == 1);
+      expect(closes, 1);
+      expect(reader.controller.isDisposed, isTrue);
+      // The committed progress survives the reader's removal.
+      expect(fixture.history.progress.last.page, 2);
+      expect(tester.takeException(), isNull);
+    } finally {
+      if (!saving.isCompleted) saving.complete();
+      await fixture.dispose(tester);
+      await host.sync.closeAndWait();
+    }
+  });
+
   testWidgets(
     'application waits for real reader setting persistence after removal',
     (tester) async {
