@@ -128,6 +128,11 @@ class MainActivity : FlutterFragmentActivity() {
             isNotificationGranted = ::isNotificationGranted,
             requestNotificationPermission = ::requestNotificationPermission,
         )
+        installMethodChannel(flutterEngine)
+    }
+
+    /// Installs the venera/method_channel handler.
+    private fun installMethodChannel(flutterEngine: FlutterEngine) {
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "venera/method_channel"
