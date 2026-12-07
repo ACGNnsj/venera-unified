@@ -470,43 +470,53 @@ void main() {
     },
   );
 
-  test(
-    'archive download rejects a package that is not an archive',
-    () async {
-      final root = Directory.systemTemp.createTempSync('archive-invalid-');
-      App.dataPath = root.path;
-      App.cachePath = root.path;
-      final storage = DownloadStorageFixture(root.path);
-      var extracted = false;
-      final task = ArchiveDownloadTask(
-        'https://example.invalid/book.zip',
-        archiveDownloadComic(sourceKey),
-        storage: storage,
-        createDownloader: (url, path) => ControlledArchiveDownloader(
-          url,
-          path,
-          Stream.value(const DownloadingStatus(1, 1, 0, true)),
-          payload: const [
-            0x3c, 0x21, 0x44, 0x4f, 0x43, 0x54, 0x59, 0x50, 0x45, 0x20, 0x68, 0x74,
-            0x6d, 0x6c, 0x3e,
-          ],
-        ),
-        extractArchive: (_, path) async {
-          extracted = true;
-          File('$path/cover.jpg').writeAsBytesSync([1]);
-        },
-      );
-      addTearDown(() async {
-        task.pause();
-        await task.pendingCleanup;
-        root.deleteSync(recursive: true);
-      });
-      task.resume();
-      await task.pendingRun;
-      expect(task.isError, isTrue);
-      expect(task.message, contains('not a valid archive'));
-      expect(extracted, isFalse);
-      expect(storage.completed, isEmpty);
-    },
-  );
+  test('archive download rejects a package that is not an archive', () async {
+    final root = Directory.systemTemp.createTempSync('archive-invalid-');
+    App.dataPath = root.path;
+    App.cachePath = root.path;
+    final storage = DownloadStorageFixture(root.path);
+    var extracted = false;
+    final task = ArchiveDownloadTask(
+      'https://example.invalid/book.zip',
+      archiveDownloadComic(sourceKey),
+      storage: storage,
+      createDownloader: (url, path) => ControlledArchiveDownloader(
+        url,
+        path,
+        Stream.value(const DownloadingStatus(1, 1, 0, true)),
+        payload: const [
+          0x3c,
+          0x21,
+          0x44,
+          0x4f,
+          0x43,
+          0x54,
+          0x59,
+          0x50,
+          0x45,
+          0x20,
+          0x68,
+          0x74,
+          0x6d,
+          0x6c,
+          0x3e,
+        ],
+      ),
+      extractArchive: (_, path) async {
+        extracted = true;
+        File('$path/cover.jpg').writeAsBytesSync([1]);
+      },
+    );
+    addTearDown(() async {
+      task.pause();
+      await task.pendingCleanup;
+      root.deleteSync(recursive: true);
+    });
+    task.resume();
+    await task.pendingRun;
+    expect(task.isError, isTrue);
+    expect(task.message, contains('not a valid archive'));
+    expect(extracted, isFalse);
+    expect(storage.completed, isEmpty);
+  });
 }

@@ -680,16 +680,19 @@ void main() {
     );
   });
 
-  test('ImagesDownloadTask rejects image data that cannot be decoded', () async {
-    final result = await runImageDownload(const [1, 2, 3], 'image-1.jpg');
+  test(
+    'ImagesDownloadTask rejects image data that cannot be decoded',
+    () async {
+      final result = await runImageDownload(const [1, 2, 3], 'image-1.jpg');
 
-    expect(result.task.isError, isTrue);
-    expect(result.task.message, contains('Unsupported image data'));
-    expect(
-      File(
-        '${result.downloadDir.path}${Platform.pathSeparator}0.jpg',
-      ).existsSync(),
-      isFalse,
-    );
-  });
+      expect(result.task.isError, isTrue);
+      expect(result.task.message, contains('Unsupported image data'));
+      expect(
+        File(
+          '${result.downloadDir.path}${Platform.pathSeparator}0.jpg',
+        ).existsSync(),
+        isFalse,
+      );
+    },
+  );
 }
