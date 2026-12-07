@@ -22,12 +22,14 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';
+import 'package:venera_unified/foundation/secure_window.dart';
 
 import 'core_bootstrap.dart';
 
 /// Interactive startup uses the caller-owned, idempotent core bootstrap.
 Future<void> init(CoreBootstrap core) async {
   await core.start();
+  await applySecureWindow();
   configureComicWidgets(
     comicPageBuilder:
         ({

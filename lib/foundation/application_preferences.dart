@@ -54,6 +54,8 @@ abstract final class AppPreferences {
     false,
   );
   static const minimizeToTray = BoolPreference('minimizeToTray', false);
+  // Blocks screenshots and the recents thumbnail on Android.
+  static const secureWindow = BoolPreference('secureWindow', false);
   static const all = <Preference<Object>>[
     language,
     checkUpdateOnStart,
@@ -65,6 +67,7 @@ abstract final class AppPreferences {
     chapterOrder,
     hideDuplicateChapters,
     minimizeToTray,
+    secureWindow,
   ];
 }
 

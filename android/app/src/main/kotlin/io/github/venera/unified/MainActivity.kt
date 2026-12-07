@@ -134,6 +134,18 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler { call, res ->
             when (call.method) {
                 "getProxy" -> res.success(getProxy())
+                "setSecureWindow" -> {
+                    val set = call.argument<Boolean>("set") ?: false
+                    if (set) {
+                        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    } else {
+                        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                    }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        setRecentsScreenshotEnabled(!set)
+                    }
+                    res.success(null)
+                }
                 "getSupportedAbis" -> res.success(Build.SUPPORTED_ABIS.toList())
                 "validateUpdate" -> Thread {
                     try {
