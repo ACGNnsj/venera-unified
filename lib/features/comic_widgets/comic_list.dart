@@ -335,17 +335,14 @@ class _SliverGridComics extends StatelessWidget {
   }
 }
 
-/// return the first blocked keyword, or null if not blocked
+/// Return the first blocked keyword, or null if not blocked.
+/// Blur rules keep the comic in the list, so only hide rules report here.
 String? isBlocked(Comic item, {KeywordFilter? filter}) {
-  final current = filter ?? KeywordFilter.fromSettings(appdata.settings);
-  if (current.rules.isEmpty) return null;
-  return current.firstComicMatch(
-    title: item.title,
-    subtitle: item.subtitle,
-    description: item.description,
-    tags: item.tags ?? const [],
-    comicId: '${item.sourceKey}@${item.id}',
-  );
+  final match = comicKeywordMatch(item, filter: filter);
+  if (match == null || match.rule.action != KeywordRuleAction.hide) {
+    return null;
+  }
+  return match.rule.keyword;
 }
 
 class ComicList extends StatefulWidget {

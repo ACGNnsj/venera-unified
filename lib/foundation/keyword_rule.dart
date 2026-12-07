@@ -1,5 +1,8 @@
 enum KeywordMatchMode { contains, wholeWord, exactTag }
 
+/// What a matching rule does to the comic.
+enum KeywordRuleAction { hide, blur }
+
 /// Options accompany the existing string lists, so reading old settings never
 /// rewrites their order, whitespace, duplicates or case policy.
 class KeywordRule {
@@ -7,10 +10,12 @@ class KeywordRule {
     this.keyword, {
     this.mode = KeywordMatchMode.contains,
     this.caseSensitive = false,
+    this.action = KeywordRuleAction.hide,
   }) : isLegacy = false;
 
   const KeywordRule.legacy(this.keyword, {this.caseSensitive = true})
     : mode = KeywordMatchMode.contains,
+      action = KeywordRuleAction.hide,
       isLegacy = true;
 
   factory KeywordRule.suggested(String keyword, {bool tag = false}) =>
@@ -33,7 +38,9 @@ class KeywordRule {
     bool comments = false,
   }) {
     final parts = options?.split(':');
-    if (parts != null && parts.length == 2 && keyword.trim().isNotEmpty) {
+    if (parts != null &&
+        (parts.length == 2 || parts.length == 3) &&
+        keyword.trim().isNotEmpty) {
       final mode = switch (parts[0]) {
         'contains' => KeywordMatchMode.contains,
         'wholeWord' => KeywordMatchMode.wholeWord,
@@ -45,8 +52,20 @@ class KeywordRule {
         'insensitive' => false,
         _ => null,
       };
-      if (mode != null && sensitive != null) {
-        return KeywordRule(keyword, mode: mode, caseSensitive: sensitive);
+      final action = parts.length == 3
+          ? switch (parts[2]) {
+              'hide' => KeywordRuleAction.hide,
+              'blur' => KeywordRuleAction.blur,
+              _ => null,
+            }
+          : KeywordRuleAction.hide;
+      if (mode != null && sensitive != null && action != null) {
+        return KeywordRule(
+          keyword,
+          mode: mode,
+          caseSensitive: sensitive,
+          action: action,
+        );
       }
     }
     return KeywordRule.legacy(keyword, caseSensitive: !comments);
@@ -55,11 +74,13 @@ class KeywordRule {
   final String keyword;
   final KeywordMatchMode mode;
   final bool caseSensitive;
+  final KeywordRuleAction action;
   final bool isLegacy;
 
   String? get storageOptions => isLegacy
       ? null
-      : '${mode.name}:${caseSensitive ? 'sensitive' : 'insensitive'}';
+      : '${mode.name}:${caseSensitive ? 'sensitive' : 'insensitive'}'
+            '${action == KeywordRuleAction.hide ? '' : ':${action.name}'}';
 
   /// Targeted namespace of this rule (`artist` / `exactid`), or null when the
   /// rule matches text and tags as usual.
@@ -84,10 +105,12 @@ class KeywordRule {
       keyword == other.keyword &&
       mode == other.mode &&
       caseSensitive == other.caseSensitive &&
+      action == other.action &&
       isLegacy == other.isLegacy;
 
   @override
-  int get hashCode => Object.hash(keyword, mode, caseSensitive, isLegacy);
+  int get hashCode =>
+      Object.hash(keyword, mode, caseSensitive, action, isLegacy);
 }
 
 enum KeywordMatchField {

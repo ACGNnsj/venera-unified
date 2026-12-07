@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';
-import 'package:venera_unified/foundation/keyword_rule.dart';
+import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/opencc.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
@@ -282,6 +282,63 @@ Widget _buildCollectionMarker({double size = 13}) {
 
 enum ComicTileDisplayMode { detailed, gallery }
 
+/// Keyword match for this comic, or null when no rule applies.
+KeywordMatch? comicKeywordMatch(Comic item, {KeywordFilter? filter}) {
+  final current = filter ?? KeywordFilter.fromSettings(appdata.settings);
+  if (current.rules.isEmpty) return null;
+  return current.comicMatch(
+    title: item.title,
+    subtitle: item.subtitle,
+    description: item.description,
+    tags: item.tags ?? const [],
+    comicId: '${item.sourceKey}@${item.id}',
+  );
+}
+
+/// Hides a comic tile's content until the reader taps it. Used for rules
+/// that blur instead of removing the comic from the list.
+class _BlurredTile extends StatefulWidget {
+  const _BlurredTile({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_BlurredTile> createState() => _BlurredTileState();
+}
+
+class _BlurredTileState extends State<_BlurredTile> {
+  bool _revealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_revealed) return widget.child;
+    return GestureDetector(
+      onTap: () => setState(() => _revealed = true),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                child: Center(
+                  child: Text(
+                    'Hidden by keyword filters'.tl,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ComicTile extends StatelessWidget {
   const ComicTile({
     super.key,
@@ -435,6 +492,12 @@ class ComicTile extends StatelessWidget {
       'gallery' => _buildGalleryMode(context),
       _ => _buildBriefMode(context, state),
     };
+
+    // A blur rule keeps the tile in place but hides its content until the
+    // reader taps it, which is how sibling builds treat flagged comics.
+    if (comicKeywordMatch(comic)?.rule.action == KeywordRuleAction.blur) {
+      child = _BlurredTile(child: child);
+    }
 
     final isFavorite = state.isFavorite;
     final progressInDescription =
