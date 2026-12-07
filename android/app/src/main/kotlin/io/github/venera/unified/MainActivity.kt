@@ -209,83 +209,103 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     /// Registers the auxiliary channels (volume, storage, files, share, upscale, e-ink).
+    /// Registers the auxiliary channels used by platform features.
     private fun installAuxiliaryChannels(flutterEngine: FlutterEngine) {
-        clearVolumeChannel()
-        volumeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/volume").also { channel ->
-            channel.setMethodCallHandler { call, result ->
-                if (call.method != "listen" && call.method != "cancel") {
-                    result.notImplemented()
+        installVolumeChannel(flutterEngine)
+        installStorageChannel(flutterEngine)
+        installFileChannel(flutterEngine)
+        installShareChannel(flutterEngine)
+        installUpscaleBridge(flutterEngine)
+        installEinkChannel(flutterEngine)
+    }
+
+    private fun installVolumeChannel(flutterEngine: FlutterEngine) {
+    clearVolumeChannel()
+    volumeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/volume").also { channel ->
+        channel.setMethodCallHandler { call, result ->
+            if (call.method != "listen" && call.method != "cancel") {
+                result.notImplemented()
+            } else {
+                val token = call.argument<String>("token")
+                if (token.isNullOrBlank()) {
+                    result.error("invalid_token", "A volume subscription token is required", null)
                 } else {
-                    val token = call.argument<String>("token")
-                    if (token.isNullOrBlank()) {
-                        result.error("invalid_token", "A volume subscription token is required", null)
-                    } else {
-                        if (call.method == "listen") volumeSubscriptions.listen(token)
-                        else volumeSubscriptions.cancel(token)
-                        result.success(null)
-                    }
+                    if (call.method == "listen") volumeSubscriptions.listen(token)
+                    else volumeSubscriptions.cancel(token)
+                    result.success(null)
                 }
             }
         }
+    }
+    }
 
-        val storageChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/storage")
-        storageChannel.setMethodCallHandler { _, res ->
-            requestStoragePermission { result ->
-                res.success(result)
-            }
+    private fun installStorageChannel(flutterEngine: FlutterEngine) {
+    val storageChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/storage")
+    storageChannel.setMethodCallHandler { _, res ->
+        requestStoragePermission { result ->
+            res.success(result)
         }
+    }
+    }
 
-        val selectFileChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/select_file")
-        selectFileChannel.setMethodCallHandler { req, res ->
-            when (req.method) {
-                "selectFile" -> openFile(res, req.arguments<String>() ?: "*/*")
-                "selectFiles" -> openFiles(res, req.arguments<String>() ?: "*/*")
-                "prepareFile" -> prepareSelectedFile(res, req.arguments<String>()!!)
-                "releaseFile" -> releaseSelectedFile(res, req.arguments<Map<String, String>>()!!)
+    private fun installFileChannel(flutterEngine: FlutterEngine) {
+    val selectFileChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/select_file")
+    selectFileChannel.setMethodCallHandler { req, res ->
+        when (req.method) {
+            "selectFile" -> openFile(res, req.arguments<String>() ?: "*/*")
+            "selectFiles" -> openFiles(res, req.arguments<String>() ?: "*/*")
+            "prepareFile" -> prepareSelectedFile(res, req.arguments<String>()!!)
+            "releaseFile" -> releaseSelectedFile(res, req.arguments<Map<String, String>>()!!)
+            else -> res.notImplemented()
+        }
+    }
+    }
+
+    private fun installShareChannel(flutterEngine: FlutterEngine) {
+    val shareTextChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/text_share")
+    shareTextChannel.setStreamHandler(
+        object : EventChannel.StreamHandler {
+            override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
+                textShareHandler = {text ->
+                    events.success(text)
+                }
+                if (sharedTexts.isNotEmpty()) {
+                    for (text in sharedTexts) {
+                        events.success(text)
+                    }
+                    sharedTexts.clear()
+                }
+            }
+
+            override fun onCancel(arguments: Any?) {
+                textShareHandler = null
+            }
+        })
+    }
+
+    private fun installUpscaleBridge(flutterEngine: FlutterEngine) {
+    upscaleBridge?.close()
+    upscaleBridge = UpscalePlugin.registerWith(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    private fun installEinkChannel(flutterEngine: FlutterEngine) {
+    // iReader page-turn ripple (ported from VeneraX). The Dart side arms
+    // one command code per display rotation; native picks by rotation.
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/eink")
+        .setMethodCallHandler { call, res ->
+            when (call.method) {
+                "rippleSupported" -> res.success(EinkPanel.rippleSupported)
+                "queueRipple" -> {
+                    val codes = (call.arguments as? List<*>)
+                        ?.mapNotNull { (it as? Number)?.toInt() }
+                    res.success(
+                        codes != null && codes.size == 4 &&
+                            EinkPanel.queueRipple(codes, this)
+                    )
+                }
                 else -> res.notImplemented()
             }
         }
-
-        val shareTextChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/text_share")
-        shareTextChannel.setStreamHandler(
-            object : EventChannel.StreamHandler {
-                override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-                    textShareHandler = {text ->
-                        events.success(text)
-                    }
-                    if (sharedTexts.isNotEmpty()) {
-                        for (text in sharedTexts) {
-                            events.success(text)
-                        }
-                        sharedTexts.clear()
-                    }
-                }
-
-                override fun onCancel(arguments: Any?) {
-                    textShareHandler = null
-                }
-            })
-
-        upscaleBridge?.close()
-        upscaleBridge = UpscalePlugin.registerWith(this, flutterEngine.dartExecutor.binaryMessenger)
-
-        // iReader page-turn ripple (ported from VeneraX). The Dart side arms
-        // one command code per display rotation; native picks by rotation.
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/eink")
-            .setMethodCallHandler { call, res ->
-                when (call.method) {
-                    "rippleSupported" -> res.success(EinkPanel.rippleSupported)
-                    "queueRipple" -> {
-                        val codes = (call.arguments as? List<*>)
-                            ?.mapNotNull { (it as? Number)?.toInt() }
-                        res.success(
-                            codes != null && codes.size == 4 &&
-                                EinkPanel.queueRipple(codes, this)
-                        )
-                    }
-                    else -> res.notImplemented()
-                }
-            }
     }
 
     /// Blocks screenshots and blanks the recents thumbnail while enabled.
