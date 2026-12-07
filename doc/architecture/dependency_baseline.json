@@ -952,6 +952,7 @@
     "features/follow_updates/follow_updates_manager.dart",
     "features/follow_updates/follow_updates_runtime.dart",
     "features/follow_updates/follow_updates_service.dart",
+    "features/follow_updates/follow_update_background.dart",
     "features/history/history_api.dart",
     "features/history/history_cache.dart",
     "features/history/history_grouping.dart",

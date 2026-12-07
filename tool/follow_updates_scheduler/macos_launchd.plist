@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Venera follow-up update check (macOS launchd agent).
+
+  Install:
+    cp macos_launchd.plist ~/Library/LaunchAgents/io.github.venera.follow-updates.plist
+    launchctl load ~/Library/LaunchAgents/io.github.venera.follow-updates.plist
+
+  Replace the application path below with the absolute path of your venera binary.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>io.github.venera.follow-updates</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>'/Applications/Venera.app/Contents/MacOS/venera' --headless updatesubscribe</string>
+  </array>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>3</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>ProcessType</key>
+  <string>Background</string>
+</dict>
+</plist>

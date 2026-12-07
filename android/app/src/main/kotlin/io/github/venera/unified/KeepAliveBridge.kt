@@ -43,6 +43,21 @@ class KeepAliveBridge(
                     result.success(null)
                 }
                 "notificationGranted" -> result.success(isNotificationGranted())
+                "notify" -> {
+                    try {
+                        BackgroundKeepAliveService.notifyOnce(
+                            context,
+                            call.argument<String>("title").orEmpty(),
+                            call.argument<String>("body").orEmpty(),
+                        )
+                        result.success(true)
+                    } catch (error: Exception) {
+                        // Missing notification permission lands here; Dart
+                        // degrades silently.
+                        Log.w("BackgroundKeepAlive", "notify rejected: ${error.message}")
+                        result.success(false)
+                    }
+                }
                 "requestNotification" -> {
                     if (isNotificationGranted()) {
                         result.success(true)
