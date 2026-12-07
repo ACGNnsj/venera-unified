@@ -58,6 +58,10 @@
       "search"
     ],
     [
+      "comic_source",
+      "discovery"
+    ],
+    [
       "comic_widgets",
       "comic_collection"
     ],
@@ -1247,6 +1251,7 @@
     "foundation/sqlite_connection.dart",
     "foundation/sqlite_snapshot.dart",
     "foundation/sqlite_transaction.dart",
+    "foundation/secure_window.dart",
     "foundation/startup_update_check.dart",
     "foundation/sync_configuration.dart",
     "foundation/sync_preference_store.dart",

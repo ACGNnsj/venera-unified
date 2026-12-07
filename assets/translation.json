@@ -235,6 +235,8 @@
     "Keyword blocking": "关键词屏蔽",
     "Comment keyword blocking": "评论关键词屏蔽",
     "Tap to turn Pages": "点击翻页",
+    "Prevent screen capture": "阻止截屏",
+    "Blocks screenshots and blanks the app thumbnail in the task switcher.": "禁止截屏，并在多任务切换中隐藏应用缩略图。",
     "Page animation": "页面动画",
     "Night dimming": "夜间调光",
     "Reader brightness": "阅读亮度",
@@ -1561,7 +1563,8 @@
     "Hide matching comics": "隐藏匹配的漫画",
     "Off keeps them in the list with a blur until tapped.": "关闭时保留在列表中，模糊显示，点击后可见。",
     "Artist": "作者",
-    "Comic id": "漫画 ID"
+    "Comic id": "漫画 ID",
+    "View More": "查看更多"
   },
   "zh_TW": {
     "Crop white side borders": "自動裁切左右白邊",
@@ -1798,6 +1801,8 @@
     "Keyword blocking": "關鍵字封鎖",
     "Comment keyword blocking": "評論關鍵字封鎖",
     "Tap to turn Pages": "點擊翻頁",
+    "Prevent screen capture": "阻止截屏",
+    "Blocks screenshots and blanks the app thumbnail in the task switcher.": "禁止截屏，並在工作切換中隱藏應用程式縮圖。",
     "Page animation": "頁面動畫",
     "Night dimming": "夜間調光",
     "Reader brightness": "閱讀亮度",
@@ -3125,6 +3130,7 @@
     "Hide matching comics": "隱藏符合的漫畫",
     "Off keeps them in the list with a blur until tapped.": "關閉時保留在清單中，模糊顯示，點擊後可見。",
     "Artist": "作者",
-    "Comic id": "漫畫 ID"
+    "Comic id": "漫畫 ID",
+    "View More": "查看更多"
   }
 }

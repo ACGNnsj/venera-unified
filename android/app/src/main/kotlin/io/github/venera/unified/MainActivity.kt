@@ -28,6 +28,7 @@ import dev.flutter.packages.file_selector_android.FileUtils
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugins.GeneratedPluginRegistrant
 import io.github.venera.unified.upscale.UpscalePlugin
@@ -38,6 +39,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : FlutterFragmentActivity() {
     private val volumeSubscriptions = VolumeKeySubscriptions()
+
+    private companion object {
+        const val VOLUME_LISTEN = "listen"
+        const val VOLUME_CANCEL = "cancel"
+    }
     private var volumeChannel: MethodChannel? = null
     private var downloadBridge: DownloadBridge? = null
     private var keepAliveBridge: KeepAliveBridge? = null
@@ -128,12 +134,22 @@ class MainActivity : FlutterFragmentActivity() {
             isNotificationGranted = ::isNotificationGranted,
             requestNotificationPermission = ::requestNotificationPermission,
         )
+        installMethodChannel(flutterEngine)
+        installAuxiliaryChannels(flutterEngine)
+    }
+
+    /// Installs the venera/method_channel handler.
+    private fun installMethodChannel(flutterEngine: FlutterEngine) {
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "venera/method_channel"
         ).setMethodCallHandler { call, res ->
             when (call.method) {
                 "getProxy" -> res.success(getProxy())
+                "setSecureWindow" -> {
+                    applySecureWindow(call.argument<Boolean>("set") ?: false)
+                    res.success(null)
+                }
                 "getSupportedAbis" -> res.success(Build.SUPPORTED_ABIS.toList())
                 "validateUpdate" -> Thread {
                     try {
@@ -157,63 +173,86 @@ class MainActivity : FlutterFragmentActivity() {
                 // 桌面图标切换：立即启用目标 activity-alias、停用其余，用
                 // DONT_KILL_APP 保证不重启进程。所有 alias 都指向同一个
                 // MainActivity，运行中的组件不受影响，故可安全即时生效。
-                "setLauncherIcon" -> {
-                    val target = call.argument<String>("alias")
-                    if (target.isNullOrEmpty()) {
-                        res.error("INVALID_ARGUMENT", "alias is required", null)
-                        return@setMethodCallHandler
-                    }
-                    val ok = runCatching { applyLauncherIcon(target) }
-                        .onFailure { Log.w("VeneraUnified", "set launcher icon failed: ${it.message}") }
-                        .getOrDefault(false)
-                    res.success(ok)
-                }
+                "setLauncherIcon" -> setLauncherIconFrom(call, res)
 
-                "getDirectoryPath" -> {
-                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
-                    intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
-                    startContractForResult(ActivityResultContracts.StartActivityForResult(), intent) { activityResult ->
-                        if (activityResult.resultCode != Activity.RESULT_OK) {
-                            res.success(null)
-                            return@startContractForResult
-                        }
-                        val pickedDirectoryUri = activityResult.data?.data
-                        if (pickedDirectoryUri == null)
-                            res.success(null)
-                        else
-                            onPickedDirectory(pickedDirectoryUri, res)
-                    }
-                }
+                "getDirectoryPath" -> pickDirectory(res)
 
                 else -> res.notImplemented()
             }
         }
+    }
 
+    /// Switches the launcher activity-alias, keeping the process alive.
+    private fun setLauncherIconFrom(call: MethodCall, res: MethodChannel.Result) {
+        val target = call.argument<String>("alias")
+        if (target.isNullOrEmpty()) {
+            res.error("INVALID_ARGUMENT", "alias is required", null)
+            return
+        }
+        val ok = runCatching { applyLauncherIcon(target) }
+            .onFailure { Log.w("VeneraUnified", "set launcher icon failed: ${it.message}") }
+            .getOrDefault(false)
+        res.success(ok)
+    }
+
+    /// Asks the system picker for a storage directory and reports its URI.
+    private fun pickDirectory(res: MethodChannel.Result) {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
+        intent.addFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+        )
+        startContractForResult(ActivityResultContracts.StartActivityForResult(), intent) { result ->
+            val uri = result.data?.data
+            if (result.resultCode != Activity.RESULT_OK || uri == null) {
+                res.success(null)
+            } else {
+                onPickedDirectory(uri, res)
+            }
+        }
+    }
+
+    /// Registers the auxiliary channels used by platform features.
+    private fun installAuxiliaryChannels(flutterEngine: FlutterEngine) {
+        installVolumeChannel(flutterEngine)
+        installStorageChannel(flutterEngine)
+        installFileChannel(flutterEngine)
+        installShareChannel(flutterEngine)
+        installUpscaleBridge(flutterEngine)
+        installEinkChannel(flutterEngine)
+    }
+
+    private fun installVolumeChannel(flutterEngine: FlutterEngine) {
         clearVolumeChannel()
         volumeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/volume").also { channel ->
             channel.setMethodCallHandler { call, result ->
-                if (call.method != "listen" && call.method != "cancel") {
+                if (call.method != VOLUME_LISTEN && call.method != VOLUME_CANCEL) {
                     result.notImplemented()
                 } else {
                     val token = call.argument<String>("token")
                     if (token.isNullOrBlank()) {
                         result.error("invalid_token", "A volume subscription token is required", null)
                     } else {
-                        if (call.method == "listen") volumeSubscriptions.listen(token)
+                        if (call.method == VOLUME_LISTEN) volumeSubscriptions.listen(token)
                         else volumeSubscriptions.cancel(token)
                         result.success(null)
                     }
                 }
             }
         }
+    }
 
+    private fun installStorageChannel(flutterEngine: FlutterEngine) {
         val storageChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/storage")
         storageChannel.setMethodCallHandler { _, res ->
             requestStoragePermission { result ->
                 res.success(result)
             }
         }
+    }
 
+    private fun installFileChannel(flutterEngine: FlutterEngine) {
         val selectFileChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/select_file")
         selectFileChannel.setMethodCallHandler { req, res ->
             when (req.method) {
@@ -224,7 +263,9 @@ class MainActivity : FlutterFragmentActivity() {
                 else -> res.notImplemented()
             }
         }
+    }
 
+    private fun installShareChannel(flutterEngine: FlutterEngine) {
         val shareTextChannel = EventChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/text_share")
         shareTextChannel.setStreamHandler(
             object : EventChannel.StreamHandler {
@@ -244,10 +285,14 @@ class MainActivity : FlutterFragmentActivity() {
                     textShareHandler = null
                 }
             })
+    }
 
+    private fun installUpscaleBridge(flutterEngine: FlutterEngine) {
         upscaleBridge?.close()
         upscaleBridge = UpscalePlugin.registerWith(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
 
+    private fun installEinkChannel(flutterEngine: FlutterEngine) {
         // iReader page-turn ripple (ported from VeneraX). The Dart side arms
         // one command code per display rotation; native picks by rotation.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/eink")
@@ -265,6 +310,18 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> res.notImplemented()
                 }
             }
+    }
+
+    /// Blocks screenshots and blanks the recents thumbnail while enabled.
+    private fun applySecureWindow(set: Boolean) {
+        if (set) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            setRecentsScreenshotEnabled(!set)
+        }
     }
 
     // In-app updates: validates the downloaded APK (private cache path,

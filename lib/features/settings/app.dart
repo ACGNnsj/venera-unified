@@ -30,6 +30,7 @@ import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/launcher_icon.dart';
+import 'package:venera_unified/foundation/secure_window.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
@@ -172,6 +173,15 @@ class _AppSettingsState extends State<AppSettings> {
           },
         ).toSliver(),
         if (!App.isLinux) const AuthorizationRequiredSetting().toSliver(),
+        if (App.isAndroid)
+          SwitchSetting.preference(
+            title: 'Prevent screen capture'.tl,
+            subtitle:
+                'Blocks screenshots and blanks the app thumbnail in the task switcher.'
+                    .tl,
+            preference: AppPreferences.secureWindow,
+            onChanged: () => applySecureWindow(),
+          ).toSliver(),
         if (App.isDesktop) ...[
           SettingPartTitle(title: 'Window'.tl, icon: Icons.desktop_windows),
           if (App.isWindows && hotkey != null)
