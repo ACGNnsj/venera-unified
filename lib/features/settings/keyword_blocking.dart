@@ -153,6 +153,8 @@ class _KeywordRuleEditorState extends SettingsSaveState<KeywordRuleEditor> {
   late KeywordMatchMode _mode =
       widget.initialRule?.mode ?? KeywordMatchMode.contains;
   late bool _caseSensitive = widget.initialRule?.caseSensitive ?? false;
+  late KeywordRuleAction _action =
+      widget.initialRule?.action ?? KeywordRuleAction.hide;
   bool _modeChosen = false;
   bool _showPreview = false;
   bool _stale = false;
@@ -176,10 +178,16 @@ class _KeywordRuleEditorState extends SettingsSaveState<KeywordRuleEditor> {
     final word = raw == original?.keyword ? raw : raw.trim();
     if (original?.isLegacy == true &&
         _mode == original!.mode &&
-        _caseSensitive == original.caseSensitive) {
+        _caseSensitive == original.caseSensitive &&
+        _action == KeywordRuleAction.hide) {
       return KeywordRule.legacy(word, caseSensitive: _caseSensitive);
     }
-    return KeywordRule(word, mode: _mode, caseSensitive: _caseSensitive);
+    return KeywordRule(
+      word,
+      mode: _mode,
+      caseSensitive: _caseSensitive,
+      action: _action,
+    );
   }
 
   void _wordChanged(String value) {
@@ -426,6 +434,22 @@ class _KeywordRuleEditorState extends SettingsSaveState<KeywordRuleEditor> {
                     ? (value) => setState(() => _caseSensitive = !value)
                     : null,
               ),
+              if (!_comments)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('Hide matching comics'.tl),
+                  subtitle: Text(
+                    'Off keeps them in the list with a blur until tapped.'.tl,
+                  ),
+                  value: _action == KeywordRuleAction.hide,
+                  onChanged: _editable
+                      ? (value) => setState(
+                          () => _action = value
+                              ? KeywordRuleAction.hide
+                              : KeywordRuleAction.blur,
+                        )
+                      : null,
+                ),
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton.icon(
