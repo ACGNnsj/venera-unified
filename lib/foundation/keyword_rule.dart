@@ -61,6 +61,23 @@ class KeywordRule {
       ? null
       : '${mode.name}:${caseSensitive ? 'sensitive' : 'insensitive'}';
 
+  /// Targeted namespace of this rule (`artist` / `exactid`), or null when the
+  /// rule matches text and tags as usual.
+  String? get namespace {
+    final colon = keyword.indexOf(':');
+    if (colon <= 0) return null;
+    final name = keyword.substring(0, colon).trim().toLowerCase();
+    return isTargetedNamespace(name) ? name : null;
+  }
+
+  /// Value after the targeted namespace prefix.
+  String get namespaceValue =>
+      keyword.substring(keyword.indexOf(':') + 1).trim();
+
+  bool namespaceMatches(String value) => caseSensitive
+      ? value == namespaceValue
+      : value.toLowerCase() == namespaceValue.toLowerCase();
+
   @override
   bool operator ==(Object other) =>
       other is KeywordRule &&
@@ -73,7 +90,42 @@ class KeywordRule {
   int get hashCode => Object.hash(keyword, mode, caseSensitive, isLegacy);
 }
 
-enum KeywordMatchField { title, subtitle, description, tag, comment }
+enum KeywordMatchField {
+  title,
+  subtitle,
+  description,
+  tag,
+  artist,
+  exactId,
+  comment,
+}
+
+/// Namespaces a rule can target instead of matching text or tags.
+const _targetedNamespaces = {'artist', 'exactid'};
+
+/// Whether a tag namespace names the comic's author.
+bool isAuthorNamespace(String namespace) {
+  const authorNamespaces = {
+    'author',
+    'authors',
+    'artist',
+    'artists',
+    '作者',
+    '画师',
+  };
+  return authorNamespaces.contains(namespace.trim().toLowerCase());
+}
+
+bool isTargetedNamespace(String namespace) =>
+    _targetedNamespaces.contains(namespace.trim().toLowerCase());
+
+/// Turns a details tag map into the flat `namespace:value` tags that lists
+/// already carry, so one matcher serves both shapes.
+List<String> flattenTagNamespaces(Map<String, List<String>> tags) => [
+  for (final entry in tags.entries)
+    for (final value in entry.value)
+      if (value.trim().isNotEmpty) '${entry.key.trim()}:${value.trim()}',
+];
 
 /// Offsets refer to the original text, including case-insensitive matches.
 class KeywordMatch {

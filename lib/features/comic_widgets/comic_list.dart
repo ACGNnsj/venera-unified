@@ -344,6 +344,7 @@ String? isBlocked(Comic item, {KeywordFilter? filter}) {
     subtitle: item.subtitle,
     description: item.description,
     tags: item.tags ?? const [],
+    comicId: '${item.sourceKey}@${item.id}',
   );
 }
 

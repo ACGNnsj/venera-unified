@@ -39,6 +39,8 @@ import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/features/reader/reader.dart';
 import 'package:venera_unified/foundation/image_provider/read_image.dart';
 import 'package:venera_unified/foundation/image_save_work.dart';
+import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -797,6 +799,15 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       return time;
     }
 
+    /// Dims a tag that a keyword rule blocks, keeping the row readable.
+    Widget dimBlockedTag({required bool blocked, required Widget child}) {
+      if (!blocked) return child;
+      return Opacity(
+        opacity: 0.35,
+        child: Tooltip(message: 'Hidden by keyword filters'.tl, child: child),
+      );
+    }
+
     Widget buildWrap({required List<Widget> children}) {
       return Wrap(
         runSpacing: 8,
@@ -807,6 +818,13 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
 
     bool enableTranslation =
         appLocale.languageCode == 'zh' && comicSource.enableTagsTranslate;
+
+    // The details tags arrive as a namespace map; flattening them lets the
+    // same keyword rules that hide list items also mark a single tag here.
+    final keywordFilter = KeywordFilter.fromSettings(appdata.settings);
+    final comicKey = '${comic.sourceKey}@${comic.comicId}';
+    bool isBlockedTag(String namespace, String tag) =>
+        keywordFilter.blocksTag('$namespace:$tag', comicId: comicKey);
 
     return SliverLazyToBoxAdapter(
       child: Column(
@@ -827,20 +845,23 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                 if (e.value.isNotEmpty)
                   buildTag(text: e.key.ts(comicSource.key), isTitle: true),
                 for (var tag in e.value)
-                  buildTag(
-                    text: enableTranslation
-                        ? TagsTranslation.translationTagWithNamespace(
-                            tag,
-                            e.key.toLowerCase(),
-                          )
-                        : tag,
-                    onTap: isReadOnlyComicInfoNamespace(e.key)
-                        ? null
-                        : () => onTapTag(tag, e.key),
-                    onLongPress: isReadOnlyComicInfoNamespace(e.key)
-                        ? null
-                        : (tagContext) =>
-                              onLongPressTag(tag, e.key, tagContext),
+                  dimBlockedTag(
+                    blocked: isBlockedTag(e.key, tag),
+                    child: buildTag(
+                      text: enableTranslation
+                          ? TagsTranslation.translationTagWithNamespace(
+                              tag,
+                              e.key.toLowerCase(),
+                            )
+                          : tag,
+                      onTap: isReadOnlyComicInfoNamespace(e.key)
+                          ? null
+                          : () => onTapTag(tag, e.key),
+                      onLongPress: isReadOnlyComicInfoNamespace(e.key)
+                          ? null
+                          : (tagContext) =>
+                                onLongPressTag(tag, e.key, tagContext),
+                    ),
                   ),
               ],
             ),
