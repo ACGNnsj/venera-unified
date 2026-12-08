@@ -1,6 +1,15 @@
 import 'dart:ui' as ui;
 
+import 'package:flutter/widgets.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
+import 'package:venera_unified/foundation/reader_border_crop.dart';
+
+/// Shape shared with the reader settings tile without importing a dialog widget.
+typedef ReaderCropSettingsPreview = ({
+  int page,
+  int pageCount,
+  ImageProvider Function(int page) image,
+});
 
 /// Ordered effects of the settings form's legacy string-key notification.
 /// Resolution is UI-free; the reader host applies effects to its current state.
@@ -27,6 +36,10 @@ class ReaderSettingsRequest {
     required Future<void> Function() detectLayout,
     required void Function(ReaderSettingEffect) applyReaderEffect,
     this.currentPageImage,
+    this.configureMenuLock,
+    this.editManualCrop,
+    this.isCropTargetCurrent,
+    this.cropPreview,
   }) : _isDetectingLayout = isDetectingLayout,
        _detectLayout = detectLayout,
        _applyReaderEffect = applyReaderEffect,
@@ -40,6 +53,14 @@ class ReaderSettingsRequest {
   /// Decoded page under the screen center for the upscaling preview; null
   /// outside the reader (the preview falls back to a built-in sample).
   final Future<ui.Image?> Function()? currentPageImage;
+  final VoidCallback? configureMenuLock;
+  final Future<ReaderBorderCrop?> Function(
+    BuildContext context,
+    ReaderBorderCrop crop,
+  )?
+  editManualCrop;
+  final bool Function()? isCropTargetCurrent;
+  final ReaderCropSettingsPreview? cropPreview;
   final String _initialMode;
   final String Function() _currentMode;
   final bool Function() _isDetectingLayout;
@@ -74,6 +95,10 @@ class ReaderSettingsRequest {
 }
 
 Iterable<ReaderSettingEffect> readerSettingEffects(String key) sync* {
+  if (key == ReaderBorderCrop.overrideKey) {
+    yield ReaderSettingEffect.rebuildShell;
+    return;
+  }
   if (key == ReaderPreferences.readerBrightness.key ||
       key == ReaderPreferences.readerBrightnessEnabled.key) {
     yield ReaderSettingEffect.rebuildShell;

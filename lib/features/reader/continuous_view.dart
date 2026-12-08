@@ -91,7 +91,11 @@ class ContinuousModeState extends State<ReaderContinuousView>
         AutoReadingViewport,
         AutoReadingImageViewport {
   late var _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
-  late var _whiteBorderCrop = ReaderWhiteBorderCrop(widget.imageWork);
+  late var _borderCrop = data.borderCrop;
+  late var _whiteBorderCrop = ReaderWhiteBorderCrop(
+    widget.imageWork,
+    crop: _borderCrop,
+  );
   late var _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
 
   @override
@@ -464,8 +468,12 @@ class ContinuousModeState extends State<ReaderContinuousView>
       unawaited(_imagePrecache.dispose());
       _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
       _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
+      _borderCrop = data.borderCrop;
       _whiteBorderCrop.dispose();
-      _whiteBorderCrop = ReaderWhiteBorderCrop(widget.imageWork);
+      _whiteBorderCrop = ReaderWhiteBorderCrop(
+        widget.imageWork,
+        crop: _borderCrop,
+      );
       unawaited(_waterfall.dispose());
       _waterfall = _createWaterfall();
       _scrollController?.resetLayoutAnchor();
@@ -473,6 +481,10 @@ class ContinuousModeState extends State<ReaderContinuousView>
       _isNavigatingWaterfallLocation = false;
       _releaseWaterfallLoading?.call();
       _initSegments();
+    }
+    if (_borderCrop != data.borderCrop) {
+      _borderCrop = data.borderCrop;
+      _whiteBorderCrop.setCrop(_borderCrop);
     }
     if (oldWidget.onViewportChanged != widget.onViewportChanged) {
       oldWidget.onViewportChanged(this, false);
