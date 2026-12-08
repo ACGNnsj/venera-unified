@@ -14,6 +14,7 @@ import 'package:venera_unified/features/reader/brightness.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/reader_mode.dart';
 import 'package:venera_unified/features/settings/reader_brightness.dart';
+import 'package:venera_unified/features/settings/reader_image_save.dart';
 import 'package:venera_unified/features/settings/upscale.dart';
 import 'package:venera_unified/features/settings/image_translation.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
@@ -907,6 +908,7 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
               useDeviceSettings: useDeviceSpecificSettings,
             ),
           ),
+          const ReaderImageSaveSetting().toSliver(),
         ],
       ),
     );

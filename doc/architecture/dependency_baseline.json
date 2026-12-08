@@ -579,6 +579,7 @@
   ],
   "ui_files": [
     "app_runtime/android_downloads.dart",
+    "features/reader/image_save.dart",
     "features/reader/tv_input.dart",
     "components/tv_navigation.dart",
     "app_runtime/app_runtime.dart",
@@ -783,6 +784,7 @@
     "features/settings/pin_setup_dialog.dart",
     "features/settings/reader.dart",
     "features/settings/reader_brightness.dart",
+    "features/settings/reader_image_save.dart",
     "features/settings/reader_mode.dart",
     "features/settings/setting_components.dart",
     "features/settings/settings.dart",
@@ -853,6 +855,7 @@
     "features/local_comics/archive_download_task.dart"
   ],
   "business_files": [
+    "foundation/image_directory_save.dart",
     "features/search/search_tag_bar.dart",
     "features/search/search_tag_query.dart",
     "foundation/path_prompt.dart",

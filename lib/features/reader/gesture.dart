@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:venera_unified/components/file_save_task.dart';
 import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -14,6 +13,7 @@ import 'gesture_request.dart';
 import 'image_action.dart';
 import 'image_export.dart';
 import 'image_read.dart';
+import 'image_save.dart';
 import 'reader_tap_scope.dart';
 
 class ReaderGestureDetector extends StatefulWidget {
@@ -496,10 +496,25 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
             text: 'Save Image'.tl,
             onClick: () => unawaited(
               _useImage(request, image, selection, (image) async {
-                await saveFileForWindow(
+                await saveReaderImageForWindow(
                   context,
                   filename: image.filename,
                   data: image.bytes,
+                );
+              }),
+            ),
+          ),
+        if (request.canUseImage)
+          MenuEntry(
+            icon: Icons.save_as_outlined,
+            text: 'Save image as'.tl,
+            onClick: () => unawaited(
+              _useImage(request, image, selection, (image) async {
+                await saveReaderImageForWindow(
+                  context,
+                  filename: image.filename,
+                  data: image.bytes,
+                  chooseLocation: true,
                 );
               }),
             ),

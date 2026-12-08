@@ -139,6 +139,61 @@ void TestStartupLog(const std::filesystem::path& directory) {
   CloseHandle(locked);
 }
 
+void TestStartupLogErrorCodeFormatting(const std::filesystem::path& directory) {
+  const DWORD error = 0x8000ABCD;
+  Check(WriteWindowsStartupLog(directory.wstring(), "format probe", error),
+        "formatted entry must be written");
+  const auto text = ReadText(directory / "windows-startup.log");
+  Check(text.find("error=0x8000ABCD") != std::string::npos,
+        "error code must use the 0x%08lX format");
+  Check(text.find("pid=" + std::to_string(GetCurrentProcessId())) !=
+            std::string::npos,
+        "log must record the current process id");
+}
+
+void TestStartupLogEmptyDirectory() {
+  SetLastError(ERROR_INVALID_HANDLE);
+  Check(!WriteWindowsStartupLog(L"", "empty directory", ERROR_SUCCESS),
+        "an empty log directory must fail without throwing");
+  Check(GetLastError() == ERROR_INVALID_HANDLE,
+        "a failed log write must preserve the caller's Windows error");
+}
+
+void TestStartupLogRotationBound(const std::filesystem::path& directory) {
+  const auto path = directory / "windows-startup.log";
+  const auto previous = directory / "windows-startup.previous.log";
+  const auto nearly_full = kStartupLogMaxBytes - 4;
+  {
+    std::ofstream file(path, std::ios::binary | std::ios::trunc);
+    file << std::string(nearly_full, 'x');
+  }
+  Check(WriteWindowsStartupLog(directory.wstring(), "bounded entry"),
+        "a nearly full log must rotate");
+  Check(std::filesystem::file_size(path) <= kStartupLogMaxBytes,
+        "the active log must stay within the 128 KiB bound");
+  Check(std::filesystem::file_size(previous) == nearly_full,
+        "the rotated log must be retained once");
+  Check(WriteWindowsStartupLog(directory.wstring(), "bounded entry 2"),
+        "a repeated write must succeed");
+  Check(std::filesystem::file_size(path) <= kStartupLogMaxBytes,
+        "the active log must stay bounded after every write");
+}
+
+void TestStartupLogReadOnlyDestination(const std::filesystem::path& directory) {
+  const auto path = directory / "windows-startup.log";
+  Check(WriteWindowsStartupLog(directory.wstring(), "before read only"),
+        "the log must be writable before the read only check");
+  Check(SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_READONLY) != 0,
+        "the test must mark the log read only");
+  SetLastError(ERROR_INVALID_HANDLE);
+  Check(!WriteWindowsStartupLog(directory.wstring(), "read only file"),
+        "a read only log must fail without throwing");
+  Check(GetLastError() == ERROR_INVALID_HANDLE,
+        "a failed log write must preserve the caller's Windows error");
+  Check(SetFileAttributesW(path.c_str(), FILE_ATTRIBUTE_NORMAL) != 0,
+        "the test must restore the log attributes");
+}
+
 }  // namespace
 
 int main() {
@@ -149,6 +204,10 @@ int main() {
   // No Dart entry point or application data is loaded by these native tests.
   TestStartupResults(unique_name);
   TestStartupLog(directory);
+  TestStartupLogErrorCodeFormatting(directory);
+  TestStartupLogEmptyDirectory();
+  TestStartupLogRotationBound(directory);
+  TestStartupLogReadOnlyDestination(directory);
   std::filesystem::remove(directory / "windows-startup.log");
   std::filesystem::remove(directory / "windows-startup.previous.log");
   std::filesystem::remove(directory);
