@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-import com.cyrilpeng.venera_saf.SafDirectoryIndexCache
+// skipcq: KT-W1044
+package com.cyrilpeng.venera_saf
 
 private const val CHAPTER = "chapter"
 private const val FIRST_IMAGE = "1.jpg"
