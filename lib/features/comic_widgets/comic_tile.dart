@@ -22,6 +22,7 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -308,9 +309,10 @@ KeywordMatch? comicKeywordMatch(Comic item, {KeywordFilter? filter}) {
 /// Hides a comic tile's content until the reader taps it. Used for rules
 /// that blur instead of removing the comic from the list.
 class _BlurredTile extends StatefulWidget {
-  const _BlurredTile({required this.child});
+  const _BlurredTile({required this.child, this.message});
 
   final Widget child;
+  final String? message;
 
   @override
   State<_BlurredTile> createState() => _BlurredTileState();
@@ -335,7 +337,7 @@ class _BlurredTileState extends State<_BlurredTile> {
                 color: Theme.of(context).colorScheme.surfaceContainerHigh,
                 child: Center(
                   child: Text(
-                    'Hidden by keyword filters'.tl,
+                    (widget.message ?? 'Hidden by keyword filters').tl,
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelMedium,
                   ),
@@ -509,6 +511,12 @@ class ComicTile extends StatelessWidget {
     // reader taps it, which is how sibling builds treat flagged comics.
     if (comicKeywordMatch(comic)?.rule.action == KeywordRuleAction.blur) {
       child = _BlurredTile(child: child);
+    } else {
+      final guard = ContentGuard();
+      if (guard.strength == ContentMaskStrength.blur &&
+          guard.shouldMask(comic.sourceKey)) {
+        child = _BlurredTile(message: 'R-18 · Tap to show', child: child);
+      }
     }
 
     final isFavorite = state.isFavorite;

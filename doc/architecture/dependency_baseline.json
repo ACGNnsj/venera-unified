@@ -1303,7 +1303,9 @@
     "network/webdav.dart",
     "routing/cloudflare_verification.dart",
     "foundation/application_release.dart",
-    "foundation/application_update_reminder.dart"
+    "foundation/application_update_reminder.dart",
+    "foundation/content_guard.dart",
+    "features/settings/content_levels.dart"
   ],
   "pending_review_files": []
 }
