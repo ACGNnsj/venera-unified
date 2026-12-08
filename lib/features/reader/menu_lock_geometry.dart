@@ -8,7 +8,6 @@ class ReaderMenuLockGeometry {
   const ReaderMenuLockGeometry._(this.bounds, this.isLandscape);
 
   static const targetSize = 48.0;
-  static const edgeGap = 8.0;
 
   final Rect bounds;
   final bool isLandscape;
@@ -21,7 +20,7 @@ class ReaderMenuLockGeometry {
     double bottomClearance = 0,
   }) {
     double inset(double padding, double view, double gesture) =>
-        math.max(padding, math.max(view, gesture)) + edgeGap;
+        math.max(padding, math.max(view, gesture));
     (double, double) axis(double extent, double before, double after) {
       final end = extent - after - targetSize;
       if (end >= before) return (before, end);
