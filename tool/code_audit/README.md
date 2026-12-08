@@ -23,7 +23,9 @@ parameters, unnamed constructors and local functions are not independent public
 candidates. Public-name members of private owners are included.
 
 The self-check covers declaration kinds, local/private exclusions, annotations,
-string evidence and duplicate visits. CI prepares this package before repository
+string evidence and duplicate visits, plus translation dictionary and AST checks
+(`check_translations.dart` / `translations_self_check.dart`). The repository-wide
+check is `dart run bin/check_translations.dart ../..`. CI prepares this package before repository
 analysis. Raw output is diagnostic evidence only; it is not a committed dead-code
 decision and does not replace manual review of framework, native, JavaScript, or
 test entry points.

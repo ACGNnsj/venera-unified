@@ -1295,7 +1295,9 @@
     "network/shared_image_requests.dart",
     "network/shared_request_stream.dart",
     "network/webdav.dart",
-    "routing/cloudflare_verification.dart"
+    "routing/cloudflare_verification.dart",
+    "foundation/application_release.dart",
+    "foundation/application_update_reminder.dart"
   ],
   "pending_review_files": []
 }
