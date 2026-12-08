@@ -411,7 +411,8 @@ class FullAppTests(unittest.TestCase):
         original = (ROOT / 'pubspec.yaml').read_text(encoding='utf-8')
         prepared = configure_pubspec(original, {'version_name': '1.19.0-rc.1', 'version_code': 245})
         self.assertIn('version: 1.19.0-rc.1+245\n', prepared)
-        archive = next(line for line in original.splitlines() if line.startswith('  archive:'))
+        archive = next((line for line in original.splitlines() if line.startswith('  archive:')), None)
+        self.assertIsNotNone(archive)
         self.assertIn(archive, prepared)
         self.assertEqual((ROOT / 'pubspec.yaml').read_text(encoding='utf-8'), original)
 
