@@ -124,7 +124,7 @@ def patch_so_loader(text):
 
 
 def patch_sqlite_loader(text):
-    # sqlite3 3.8.0 loads through code_assets hooks; the old ffi
+    # sqlite3 3.9.2 loads through code_assets hooks; the old ffi
     # load_library.dart no longer exists. Resolve the NDK-built library
     # from the system loader on OHOS instead of the GitHub prebuilt.
     if "const LookupSystem('sqlite3')" in text:
@@ -368,7 +368,7 @@ def configure_pubspec(text, identity=None):
     text = patch_once(text, "  flutter: 3.47.8", '  flutter: ">=3.41.4 <4.0.0"')
     for name in PROJECT_PACKAGES:
         text = patch_once(text, f"path: packages/{name}", f"path: ../../../packages/{name}")
-    # sqlite3 3.8.0's hook needs the code_assets v2 API (and hooks ^2.2.0);
+    # sqlite3 3.9.2's hook needs the code_assets v2 API (and hooks ^2.2.0);
     # DEPS pins code_assets 1.0.0 (hooks ^1.0.0), which cannot solve together.
     # Hosted code_assets 1.2.1 (our lock, CI-proven with this hook) is used.
     overrides = {
