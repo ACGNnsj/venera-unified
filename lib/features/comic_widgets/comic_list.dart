@@ -124,10 +124,11 @@ class _SliverGridComicsState extends State<SliverGridComics> {
     comics = widget.visibleComics != null
         ? _inputSnapshot
         : comicsVisibleByKeyword(
-            widget.comics,
-            widget.keywordScope,
-            filter: _filter,
-          ).where(
+                widget.comics,
+                widget.keywordScope,
+                filter: _filter,
+              )
+              .where(
                 (comic) => !hideFlagged || !guard.shouldMask(comic.sourceKey),
               )
               .toList();
