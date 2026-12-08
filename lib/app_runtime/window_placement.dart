@@ -4,10 +4,60 @@ import 'dart:io';
 import 'dart:ui' show Rect;
 
 import 'package:flutter/material.dart' show Colors, Size;
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
 import 'package:window_manager/window_manager.dart';
+
+Rect _visibleArea(Display display) {
+  final position = display.visiblePosition;
+  final size = display.visibleSize ?? display.size;
+  return Rect.fromLTWH(
+    position?.dx ?? 0,
+    position?.dy ?? 0,
+    size.width,
+    size.height,
+  );
+}
+
+Future<bool> _validatePlacement(Rect rect) async {
+  try {
+    final displays = await screenRetriever.getAllDisplays();
+    return WindowPlacement.overlapsDisplays(rect, displays.map(_visibleArea));
+  } on Object {
+    // Display availability is unverifiable; fail closed so restoration resets.
+    return false;
+  }
+}
+
+Future<Rect> _resetToPrimary() async {
+  Rect? visibleArea;
+  try {
+    visibleArea = _visibleArea(await screenRetriever.getPrimaryDisplay());
+  } on Object {
+    // Use the legacy centered default when the primary display is unavailable.
+  }
+  var rect = WindowPlacement.defaultPlacement.rect;
+  if (visibleArea != null) {
+    final width = rect.width.clamp(0.0, visibleArea.width).toDouble();
+    final height = rect.height.clamp(0.0, visibleArea.height).toDouble();
+    rect = Rect.fromCenter(
+      center: visibleArea.center,
+      width: width,
+      height: height,
+    );
+    await windowManager.setMinimumSize(
+      Size(
+        500.0.clamp(0.0, visibleArea.width),
+        600.0.clamp(0.0, visibleArea.height),
+      ),
+    );
+  }
+  await windowManager.setBounds(rect);
+  if (visibleArea == null) await windowManager.center();
+  return rect;
+}
 
 /// Failed core startup never reaches normal placement initialization. Reveal a
 /// closable diagnostic window without opening the failed data directory again.
@@ -31,9 +81,11 @@ class WindowPlacementHost {
     required Future<void> Function() initialize,
     required Future<WindowPlacement?> Function() read,
     required Future<void> Function(WindowPlacement placement) save,
+    Future<bool> Function(Rect rect)? validate,
     this.onError = _logError,
   }) : _read = read,
        _save = save,
+       _validate = validate,
        _initializeWindow = initialize {
     // Initialization can fail before a widget has attached. Keep the original
     // failure for initialize()/trackers without creating an unobserved Future.
@@ -49,7 +101,8 @@ class WindowPlacementHost {
     // Capture the host's destination; a later global path change cannot redirect
     // an already accepted write to another window's data directory.
     final file = File('$dataPath/window_placement');
-    return WindowPlacementHost(
+    late final WindowPlacementHost host;
+    host = WindowPlacementHost(
       initialize: () async {
         await windowManager.ensureInitialized();
         await windowManager.setPreventClose(true);
@@ -71,9 +124,10 @@ class WindowPlacementHost {
           placement = WindowPlacement.defaultPlacement;
         }
         Future<void> apply() async {
-          await windowManager.setBounds(placement.rect);
-          if (!WindowPlacement.validate(placement.rect)) {
-            await windowManager.center();
+          if (await _validatePlacement(placement.rect)) {
+            await windowManager.setBounds(placement.rect);
+          } else {
+            host._lastValidRect = await _resetToPrimary();
           }
           if (placement.isMaximized) await windowManager.maximize();
         }
@@ -98,13 +152,16 @@ class WindowPlacementHost {
       save: (placement) async {
         await file.writeAsString(jsonEncode(placement.toJson()));
       },
+      validate: _validatePlacement,
       onError: onError,
     );
+    return host;
   }
 
   final Future<void> Function() _initializeWindow;
   final Future<WindowPlacement?> Function() _read;
   final Future<void> Function(WindowPlacement placement) _save;
+  final Future<bool> Function(Rect rect)? _validate;
   final void Function(Object error, StackTrace stack) onError;
   final _ready = Completer<void>();
   Future<void>? _initialization;
@@ -147,7 +204,10 @@ class WindowPlacementHost {
       }
       return null;
     }
-    if (WindowPlacement.validate(current.rect)) _lastValidRect = current.rect;
+    final isValid = _validate == null
+        ? WindowPlacement.validate(current.rect)
+        : await _validate(current.rect);
+    if (isValid) _lastValidRect = current.rect;
     // This fallback belongs to the native window, not one widget mount. A
     // maximized window can report negative borders across a remount. Handoff
     // serializes reads so even the old mount's late valid bounds are retained.

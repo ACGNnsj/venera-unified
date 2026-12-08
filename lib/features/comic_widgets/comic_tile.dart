@@ -2,13 +2,14 @@ import 'dart:math' as math;
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';
-import 'package:venera_unified/foundation/keyword_rule.dart';
+import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/opencc.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_unified/components/comic_cover.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/image.dart';
 import 'package:venera_unified/components/menu.dart';
@@ -22,6 +23,7 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -35,14 +37,21 @@ typedef ComicPageBuilder =
       String? cover,
       String? title,
       int? heroID,
+      required bool useListCover,
     });
 
 typedef AddComicFavoriteHandler =
-    Future<void> Function(BuildContext context, List<Comic> comics);
+    Future<void> Function(
+      BuildContext context,
+      List<Comic> comics, {
+      bool Function()? isCurrent,
+      VoidCallback? onAdded,
+    });
 typedef AddToCollectionHandler =
     void Function(BuildContext context, List<Comic> comics);
 typedef ComicTileStateResolver = ComicTileState Function(Comic comic);
 typedef ComicTileImageProviderResolver = ImageProvider? Function(Comic comic);
+typedef ComicCoverReuseResolver = bool Function(Comic comic);
 typedef ComicWidgetListenerRegistrar = void Function(VoidCallback listener);
 typedef ComicFavoriteDisplayStateResolver =
     ComicFavoriteDisplayState Function();
@@ -87,6 +96,7 @@ AddComicFavoriteHandler? _addComicFavoriteHandler;
 AddToCollectionHandler? _addToCollectionHandler;
 ComicTileStateResolver? _comicTileStateResolver;
 ComicTileImageProviderResolver? _comicTileImageProviderResolver;
+ComicCoverReuseResolver? _comicCoverReuseResolver;
 ComicWidgetListenerRegistrar? _addComicWidgetStateListener;
 ComicWidgetListenerRegistrar? _removeComicWidgetStateListener;
 ComicFavoriteDisplayStateResolver? _comicFavoriteDisplayStateResolver;
@@ -98,6 +108,7 @@ void configureComicWidgets({
   AddToCollectionHandler? addToCollection,
   ComicTileStateResolver? tileStateResolver,
   ComicTileImageProviderResolver? tileImageProviderResolver,
+  ComicCoverReuseResolver? comicCoverReuseResolver,
   ComicWidgetListenerRegistrar? addStateListener,
   ComicWidgetListenerRegistrar? removeStateListener,
   ComicFavoriteDisplayStateResolver? favoriteDisplayStateResolver,
@@ -108,6 +119,7 @@ void configureComicWidgets({
   _addToCollectionHandler = addToCollection;
   _comicTileStateResolver = tileStateResolver;
   _comicTileImageProviderResolver = tileImageProviderResolver;
+  _comicCoverReuseResolver = comicCoverReuseResolver;
   _addComicWidgetStateListener = addStateListener;
   _removeComicWidgetStateListener = removeStateListener;
   _comicFavoriteDisplayStateResolver = favoriteDisplayStateResolver;
@@ -135,6 +147,7 @@ Widget _buildComicPage({
   String? cover,
   String? title,
   int? heroID,
+  required bool useListCover,
 }) {
   final builder =
       _comicPageBuilder ??
@@ -145,6 +158,7 @@ Widget _buildComicPage({
     cover: cover,
     title: title,
     heroID: heroID,
+    useListCover: useListCover,
   );
 }
 
@@ -155,9 +169,16 @@ void _openComicPage({
   String? cover,
   String? title,
   int? heroID,
+  bool? useListCover,
 }) {
   final targetContext =
       context ?? appNavigation.mainNavigatorKey?.currentContext;
+  final reuse =
+      useListCover ??
+      (sourceKey != 'local' &&
+          cover != null &&
+          cover.isNotEmpty &&
+          !cover.startsWith('file://'));
   targetContext?.to(
     () => _buildComicPage(
       id: id,
@@ -165,15 +186,51 @@ void _openComicPage({
       cover: cover,
       title: title,
       heroID: heroID,
+      useListCover: reuse,
     ),
   );
 }
 
-Future<void> _addComicToFavorites(BuildContext context, List<Comic> comics) {
+/// Opens the configured comic details page on the navigator that owns [context].
+///
+/// Callers inside a dialog should pass their own context so the details route
+/// is pushed above that dialog instead of behind it.
+void openComicPage({
+  required BuildContext context,
+  required String id,
+  required String sourceKey,
+  String? cover,
+  String? title,
+  int? heroID,
+  bool? useListCover,
+}) {
+  _openComicPage(
+    context: context,
+    id: id,
+    sourceKey: sourceKey,
+    cover: cover,
+    title: title,
+    heroID: heroID,
+    useListCover: useListCover,
+  );
+}
+
+bool _comicCoverReuse(Comic comic) =>
+    _comicCoverReuseResolver?.call(comic) ??
+    (comic.sourceKey != 'local' &&
+        comic.cover.isNotEmpty &&
+        !comic.cover.startsWith('file://'));
+
+Future<void> addComicsToFavorites(
+  BuildContext context,
+  List<Comic> comics, {
+  bool Function()? isCurrent,
+  VoidCallback? onAdded,
+}) {
   final handler =
       _addComicFavoriteHandler ??
       (throw StateError("Add comic favorite handler is not configured."));
-  return handler(context, comics);
+  return handler(context, comics, isCurrent: isCurrent, onAdded: onAdded);
 }
 
 void _addComicToCollection(BuildContext context, List<Comic> comics) {
@@ -202,6 +259,9 @@ void _warmCollectionCover(String collectionId) {
     }
   });
 }
+
+/// Resolves the image provider used by [ComicTile.buildImage].
+ImageProvider? comicTileImageProvider(Comic comic) => _findImageProvider(comic);
 
 ImageProvider? _findImageProvider(Comic comic) {
   // A collection's cover is resolved from the store, not from the passed-in
@@ -257,11 +317,70 @@ Widget _buildCollectionMarker({double size = 13}) {
 
 enum ComicTileDisplayMode { detailed, gallery }
 
+/// Keyword match for this comic, or null when no rule applies.
+KeywordMatch? comicKeywordMatch(Comic item, {KeywordFilter? filter}) {
+  final current = filter ?? KeywordFilter.fromSettings(appdata.settings);
+  if (current.rules.isEmpty) return null;
+  return current.comicMatch(
+    title: item.title,
+    subtitle: item.subtitle,
+    description: item.description,
+    tags: item.tags ?? const [],
+    comicId: '${item.sourceKey}@${item.id}',
+  );
+}
+
+/// Hides a comic tile's content until the reader taps it. Used for rules
+/// that blur instead of removing the comic from the list.
+class _BlurredTile extends StatefulWidget {
+  const _BlurredTile({required this.child, this.message});
+
+  final Widget child;
+  final String? message;
+
+  @override
+  State<_BlurredTile> createState() => _BlurredTileState();
+}
+
+class _BlurredTileState extends State<_BlurredTile> {
+  bool _revealed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_revealed) return widget.child;
+    return GestureDetector(
+      onTap: () => setState(() => _revealed = true),
+      child: Stack(
+        fit: StackFit.passthrough,
+        children: [
+          widget.child,
+          Positioned.fill(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: ColoredBox(
+                color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                child: Center(
+                  child: Text(
+                    (widget.message ?? 'Hidden by keyword filters').tl,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ComicTile extends StatelessWidget {
   const ComicTile({
     super.key,
     required this.comic,
     this.enableLongPressed = true,
+    this.enableContextMenu = true,
     this.badge,
     this.menuOptions,
     this.onTap,
@@ -274,6 +393,7 @@ class ComicTile extends StatelessWidget {
   final Comic comic;
 
   final bool enableLongPressed;
+  final bool enableContextMenu;
 
   final String? badge;
 
@@ -317,6 +437,7 @@ class ComicTile extends StatelessWidget {
       cover: comic.cover,
       title: comic.title,
       heroID: heroID,
+      useListCover: _comicCoverReuse(comic),
     );
   }
 
@@ -352,6 +473,7 @@ class ComicTile extends StatelessWidget {
             sourceKey: comic.sourceKey,
             cover: comic.cover,
             title: comic.title,
+            useListCover: _comicCoverReuse(comic),
           );
         },
       ),
@@ -367,7 +489,7 @@ class ComicTile extends StatelessWidget {
         icon: Icons.stars_outlined,
         text: 'Add to favorites'.tl,
         onClick: () {
-          _addComicToFavorites(context, [comic]);
+          addComicsToFavorites(context, [comic]);
         },
       ),
       // A collection cannot hold another collection, so the entry is hidden
@@ -410,6 +532,18 @@ class ComicTile extends StatelessWidget {
       'gallery' => _buildGalleryMode(context),
       _ => _buildBriefMode(context, state),
     };
+
+    // A blur rule keeps the tile in place but hides its content until the
+    // reader taps it, which is how sibling builds treat flagged comics.
+    if (comicKeywordMatch(comic)?.rule.action == KeywordRuleAction.blur) {
+      child = _BlurredTile(child: child);
+    } else {
+      final guard = ContentGuard();
+      if (guard.strength == ContentMaskStrength.blur &&
+          guard.shouldMask(comic.sourceKey)) {
+        child = _BlurredTile(message: 'R-18 · Tap to show', child: child);
+      }
+    }
 
     final isFavorite = state.isFavorite;
     final progressInDescription =
@@ -527,28 +661,61 @@ class ComicTile extends StatelessWidget {
     );
   }
 
-  Widget buildImage(BuildContext context) {
+  Widget buildImage(
+    BuildContext context, {
+    ImageProvider? image,
+    void Function(Object, StackTrace?)? onError,
+  }) {
     // A collection's cover arrives asynchronously the first time its members
     // load, so this tile has to rebuild when the store fills it in.
     if (_isCollection) {
       return ListenableBuilder(
         listenable: ComicCollectionStore.changes,
-        builder: (context, _) => _buildImageInner(),
+        builder: (context, _) =>
+            _buildImageInner(image: image, onError: onError),
       );
     }
-    return _buildImageInner();
+    return _buildImageInner(image: image, onError: onError);
   }
 
-  Widget _buildImageInner() {
-    var image = _findImageProvider(comic);
-    if (image == null) {
+  Widget _buildImageInner({
+    ImageProvider? image,
+    void Function(Object, StackTrace?)? onError,
+  }) {
+    final provider = image ?? _findImageProvider(comic);
+    if (provider == null) {
       return const SizedBox();
     }
-    return AnimatedImage(
-      image: image,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
+    // Decode the cover at the tile's own size: a full-resolution bitmap
+    // per tile wastes memory, and the badges on top repaint on scroll.
+    return ComicCoverImage(
+      sourceKey: comic.sourceKey,
+      id: comic.id,
+      url: comic.cover,
+      image: provider,
+      enabled:
+          comic.sourceKey != 'local' &&
+          comic.cover.isNotEmpty &&
+          !comic.cover.startsWith('file://'),
+      useListCover: _comicCoverReuse(comic),
+      builder: (image) => RepaintBoundary(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final cacheWidth = coverCacheWidth(
+              logicalWidth: constraints.maxWidth,
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            );
+            return AnimatedImage(
+              image: image,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              cacheWidth: cacheWidth,
+              onError: onError,
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -595,7 +762,9 @@ class ComicTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           onTap: _onTap,
           onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
-          onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
+          onSecondaryTapDown: enableContextMenu
+              ? (detail) => onSecondaryTap(detail, context)
+              : null,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 24, 8),
             child: Row(
@@ -658,7 +827,9 @@ class ComicTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           onTap: _onTap,
           onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
-          onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
+          onSecondaryTapDown: enableContextMenu
+              ? (detail) => onSecondaryTap(detail, context)
+              : null,
           child: Column(
             children: [
               Expanded(
@@ -800,7 +971,9 @@ class ComicTile extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
           onTap: _onTap,
           onLongPress: enableLongPressed ? () => _onLongPressed(context) : null,
-          onSecondaryTapDown: (detail) => onSecondaryTap(detail, context),
+          onSecondaryTapDown: enableContextMenu
+              ? (detail) => onSecondaryTap(detail, context)
+              : null,
           child: Padding(
             padding: compact
                 ? const EdgeInsets.fromLTRB(4, 5, 4, 4)
@@ -1517,6 +1690,7 @@ class SimpleComicTile extends StatelessWidget {
               cover: comic.cover,
               title: comic.title,
               heroID: heroID,
+              useListCover: _comicCoverReuse(comic),
             );
           },
       child: child,

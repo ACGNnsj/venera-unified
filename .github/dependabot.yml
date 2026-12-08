@@ -19,6 +19,9 @@ updates:
       # rhttp 0.18+ requires a newer flutter_rust_bridge than this project pins.
       - dependency-name: rhttp
         versions: [">= 0.18.0"]
+      # 5.8.0+ breaks drag ordering in the adaptive-column favorites grid.
+      - dependency-name: flutter_reorderable_grid_view
+        versions: [">= 5.8.0"]
 
   - package-ecosystem: cargo
     directory: /packages/rhttp/rust

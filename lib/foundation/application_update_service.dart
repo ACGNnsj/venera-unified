@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:venera_unified/network/app_dio.dart'
-    show Dio, Options, RHttpAdapter;
+    show Dio, DioException, DioExceptionType, Options, RHttpAdapter;
 import 'package:venera_unified/network/request_scope.dart';
 
 import 'operation_failure.dart';
+import 'application_release.dart';
+import 'application_update_reminder.dart';
 import 'release_version.dart';
 
 /// A release selected for in-app installation: the normalized version plus
@@ -38,6 +40,8 @@ class ApplicationUpdateService {
     this.enabled = true,
     this.forHarmonyOS = false,
     this.forAndroidTv = false,
+    this.requestTimeout = const Duration(seconds: 30),
+    this.reminder,
   }) : _createClient = createClient,
        _currentVersion = currentVersion;
 
@@ -46,6 +50,9 @@ class ApplicationUpdateService {
   final bool enabled;
   final bool forHarmonyOS;
   final bool forAndroidTv;
+  final Duration requestTimeout;
+  final ApplicationUpdateReminder? reminder;
+  ApplicationUpdateReminderLease? _reminderLease;
   final _pending = <RequestScope, Future<void>>{};
   final _cleanupFailures = <ApplicationUpdateCleanupFailure>[];
   bool _closed = false;
@@ -104,13 +111,24 @@ class ApplicationUpdateService {
     Object? cause;
     StackTrace? causeStack;
     String? available;
+    Timer? deadline;
+    var timedOut = false;
+    final includePrerelease = allowsPrereleaseUpdates(version);
+    final requestUrl = includePrerelease
+        ? '$releasesApiBase?per_page=20'
+        : '$releasesApiBase/latest';
     try {
       scope.check();
-      final includePrerelease = allowsPrereleaseUpdates(version);
+      // Cancel the actual request on expiry, then join native cleanup below.
+      // A Future.timeout alone would leave the HTTP operation running.
+      deadline = Timer(requestTimeout, () {
+        if (!scope.isCancelled) {
+          timedOut = true;
+          scope.cancel();
+        }
+      });
       final response = await dio.get<Object?>(
-        includePrerelease
-            ? '$releasesApiBase?per_page=20'
-            : '$releasesApiBase/latest',
+        requestUrl,
         cancelToken: scope.cancelToken,
         options: Options(headers: {'Accept': 'application/vnd.github+json'}),
       );
@@ -145,19 +163,30 @@ class ApplicationUpdateService {
       available = latest != null && shouldNotifyRelease(latest, version)
           ? latest
           : null;
+      if (available != null) {
+        _reminderLease = reminder?.reserve();
+      } else {
+        releaseReminder();
+      }
     } catch (error, stack) {
-      cause = error;
+      cause = timedOut
+          ? TimeoutException(
+              'Application update request timed out',
+              requestTimeout,
+            )
+          : error;
       causeStack = stack;
-      if (scope.isCancelled) throw const RequestCancelled();
+      if (scope.isCancelled && !timedOut) throw const RequestCancelled();
       Error.throwWithStackTrace(
-        OperationFailure(
-          message: 'Failed to check application updates',
-          cause: error,
-          stackTrace: stack,
+        ApplicationUpdateFailure(
+          error: cause,
+          stack: stack,
+          requestUrl: requestUrl,
         ),
         stack,
       );
     } finally {
+      deadline?.cancel();
       final failures = <({Object error, StackTrace stack})>[];
       Future<void> release(FutureOr<void> Function() action) async {
         try {
@@ -246,12 +275,16 @@ class ApplicationUpdateService {
           url:
               release['html_url']?.toString() ??
               'https://github.com/CyrilPeng/venera-next/releases',
-          assets: [
-            for (final entry
-                in (release['assets'] as List? ?? const []).whereType<Map>())
-              Map<String, dynamic>.from(entry),
-          ],
+          assets: verifiedReleaseAssets(
+            (release['assets'] as List? ?? const []).whereType<Map>(),
+            tag,
+          ),
         );
+      }
+      if (installable != null) {
+        _reminderLease = reminder?.reserve();
+      } else {
+        releaseReminder();
       }
     } catch (error, stack) {
       cause = error;
@@ -330,6 +363,7 @@ class ApplicationUpdateService {
     final closing = _closing;
     if (closing != null) return closing;
     _closed = true;
+    releaseReminder();
     final done = Completer<void>();
     _closing = done.future;
     for (final scope in _pending.keys.toList()) {
@@ -349,6 +383,97 @@ class ApplicationUpdateService {
           (error: failure, stack: failure.stackTrace ?? StackTrace.current),
       ]);
     }
+  }
+
+  /// Records the reserved daily reminder only after a dialog was displayed.
+  void markReminderShown() => unawaited(_reminderLease?.markShown());
+
+  /// Frees a reservation that was never displayed.
+  void releaseReminder() {
+    _reminderLease?.release();
+    _reminderLease = null;
+  }
+}
+
+enum ApplicationUpdateFailureReason {
+  timeout,
+  connection,
+  rateLimit,
+  http,
+  metadata,
+  unknown,
+}
+
+class ApplicationUpdateFailure extends OperationFailure {
+  ApplicationUpdateFailure({
+    required Object error,
+    required StackTrace stack,
+    required String requestUrl,
+  }) : reason = _reason(error),
+       statusCode = error is DioException ? error.response?.statusCode : null,
+       super(
+         message:
+             'Failed to check application updates\nGET $requestUrl\n$error'
+             '${_responseDiagnostics(error)}',
+         cause: error,
+         stackTrace: stack,
+       );
+
+  final ApplicationUpdateFailureReason reason;
+  final int? statusCode;
+
+  static ApplicationUpdateFailureReason _reason(Object error) {
+    if (error is TimeoutException) {
+      return ApplicationUpdateFailureReason.timeout;
+    }
+    if (error is FormatException) {
+      return ApplicationUpdateFailureReason.metadata;
+    }
+    if (error is! DioException) return ApplicationUpdateFailureReason.unknown;
+    final response = error.response;
+    final data = response?.data;
+    if (response?.statusCode == 429 ||
+        (response?.statusCode == 403 &&
+            (response?.headers.map['x-ratelimit-remaining']?.contains('0') ==
+                    true ||
+                (data is Map &&
+                    data['message'] is String &&
+                    (data['message'] as String).toLowerCase().contains(
+                      'rate limit',
+                    ))))) {
+      return ApplicationUpdateFailureReason.rateLimit;
+    }
+    if (error.error is FormatException) {
+      return ApplicationUpdateFailureReason.metadata;
+    }
+    return switch (error.type) {
+      DioExceptionType.connectionTimeout ||
+      DioExceptionType.sendTimeout ||
+      DioExceptionType.receiveTimeout => ApplicationUpdateFailureReason.timeout,
+      DioExceptionType.connectionError || DioExceptionType.badCertificate =>
+        ApplicationUpdateFailureReason.connection,
+      DioExceptionType.badResponse => ApplicationUpdateFailureReason.http,
+      _ => ApplicationUpdateFailureReason.unknown,
+    };
+  }
+
+  static String _responseDiagnostics(Object error) {
+    if (error is! DioException || error.response == null) return '';
+    final response = error.response!;
+    final diagnostics = ['HTTP ${response.statusCode}'];
+    for (final name in [
+      'x-ratelimit-remaining',
+      'x-ratelimit-reset',
+      'retry-after',
+    ]) {
+      final values = response.headers.map[name];
+      if (values != null) diagnostics.add('$name: ${values.join(', ')}');
+    }
+    final data = response.data;
+    if (data is Map && data['message'] is String) {
+      diagnostics.add(data['message'] as String);
+    }
+    return '\n${diagnostics.join('\n')}';
   }
 }
 

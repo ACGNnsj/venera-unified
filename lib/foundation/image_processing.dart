@@ -81,6 +81,28 @@ class Image {
     return result!;
   }
 
+  /// Whether [data] can be decoded as an image.
+  ///
+  /// Download paths use this to reject payloads that only look like an
+  /// image because of their file extension. The probe stops at the first
+  /// frame, so it never materialises the pixels.
+  static Future<bool> isDecodableImage(
+    Uint8List data, {
+    Future<ui.Codec> Function(Uint8List)? instantiateCodec,
+  }) async {
+    ui.Codec? codec;
+    try {
+      codec = await (instantiateCodec ?? ui.instantiateImageCodec)(data);
+      final frame = await codec.getNextFrame();
+      frame.image.dispose();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      codec?.dispose();
+    }
+  }
+
   /// Test seam for the system AVIF fallback: neither libavif nor the AVIF
   /// codec extension is guaranteed on test hosts, so tests inject pixels.
   @visibleForTesting

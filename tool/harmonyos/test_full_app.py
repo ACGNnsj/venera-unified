@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import struct
 import subprocess
 import tempfile
@@ -66,6 +67,13 @@ class FullAppTests(unittest.TestCase):
             with self.subTest(runtime_acceptance=policy):
                 device_acceptance = repository_guides | {'runtime_acceptance': policy}
                 self.assertEqual(validate_context(device_acceptance, '1' * 40, environment), device_acceptance)
+        for mode in ('bundled', 'independent_beta'):
+            with self.subTest(distribution=mode):
+                distributed = repository_guides | {'distribution': mode}
+                self.assertEqual(validate_context(distributed, '1' * 40, environment), distributed)
+        for invalid in ('disabled', '', False, None):
+            with self.subTest(distribution=invalid), self.assertRaisesRegex(ValueError, 'source-bound'):
+                validate_context(context | {'distribution': invalid}, '1' * 40, environment)
         for invalid in ('disabled', '', False, None):
             with self.subTest(runtime_acceptance=invalid), self.assertRaisesRegex(ValueError, 'source-bound'):
                 validate_context(context | {'runtime_acceptance': invalid}, '1' * 40, environment)
@@ -253,7 +261,7 @@ class FullAppTests(unittest.TestCase):
     def test_native_loaders_patch_only_the_reviewed_default(self):
         original = 'if (Platform.isAndroid || Platform.isLinux) { return lib; }'
         self.assertIn("Platform.operatingSystem == 'ohos'", patch_so_loader(original))
-        # sqlite3 3.8.0 loads through code_assets hooks; the OHOS patch resolves
+        # sqlite3 3.9.2 loads through code_assets hooks; the OHOS patch resolves
         # the NDK-built library from the system loader instead of a prebuilt.
         feed = ('    final targetOS = input.config.code.targetOS;\n\n'
                 '    // `source` and `name` are either')
@@ -403,7 +411,9 @@ class FullAppTests(unittest.TestCase):
         original = (ROOT / 'pubspec.yaml').read_text(encoding='utf-8')
         prepared = configure_pubspec(original, {'version_name': '1.19.0-rc.1', 'version_code': 245})
         self.assertIn('version: 1.19.0-rc.1+245\n', prepared)
-        self.assertIn('archive: ^4.6.0', prepared)
+        archive = next((line for line in original.splitlines() if line.startswith('  archive:')), None)
+        self.assertIsNotNone(archive)
+        self.assertIn(archive, prepared)
         self.assertEqual((ROOT / 'pubspec.yaml').read_text(encoding='utf-8'), original)
 
     def test_release_context_is_bound_to_both_commits_run_and_changelog(self):
@@ -545,6 +555,24 @@ class FullAppTests(unittest.TestCase):
                     'gtk': '2.2.0'}
         for name, version in sdk_pins.items():
             self.assertEqual(versions.get(name), version, name)
+
+    def test_onnxruntime_lock_matches_main(self):
+        pattern = (
+            r'  flutter_onnxruntime:\n'
+            r'    dependency: "direct main"\n'
+            r'    description:\n'
+            r'      name: flutter_onnxruntime\n'
+            r'      sha256: "([0-9a-f]{64})"\n'
+            r'      url: "https://pub.dev"\n'
+            r'    source: hosted\n'
+            r'    version: "([^"]+)"'
+        )
+        main_match = re.search(pattern, (ROOT / 'pubspec.lock').read_text(encoding='utf-8'))
+        template_path = Path(__file__).with_name('app') / 'pubspec.lock.template'
+        template_match = re.search(pattern, template_path.read_text(encoding='utf-8'))
+        self.assertIsNotNone(main_match)
+        self.assertIsNotNone(template_match)
+        self.assertEqual(main_match.groups(), template_match.groups())
 
 
 if __name__ == '__main__':

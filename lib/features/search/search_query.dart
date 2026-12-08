@@ -54,6 +54,13 @@ class SearchQuery {
     return null;
   }
 
+  /// 全部 `tag:` 包含过滤器的值（保持解析顺序，保持小写化口径）。
+  /// 多个标签之间为 AND 语义。
+  List<String> get tagFilters => [
+    for (final f in fieldFilters)
+      if (f.key == 'tag') f.value,
+  ];
+
   /// 返回移除了首个 `tag:` 包含过滤器的新 [SearchQuery]。
   ///
   /// 用途：该标签已下推给书源（`search.tagSearch`）在服务器端过滤后，
@@ -98,16 +105,27 @@ class SearchQuery {
     final excludeFieldFilters = <MapEntry<String, String>>[];
     final keywordParts = <String>[];
 
+    // `tag:"value with spaces"` 会被通用引号短语规则吞掉，先替换为占位符，
+    // 解析后再还原，保证含空格的多标签也能被识别为 tag 过滤器
+    final quotedTags = <String>[];
+    final working = input.replaceAllMapped(
+      RegExp(r'(?<![\w-])(-?)tag:"([^"]*)"', caseSensitive: false),
+      (m) {
+        quotedTags.add(m.group(2)!.toLowerCase());
+        return '${m.group(1) ?? ''}tag:__venera_tag_${quotedTags.length - 1}__';
+      },
+    );
+
     // 1. Extract "exact phrases" first so they don't get split by whitespace.
     final quoteRegex = RegExp(r'"([^"]*)"');
-    for (final m in quoteRegex.allMatches(input)) {
+    for (final m in quoteRegex.allMatches(working)) {
       final phrase = m.group(1)!;
       if (phrase.isNotEmpty) {
         exactPhrases.add(phrase.toLowerCase());
         keywordParts.add(phrase); // also send to source as plain text
       }
     }
-    String remaining = input.replaceAll(quoteRegex, ' ');
+    String remaining = working.replaceAll(quoteRegex, ' ');
 
     // 2. Tokenise by whitespace.
     final tokens = remaining
@@ -150,8 +168,14 @@ class SearchQuery {
       plainKeyword: keywordParts.join(' ').trim(),
       excludes: excludes,
       exactPhrases: exactPhrases,
-      fieldFilters: fieldFilters,
-      excludeFieldFilters: excludeFieldFilters,
+      fieldFilters: [
+        for (final f in fieldFilters)
+          MapEntry(f.key, _restoreQuotedTag(f.value, quotedTags)),
+      ],
+      excludeFieldFilters: [
+        for (final f in excludeFieldFilters)
+          MapEntry(f.key, _restoreQuotedTag(f.value, quotedTags)),
+      ],
     );
   }
 
@@ -167,6 +191,14 @@ class SearchQuery {
       return MapEntry(field, value);
     }
     return null;
+  }
+
+  /// 还原被占位符替换掉的引号标签值。
+  static String _restoreQuotedTag(String value, List<String> quotedTags) {
+    final m = RegExp(r'^__venera_tag_(\d+)__$').firstMatch(value);
+    if (m == null) return value;
+    final index = int.parse(m.group(1)!);
+    return index < quotedTags.length ? quotedTags[index] : value;
   }
 
   /// Returns true if [comic] passes all client-side filters.

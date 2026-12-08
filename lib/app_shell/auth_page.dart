@@ -7,6 +7,7 @@ import 'package:venera_unified/components/pin_pad.dart';
 import 'package:venera_unified/foundation/auth_storage.dart';
 import 'package:venera_unified/foundation/harmonyos.dart';
 import 'package:venera_unified/foundation/translations.dart';
+import 'package:venera_unified/routing/app_navigation.dart';
 
 class AuthPage extends StatefulWidget {
   const AuthPage({super.key, this.onSuccessfulAuth});
@@ -26,9 +27,12 @@ class _AuthPageState extends State<AuthPage> {
   final _passwordController = TextEditingController();
   bool _patternError = false;
 
+  VoidCallback? _releaseAuthLock;
+
   @override
   void initState() {
     super.initState();
+    _releaseAuthLock = appNavigation.acquireAuthLock();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!HarmonyOS.isCurrent &&
           SchedulerBinding.instance.lifecycleState !=
@@ -170,6 +174,8 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   void dispose() {
+    _releaseAuthLock?.call();
+    _releaseAuthLock = null;
     _passwordController.dispose();
     super.dispose();
   }

@@ -399,6 +399,68 @@ void main() {
     expect(messages, ['Download started']);
     expect(tester.takeException(), isNull);
   });
+
+  test('chapter range selection clamps and skips downloaded chapters', () {
+    expect(
+      chapterRangeIndices(
+        start: 1,
+        end: 2,
+        chapterCount: 3,
+        downloaded: const [],
+      ),
+      [0, 1],
+    );
+    expect(
+      chapterRangeIndices(
+        start: 3,
+        end: 1,
+        chapterCount: 3,
+        downloaded: const [],
+      ),
+      [0, 1, 2],
+    );
+    expect(
+      chapterRangeIndices(
+        start: 0,
+        end: 99,
+        chapterCount: 3,
+        downloaded: const [1],
+      ),
+      [0, 2],
+    );
+    expect(
+      chapterRangeIndices(
+        start: 5,
+        end: 9,
+        chapterCount: 3,
+        downloaded: const [],
+      ),
+      isEmpty,
+    );
+  });
+
+  testWidgets('chapter range quick select downloads the requested range', (
+    tester,
+  ) async {
+    final host = _Host();
+    await host.mount(tester, library);
+    final result = host.actions.download();
+    await pumpSidebar(tester);
+    await tester.enterText(
+      find.byKey(const ValueKey('chapter-range-start')),
+      '1',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('chapter-range-end')),
+      '2',
+    );
+    await pumpSidebar(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Select'));
+    await settleSidebarWork(tester, () => result);
+    expect(published, hasLength(1));
+    expect(published.single.chapters, ['ten', 'two']);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 class _FailingPopNavigator extends Navigator {

@@ -58,6 +58,10 @@
       "search"
     ],
     [
+      "comic_source",
+      "discovery"
+    ],
+    [
       "comic_widgets",
       "comic_collection"
     ],
@@ -291,6 +295,10 @@
     ],
     [
       "sync",
+      "comic_collection"
+    ],
+    [
+      "sync",
       "comic_source"
     ],
     [
@@ -519,6 +527,7 @@
     "features/webdav_library/webdav_library_transport.dart",
     "foundation/app.dart",
     "foundation/app_data_operations.dart",
+    "foundation/app_language.dart",
     "foundation/app_locale.dart",
     "foundation/appdata.dart",
     "foundation/application_update_service.dart",
@@ -570,6 +579,7 @@
   ],
   "ui_files": [
     "app_runtime/android_downloads.dart",
+    "features/reader/image_save.dart",
     "features/reader/tv_input.dart",
     "components/tv_navigation.dart",
     "app_runtime/app_runtime.dart",
@@ -653,6 +663,7 @@
     "features/comic_widgets/comic_list.dart",
     "features/comic_widgets/comic_tile.dart",
     "features/comic_widgets/comic_widgets.dart",
+    "features/comic_widgets/cover_hero_ids.dart",
     "features/comic_widgets/keyword_hidden_notice.dart",
     "features/comic_widgets/rating.dart",
     "features/discovery/categories_page.dart",
@@ -708,6 +719,7 @@
     "features/local_comics/local_comics_summary.dart",
     "features/random/random_comic_entry.dart",
     "features/reader/anime4k_shader.dart",
+    "features/reader/border_crop_dialog.dart",
     "features/reader/bottom_actions.dart",
     "features/reader/brightness.dart",
     "features/reader/chapter_comments.dart",
@@ -731,6 +743,8 @@
     "features/reader/images_host.dart",
     "features/reader/information_text.dart",
     "features/reader/loading.dart",
+    "features/reader/menu_lock_control.dart",
+    "features/reader/menu_lock_position_dialog.dart",
     "features/reader/page_translation.dart",
     "features/reader/platform_effects.dart",
     "features/reader/progress_bar.dart",
@@ -773,6 +787,7 @@
     "features/settings/pin_setup_dialog.dart",
     "features/settings/reader.dart",
     "features/settings/reader_brightness.dart",
+    "features/settings/reader_image_save.dart",
     "features/settings/reader_mode.dart",
     "features/settings/setting_components.dart",
     "features/settings/settings.dart",
@@ -825,6 +840,7 @@
   ],
   "acyclic_business_files": [
     "foundation/app.dart",
+    "foundation/app_language.dart",
     "foundation/app_locale.dart",
     "foundation/appdata.dart",
     "foundation/log.dart",
@@ -842,6 +858,9 @@
     "features/local_comics/archive_download_task.dart"
   ],
   "business_files": [
+    "foundation/image_directory_save.dart",
+    "features/search/search_tag_bar.dart",
+    "features/search/search_tag_query.dart",
     "foundation/path_prompt.dart",
     "foundation/tv_reader_policy.dart",
     "app_runtime/application_host.dart",
@@ -945,6 +964,7 @@
     "features/follow_updates/follow_updates_manager.dart",
     "features/follow_updates/follow_updates_runtime.dart",
     "features/follow_updates/follow_updates_service.dart",
+    "features/follow_updates/follow_update_background.dart",
     "features/history/history_api.dart",
     "features/history/history_cache.dart",
     "features/history/history_grouping.dart",
@@ -962,6 +982,7 @@
     "features/history/image_favorites_repository.dart",
     "features/history/image_favorites_row.dart",
     "features/history/image_favorites_statistics.dart",
+    "features/image_favorites/image_favorite_place.dart",
     "features/image_favorites/image_favorites_batch_download.dart",
     "features/image_favorites/type.dart",
     "features/local_comics/archive_download_task.dart",
@@ -976,6 +997,7 @@
     "features/local_comics/download_task_store.dart",
     "features/local_comics/images_download_task.dart",
     "features/local_comics/import_export/cbz.dart",
+    "features/local_comics/import_export/comic_archive_compressor.dart",
     "features/local_comics/import_export/comic_collection_archive.dart",
     "features/local_comics/import_export/comic_copy_metadata.dart",
     "features/local_comics/import_export/comic_copy_record.dart",
@@ -1040,6 +1062,7 @@
     "features/reader/image_precache.dart",
     "features/reader/image_read.dart",
     "features/reader/layout_detection.dart",
+    "features/reader/menu_lock_geometry.dart",
     "features/reader/page_layout.dart",
     "features/reader/page_margin.dart",
     "features/reader/page_order_migration.dart",
@@ -1119,6 +1142,7 @@
     "foundation/app.dart",
     "foundation/app_data_operations.dart",
     "foundation/app_data_sync_fields.dart",
+    "foundation/app_language.dart",
     "foundation/app_locale.dart",
     "foundation/app_profile.dart",
     "foundation/app_shortcuts.dart",
@@ -1224,7 +1248,9 @@
     "foundation/platform_dialog_queue.dart",
     "foundation/preferences.dart",
     "foundation/proxy_configuration.dart",
+    "foundation/reader_border_crop.dart",
     "foundation/reader_diagnostics.dart",
+    "foundation/reader_menu_lock.dart",
     "foundation/reader_preference_settings.dart",
     "foundation/reader_preference_store.dart",
     "foundation/reader_preferences.dart",
@@ -1237,6 +1263,7 @@
     "foundation/sqlite_connection.dart",
     "foundation/sqlite_snapshot.dart",
     "foundation/sqlite_transaction.dart",
+    "foundation/secure_window.dart",
     "foundation/startup_update_check.dart",
     "foundation/sync_configuration.dart",
     "foundation/sync_preference_store.dart",
@@ -1275,7 +1302,14 @@
     "network/shared_image_requests.dart",
     "network/shared_request_stream.dart",
     "network/webdav.dart",
-    "routing/cloudflare_verification.dart"
+    "routing/cloudflare_verification.dart",
+    "foundation/application_release.dart",
+    "foundation/application_update_reminder.dart",
+    "foundation/content_guard.dart",
+    "features/settings/content_levels.dart",
+    "foundation/comic_cover.dart",
+    "foundation/cover_cache_record.dart",
+    "components/comic_cover.dart"
   ],
   "pending_review_files": []
 }

@@ -7,9 +7,12 @@ import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/components/message.dart'
     show LoadingDialogController;
+
 import '../local_storage_guard.dart';
 import 'cbz.dart';
 import 'comic_import_service.dart';
+import 'comic_copy_record.dart';
+import 'comic_directory_copy.dart';
 import 'comic_collection_archive.dart';
 import 'epub_import.dart';
 import 'pdf_import.dart';
@@ -42,20 +45,31 @@ class ImportComic {
       ),
     );
     if (file == null) return false;
+    return importSingleCbz(operation, file);
+  }
+
+  /// Consume one selected archive. The operation owns the selection for the
+  /// whole asynchronous import.
+  Future<bool> importSingleCbz(
+    SelectionOperation operation,
+    FileSelection file,
+  ) async {
     final controller = presentation.showLoading(allowCancel: false);
     try {
-      await operation.useFile(
-        file,
-        (source) => CBZ.import(
-          source,
-          registerComic: (comic) =>
-              service.registerComic(comic, folder: selectedFolder),
+      // A SAF grant can be revoked while the archive is still being extracted,
+      // so the document is copied into a private working file before the
+      // asynchronous extraction starts.
+      return await _showImportResult(
+        () => operation.useFileCopy(
+          file,
+          cacheDirectory: Directory(App.cachePath),
+          consume: (source) => service.archive(
+            source,
+            folder: selectedFolder,
+            checkStop: operation.checkActive,
+          ),
         ),
       );
-      presentation.showMessage(
-        message: 'Imported @a comics'.tlParams({'a': 1}),
-      );
-      return true;
     } finally {
       controller?.close();
     }
@@ -90,14 +104,21 @@ class ImportComic {
       ),
     );
     if (selection == null) return false;
-    return operation.useDirectory(selection, _multipleCbz);
+    return operation.useDirectory(
+      selection,
+      (directory) => _multipleCbz(directory, operation),
+    );
   }
 
-  Future<bool> _multipleCbz(Directory dir) async {
+  Future<bool> _multipleCbz(Directory dir, SelectionOperation operation) async {
     final controller = presentation.showLoading(allowCancel: false);
     try {
       return await _showImportResult(
-        () => service.archives(dir, folder: selectedFolder),
+        () => service.archives(
+          dir,
+          folder: selectedFolder,
+          checkStop: operation.checkActive,
+        ),
       );
     } finally {
       controller?.close();
@@ -227,8 +248,10 @@ class ImportComic {
     if (selection == null) return false;
     controller = presentation.showLoading(
       allowCancel: false,
+      withProgress: true,
       message: 'Preparing selected folder'.tl,
     );
+    controller?.setProgress(null);
     try {
       return await _showImportResult(
         () => service.runImport((importing) async {
@@ -248,7 +271,13 @@ class ImportComic {
                 'Scanned @a folders; preparing import'.tlParams({'a': count}),
               ),
               onScanComplete: () =>
-                  controller?.setMessage('Saving imported comics'.tl),
+                  controller?.setMessage('Preparing comic files'.tl),
+              onCopyProgress: (progress) =>
+                  _showCopyProgress(controller, progress),
+              onRegistering: () {
+                controller?.setProgress(null);
+                controller?.setMessage('Saving imported comics'.tl);
+              },
             );
           });
         }),
@@ -267,8 +296,10 @@ class ImportComic {
     if (file == null) return false;
     var controller = presentation.showLoading(
       allowCancel: false,
+      withProgress: true,
       message: 'Extracting comic collection'.tl,
     );
+    controller?.setProgress(null);
     try {
       return await _showImportResult(
         () => service.runImport(
@@ -298,7 +329,11 @@ class ImportComic {
                   operation.checkActive();
                   if (separate == null) throw const SelectionCancelled();
                   if (!separate) collectionRoot = workspace;
-                  controller = presentation.showLoading(allowCancel: false);
+                  controller = presentation.showLoading(
+                    allowCancel: false,
+                    withProgress: true,
+                  );
+                  controller?.setProgress(null);
                 }
                 controller?.setMessage('Scanning and importing comics'.tl);
                 return importing.directory(
@@ -312,7 +347,13 @@ class ImportComic {
                     }),
                   ),
                   onScanComplete: () =>
-                      controller?.setMessage('Saving imported comics'.tl),
+                      controller?.setMessage('Preparing comic files'.tl),
+                  onCopyProgress: (progress) =>
+                      _showCopyProgress(controller, progress),
+                  onRegistering: () {
+                    controller?.setProgress(null);
+                    controller?.setMessage('Saving imported comics'.tl);
+                  },
                 );
               },
             );
@@ -324,6 +365,26 @@ class ImportComic {
     } finally {
       controller?.close();
     }
+  }
+
+  void _showCopyProgress(
+    LoadingDialogController? controller,
+    ComicDirectoryCopyProgress progress,
+  ) {
+    final message = switch (progress.stage) {
+      ComicCopyStage.preparing => 'Reading comic files (@a/@b)',
+      ComicCopyStage.checking => 'Checking comic files (@a/@b)',
+      ComicCopyStage.copying => 'Copying comic files (@a/@b)',
+      ComicCopyStage.verifying => 'Verifying copied files (@a/@b)',
+    };
+    controller?.setProgress(
+      progress.total > 0 ? progress.processed / progress.total : null,
+    );
+    controller?.setMessage(
+      progress.total > 0
+          ? message.tlParams({'a': progress.processed, 'b': progress.total})
+          : 'Preparing comic files'.tl,
+    );
   }
 
   Future<bool> localDownloads() => _showImportResult(() async {

@@ -478,6 +478,13 @@
           "local files rejects a symlink outside the reviewed package"
         ],
         "reason": "Windows 创建真实符号链接需要宿主权限；Linux 全量实际执行该源码路径保护。具备权限时允许实际执行。"
+      },
+      {
+        "path": "test/foundation/avif_wic_decoder_test.dart",
+        "cases": [
+          "decodes every AVIF fixture through WIC"
+        ],
+        "reason": "Windows 运行机缺少 HEIF/AV1 编解码扩展，WIC 无法创建 AVIF 解码器；测试按设计在缺组件时 skip，具备组件的主机允许实际执行。"
       }
     ],
     "macos": [
@@ -877,6 +884,22 @@
           "unmount during creation does not publish a controller or hold a lease"
         ],
         "reason": "源码明确限定 Windows host 的 Windows WebView 创建、代理和实例所有权 回归，由 Windows 清单实际执行；此平台不适用。"
+      },
+      {
+        "path": "test/foundation/avif_system_decoder_test.dart",
+        "cases": [
+          "decodes every AVIF fixture through the system libavif",
+          "decodes the 1x1 sample to near-white pixels"
+        ],
+        "reason": "libavif 为 Linux 专属解码路径；macOS 按设计 skip。"
+      },
+      {
+        "path": "test/foundation/avif_wic_decoder_test.dart",
+        "cases": [
+          "decodes every AVIF fixture through WIC",
+          "reports the 1x1 sample as undecodable"
+        ],
+        "reason": "WIC 为 Windows 专属解码路径；macOS 按设计 skip。"
       }
     ]
   }

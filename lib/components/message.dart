@@ -342,6 +342,7 @@ class LoadingDialogController {
     if (closed) {
       return;
     }
+    _progress = value;
     _serProgress?.call(value);
   }
 
@@ -349,6 +350,7 @@ class LoadingDialogController {
     if (closed) {
       return;
     }
+    _message = message;
     _setMessage?.call(message);
   }
 }
@@ -515,26 +517,37 @@ class ContentDialog extends StatelessWidget {
                 )
               : const SizedBox.shrink(),
           this.content,
-          const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: actions,
-          ).paddingRight(12),
-          const SizedBox(height: 16),
         ],
       ),
     );
+    // A tall body must scroll instead of pushing the actions past the
+    // screen edge, and the keyboard must not cover them either.
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final available = context.height - keyboard;
+    final maxHeight = available < 160.0 ? 160.0 : available;
     final sizedContent = IntrinsicWidth(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 600,
           minWidth: math.min(400, context.width - 16),
+          maxHeight: maxHeight,
         ),
         child: MediaQuery.removePadding(
           removeTop: true,
           removeBottom: true,
           context: context,
-          child: content,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: content),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: actions,
+              ).paddingRight(12),
+              const SizedBox(height: 16),
+            ],
+          ),
         ),
       ),
     );
@@ -545,9 +558,11 @@ class ContentDialog extends StatelessWidget {
             ? BorderSide(color: context.colorScheme.outlineVariant)
             : BorderSide.none,
       ),
-      insetPadding: context.width < 400
-          ? const EdgeInsets.symmetric(horizontal: 4)
-          : const EdgeInsets.symmetric(horizontal: 16),
+      insetPadding: EdgeInsets.only(
+        left: context.width < 400 ? 4 : 16,
+        right: context.width < 400 ? 4 : 16,
+        bottom: MediaQuery.viewInsetsOf(context).bottom,
+      ),
       elevation: 2,
       shadowColor: context.colorScheme.shadow,
       backgroundColor: context.colorScheme.surface,

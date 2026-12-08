@@ -1,5 +1,6 @@
 import 'package:analyzer/dart/analysis/utilities.dart';
 
+import 'translations_self_check.dart';
 import 'public_symbols.dart';
 
 void main() {
@@ -57,5 +58,6 @@ final topField = 'dynamicEntry';
   if (inventory.declarations.length != expected.length) {
     throw StateError('Duplicate declarations in visitor');
   }
+  checkTranslations();
   print('AST inventory checks passed');
 }

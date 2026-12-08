@@ -67,6 +67,25 @@ class ReaderEntryLoader {
   }
 }
 
+/// Resolve a saved favorite by chapter ID after fresh metadata has loaded.
+/// Unknown or legacy empty IDs deliberately retain the saved numeric position.
+int resolveReaderInitialChapter({
+  required int fallback,
+  int? initialEp,
+  String? initialEid,
+  ComicChapters? chapters,
+}) {
+  if (initialEid != null && initialEid.isNotEmpty && chapters != null) {
+    final ids = chapters.ids.toList(growable: false);
+    final index = ids.indexOf(initialEid);
+    // A chapter ID that appears twice cannot identify a single chapter.
+    if (index >= 0 && ids.where((id) => id == initialEid).length == 1) {
+      return index + 1;
+    }
+  }
+  return initialEp ?? fallback;
+}
+
 class ReaderProps {
   final ComicType type;
 

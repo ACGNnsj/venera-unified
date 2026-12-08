@@ -66,13 +66,17 @@ class NativeCodecBundleTests(unittest.TestCase):
         framework.mkdir(parents=True)
         (framework / "venera_native").write_bytes(b"built library")
         (framework / BUNDLE.NOTICE).write_bytes(self.notice)
+        (app / "Contents/MacOS").mkdir(parents=True)
+        (app / "Contents/MacOS/VeneraNext").write_bytes(b"macos executable")
+        (app / "VeneraNext").write_bytes(b"ios executable")
         return framework
 
-    def test_apple_requires_arm64_and_notice_inside_built_application(self):
+    def test_apple_requires_codec_for_every_application_architecture(self):
         framework = self.apple()
         with patch.object(BUNDLE, "require_exports"), patch.object(
-                BUNDLE.subprocess, "check_output", return_value="x86_64\n"):
-            with self.assertRaisesRegex(ValueError, "ARM64"):
+                BUNDLE.subprocess, "check_output",
+                side_effect=["x86_64\n", "arm64\nx86_64\n"]):
+            with self.assertRaisesRegex(ValueError, r"missing \['arm64'\]"):
                 BUNDLE.verify_desktop(self.root, "macos", self.notice)
         with patch.object(BUNDLE, "require_exports"), patch.object(
                 BUNDLE.subprocess, "check_output", return_value="arm64\n"):

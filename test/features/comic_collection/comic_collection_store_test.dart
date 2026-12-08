@@ -499,5 +499,70 @@ void main() {
       );
       expect(ComicCollectionStore.resolveCover(''), '');
     });
+
+    test('rejects unsafe cover file names', () {
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('collection://a.png'),
+        'a.png',
+      );
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('collection://'),
+        isNull,
+      );
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('collection://../secret.png'),
+        isNull,
+      );
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('collection:///abs/a.png'),
+        isNull,
+      );
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('collection://a\\b.png'),
+        isNull,
+      );
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('collection://a.txt'),
+        isNull,
+      );
+      expect(
+        ComicCollectionStore.coverFileNameFromRef('https://x/y.jpg'),
+        isNull,
+      );
+      expect(ComicCollectionStore.isValidCoverFileName('a.png'), isTrue);
+      expect(ComicCollectionStore.isValidCoverFileName('a.PNG'), isTrue);
+      expect(ComicCollectionStore.isValidCoverFileName('..'), isFalse);
+    });
+
+    test('resolveCover refuses to escape the cover directory', () {
+      expect(
+        ComicCollectionStore.resolveCover('collection://../secret.png'),
+        '',
+      );
+      expect(ComicCollectionStore.resolveCover('collection:///abs/a.png'), '');
+      expect(ComicCollectionStore.resolveCover('collection://a\\b.png'), '');
+      expect(ComicCollectionStore.resolveCover('collection://a.txt'), '');
+      expect(
+        ComicCollectionStore.resolveCover('file:///old/path.png'),
+        'file:///old/path.png',
+      );
+    });
+
+    test('referencedCoverFileNames lists only valid local covers', () {
+      expect(
+        ComicCollectionStore.referencedCoverFileNames({
+          ComicCollectionStore.settingsKey: [
+            {'customCover': 'collection://a.png'},
+            {'customCover': 'collection://../b.png'},
+            {'customCover': 'https://x/y.jpg'},
+            {'customCover': 'collection://b.png'},
+            {'customCover': ''},
+            {'customCover': null},
+          ],
+        }),
+        {'a.png', 'b.png'},
+      );
+      expect(ComicCollectionStore.referencedCoverFileNames(null), isEmpty);
+    });
   });
 }

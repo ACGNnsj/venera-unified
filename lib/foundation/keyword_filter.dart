@@ -5,6 +5,18 @@ import 'reader_preference_settings.dart';
 
 export 'keyword_rule.dart';
 
+/// Keyword filtering is always on for discovery lists; personal lists opt in.
+enum ComicKeywordScope { discovery, personal }
+
+bool comicKeywordFilteringEnabled(
+  ReaderPreferenceSettings settings,
+  ComicKeywordScope scope,
+) =>
+    scope == ComicKeywordScope.discovery ||
+    GlobalPreferenceStore(
+      settings,
+    ).read(KeywordPreferences.filterPersonalComicLists);
+
 /// Immutable matching snapshots shared by lists, comments and rule previews.
 /// User text is always literal; no user-supplied regular expression is run.
 class KeywordFilter {
@@ -37,7 +49,19 @@ class KeywordFilter {
   late final List<String> words = List.unmodifiable(
     rules.map((rule) => rule.keyword),
   );
-  late final _compiled = rules.map(_CompiledRule.new).toList(growable: false);
+
+  /// Rules that target a namespace (`artist:` / `exactId:`) instead of
+  /// matching title, description and tags.
+  late final _targeted = rules
+      .where((rule) => rule.namespace != null)
+      .toList(growable: false);
+  late final _matchable = rules
+      .where((rule) => rule.namespace == null)
+      .toList(growable: false);
+  late final _compiled = _matchable
+      .map(_CompiledRule.new)
+      .toList(growable: false);
+  late final _comicIndex = _ComicRuleIndex(_matchable);
 
   bool blocksComment(String content) => commentMatch(content) != null;
 
@@ -56,11 +80,13 @@ class KeywordFilter {
     String? subtitle,
     required String description,
     Iterable<String> tags = const [],
+    String? comicId,
   }) => comicMatch(
     title: title,
     subtitle: subtitle,
     description: description,
     tags: tags,
+    comicId: comicId,
   )?.rule.keyword;
 
   KeywordMatch? comicMatch({
@@ -68,14 +94,95 @@ class KeywordFilter {
     String? subtitle,
     required String description,
     Iterable<String> tags = const [],
+    String? comicId,
+  }) {
+    final targeted = _targetedMatch(comicId: comicId, tags: tags);
+    if (targeted != null) return targeted;
+    // Direct matching is cheaper for small snapshots. Large snapshots share
+    // literal scans and tag lookups, especially when most rules do not match.
+    if (_matchable.length < 16) {
+      return _linearComicMatch(
+        title: title,
+        subtitle: subtitle,
+        description: description,
+        tags: tags,
+      );
+    }
+    final firstText = _compiled.first.comicTextMatch(
+      title,
+      subtitle,
+      description,
+    );
+    if (firstText != null) return firstText;
+    final tag = _comicIndex.tagMatch(tags);
+    if (tag?.index == 0) return tag!.match;
+    if (!_comicIndex.mayMatchText(title, subtitle, description)) {
+      return tag?.match;
+    }
+    // The combined patterns only reject nonmatches. The original matcher
+    // still decides boundaries, offsets and field order for the winning rule.
+    for (var i = 1; i < _compiled.length; i++) {
+      final rule = _compiled[i];
+      final match = rule.comicTextMatch(title, subtitle, description);
+      if (match != null) return match;
+      if (i == tag?.index) return tag!.match;
+    }
+    return null;
+  }
+
+  /// Matches `exactId:` and `artist:` rules before the generic text scan, so
+  /// a targeted rule can never fire on an unrelated title or tag.
+  KeywordMatch? _targetedMatch({
+    required String? comicId,
+    required Iterable<String> tags,
+  }) {
+    for (final rule in _targeted) {
+      if (rule.namespace == 'exactid') {
+        if (comicId == null || !rule.namespaceMatches(comicId)) continue;
+        return KeywordMatch(
+          rule: rule,
+          field: KeywordMatchField.exactId,
+          text: comicId,
+          start: 0,
+          end: comicId.length,
+        );
+      }
+      for (final tag in tags) {
+        final colon = tag.indexOf(':');
+        if (colon <= 0) continue;
+        if (!isAuthorNamespace(tag.substring(0, colon))) continue;
+        final value = tag.substring(colon + 1);
+        if (!rule.namespaceMatches(value)) continue;
+        return KeywordMatch(
+          rule: rule,
+          field: KeywordMatchField.artist,
+          text: tag,
+          start: colon + 1,
+          end: tag.length,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Whether one flattened `namespace:value` tag is blocked on its own.
+  /// Used by the details page, whose tags arrive as a namespace map.
+  bool blocksTag(String tag, {String? comicId}) {
+    if (_targetedMatch(comicId: comicId, tags: [tag]) != null) return true;
+    for (final rule in _compiled) {
+      if (rule.tagMatch(tag) != null) return true;
+    }
+    return false;
+  }
+
+  KeywordMatch? _linearComicMatch({
+    required String title,
+    required String? subtitle,
+    required String description,
+    required Iterable<String> tags,
   }) {
     for (final rule in _compiled) {
-      final match =
-          rule.textMatch(title, KeywordMatchField.title) ??
-          (subtitle == null
-              ? null
-              : rule.textMatch(subtitle, KeywordMatchField.subtitle)) ??
-          rule.textMatch(description, KeywordMatchField.description);
+      final match = rule.comicTextMatch(title, subtitle, description);
       if (match != null) return match;
       for (final tag in tags) {
         final match = rule.tagMatch(tag);
@@ -83,6 +190,108 @@ class KeywordFilter {
       }
     }
     return null;
+  }
+}
+
+class _ComicRuleIndex {
+  _ComicRuleIndex(this.rules) {
+    final textWords = {true: <String>{}, false: <String>{}};
+    for (var i = 0; i < rules.length; i++) {
+      final rule = rules[i];
+      final tags = rule.caseSensitive ? _sensitiveTags : _insensitiveTags;
+      final keyword = rule.caseSensitive
+          ? rule.keyword
+          : rule.keyword.toLowerCase();
+      // All modes retain exact tag matching, including legacy empty strings.
+      tags.putIfAbsent(keyword, () => i);
+      if (rule.mode != KeywordMatchMode.exactTag &&
+          (rule.keyword.isNotEmpty || rule.mode == KeywordMatchMode.contains)) {
+        textWords[rule.caseSensitive]!.add(rule.keyword);
+      }
+    }
+    _textPatterns = [];
+    for (final entry in textWords.entries) {
+      final words = entry.value.toList(growable: false);
+      // Large Unicode-folding alternations can become expensive in the VM.
+      // Bound those groups while keeping sensitive literal scans shared.
+      final batchSize = entry.key ? words.length : 32;
+      for (var start = 0; start < words.length; start += batchSize) {
+        final end = start + batchSize < words.length
+            ? start + batchSize
+            : words.length;
+        _textPatterns.add(
+          RegExp(
+            '(?:${words.getRange(start, end).map(RegExp.escape).join('|')})',
+            caseSensitive: entry.key,
+            // Sensitive indexOf matches UTF-16 units; insensitive rules use
+            // Unicode regex folding. Keep each original policy here too.
+            unicode: !entry.key,
+          ),
+        );
+      }
+    }
+  }
+
+  final List<KeywordRule> rules;
+  final _sensitiveTags = <String, int>{};
+  final _insensitiveTags = <String, int>{};
+  late final List<RegExp> _textPatterns;
+
+  bool mayMatchText(String title, String? subtitle, String description) =>
+      _textPatterns.any(
+        (pattern) =>
+            pattern.hasMatch(title) ||
+            (subtitle != null && pattern.hasMatch(subtitle)) ||
+            pattern.hasMatch(description),
+      );
+
+  int? _tagRule(String value) {
+    final sensitive = _sensitiveTags[value];
+    final insensitive = _insensitiveTags.isEmpty
+        ? null
+        : _insensitiveTags[value.toLowerCase()];
+    if (sensitive == null) return insensitive;
+    if (insensitive == null || sensitive < insensitive) return sensitive;
+    return insensitive;
+  }
+
+  ({int index, KeywordMatch match})? tagMatch(Iterable<String> tags) {
+    ({int index, KeywordMatch match})? best;
+    for (final tag in tags) {
+      final whole = _tagRule(tag);
+      if (whole != null && (best == null || whole < best.index)) {
+        best = (
+          index: whole,
+          match: KeywordMatch(
+            rule: rules[whole],
+            field: KeywordMatchField.tag,
+            text: tag,
+            start: 0,
+            end: tag.length,
+          ),
+        );
+      }
+      final colon = tag.indexOf(':');
+      if (colon >= 0) {
+        final nextColon = tag.indexOf(':', colon + 1);
+        final end = nextColon < 0 ? tag.length : nextColon;
+        final part = _tagRule(tag.substring(colon + 1, end));
+        if (part != null && (best == null || part < best.index)) {
+          best = (
+            index: part,
+            match: KeywordMatch(
+              rule: rules[part],
+              field: KeywordMatchField.tag,
+              text: tag,
+              start: colon + 1,
+              end: end,
+            ),
+          );
+        }
+      }
+      if (best?.index == 0) return best;
+    }
+    return best;
   }
 }
 
@@ -96,6 +305,17 @@ class _CompiledRule {
     unicode: true,
   );
   static final _wordCharacter = RegExp(r'[\p{L}\p{N}\p{M}]', unicode: true);
+
+  KeywordMatch? comicTextMatch(
+    String title,
+    String? subtitle,
+    String description,
+  ) =>
+      textMatch(title, KeywordMatchField.title) ??
+      (subtitle == null
+          ? null
+          : textMatch(subtitle, KeywordMatchField.subtitle)) ??
+      textMatch(description, KeywordMatchField.description);
 
   KeywordMatch? textMatch(String text, KeywordMatchField field) {
     if (rule.mode == KeywordMatchMode.exactTag) return null;

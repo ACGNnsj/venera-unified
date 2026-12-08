@@ -60,7 +60,7 @@ class _ExplorePageState extends State<ExplorePage>
     if (index == 2) {
       int page = controller.index;
       String currentPageId = pages[page];
-      GlobalState.find<_SingleExplorePageState>(currentPageId).toTop();
+      GlobalState.find<SingleExplorePageState>(currentPageId).toTop();
     }
   }
 
@@ -103,7 +103,7 @@ class _ExplorePageState extends State<ExplorePage>
   void refresh() {
     int page = controller.index;
     String currentPageId = pages[page];
-    GlobalState.find<_SingleExplorePageState>(currentPageId).refresh();
+    GlobalState.find<SingleExplorePageState>(currentPageId).refresh();
   }
 
   Widget buildFAB() => Material(
@@ -123,7 +123,7 @@ class _ExplorePageState extends State<ExplorePage>
   }
 
   Widget buildBody(String i) =>
-      Material(child: _SingleExplorePage(i, key: PageStorageKey(i)));
+      Material(child: SingleExplorePage(i, key: PageStorageKey(i)));
 
   Widget buildEmpty() {
     var msg = "No Explore Pages".tl;
@@ -242,17 +242,17 @@ class _ExplorePageState extends State<ExplorePage>
   bool get wantKeepAlive => true;
 }
 
-class _SingleExplorePage extends StatefulWidget {
-  const _SingleExplorePage(this.title, {super.key});
+class SingleExplorePage extends StatefulWidget {
+  const SingleExplorePage(this.title, {super.key});
 
   final String title;
 
   @override
-  State<_SingleExplorePage> createState() => _SingleExplorePageState();
+  State<SingleExplorePage> createState() => SingleExplorePageState();
 }
 
-class _SingleExplorePageState extends AutomaticGlobalState<_SingleExplorePage>
-    with AutomaticKeepAliveClientMixin<_SingleExplorePage> {
+class SingleExplorePageState extends AutomaticGlobalState<SingleExplorePage>
+    with AutomaticKeepAliveClientMixin<SingleExplorePage> {
   late final ExplorePageData data;
 
   late final String comicSourceKey;

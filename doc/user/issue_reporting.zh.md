@@ -51,7 +51,7 @@ English: [Issue reporting and diagnostics](issue_reporting.en.md)
 - **日志无法取得的原因**：尝试的入口和具体阻碍，例如“点图标立即退出，无法进入设置；检查常见目录后未找到启动日志”。只写“不会导出”“没有日志”或“稍后补”不满足要求。
 - **替代证据**：脱敏错误截图、系统错误／安装日志，或包含发生时间、失败阶段、复现频率的具体现场说明。
 
-Windows 在 Dart 初始化前记录 `%LOCALAPPDATA%\com.github.cyrilpeng\VeneraNext\logs\windows-startup.log`，可能有 `windows-startup.previous.log`。该路径与应用日志不同；缺少 DLL 等加载错误可能早于日志生成，此时保留系统提示即可。详见[Windows 启动诊断](../distribution/windows.zh.md#启动验证与诊断)。
+Windows 在 Dart 初始化前记录 `%LOCALAPPDATA%\io.github.venera.unified\VeneraUnified\logs\windows-startup.log`，可能有 `windows-startup.previous.log`。该路径与应用日志不同；缺少 DLL 等加载错误可能早于日志生成，此时保留系统提示即可。详见[Windows 启动诊断](../distribution/windows.zh.md#启动验证与诊断)。
 
 Android／iOS／鸿蒙可提供系统已有的崩溃提示、安装错误或应用专属诊断；不要求完整设备日志、root／越狱、降低系统安全设置或上传签名密钥。没有现成系统日志时，详细现场说明仍是允许的替代证据。
 

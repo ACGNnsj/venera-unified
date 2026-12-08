@@ -39,11 +39,14 @@ import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
 import 'package:venera_unified/features/reader/settings_effects.dart';
 import 'package:venera_unified/features/reader/settings_panel.dart';
+import 'package:venera_unified/features/reader/menu_lock_control.dart';
+import 'package:venera_unified/foundation/reader_menu_lock.dart';
 import 'package:venera_unified/features/reader/image_selection.dart';
 import 'package:venera_unified/features/reader/image_picker.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/reader_settings.dart' as preferences;
 import 'package:venera_unified/foundation/translations.dart';
+import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/routing/settings.dart';
 
 class ReaderScaffold extends StatefulWidget {
@@ -76,6 +79,9 @@ class ReaderScaffold extends StatefulWidget {
     this.onTranslatePage,
     this.onRemoteKey,
     this.onCancelRemoteKeys,
+    this.readMenuLockPreferences,
+    this.saveMenuLockPosition,
+    this.markMenuLockHintShown,
   });
 
   final ReaderShellData data;
@@ -103,6 +109,9 @@ class ReaderScaffold extends StatefulWidget {
   final VoidCallback? onDiagnostics;
   final ValueChanged<KeyEvent>? onRemoteKey;
   final VoidCallback? onCancelRemoteKeys;
+  final ReaderMenuLockPreferences Function()? readMenuLockPreferences;
+  final ReaderMenuLockPositionWriter? saveMenuLockPosition;
+  final Future<void> Function()? markMenuLockHintShown;
 
   /// Reports this state for keyboard-shortcut dispatch (menu/collect).
   /// Wired by composition only; the scaffold never imports the reader.
@@ -117,6 +126,15 @@ class ReaderScaffold extends StatefulWidget {
 
 class ReaderScaffoldState extends State<ReaderScaffold> {
   var _brightnessPreview = ReaderBrightnessPreview();
+  Listenable? _brightnessSignals;
+  Object? _topBarInputs, _bottomActionInputs, _brightnessOverlayInputs;
+  Widget? _topBar, _brightnessPanel, _brightnessOverlay;
+  List<Widget>? _bottomActions;
+
+  Listenable get _brightnessChanges => _brightnessSignals ??= Listenable.merge([
+    _brightnessPreview,
+    widget.brightnessChanges,
+  ]);
 
   preferences.ReaderSettings get _brightnessSettings =>
       widget.readBrightnessSettings?.call() ?? widget.data.preferences;
@@ -124,6 +142,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   bool _isOpen = false;
 
   bool _isMenuLocked = false;
+
+  final _menuLockKey = GlobalKey<ReaderMenuLockControlState>();
 
   bool _brightnessPanelOpen = false;
 
@@ -135,6 +155,17 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       EInkRefreshController();
 
   static const kTopBarHeight = 56.0;
+
+  /// Compact landscape chrome keeps more of the page visible on short
+  /// landscape windows.
+  static const kCompactTopBarHeight = 48.0;
+
+  /// Whether the reader chrome should collapse into compact mode.
+  ///
+  /// Thresholds mirror upstream Venera Prime: wide enough, landscape and
+  /// short enough that the bars would eat the page.
+  static bool useCompactLayout(Size size) =>
+      size.width >= 520 && size.width > size.height && size.height <= 600;
 
   bool get isOpen => _isOpen;
 
@@ -167,6 +198,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Text scale, theme and platform accessibility can change while closed.
+    _topBarInputs = _bottomActionInputs = null;
+  }
+
+  @override
   void dispose() {
     widget.onScaffoldChanged?.call(null);
     _brightnessPreview.dispose();
@@ -186,6 +224,10 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   @override
   void didUpdateWidget(ReaderScaffold oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.brightnessChanges, widget.brightnessChanges)) {
+      _brightnessSignals = null;
+      _brightnessOverlayInputs = null;
+    }
     if (!identical(oldWidget.favoriteChanges, widget.favoriteChanges)) {
       oldWidget.favoriteChanges.removeListener(_imageFavoritesChanged);
       widget.favoriteChanges.addListener(_imageFavoritesChanged);
@@ -213,6 +255,9 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     _sidebarBinding.close();
     _brightnessPreview.dispose();
     _brightnessPreview = ReaderBrightnessPreview();
+    _brightnessSignals = null;
+    _brightnessPanel = _brightnessOverlay = null;
+    _topBarInputs = _bottomActionInputs = _brightnessOverlayInputs = null;
   }
 
   void _applySystemUiMode() {
@@ -333,7 +378,12 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final titleScale = [12.0, 16.0, 18.0]
         .map((size) => scaler.scale(size) / size)
         .fold(1.0, (largest, scale) => scale > largest ? scale : largest);
-    final topBarHeight = kTopBarHeight * titleScale;
+    final compact = useCompactLayout(MediaQuery.sizeOf(context));
+    final topBarHeight =
+        (compact ? kCompactTopBarHeight : kTopBarHeight) * titleScale;
+    final bottomBarHeight = compact
+        ? ReaderBottomBar.compactHeight
+        : ReaderBottomBar.height;
     return TvReaderInput(
       menuOpen: _isOpen,
       contentInteractive: isOnChapterCommentsPage,
@@ -353,28 +403,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             ),
           ),
           if (!isOnChapterCommentsPage)
-            Positioned.fill(
-              child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  _brightnessPreview,
-                  widget.brightnessChanges,
-                ]),
-                builder: (context, _) {
-                  // Persistence can finish without a page report. Releasing
-                  // the preview must reveal the current value, not the last
-                  // immutable page snapshot.
-                  final settings = _brightnessSettings;
-                  return ReaderBrightnessOverlay(
-                    enabled:
-                        _brightnessPreview.enabled ??
-                        settings.readerBrightnessEnabled,
-                    brightness:
-                        _brightnessPreview.brightness ??
-                        settings.readerBrightness,
-                  );
-                },
-              ),
-            ),
+            Positioned.fill(child: _buildBrightnessOverlay()),
           if (!isOnChapterCommentsPage) _buildInformation(),
           ReaderChapterNavigationButton(action: widget.chapterNavigation),
           AnimatedPositioned(
@@ -393,17 +422,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             duration: menuDuration,
             bottom: _isOpen
                 ? 0
-                : -(ReaderBottomBar.height +
-                      MediaQuery.of(context).padding.bottom),
+                : -(bottomBarHeight + MediaQuery.of(context).padding.bottom),
             left: 0,
             right: 0,
             child: _menuRegion(
               visible: _isOpen,
               child: ListenableBuilder(
-                listenable: Listenable.merge([
-                  _brightnessPreview,
-                  widget.brightnessChanges,
-                ]),
+                listenable: _brightnessChanges,
                 builder: (context, _) => buildBottom(),
               ),
             ),
@@ -413,7 +438,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             curve: Curves.easeOut,
             right: 16 + context.padding.right,
             bottom: brightnessPanelVisible
-                ? ReaderBottomBar.height + context.padding.bottom + 12
+                ? bottomBarHeight + context.padding.bottom + 12
                 : -context.height,
             child: _menuRegion(
               visible: brightnessPanelVisible,
@@ -422,34 +447,15 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
           ),
           if (_isMenuLocked)
             Positioned.fill(
-              child: SafeArea(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Material(
-                    color: context.colorScheme.surface.withValues(alpha: 0.9),
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(24),
-                    ),
-                    elevation: 2,
-                    child: IconButton(
-                      key: const ValueKey('reader-menu-unlock'),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 48,
-                        height: 48,
-                      ),
-                      iconSize: 22,
-                      icon: Semantics(
-                        label: "Unlock reader menu".tl,
-                        child: Tooltip(
-                          message: "Unlock reader menu".tl,
-                          excludeFromSemantics: true,
-                          child: const Icon(Icons.lock_outline),
-                        ),
-                      ),
-                      onPressed: unlockMenu,
-                    ),
-                  ),
-                ),
+              child: ReaderMenuLockControl(
+                key: _menuLockKey,
+                visible: true,
+                identity: widget.data.comicId,
+                onUnlock: unlockMenu,
+                readPreferences: widget.readMenuLockPreferences,
+                savePosition: widget.saveMenuLockPosition,
+                markHintShown: widget.markMenuLockHintShown,
+                bottomClearance: bottomBarHeight + context.padding.bottom,
               ),
             ),
           Positioned.fill(
@@ -468,69 +474,112 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
         excluding: !visible,
         child: ExcludeSemantics(
           excluding: !visible,
-          child: IgnorePointer(ignoring: !visible, child: child),
+          child: IgnorePointer(
+            ignoring: !visible,
+            child: TickerMode(enabled: visible, child: child),
+          ),
         ),
       );
 
-  Widget buildTop() => ReaderTopBar(
-    title: widget.data.title,
-    chapterTitle: widget.data.chapterTitle,
-    onBack: () => unawaited(widget.onExit()),
-    actions: [
-      if (widget.onDiagnostics != null && widget.imageWork.diagnostics != null)
-        ListenableBuilder(
-          listenable: widget.imageWork.diagnostics!,
-          builder: (context, _) => Tooltip(
-            message: widget.imageWork.diagnostics!.isRecording
-                ? 'Stop and review'.tl
-                : 'Reading diagnostics'.tl,
-            child: IconButton(
-              icon: Icon(
-                widget.imageWork.diagnostics!.isRecording
-                    ? Icons.stop_circle_outlined
-                    : Icons.speed,
+  Widget _buildBrightnessOverlay() {
+    final inputs = (
+      _brightnessChanges,
+      widget.readBrightnessSettings,
+      widget.data.preferences.readerBrightnessEnabled,
+      widget.data.preferences.readerBrightness,
+    );
+    if (_brightnessOverlay != null && _brightnessOverlayInputs == inputs) {
+      return _brightnessOverlay!;
+    }
+    _brightnessOverlayInputs = inputs;
+    return _brightnessOverlay = ListenableBuilder(
+      listenable: _brightnessChanges,
+      builder: (context, _) {
+        // The live settings listener remains active between page reports.
+        final settings = _brightnessSettings;
+        return ReaderBrightnessOverlay(
+          enabled:
+              _brightnessPreview.enabled ?? settings.readerBrightnessEnabled,
+          brightness:
+              _brightnessPreview.brightness ?? settings.readerBrightness,
+        );
+      },
+    );
+  }
+
+  Widget buildTop() {
+    final showComments = shouldShowChapterComments();
+    final inputs = (
+      widget.data.title,
+      widget.data.chapterTitle,
+      showComments,
+      widget.imageWork,
+      widget.onDiagnostics != null,
+      appLocale,
+    );
+    if (_topBar != null && _topBarInputs == inputs) return _topBar!;
+    _topBarInputs = inputs;
+    return _topBar = ReaderTopBar(
+      title: widget.data.title,
+      chapterTitle: widget.data.chapterTitle,
+      onBack: () => unawaited(widget.onExit()),
+      actions: [
+        if (widget.onDiagnostics != null &&
+            widget.imageWork.diagnostics != null)
+          ListenableBuilder(
+            listenable: widget.imageWork.diagnostics!,
+            builder: (context, _) => Tooltip(
+              message: widget.imageWork.diagnostics!.isRecording
+                  ? 'Stop and review'.tl
+                  : 'Reading diagnostics'.tl,
+              child: IconButton(
+                icon: Icon(
+                  widget.imageWork.diagnostics!.isRecording
+                      ? Icons.stop_circle_outlined
+                      : Icons.speed,
+                ),
+                onPressed: () {
+                  if (_isOpen) openOrClose();
+                  widget.onDiagnostics!();
+                },
               ),
-              onPressed: () {
-                if (_isOpen) openOrClose();
-                widget.onDiagnostics!();
-              },
             ),
           ),
-        ),
-      if (shouldShowChapterComments())
+        if (showComments)
+          Tooltip(
+            message: "Chapter Comments".tl,
+            child: IconButton(
+              icon: const Icon(Icons.comment),
+              onPressed: openChapterComments,
+            ),
+          ),
         Tooltip(
-          message: "Chapter Comments".tl,
+          message: 'Lock reader menu'.tl,
           child: IconButton(
-            icon: const Icon(Icons.comment),
-            onPressed: openChapterComments,
+            key: const ValueKey('reader-menu-lock'),
+            icon: const Icon(Icons.lock_outline),
+            onPressed: lockMenu,
           ),
         ),
-      _TranslationToggle(data: widget.data, update: update),
-      if (widget.onTranslatePage != null)
+        _TranslationToggle(data: widget.data, update: update),
+        if (widget.onTranslatePage != null)
+          Tooltip(
+            message: "Translate page".tl,
+            child: IconButton(
+              icon: const Icon(Icons.translate),
+              onPressed: () => unawaited(widget.onTranslatePage!(context)),
+            ),
+          ),
         Tooltip(
-          message: "Translate page".tl,
+          message: "Settings".tl,
           child: IconButton(
-            icon: const Icon(Icons.translate),
-            onPressed: () => unawaited(widget.onTranslatePage!(context)),
+            icon: const Icon(Icons.settings),
+            onPressed: openSetting,
           ),
         ),
-      Tooltip(
-        message: "Lock reader menu".tl,
-        child: IconButton(
-          key: const ValueKey('reader-menu-lock'),
-          icon: const Icon(Icons.lock_outline),
-          onPressed: lockMenu,
-        ),
-      ),
-      Tooltip(
-        message: "Settings".tl,
-        child: IconButton(
-          icon: const Icon(Icons.settings),
-          onPressed: openSetting,
-        ),
-      ),
-    ],
-  );
+      ],
+    );
+  }
 
   late var _favorites = _createFavorites();
 
@@ -538,7 +587,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   _createFavorites() => ReaderImageFavoriteController(
     work: widget.imageWork,
     onChanged: () {
-      if (mounted) update();
+      // Keep background status reads available to quick collection. Only
+      // visible controls need repainting; invalidation still rebinds a query.
+      if (mounted &&
+          (isOpen ||
+              _favorites.status == ReaderImageFavoriteStatus.unavailable)) {
+        update();
+      }
     },
     cancelSelection: _selectionOverlay.cancel,
     onUnsupported: () => showToast(
@@ -585,13 +640,15 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   Widget _buildBottom() {
     // Use maxPage for display (excluding chapter comments page)
     final progress = widget.progress;
-    final toggleAutomaticReading = widget.onToggleAutomaticReading;
     final work = widget.imageWork;
-    final displayPage = progress.page.clamp(1, progress.maxPage);
-    var text = "E${progress.chapter} : P$displayPage";
-    if (!widget.data.hasChapters) {
-      text = "P$displayPage";
-    }
+    final displayPage = progress.maxPage > 0
+        ? progress.page.clamp(1, progress.maxPage)
+        : null;
+    final text = displayPage == null
+        ? null
+        : widget.data.hasChapters
+        ? "E${progress.chapter} : P$displayPage"
+        : "P$displayPage";
     String edgeLabel(int direction) {
       final target = progress.chapter + direction;
       if (target >= 1 && target <= progress.maxChapter) {
@@ -602,44 +659,75 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       });
     }
 
-    final buttons = buildReaderBottomActions(
-      context,
-      imageFavoriteStatus: _favorites.status,
-      imageCollecting: _favorites.collecting,
-      onCollect: _favorites.canCollect ? addImageFavorite : null,
-      onRetryImageStatus: _favorites.retry,
-      onFullscreen: widget.onFullscreen,
-      orientation: widget.orientation,
-      onRotate: widget.onRotate,
-      brightnessEnabled:
-          _brightnessPreview.enabled ??
-          _brightnessSettings.readerBrightnessEnabled,
-      onBrightness: () =>
-          setState(() => _brightnessPanelOpen = !_brightnessPanelOpen),
-      automaticReading: ReaderAutomaticReadingAction(
-        tooltip: switch (widget.data.automaticReading) {
-          AutoReadingStatus.waiting =>
-            'Automatic reading is waiting for content'.tl,
-          AutoReadingStatus.paused => 'Automatic reading is paused'.tl,
-          _ => 'Start or stop automatic reading'.tl,
-        },
-        active: widget.data.automaticReadingActive,
-        playing: widget.data.automaticReadingActive,
-        onPressed: () {
-          if (!mounted || !identical(widget.imageWork, work)) return;
-          final active = toggleAutomaticReading();
-          if (mounted && active && isOpen) openOrClose();
-          update();
-        },
-      ),
-      onChapters: widget.data.hasChapters ? openChapterDrawer : null,
-      onSave: saveCurrentImage,
-      onShare: share,
+    final brightnessEnabled =
+        _brightnessPreview.enabled ??
+        _brightnessSettings.readerBrightnessEnabled;
+    final actionInputs = (
+      work,
+      Theme.of(context),
+      appLocale,
+      MediaQuery.disableAnimationsOf(context),
+      _favorites.status,
+      _favorites.collecting,
+      _favorites.canCollect,
+      widget.onFullscreen != null,
+      widget.onRotate != null,
+      widget.orientation,
+      brightnessEnabled,
+      widget.data.automaticReading,
+      widget.data.hasChapters,
     );
+    if (_bottomActions == null || _bottomActionInputs != actionInputs) {
+      _bottomActionInputs = actionInputs;
+      _bottomActions = buildReaderBottomActions(
+        context,
+        imageFavoriteStatus: _favorites.status,
+        imageCollecting: _favorites.collecting,
+        onCollect: _favorites.canCollect ? addImageFavorite : null,
+        onRetryImageStatus: _favorites.retry,
+        onFullscreen: widget.onFullscreen == null
+            ? null
+            : () {
+                if (!mounted || !identical(widget.imageWork, work)) return;
+                widget.onFullscreen?.call();
+              },
+        orientation: widget.orientation,
+        onRotate: widget.onRotate == null
+            ? null
+            : () {
+                if (!mounted || !identical(widget.imageWork, work)) return;
+                widget.onRotate?.call();
+              },
+        brightnessEnabled: brightnessEnabled,
+        onBrightness: () =>
+            setState(() => _brightnessPanelOpen = !_brightnessPanelOpen),
+        automaticReading: ReaderAutomaticReadingAction(
+          tooltip: switch (widget.data.automaticReading) {
+            AutoReadingStatus.waiting =>
+              'Automatic reading is waiting for content'.tl,
+            AutoReadingStatus.paused => 'Automatic reading is paused'.tl,
+            _ => 'Start or stop automatic reading'.tl,
+          },
+          active: widget.data.automaticReadingActive,
+          playing: widget.data.automaticReadingActive,
+          onPressed: () {
+            if (!mounted || !identical(widget.imageWork, work)) return;
+            final active = widget.onToggleAutomaticReading();
+            if (mounted && active && isOpen) openOrClose();
+            update();
+          },
+        ),
+        onChapters: widget.data.hasChapters ? openChapterDrawer : null,
+        onSave: saveCurrentImage,
+        onSaveAs: saveCurrentImageAs,
+        onShare: share,
+      );
+    }
 
     return ReaderBottomBar(
+      compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
-      actions: buttons,
+      actions: _bottomActions!,
       page: progress.page,
       maxPage: progress.maxPage,
       reversed: progress.reversed,
@@ -653,7 +741,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     );
   }
 
-  Widget buildBrightnessPanel() => SettingsSaveScope(
+  Widget buildBrightnessPanel() => _brightnessPanel ??= SettingsSaveScope(
     work: widget.imageWork,
     child: ReaderBrightnessSetting(
       comicId: widget.data.comicId,
@@ -666,10 +754,10 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
 
   Widget _buildInformation() {
     final preferences = widget.data.preferences;
-    final showPage = preferences.showPageNumberInReader;
+    final progress = widget.progress;
+    final showPage = preferences.showPageNumberInReader && progress.maxPage > 0;
     final showStatus = preferences.enableClockAndBatteryInfoInReader;
     if (!showPage && !showStatus) return const SizedBox.shrink();
-    final progress = widget.progress;
     final padding = context.padding;
     return Positioned(
       bottom: 13 + padding.bottom,
@@ -732,6 +820,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       );
 
   void saveCurrentImage() => unawaited(_imageExporter.export(sharing: false));
+  void saveCurrentImageAs() =>
+      unawaited(_imageExporter.export(sharing: false, chooseLocation: true));
   void share() => unawaited(_imageExporter.export(sharing: true));
 
   void openSetting() {
@@ -756,6 +846,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
           }
         },
         brightnessPreview: _brightnessPreview,
+        configureMenuLock: _menuLockKey.currentState?.openPositionPanel,
       ),
       width: 400,
     );

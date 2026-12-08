@@ -28,6 +28,9 @@ import 'package:venera_unified/features/reader/reader_session.dart';
 import 'package:venera_unified/foundation/gallery_layout.dart';
 import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
+import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
+import 'package:venera_unified/features/reader/border_crop_dialog.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 
@@ -70,6 +73,7 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/reader_settings.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
+import 'package:venera_unified/foundation/reader_preference_store.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/comic_layout.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -157,6 +161,8 @@ class ReaderState extends State<Reader>
   late final imageFavorites = HistoryScope.readImages(context);
   final _targetValidity = ValueNotifier(0);
   final _shellChanges = ValueNotifier(0);
+  ReaderImageViewController? _publishedViewport;
+  bool _viewportPublicationPending = false;
   int _diagnosticsRequest = 0;
   Listenable get shellChanges => _shellChanges;
 
@@ -212,9 +218,19 @@ class ReaderState extends State<Reader>
 
   void onViewportChanged(ReaderImageViewController viewport, bool attached) {
     viewportBinding.update(viewport, attached);
+    if (_viewportPublicationPending || _stateDisposed) return;
+    _viewportPublicationPending = true;
     // Attachment happens while building content. Refresh input after the tree
-    // has installed the viewport, without rebuilding that content subtree.
-    WidgetsBinding.instance.addPostFrameCallback((_) => updateShell());
+    // has installed the final owner. Replacing callbacks may detach and attach
+    // the same viewport in one frame without changing the shell's input.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _viewportPublicationPending = false;
+      if (_stateDisposed || !mounted) return;
+      final current = imageViewController;
+      if (identical(_publishedViewport, current)) return;
+      _publishedViewport = current;
+      updateShell();
+    });
   }
 
   ReaderImagePickContext? readImagePickContext() {
@@ -330,7 +346,12 @@ class ReaderState extends State<Reader>
     final titles = chapters?.titles.toList(growable: false);
     final source = ComicSource.find(comicType.sourceKey);
     final layout = pageLayout;
-    final count = maxPage;
+    final count =
+        !content.isLoading &&
+            content.error == null &&
+            content.images?.isNotEmpty == true
+        ? layout.pageCount(content.images!.length)
+        : 0;
     return ReaderProgressRequest(
       identity: _ReaderInputTarget(
         (
@@ -356,27 +377,31 @@ class ReaderState extends State<Reader>
       reversed:
           currentMode == ReaderMode.galleryRightToLeft ||
           currentMode == ReaderMode.continuousRightToLeft,
-      isCurrent: () =>
-          mounted &&
-          !_stateDisposed &&
-          !_sessionFrozen &&
-          !_session.isHeld &&
-          (route?.isCurrent ?? true) &&
-          !controller.isDisposed &&
-          identical(controller.content, content) &&
-          !content.isLoading &&
-          viewport != null &&
-          identical(imageViewController, viewport) &&
-          cid == comic &&
-          type == comicType &&
-          chapter == ep &&
-          mode == currentMode &&
-          maxPage == count &&
-          pageLayout.sameScreensAs(layout) &&
-          identical(widget.chapters, chapters) &&
-          identical(ComicSource.find(comicType.sourceKey), source) &&
-          listEquals(chapters?.ids.toList(growable: false), ids) &&
-          listEquals(chapters?.titles.toList(growable: false), titles),
+      isCurrent: () {
+        if (!mounted ||
+            _stateDisposed ||
+            _sessionFrozen ||
+            _session.isHeld ||
+            !(route?.isCurrent ?? true) ||
+            controller.isDisposed ||
+            !identical(controller.content, content) ||
+            content.isLoading ||
+            viewport == null ||
+            !identical(imageViewController, viewport) ||
+            cid != comic ||
+            type != comicType ||
+            chapter != ep ||
+            mode != currentMode) {
+          return false;
+        }
+        final currentLayout = pageLayout;
+        return currentLayout.pageCount(images?.length) == count &&
+            currentLayout.sameScreensAs(layout) &&
+            identical(widget.chapters, chapters) &&
+            identical(ComicSource.find(comicType.sourceKey), source) &&
+            listEquals(chapters?.ids.toList(growable: false), ids) &&
+            listEquals(chapters?.titles.toList(growable: false), titles);
+      },
       toPage: toPage,
       toChapter: toChapter,
     );
@@ -401,6 +426,7 @@ class ReaderState extends State<Reader>
     final titles = chapters?.titles.toList(growable: false);
     final settings = preferences;
     final layout = pageLayout;
+    final bookTitle = widget.name;
     bool targetCurrent() =>
         mounted &&
         !_stateDisposed &&
@@ -417,9 +443,8 @@ class ReaderState extends State<Reader>
         mode == currentMode &&
         identical(ComicSource.find(comicType.sourceKey), source) &&
         (sources == null || identical(ComicSourceManager.current, sources)) &&
-        identical(widget.chapters, chapters) &&
-        listEquals(chapters?.ids.toList(growable: false), ids) &&
-        listEquals(chapters?.titles.toList(growable: false), titles) &&
+        listEquals(widget.chapters?.ids.toList(growable: false), ids) &&
+        listEquals(widget.chapters?.titles.toList(growable: false), titles) &&
         pageLayout.sameScreensAs(layout) &&
         preferences.enableDoubleTapToZoom == settings.enableDoubleTapToZoom &&
         preferences.enableTapToTurnPages == settings.enableTapToTurnPages &&
@@ -458,6 +483,28 @@ class ReaderState extends State<Reader>
       isTargetCurrent: targetCurrent,
       targetChanges: Listenable.merge([sources, _targetValidity]),
       viewport: viewport,
+      imageSelection: (image) {
+        final address = image.address;
+        final imageChapter = ids == null
+            ? (address.chapterId == '0' ? 1 : 0)
+            : ids.indexOf(address.chapterId) + 1;
+        if (!targetCurrent() ||
+            imageChapter < 1 ||
+            image.imageNumber < 1 ||
+            address.comicId != comic ||
+            address.sourceKey != source?.key) {
+          return null;
+        }
+        return ReaderImageSelection(
+          imageKey: address.imageKey,
+          sourceKey: address.sourceKey,
+          comicId: comic,
+          chapterId: address.chapterId,
+          title: bookTitle,
+          chapter: imageChapter,
+          imageNumber: image.imageNumber,
+        );
+      },
       preferences: settings,
       vertical: currentMode.isTopToBottom,
       reversed:
@@ -525,7 +572,7 @@ class ReaderState extends State<Reader>
   ReaderChapterCommentsRequest? createChapterCommentsRequest() {
     if (_sessionFrozen ||
         controller.isDisposed ||
-        !preferences.showChapterComments) {
+        !_activePreferences.read(ReaderPreferences.showChapterComments)) {
       return null;
     }
     final chapters = widget.chapters;
@@ -595,6 +642,32 @@ class ReaderState extends State<Reader>
     final comic = cid, comicType = type;
     final sourceKey = comicType.sourceKey;
     final source = ComicSource.find(sourceKey);
+    ReaderCropPreview? cropPreview;
+    final contentImages = controller.content.images;
+    if (!_sessionFrozen &&
+        !controller.content.isLoading &&
+        contentImages != null &&
+        contentImages.isNotEmpty) {
+      final keys = List<String>.unmodifiable(contentImages);
+      final work = imageWork;
+      final chapterId = eid;
+      cropPreview = (
+        page: page.clamp(1, keys.length).toInt(),
+        pageCount: keys.length,
+        image: (number) => ReaderDisplayImageProvider(
+          ReaderImageProvider(
+            keys[number - 1],
+            source?.key,
+            comic,
+            chapterId,
+            number,
+            enableResize: true,
+            diagnostics: work.diagnostics,
+          ),
+          work,
+        ),
+      );
+    }
     return ReaderSettingsRequest(
       comicId: comic,
       sourceKey: sourceKey,
@@ -606,6 +679,15 @@ class ReaderState extends State<Reader>
           type == comicType &&
           identical(ComicSource.find(sourceKey), source),
       currentPageImage: snapshotCurrentPageImage,
+      cropPreview: cropPreview,
+      isCropTargetCurrent: () =>
+          mounted &&
+          !_sessionFrozen &&
+          !controller.isDisposed &&
+          cid == comic &&
+          type == comicType,
+      editManualCrop: (context, crop) =>
+          showReaderBorderCropDialog(context, crop, cropPreview),
       currentMode: () => mode.key,
       isDetectingLayout: () => isDetectingLayout,
       detectLayout: () => detectLayout(force: true),
@@ -699,19 +781,22 @@ class ReaderState extends State<Reader>
         currentMode,
         range,
       ),
-      isCurrent: () =>
-          mounted &&
-          !_sessionFrozen &&
-          access.isCurrent &&
-          identical(HistoryScope.readImages(context), imageFavorites) &&
-          cid == comic &&
-          type == comicType &&
-          eid == chapterId &&
-          page == imagePage &&
-          mode == currentMode &&
-          pageLayout.sameScreensAs(layout) &&
-          identical(images, currentImages) &&
-          identical(ComicSource.find(comicType.sourceKey), source),
+      isCurrent: () {
+        if (!mounted ||
+            _sessionFrozen ||
+            !access.isCurrent ||
+            !identical(HistoryScope.readImages(context), imageFavorites) ||
+            cid != comic ||
+            type != comicType ||
+            eid != chapterId ||
+            page != imagePage ||
+            mode != currentMode) {
+          return false;
+        }
+        return pageLayout.sameScreensAs(layout) &&
+            identical(images, currentImages) &&
+            identical(ComicSource.find(comicType.sourceKey), source);
+      },
       read: () => sourcePage == null
           ? Future.value()
           : access.isCollected(
@@ -731,6 +816,9 @@ class ReaderState extends State<Reader>
     final access = imageFavorites.capture();
     final comic = cid, comicType = type, chapterId = eid, ep = chapter;
     final source = ComicSource.find(comicType.sourceKey);
+    final chapters = widget.chapters;
+    final ids = chapters?.ids.toList(growable: false);
+    final titles = chapters?.titles.toList(growable: false);
     final snapshot = List<String>.unmodifiable(originalImages);
     final title = history?.title ?? widget.name,
         subtitle = history?.subtitle ?? '';
@@ -739,7 +827,7 @@ class ReaderState extends State<Reader>
     final translatedTags = tags
         .map((tag) => tag.translateTagsToCN)
         .toList(growable: false);
-    final epName = widget.chapters?.titles.elementAtOrNull(ep - 1) ?? 'E$ep';
+    final epName = titles?.elementAtOrNull(ep - 1) ?? 'E$ep';
     bool current() =>
         mounted &&
         !_sessionFrozen &&
@@ -751,6 +839,9 @@ class ReaderState extends State<Reader>
         chapter == ep &&
         identical(images, originalImages) &&
         listEquals(images, snapshot) &&
+        identical(widget.chapters, chapters) &&
+        listEquals(chapters?.ids.toList(growable: false), ids) &&
+        listEquals(chapters?.titles.toList(growable: false), titles) &&
         identical(ComicSource.find(comicType.sourceKey), source);
     return ReaderImageFavoriteRequest(
       supported: !snapshot.first.startsWith('file://'),
@@ -776,6 +867,8 @@ class ReaderState extends State<Reader>
             page: index + 1,
             imageKey: snapshot[index],
             coverKey: snapshot.first,
+            chapterIds: ids ?? const [],
+            chapterTitles: titles ?? const [],
           ),
           checkActive: checkActive,
         );
@@ -889,9 +982,11 @@ class ReaderState extends State<Reader>
   late final controller = ReaderController(
     pageCount: () => totalPages,
     chapterCount: () => maxChapter,
-    animationEnabled: () => preferences.enablePageAnimation,
+    animationEnabled: () =>
+        _activePreferences.read(ReaderPreferences.enablePageAnimation),
     viewport: () => imageViewController,
     onChanged: update,
+    onPageNavigationChanged: _onPageNavigationChanged,
     onPageChanged: onPageChanged,
     onError: (error, stack) =>
         Log.error('Reader', 'Page navigation failed: $error', stack),
@@ -954,6 +1049,18 @@ class ReaderState extends State<Reader>
     );
   }
 
+  void _onPageNavigationChanged() {
+    if (!mode.isGallery) {
+      update();
+      return;
+    }
+    if (!_stateDisposed) _targetValidity.value++;
+    if (_sessionClosing != null || _sessionFrozen) return;
+    _updateScreenAwake();
+    _cancelOutdatedLayout();
+    updateShell();
+  }
+
   void update() {
     if (!_stateDisposed) _targetValidity.value++;
     if (_sessionClosing != null || _sessionFrozen) return;
@@ -986,14 +1093,9 @@ class ReaderState extends State<Reader>
     if (widget.chapters == null) return false;
     var source = ComicSource.find(type.sourceKey);
     if (source?.chapterCommentsLoader == null) return false;
-    return appdata.settings
-                .readerSettings(cid, type.sourceKey)
-                .showChapterComments ==
-            true &&
-        appdata.settings
-                .readerSettings(cid, type.sourceKey)
-                .showChapterCommentsAtEnd ==
-            true;
+    final settings = _activePreferences;
+    return settings.read(ReaderPreferences.showChapterComments) &&
+        settings.read(ReaderPreferences.showChapterCommentsAtEnd);
   }
 
   @override
@@ -1144,6 +1246,8 @@ class ReaderState extends State<Reader>
 
   ReaderSettings get preferences =>
       appdata.settings.readerSettings(cid, type.sourceKey);
+
+  ReaderSettings readBrightnessSettings() => preferences;
 
   bool _automaticReadingRefreshQueued = false;
   bool _screenAwakePaused = false;
@@ -1631,6 +1735,17 @@ class ReaderState extends State<Reader>
 
   late final _volumeController = ReaderVolumeController(
     connect: createVolumeConnection,
+    onInput: (forward) {
+      if (!readerDiagnostics.isRecording || !_canReceiveVolume) return;
+      readerDiagnostics.recordNavigation(
+        forward
+            ? ReaderDiagnosticNavigation.volumeNext
+            : ReaderDiagnosticNavigation.volumePrevious,
+        page: page,
+        targetPage: _targetPage + (forward ? 1 : -1),
+        chapter: chapter,
+      );
+    },
     nextPage: () {
       return _canReceiveVolume && toNextPage();
     },
@@ -1972,6 +2087,7 @@ class ReaderState extends State<Reader>
   @override
   void dispose() {
     _stateDisposed = true;
+    _publishedViewport = null;
     readerDiagnostics.dispose();
     _targetValidity.value++;
     viewportBinding.dispose();
@@ -2046,13 +2162,18 @@ class ReaderState extends State<Reader>
             autofocus: true,
             onKeyEvent: onKeyEvent,
             child: Overlay.wrap(
-              child: ReaderShellHost(
-                reader: this,
-                child: ReaderGestureHost(
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                child: ReaderShellHost(
                   reader: this,
-                  child: ReaderImagesHost(
+                  child: ReaderGestureHost(
                     reader: this,
-                    key: Key(mode.isWaterfall ? mode.key : chapter.toString()),
+                    child: ReaderImagesHost(
+                      reader: this,
+                      key: Key(
+                        mode.isWaterfall ? mode.key : chapter.toString(),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -2279,8 +2400,11 @@ abstract mixin class ReaderImagePerPageHandler {
 
   ReaderPageLayout get pageLayout {
     _syncWideImages();
-    final perPage = imagesPerPage;
-    final singleFirst = showSingleImageOnFirstPage();
+    final preferences = _activePreferences;
+    final perPage = _readImagesPerPage(preferences);
+    final singleFirst = preferences.read(
+      ReaderPreferences.showSingleImageOnFirstPage,
+    );
     final regrouped = _regroupedLayout;
     final imageCount = images?.length ?? 0;
     final validRegrouped =
@@ -2329,22 +2453,27 @@ abstract mixin class ReaderImagePerPageHandler {
     return after.screenOf(before.imagesOf(screen).$1);
   }
 
-  bool showSingleImageOnFirstPage() => appdata.settings
-      .readerSettings(cid, type.sourceKey)
-      .showSingleImageOnFirstPage;
+  ReaderPreferenceStore get _activePreferences => ReaderPreferenceStore(
+    settings: appdata.settings,
+    comicId: cid,
+    sourceKey: type.sourceKey,
+  );
+
+  bool showSingleImageOnFirstPage() =>
+      _activePreferences.read(ReaderPreferences.showSingleImageOnFirstPage);
 
   /// The number of images displayed on one screen
-  int get imagesPerPage {
-    if (mode.isContinuous) return 1;
-    if (isPortrait) {
-      return appdata.settings
-          .readerSettings(cid, type.sourceKey)
-          .readerScreenPicNumberForPortrait;
-    } else {
-      return appdata.settings
-          .readerSettings(cid, type.sourceKey)
-          .readerScreenPicNumberForLandscape;
-    }
+  int get imagesPerPage => _readImagesPerPage(_activePreferences);
+
+  int _readImagesPerPage(ReaderPreferenceStore preferences) {
+    if (mode.isContinuous || appdata.settings.tvLowMemoryEnabled) return 1;
+    return preferences
+        .read(
+          isPortrait
+              ? ReaderPreferences.readerScreenPicNumberForPortrait
+              : ReaderPreferences.readerScreenPicNumberForLandscape,
+        )
+        .toInt();
   }
 
   /// Check if the number of images per page has changed.

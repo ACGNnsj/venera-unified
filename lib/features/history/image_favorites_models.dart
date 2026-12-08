@@ -1,3 +1,25 @@
+/// Outcome of remapping saved chapters onto the current chapter order.
+enum ImageFavoriteRemap {
+  /// Every saved chapter already matches the current order and titles.
+  unchanged,
+
+  /// Saved chapters moved or adopted a new title.
+  remapped,
+
+  /// Two chapters would occupy the same position; the whole batch was dropped.
+  conflict,
+}
+
+/// Locate a chapter ID that appears exactly once in the current order.
+int _uniqueChapterIndex(List<String> ids, String id) {
+  final index = ids.indexOf(id);
+  if (index < 0) return -1;
+  for (var i = index + 1; i < ids.length; i++) {
+    if (ids[i] == id) return -1;
+  }
+  return index;
+}
+
 class ImageFavorite {
   final String eid;
   final String id; // 漫画id
@@ -150,6 +172,48 @@ class ImageFavoritesComic {
     for (var e in imageFavoritesEp) {
       yield* e.imageFavorites;
     }
+  }
+
+  /// Move saved chapters to their current positions by source chapter ID.
+  /// Unknown or duplicated IDs keep their old positions; any collision aborts
+  /// the whole remap.
+  ImageFavoriteRemap remapChaptersById(List<String> ids, List<String> titles) {
+    if (ids.isEmpty) return ImageFavoriteRemap.unchanged;
+    var changed = false;
+    final taken = <int>{};
+    final result = <ImageFavoritesEp>[];
+    for (final chapter in imageFavoritesEp) {
+      final index = chapter.eid.isEmpty
+          ? -1
+          : _uniqueChapterIndex(ids, chapter.eid);
+      final ep = index < 0 ? chapter.ep : index + 1;
+      if (!taken.add(ep)) return ImageFavoriteRemap.conflict;
+      final name = index >= 0 && index < titles.length
+          ? titles[index]
+          : chapter.epName;
+      if (ep == chapter.ep && name == chapter.epName) {
+        result.add(chapter);
+        continue;
+      }
+      changed = true;
+      result.add(
+        ImageFavoritesEp(
+          chapter.eid,
+          ep,
+          [
+            for (final image in chapter.imageFavorites)
+              image.copyWith(ep: ep, epName: name),
+          ],
+          name,
+          chapter.maxPage,
+        ),
+      );
+    }
+    if (!changed) return ImageFavoriteRemap.unchanged;
+    imageFavoritesEp
+      ..clear()
+      ..addAll(result);
+    return ImageFavoriteRemap.remapped;
   }
 
   @override

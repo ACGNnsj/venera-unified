@@ -15,6 +15,7 @@ class ReaderWithLoading extends StatefulWidget {
     required this.id,
     required this.sourceKey,
     this.initialEp,
+    this.initialEid,
     this.initialPage,
   });
 
@@ -23,6 +24,8 @@ class ReaderWithLoading extends StatefulWidget {
   final String sourceKey;
 
   final int? initialEp;
+
+  final String? initialEid;
 
   final int? initialPage;
 
@@ -52,6 +55,12 @@ class _ReaderWithLoadingState
   }
 
   @override
+  Widget buildFrame(BuildContext context, Widget child) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    child: SizedBox.expand(child: child),
+  );
+
+  @override
   Widget buildContent(BuildContext context, ReaderProps data) {
     return Reader(
       onClosed: ReaderSessionScope.onClosedOf(context),
@@ -60,7 +69,12 @@ class _ReaderWithLoadingState
       name: data.name,
       chapters: data.chapters,
       history: data.history,
-      initialChapter: widget.initialEp ?? data.history.ep,
+      initialChapter: resolveReaderInitialChapter(
+        fallback: data.history.ep,
+        initialEp: widget.initialEp,
+        initialEid: widget.initialEid,
+        chapters: data.chapters,
+      ),
       initialPage: widget.initialPage ?? data.history.page,
       initialChapterGroup: data.history.group,
       author: data.author,

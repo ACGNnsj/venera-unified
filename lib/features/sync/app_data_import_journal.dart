@@ -37,8 +37,11 @@ class AppDataImportReceipt {
 const _databases = {'history.db', 'local_favorite.db', 'cookie.db'};
 const _metadata = {'appdata.json', 'syncdata.json'};
 const _sidecars = ['-journal', '-wal', '-shm'];
+
+/// Resources that are directories rather than files.
+const _directories = {'comic_source', 'collection_covers'};
 final _allowed = {
-  'comic_source',
+  ..._directories,
   ..._databases,
   for (final name in _databases)
     for (final suffix in _sidecars) name + suffix,
@@ -194,7 +197,7 @@ class AppDataImportJournal {
     final descriptions = <({String name, String kind, bool existed})>[];
     for (final name in sorted) {
       final target = _target(name);
-      final kind = name == 'comic_source' ? 'directory' : 'file';
+      final kind = _directories.contains(name) ? 'directory' : 'file';
       final type = _type(target);
       if (type != FileSystemEntityType.notFound &&
           type !=
@@ -400,7 +403,7 @@ class AppDataImportJournal {
     for (final row in rows) {
       _checkName(row['name']);
       if (!const {'file', 'directory'}.contains(row['kind']) ||
-          (row['kind'] == 'directory') != (row['name'] == 'comic_source') ||
+          (row['kind'] == 'directory') != _directories.contains(row['name']) ||
           !const {0, 1}.contains(row['existed']) ||
           !const {
             'prepared',
