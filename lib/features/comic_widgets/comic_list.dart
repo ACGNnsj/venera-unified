@@ -3,6 +3,7 @@ import 'dart:collection';
 
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
 export 'package:venera_unified/foundation/keyword_filter.dart'
     show ComicKeywordScope;
@@ -118,13 +119,18 @@ class _SliverGridComicsState extends State<SliverGridComics> {
         heroIDs[i],
       );
     }
+    final guard = ContentGuard();
+    final hideFlagged = guard.strength == ContentMaskStrength.hide;
     comics = widget.visibleComics != null
         ? _inputSnapshot
         : comicsVisibleByKeyword(
             widget.comics,
             widget.keywordScope,
             filter: _filter,
-          );
+          ).where(
+                (comic) => !hideFlagged || !guard.shouldMask(comic.sourceKey),
+              )
+              .toList();
     heroIDs = [
       for (final comic in comics)
         switch (previousIDs[(comic.sourceKey, comic.id)]) {

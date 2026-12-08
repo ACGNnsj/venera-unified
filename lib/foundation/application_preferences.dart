@@ -54,6 +54,13 @@ abstract final class AppPreferences {
     false,
   );
   static const minimizeToTray = BoolPreference('minimizeToTray', false);
+  // Content grading reads only these persisted user choices.
+  static const contentMaskStrength = ChoicePreference(
+    'contentMaskStrength',
+    'off',
+    ['off', 'blur', 'hide'],
+  );
+  static const sourceContentLevels = StringMapPreference('sourceContentLevels');
   // Blocks screenshots and the recents thumbnail on Android.
   static const secureWindow = BoolPreference('secureWindow', false);
   static const all = <Preference<Object>>[
@@ -67,6 +74,8 @@ abstract final class AppPreferences {
     chapterOrder,
     hideDuplicateChapters,
     minimizeToTray,
+    contentMaskStrength,
+    sourceContentLevels,
     secureWindow,
   ];
 }
