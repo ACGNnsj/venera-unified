@@ -6,6 +6,8 @@ import 'package:venera_unified/network/app_dio.dart'
 import 'package:venera_unified/network/request_scope.dart';
 
 import 'operation_failure.dart';
+import 'application_release.dart';
+import 'application_update_reminder.dart';
 import 'release_version.dart';
 
 /// A release selected for in-app installation: the normalized version plus
@@ -39,6 +41,7 @@ class ApplicationUpdateService {
     this.forHarmonyOS = false,
     this.forAndroidTv = false,
     this.requestTimeout = const Duration(seconds: 30),
+    this.reminder,
   }) : _createClient = createClient,
        _currentVersion = currentVersion;
 
@@ -48,6 +51,8 @@ class ApplicationUpdateService {
   final bool forHarmonyOS;
   final bool forAndroidTv;
   final Duration requestTimeout;
+  final ApplicationUpdateReminder? reminder;
+  ApplicationUpdateReminderLease? _reminderLease;
   final _pending = <RequestScope, Future<void>>{};
   final _cleanupFailures = <ApplicationUpdateCleanupFailure>[];
   bool _closed = false;
@@ -158,6 +163,11 @@ class ApplicationUpdateService {
       available = latest != null && shouldNotifyRelease(latest, version)
           ? latest
           : null;
+      if (available != null) {
+        _reminderLease = reminder?.reserve();
+      } else {
+        releaseReminder();
+      }
     } catch (error, stack) {
       cause = timedOut
           ? TimeoutException(
@@ -265,12 +275,16 @@ class ApplicationUpdateService {
           url:
               release['html_url']?.toString() ??
               'https://github.com/CyrilPeng/venera-next/releases',
-          assets: [
-            for (final entry
-                in (release['assets'] as List? ?? const []).whereType<Map>())
-              Map<String, dynamic>.from(entry),
-          ],
+          assets: verifiedReleaseAssets(
+            (release['assets'] as List? ?? const []).whereType<Map>(),
+            tag,
+          ),
         );
+      }
+      if (installable != null) {
+        _reminderLease = reminder?.reserve();
+      } else {
+        releaseReminder();
       }
     } catch (error, stack) {
       cause = error;
@@ -349,6 +363,7 @@ class ApplicationUpdateService {
     final closing = _closing;
     if (closing != null) return closing;
     _closed = true;
+    releaseReminder();
     final done = Completer<void>();
     _closing = done.future;
     for (final scope in _pending.keys.toList()) {
@@ -368,6 +383,15 @@ class ApplicationUpdateService {
           (error: failure, stack: failure.stackTrace ?? StackTrace.current),
       ]);
     }
+  }
+
+  /// Records the reserved daily reminder only after a dialog was displayed.
+  void markReminderShown() => unawaited(_reminderLease?.markShown());
+
+  /// Frees a reservation that was never displayed.
+  void releaseReminder() {
+    _reminderLease?.release();
+    _reminderLease = null;
   }
 }
 
