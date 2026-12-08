@@ -853,6 +853,8 @@
     "features/local_comics/archive_download_task.dart"
   ],
   "business_files": [
+    "features/search/search_tag_bar.dart",
+    "features/search/search_tag_query.dart",
     "foundation/path_prompt.dart",
     "foundation/tv_reader_policy.dart",
     "app_runtime/application_host.dart",
