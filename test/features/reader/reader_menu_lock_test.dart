@@ -422,6 +422,44 @@ void main() {
     },
   );
 
+  testWidgets(
+    'idle lock is unobtrusive and pointer press gives stronger feedback',
+    (tester) async {
+      final f = _Fixture();
+      await f.mount(tester);
+      await f.lock(tester);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+
+      final faceFinder = find.byKey(const ValueKey('reader-menu-lock-face'));
+      final idle = tester.widget<AnimatedContainer>(faceFinder);
+      final idleAlpha = (idle.decoration! as BoxDecoration).color!.a;
+      expect(idleAlpha, lessThan(0.1));
+      expect((idle.decoration! as BoxDecoration).boxShadow, isEmpty);
+
+      final icon = tester.widget<Icon>(
+        find.descendant(of: faceFinder, matching: find.byType(Icon)),
+      );
+      expect(icon.shadows, isNotEmpty);
+      expect(icon.shadows!.length, 4);
+
+      final press = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('reader-menu-unlock'))),
+      );
+      await tester.pump(const Duration(milliseconds: 200));
+      final pressed = tester.widget<AnimatedContainer>(faceFinder);
+      expect(
+        (pressed.decoration! as BoxDecoration).color!.a,
+        greaterThan(idleAlpha),
+      );
+      expect((pressed.decoration! as BoxDecoration).boxShadow, isNotEmpty);
+      await press.up();
+      await tester.pumpAndSettle();
+      expect(f.shell.isMenuLocked, isFalse);
+      await f.dispose(tester);
+    },
+  );
+
   for (final scenario in [
     (size: const Size(375, 667), scale: 1.0, brightness: Brightness.light),
     (size: const Size(667, 375), scale: 3.2, brightness: Brightness.dark),
