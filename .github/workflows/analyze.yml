@@ -208,6 +208,10 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
+      - name: 准备 Linux 桌面原生依赖
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-3-dev libx11-dev libxi-dev
       - name: 提早运行不依赖原生库的完整快速组
         run: >-
           python3 .github/scripts/run_flutter_tests.py --partition fast --concurrency 4
@@ -310,6 +314,10 @@ jobs:
           path: build/test-native/lib
       - name: 核对实际库文件与摘要并加载必需 ABI
         run: python3 .github/scripts/prepare_linux_test_libraries.py --verify-only
+      - name: 准备 Linux 桌面原生依赖
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-3-dev libx11-dev libxi-dev
       - name: 运行完整分片并保留独立覆盖率
         env:
           LD_PRELOAD: ${{ github.workspace }}/build/test-native/lib/libsqlite3.so
@@ -351,6 +359,10 @@ jobs:
           path: build/test-native/lib
       - name: 核对实际库文件与摘要并加载必需 ABI
         run: python3 .github/scripts/prepare_linux_test_libraries.py --verify-only
+      - name: 准备 Linux 桌面原生依赖
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends pkg-config libgtk-3-dev libx11-dev libxi-dev
       - name: 使用真实 TV flavor 及清单参数执行
         env:
           LD_PRELOAD: ${{ github.workspace }}/build/test-native/lib/libsqlite3.so
