@@ -349,13 +349,11 @@ void main() {
         ),
       );
       final operation = SelectionOperation();
-      await expectLater(
-        operation.run((operation) async {
-          await operation.pickFile(() async => selection);
-          return importer.importSingleCbz(operation, selection);
-        }),
-        throwsA(isA<Exception>()),
-      );
+      final imported = await operation.run((operation) async {
+        await operation.pickFile(() async => selection);
+        return importer.importSingleCbz(operation, selection);
+      });
+      expect(imported, isFalse);
       expect(revocable.revoked, isTrue);
       expect(Directory(App.cachePath).listSync(), isEmpty);
     },
