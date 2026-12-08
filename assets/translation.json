@@ -1,5 +1,10 @@
 {
   "zh_CN": {
+    "Updating archive list": "正在更新归档列表",
+    "Selected archive files changed. Please select them again.": "所选归档文件已发生变化，请重新选择。",
+    "Refresh failed. Showing the last loaded archive list.": "刷新失败，当前显示上次获取的归档列表。",
+    "Archive list changed. Please refresh.": "归档列表已发生变化，请重新刷新。",
+    "WebDAV archive configuration changed. Please refresh.": "WebDAV 归档配置已更改，请重新刷新列表。",
     "Automatic (native)": "自动（原生）",
     "Bottom edge": "底部边缘",
     "Could not load page preview": "无法加载页面预览",
@@ -1598,6 +1603,11 @@
     "View More": "查看更多"
   },
   "zh_TW": {
+    "Updating archive list": "正在更新歸檔清單",
+    "Selected archive files changed. Please select them again.": "所選歸檔檔案已發生變化，請重新選取。",
+    "Refresh failed. Showing the last loaded archive list.": "重新整理失敗，目前顯示上次取得的歸檔清單。",
+    "Archive list changed. Please refresh.": "歸檔清單已發生變化，請重新整理。",
+    "WebDAV archive configuration changed. Please refresh.": "WebDAV 歸檔設定已變更，請重新整理清單。",
     "Automatic (native)": "自動（原生）",
     "Bottom edge": "底部邊緣",
     "Could not load page preview": "無法載入頁面預覽",
