@@ -7,6 +7,7 @@ import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/components/message.dart'
     show LoadingDialogController;
+
 import '../local_storage_guard.dart';
 import 'cbz.dart';
 import 'comic_import_service.dart';
@@ -58,19 +59,17 @@ class ImportComic {
       // A SAF grant can be revoked while the archive is still being extracted,
       // so the document is copied into a private working file before the
       // asynchronous extraction starts.
-      await operation.useFileCopy(
-        file,
-        cacheDirectory: Directory(App.cachePath),
-        consume: (source) => CBZ.import(
-          source,
-          registerComic: (comic) =>
-              service.registerComic(comic, folder: selectedFolder),
+      return await _showImportResult(
+        () => operation.useFileCopy(
+          file,
+          cacheDirectory: Directory(App.cachePath),
+          consume: (source) => service.archive(
+            source,
+            folder: selectedFolder,
+            checkStop: operation.checkActive,
+          ),
         ),
       );
-      presentation.showMessage(
-        message: 'Imported @a comics'.tlParams({'a': 1}),
-      );
-      return true;
     } finally {
       controller?.close();
     }
@@ -105,14 +104,21 @@ class ImportComic {
       ),
     );
     if (selection == null) return false;
-    return operation.useDirectory(selection, _multipleCbz);
+    return operation.useDirectory(
+      selection,
+      (directory) => _multipleCbz(directory, operation),
+    );
   }
 
-  Future<bool> _multipleCbz(Directory dir) async {
+  Future<bool> _multipleCbz(Directory dir, SelectionOperation operation) async {
     final controller = presentation.showLoading(allowCancel: false);
     try {
       return await _showImportResult(
-        () => service.archives(dir, folder: selectedFolder),
+        () => service.archives(
+          dir,
+          folder: selectedFolder,
+          checkStop: operation.checkActive,
+        ),
       );
     } finally {
       controller?.close();
