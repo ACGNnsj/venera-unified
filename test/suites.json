@@ -30,7 +30,8 @@
         "test/foundation/js_result_descendants_test.dart",
         "test/routing/webview_menu_test.dart",
         "test/features/comic_source/source_web_login_test.dart",
-        "test/network/rhttp_active_cancellation_test.dart"
+        "test/network/rhttp_active_cancellation_test.dart",
+        "test/features/local_comics/import_export/comic_import_service_test.dart"
       ],
       "source_matches": [
         "Platform\\.isWindows",
@@ -338,6 +339,13 @@
       "entry": "python .github/scripts/run_android_jvm_tests.py (Linux / Java 17 / Kotlin 2.2.20)",
       "ci": ".github/workflows/analyze.yml / android-jvm",
       "jvm_groups": [
+        {
+          "test": "test/native/saf_directory_index_cache_test.kt",
+          "sources": [
+            "packages/venera_saf/android/src/main/kotlin/com/cyrilpeng/venera_saf/SafDirectoryIndexCache.kt"
+          ],
+          "main": "com.cyrilpeng.venera_saf.Saf_directory_index_cache_testKt"
+        },
         {
           "test": "test/native/download_session_state_test.kt",
           "sources": [
