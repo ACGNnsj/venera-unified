@@ -285,7 +285,16 @@ abstract final class KeywordPreferences {
   static const comicRules = StringMapPreference('blockedWordRules');
   static const commentRules = StringMapPreference('blockedCommentWordRules');
   // Keep legacy lists independently readable by existing consumers/backups.
-  static const all = [comics, comments];
+  /// Personal comic lists keep blocked comics unless this is enabled.
+  static const filterPersonalComicLists = BoolPreference(
+    'filterPersonalComicLists',
+    false,
+  );
+  static const all = <Preference<Object?>>[
+    comics,
+    comments,
+    filterPersonalComicLists,
+  ];
   static const ruleOptions = [comicRules, commentRules];
 }
 

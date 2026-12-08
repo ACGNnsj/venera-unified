@@ -440,7 +440,10 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
             ).paddingHorizontal(16).paddingVertical(4),
           ),
         if (updatedComics.isNotEmpty)
-          SliverGridComics(comics: updatedComics)
+          SliverGridComics(
+            comics: updatedComics,
+            keywordScope: ComicKeywordScope.personal,
+          )
         else
           SliverToBoxAdapter(
             child: Row(
@@ -494,7 +497,10 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
             ),
           ),
         ),
-        SliverGridComics(comics: allComics),
+        SliverGridComics(
+          comics: allComics,
+          keywordScope: ComicKeywordScope.personal,
+        ),
       ],
     );
   }
