@@ -24,6 +24,8 @@ abstract class LlmProviderStore {
   // Executable scripts stay on the device, like custom image processing.
   static const scriptsKey = 'imageTranslationScripts';
 
+  /// The stored providers. The returned list may be unmodifiable, so
+  /// mutating helpers copy it instead of changing it in place.
   static List<LlmProvider> get providers {
     var raw = appdata.settings[_listKey];
     if (raw is! List) return const [];
@@ -64,7 +66,7 @@ abstract class LlmProviderStore {
 
   /// Adds [provider] and returns it. Becomes active if none was set.
   static void add(LlmProvider provider) {
-    var list = providers..add(provider);
+    var list = [...providers, provider];
     _persist(list);
     if (active == null || activeId.isEmpty) {
       appdata.settings[_activeKey] = provider.id;
@@ -73,7 +75,7 @@ abstract class LlmProviderStore {
   }
 
   static void update(LlmProvider provider) {
-    var list = providers;
+    var list = [...providers];
     var index = list.indexWhere((p) => p.id == provider.id);
     if (index == -1) return;
     list[index] = provider;
@@ -82,7 +84,7 @@ abstract class LlmProviderStore {
   }
 
   static void remove(String id) {
-    var list = providers..removeWhere((p) => p.id == id);
+    var list = providers.where((p) => p.id != id).toList();
     _persist(list);
     // Reassign the active pointer if the removed provider was selected.
     if (activeId == id) {
