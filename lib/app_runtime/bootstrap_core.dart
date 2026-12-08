@@ -20,6 +20,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/cache_maintenance_service.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
+import 'package:venera_unified/foundation/comic_cover.dart';
 import 'package:venera_unified/foundation/js_engine.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/opencc.dart';
@@ -231,6 +232,22 @@ CoreBootstrap createCoreBootstrap({
       await _checkOldConfigs();
       final cache = CacheManager();
       registerProducer('cache', cache.dispose);
+      final covers = ComicCoverManager(
+        cache: cache,
+        loadMetadata: (identity, scope) async {
+          final source = ComicSource.find(identity.sourceKey);
+          final load = source?.loadComicInfo;
+          if (load == null) return null;
+          final response = await load(identity.id);
+          scope.check();
+          if (response.error) return null;
+          final cover = response.data.cover;
+          if (cover.isEmpty) return null;
+          return ComicCoverMetadata(url: cover);
+        },
+      );
+      ComicCoverManager.instance = covers;
+      registerProducer('comic covers', covers.dispose);
       final cacheSettings = CacheSettingsBinding(appdata.settings, cache);
       registerProducer('cache settings', cacheSettings.dispose);
       final cacheMaintenance = CacheMaintenanceService.forCache(

@@ -10,7 +10,9 @@ class RequestCancelled extends OperationFailure {
 
 /// Cooperative lifetime for a source call, its retries and HTTP requests.
 class RequestScope {
-  RequestScope({RequestScope? parent, Duration? timeout}) : _parent = parent {
+  RequestScope({RequestScope? parent, Duration? timeout, bool? bypassCache})
+    : _parent = parent,
+      bypassCache = bypassCache ?? parent?.bypassCache ?? false {
     parent?._children.add(this);
     if (parent?.isCancelled == true) cancel(parent!._reason);
     if (timeout != null && !isCancelled) {
@@ -20,6 +22,9 @@ class RequestScope {
       );
     }
   }
+
+  /// Skip the shared response cache for this call and its children.
+  final bool bypassCache;
 
   static final Object _zoneKey = Object();
   static RequestScope? get current => Zone.current[_zoneKey] as RequestScope?;

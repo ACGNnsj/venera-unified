@@ -9,6 +9,7 @@ import 'package:venera_unified/components/settings_save_state.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_unified/components/comic_cover.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/image.dart';
 import 'package:venera_unified/components/menu.dart';
@@ -36,6 +37,7 @@ typedef ComicPageBuilder =
       String? cover,
       String? title,
       int? heroID,
+      required bool useListCover,
     });
 
 typedef AddComicFavoriteHandler =
@@ -49,6 +51,7 @@ typedef AddToCollectionHandler =
     void Function(BuildContext context, List<Comic> comics);
 typedef ComicTileStateResolver = ComicTileState Function(Comic comic);
 typedef ComicTileImageProviderResolver = ImageProvider? Function(Comic comic);
+typedef ComicCoverReuseResolver = bool Function(Comic comic);
 typedef ComicWidgetListenerRegistrar = void Function(VoidCallback listener);
 typedef ComicFavoriteDisplayStateResolver =
     ComicFavoriteDisplayState Function();
@@ -93,6 +96,7 @@ AddComicFavoriteHandler? _addComicFavoriteHandler;
 AddToCollectionHandler? _addToCollectionHandler;
 ComicTileStateResolver? _comicTileStateResolver;
 ComicTileImageProviderResolver? _comicTileImageProviderResolver;
+ComicCoverReuseResolver? _comicCoverReuseResolver;
 ComicWidgetListenerRegistrar? _addComicWidgetStateListener;
 ComicWidgetListenerRegistrar? _removeComicWidgetStateListener;
 ComicFavoriteDisplayStateResolver? _comicFavoriteDisplayStateResolver;
@@ -104,6 +108,7 @@ void configureComicWidgets({
   AddToCollectionHandler? addToCollection,
   ComicTileStateResolver? tileStateResolver,
   ComicTileImageProviderResolver? tileImageProviderResolver,
+  ComicCoverReuseResolver? comicCoverReuseResolver,
   ComicWidgetListenerRegistrar? addStateListener,
   ComicWidgetListenerRegistrar? removeStateListener,
   ComicFavoriteDisplayStateResolver? favoriteDisplayStateResolver,
@@ -114,6 +119,7 @@ void configureComicWidgets({
   _addToCollectionHandler = addToCollection;
   _comicTileStateResolver = tileStateResolver;
   _comicTileImageProviderResolver = tileImageProviderResolver;
+  _comicCoverReuseResolver = comicCoverReuseResolver;
   _addComicWidgetStateListener = addStateListener;
   _removeComicWidgetStateListener = removeStateListener;
   _comicFavoriteDisplayStateResolver = favoriteDisplayStateResolver;
@@ -141,6 +147,7 @@ Widget _buildComicPage({
   String? cover,
   String? title,
   int? heroID,
+  required bool useListCover,
 }) {
   final builder =
       _comicPageBuilder ??
@@ -151,6 +158,7 @@ Widget _buildComicPage({
     cover: cover,
     title: title,
     heroID: heroID,
+    useListCover: useListCover,
   );
 }
 
@@ -161,9 +169,16 @@ void _openComicPage({
   String? cover,
   String? title,
   int? heroID,
+  bool? useListCover,
 }) {
   final targetContext =
       context ?? appNavigation.mainNavigatorKey?.currentContext;
+  final reuse =
+      useListCover ??
+      (sourceKey != 'local' &&
+          cover != null &&
+          cover.isNotEmpty &&
+          !cover.startsWith('file://'));
   targetContext?.to(
     () => _buildComicPage(
       id: id,
@@ -171,6 +186,7 @@ void _openComicPage({
       cover: cover,
       title: title,
       heroID: heroID,
+      useListCover: reuse,
     ),
   );
 }
@@ -186,6 +202,7 @@ void openComicPage({
   String? cover,
   String? title,
   int? heroID,
+  bool? useListCover,
 }) {
   _openComicPage(
     context: context,
@@ -194,8 +211,15 @@ void openComicPage({
     cover: cover,
     title: title,
     heroID: heroID,
+    useListCover: useListCover,
   );
 }
+
+bool _comicCoverReuse(Comic comic) =>
+    _comicCoverReuseResolver?.call(comic) ??
+    (comic.sourceKey != 'local' &&
+        comic.cover.isNotEmpty &&
+        !comic.cover.startsWith('file://'));
 
 Future<void> addComicsToFavorites(
   BuildContext context,
@@ -413,6 +437,7 @@ class ComicTile extends StatelessWidget {
       cover: comic.cover,
       title: comic.title,
       heroID: heroID,
+      useListCover: _comicCoverReuse(comic),
     );
   }
 
@@ -448,6 +473,7 @@ class ComicTile extends StatelessWidget {
             sourceKey: comic.sourceKey,
             cover: comic.cover,
             title: comic.title,
+            useListCover: _comicCoverReuse(comic),
           );
         },
       ),
@@ -662,22 +688,33 @@ class ComicTile extends StatelessWidget {
     }
     // Decode the cover at the tile's own size: a full-resolution bitmap
     // per tile wastes memory, and the badges on top repaint on scroll.
-    return RepaintBoundary(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final cacheWidth = coverCacheWidth(
-            logicalWidth: constraints.maxWidth,
-            devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-          );
-          return AnimatedImage(
-            image: provider,
-            fit: BoxFit.cover,
-            width: double.infinity,
-            height: double.infinity,
-            cacheWidth: cacheWidth,
-            onError: onError,
-          );
-        },
+    return ComicCoverImage(
+      sourceKey: comic.sourceKey,
+      id: comic.id,
+      url: comic.cover,
+      image: provider,
+      enabled:
+          comic.sourceKey != 'local' &&
+          comic.cover.isNotEmpty &&
+          !comic.cover.startsWith('file://'),
+      useListCover: _comicCoverReuse(comic),
+      builder: (image) => RepaintBoundary(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final cacheWidth = coverCacheWidth(
+              logicalWidth: constraints.maxWidth,
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            );
+            return AnimatedImage(
+              image: image,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: double.infinity,
+              cacheWidth: cacheWidth,
+              onError: onError,
+            );
+          },
+        ),
       ),
     );
   }
@@ -1653,6 +1690,7 @@ class SimpleComicTile extends StatelessWidget {
               cover: comic.cover,
               title: comic.title,
               heroID: heroID,
+              useListCover: _comicCoverReuse(comic),
             );
           },
       child: child,

@@ -644,7 +644,14 @@ void main() {
       configureComicWidgets(
         tileImageProviderResolver: (_) => _memoryImage(),
         comicPageBuilder:
-            ({required id, required sourceKey, cover, title, heroID}) {
+            ({
+              required id,
+              required sourceKey,
+              cover,
+              title,
+              heroID,
+              required useListCover,
+            }) {
               opened.add(id);
               return Scaffold(body: Text('detail $id'));
             },

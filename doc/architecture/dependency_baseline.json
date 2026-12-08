@@ -1305,7 +1305,10 @@
     "foundation/application_release.dart",
     "foundation/application_update_reminder.dart",
     "foundation/content_guard.dart",
-    "features/settings/content_levels.dart"
+    "features/settings/content_levels.dart",
+    "foundation/comic_cover.dart",
+    "foundation/cover_cache_record.dart",
+    "components/comic_cover.dart"
   ],
   "pending_review_files": []
 }

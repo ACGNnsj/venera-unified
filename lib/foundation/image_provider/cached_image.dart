@@ -3,6 +3,7 @@ import 'dart:async' show Completer, Future, FutureOr, StreamController;
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/network/image_stream.dart';
@@ -19,6 +20,8 @@ class CachedImageProvider extends BaseImageProvider<CachedImageProvider> {
     this.sourceKey,
     this.cid,
     this.fallback,
+    this.cacheKey,
+    this.onVersionMissing,
   });
 
   final String url;
@@ -30,6 +33,11 @@ class CachedImageProvider extends BaseImageProvider<CachedImageProvider> {
   final String? cid;
 
   final FutureOr<Uint8List?> Function()? fallback;
+
+  /// An immutable validated cover version. Late ordinary downloads must not
+  /// overwrite the disk or Flutter cache entry selected by this key.
+  final String? cacheKey;
+  final VoidCallback? onVersionMissing;
 
   @protected
   File createLocalFile(String path) => File(path);
@@ -82,6 +90,23 @@ class CachedImageProvider extends BaseImageProvider<CachedImageProvider> {
     StreamController<ImageChunkEvent> chunkEvents,
     void Function() checkStop,
   ) async {
+    checkStop();
+    if (cacheKey case final key?) {
+      final file = await CacheManager().findCache(key);
+      checkStop();
+      if (file != null) {
+        try {
+          final bytes = await file.readAsBytes();
+          checkStop();
+          return bytes;
+        } on FileSystemException {
+          // Eviction can finish between finding the file and opening it.
+        }
+      }
+      checkStop();
+      onVersionMissing?.call();
+      throw OperationFailure.message('Cover cache version is unavailable');
+    }
     try {
       checkStop();
       if (url.startsWith("file://")) {
@@ -126,7 +151,11 @@ class CachedImageProvider extends BaseImageProvider<CachedImageProvider> {
   }
 
   @override
-  String get key => url + (sourceKey ?? "") + (cid ?? "");
+  String get key =>
+      url +
+      (sourceKey ?? "") +
+      (cid ?? "") +
+      (cacheKey == null ? '' : '@$cacheKey');
 }
 
 class _AsyncSemaphore {
