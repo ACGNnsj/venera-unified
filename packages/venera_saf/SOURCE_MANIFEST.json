@@ -28,7 +28,7 @@
       "path": "android/src/main/kotlin/com/cyrilpeng/venera_saf/SafDocuments.kt",
       "origin": "project",
       "sha256": "bd808f2d5b06b2e2d3dbaabbc0558fd07309ba2b43dbcb7111902442b9accbac",
-      "local_sha256": "3becb3751923f18c425e88d0062ba7e4b48a4264a934150f0dfb9cd94413d69a"
+      "local_sha256": "335f6452d67c625d85065e0545447d22747b3268293d6fd0f0c739c9e0d30071"
     },
     {
       "path": "android/src/main/kotlin/com/cyrilpeng/venera_saf/VeneraSafPlugin.kt",
