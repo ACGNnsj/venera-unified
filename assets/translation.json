@@ -3204,19 +3204,5 @@
     "Artist": "作者",
     "Comic id": "漫畫 ID",
     "View More": "查看更多"
-  },
-  "de_DE": {
-    "Updating archive list": "Archivliste wird aktualisiert",
-    "Selected archive files changed. Please select them again.": "Die ausgewählten Archivdateien haben sich geändert. Bitte erneut auswählen.",
-    "Refresh failed. Showing the last loaded archive list.": "Aktualisierung fehlgeschlagen. Die zuletzt geladene Archivliste wird angezeigt.",
-    "Archive list changed. Please refresh.": "Die Archivliste hat sich geändert. Bitte aktualisieren.",
-    "WebDAV archive configuration changed. Please refresh.": "Die WebDAV-Archivkonfiguration hat sich geändert. Bitte die Liste aktualisieren."
-  },
-  "ja_JP": {
-    "Updating archive list": "アーカイブ一覧を更新中",
-    "Selected archive files changed. Please select them again.": "選択したアーカイブが変更されました。もう一度選択してください。",
-    "Refresh failed. Showing the last loaded archive list.": "更新できませんでした。前回取得したアーカイブ一覧を表示しています。",
-    "Archive list changed. Please refresh.": "アーカイブ一覧が変更されました。再読み込みしてください。",
-    "WebDAV archive configuration changed. Please refresh.": "WebDAV のアーカイブ設定が変更されました。一覧を再読み込みしてください。"
   }
 }
