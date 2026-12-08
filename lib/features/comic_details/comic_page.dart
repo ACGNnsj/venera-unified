@@ -1,5 +1,6 @@
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
+import 'package:venera_unified/components/comic_cover.dart';
 import 'package:venera_unified/components/file_save_task.dart';
 import 'package:venera_unified/network/request_scope.dart';
 import 'dart:async';
@@ -29,6 +30,7 @@ import 'package:venera_unified/features/comic_details/cover_viewer.dart';
 import 'package:venera_unified/features/comic_details/thumbnails.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
+import 'package:venera_unified/foundation/comic_cover.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/opencc.dart';
@@ -286,6 +288,7 @@ class ComicPage extends StatefulWidget {
     this.title,
     this.heroID,
     this.initialPage,
+    this.useListCover = false,
   });
 
   final String id;
@@ -301,6 +304,9 @@ class ComicPage extends StatefulWidget {
   final String? title;
 
   final int? heroID;
+
+  /// The details cover reuses the list URL when the tile came from a source list.
+  final bool useListCover;
 
   @override
   State<ComicPage> createState() => _ComicPageState();
@@ -672,14 +678,21 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                 clipBehavior: Clip.antiAlias,
                 child: _cover == null
                     ? const SizedBox()
-                    : AnimatedImage(
+                    : ComicCoverImage(
+                        sourceKey: comic.sourceKey,
+                        id: comic.id,
+                        url: _cover!,
+                        useListCover: widget.useListCover,
                         image: CachedImageProvider(
                           _cover!,
                           sourceKey: comic.sourceKey,
                           cid: comic.id,
                         ),
-                        width: double.infinity,
-                        height: double.infinity,
+                        builder: (image) => AnimatedImage(
+                          image: image,
+                          width: double.infinity,
+                          height: double.infinity,
+                        ),
                       ),
               ),
             ),
@@ -1272,11 +1285,15 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     if (cover == null) {
       return;
     }
-    final imageProvider = CachedImageProvider(
-      cover,
-      sourceKey: comic.sourceKey,
-      cid: comic.id,
-    );
+    final identity = _coverIdentity;
+    final manager = ComicCoverManager.instance;
+    final imageProvider =
+        validatedComicCoverProvider(
+          manager,
+          identity,
+          manager?.snapshotFor(identity),
+        ) ??
+        CachedImageProvider(cover, sourceKey: comic.sourceKey, cid: comic.id);
 
     context.to(
       () => ComicCoverViewer(
@@ -1302,6 +1319,18 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       ),
     );
   }
+
+  ComicCoverIdentity get _coverIdentity => ComicCoverIdentity(
+    comic.sourceKey,
+    comic.id,
+    listUrl:
+        widget.useListCover &&
+            _cover != null &&
+            _cover!.isNotEmpty &&
+            !_cover!.startsWith('file://')
+        ? _cover
+        : null,
+  );
 
   String? get _cover {
     // A collection borrows its cover from the store, re-read on every build:

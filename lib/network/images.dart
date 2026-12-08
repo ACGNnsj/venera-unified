@@ -1,11 +1,14 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/consts.dart';
+import 'package:venera_unified/foundation/cover_cache_record.dart';
 import 'package:venera_unified/foundation/image_processing.dart';
 
 import 'app_dio.dart';
@@ -191,6 +194,137 @@ abstract class ImageDownloader {
     String? sourceKey, [
     String? cid,
   ]) => _requests.open((scope) => _loadThumbnail(url, sourceKey, cid, scope));
+
+  /// Revalidate one thumbnail with conditional GET headers.
+  static Future<ThumbnailRefreshResult> refreshThumbnail(
+    String url,
+    String? sourceKey,
+    String? cid,
+    RequestScope scope, {
+    ThumbnailValidators? validators,
+    Uint8List? cachedBytes,
+    bool force = false,
+    ImageHttpClient Function(BaseOptions)? createClient,
+  }) async {
+    var configs = <String, dynamic>{};
+    if (sourceKey != null) {
+      configs = await _resolveImageConfig(
+        () async =>
+            await _thumbnailLoadingConfigResolver?.call(sourceKey, url) ?? {},
+        scope,
+      );
+    }
+    scope.check();
+    configs['headers'] ??= {};
+    if (configs['headers']['user-agent'] == null &&
+        configs['headers']['User-Agent'] == null) {
+      configs['headers']['user-agent'] = webUA;
+    }
+    final method = (configs['method'] ?? 'GET').toString().toUpperCase();
+    var requestUrl = (configs['url'] ?? url).toString();
+    if (requestUrl.startsWith('//')) requestUrl = 'https:$requestUrl';
+    final headers = Map<String, dynamic>.from(configs['headers'] as Map);
+    final requestKey = thumbnailRequestKey(requestUrl, method, headers);
+    final canValidate =
+        !force &&
+        method == 'GET' &&
+        configs['data'] == null &&
+        cachedBytes != null &&
+        cachedBytes.isNotEmpty &&
+        validators?.requestKey == requestKey;
+    if (canValidate) {
+      final etag = validators?.etag;
+      final lastModified = validators?.lastModified;
+      if (etag != null) headers['If-None-Match'] = etag;
+      if (lastModified != null) headers['If-Modified-Since'] = lastModified;
+    }
+    headers['cache-time'] = 'no';
+    final options = BaseOptions(
+      headers: headers,
+      method: method,
+      responseType: ResponseType.stream,
+      validateStatus: canValidate
+          ? (status) =>
+                (status != null && status >= 200 && status < 300) ||
+                status == 304
+          : null,
+    );
+    final http =
+        (createClient ??
+        (BaseOptions options) =>
+            ImageHttpClient(AppDio.forImages(options)))(options);
+    final owner = ImageLoadingConfigOwner(configs);
+    Object? failure;
+    StackTrace? failureStack;
+    try {
+      scope.check();
+      return await http.run<ThumbnailRefreshResult>((dio) async* {
+        final response = await dio.request<ResponseBody>(
+          requestUrl,
+          data: configs['data'],
+          cancelToken: scope.cancelToken,
+        );
+        scope.check();
+        final next = ThumbnailValidators(
+          requestKey: requestKey,
+          etag: response.headers.value('etag'),
+          lastModified: response.headers.value('last-modified'),
+        );
+        if (canValidate && response.statusCode == 304) {
+          await response.data?.stream.drain<void>();
+          yield ThumbnailRefreshResult(
+            bytes: cachedBytes,
+            validators: next.copyWith(
+              etag: validators?.etag ?? next.etag,
+              lastModified: validators?.lastModified ?? next.lastModified,
+            ),
+            notModified: true,
+          );
+          return;
+        }
+        final buffer = BytesBuilder();
+        await for (final chunk
+            in response.data?.stream ?? Stream<List<int>>.empty()) {
+          scope.check();
+          buffer.add(chunk);
+        }
+        var bytes = buffer.takeBytes();
+        if (configs['onResponse'] is JSInvokable) {
+          final applied = await _applyImageResponseCallback(
+            configs['onResponse'] as JSInvokable,
+            bytes,
+            owner,
+          );
+          bytes = applied is Uint8List ? applied : Uint8List.fromList(applied);
+        }
+        scope.check();
+        yield ThumbnailRefreshResult(bytes: bytes, validators: next);
+      }).first;
+    } catch (error, stack) {
+      final result = _imageFailure(error, stack, scope, owner);
+      failure = result.error;
+      failureStack = result.stack;
+      Error.throwWithStackTrace(result.error, result.stack);
+    } finally {
+      owner.dispose(cause: failure, stackTrace: failureStack);
+    }
+  }
+
+  @visibleForTesting
+  static String thumbnailRequestKey(
+    String requestUrl,
+    String method,
+    Map<String, dynamic> headers,
+  ) {
+    final keys = headers.keys.toList()
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    final payload = jsonEncode([
+      requestUrl,
+      method.toLowerCase(),
+      for (final key in keys) [key.toLowerCase(), headers[key].toString()],
+    ]);
+    return sha256.convert(utf8.encode(payload)).toString();
+  }
 
   static Stream<ImageDownloadProgress> _loadThumbnail(
     String url,

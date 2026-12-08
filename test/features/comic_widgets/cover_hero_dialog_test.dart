@@ -94,7 +94,14 @@ void main() {
       configureComicWidgets(
         tileImageProviderResolver: (_) => memoryImage(),
         comicPageBuilder:
-            ({required id, required sourceKey, cover, title, heroID}) {
+            ({
+              required id,
+              required sourceKey,
+              cover,
+              title,
+              heroID,
+              required useListCover,
+            }) {
               opened.add(id);
               return Scaffold(
                 body: GestureDetector(
