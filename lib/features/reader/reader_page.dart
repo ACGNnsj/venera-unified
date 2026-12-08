@@ -28,6 +28,9 @@ import 'package:venera_unified/features/reader/reader_session.dart';
 import 'package:venera_unified/foundation/gallery_layout.dart';
 import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
+import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
+import 'package:venera_unified/features/reader/border_crop_dialog.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 
@@ -639,6 +642,32 @@ class ReaderState extends State<Reader>
     final comic = cid, comicType = type;
     final sourceKey = comicType.sourceKey;
     final source = ComicSource.find(sourceKey);
+    ReaderCropPreview? cropPreview;
+    final contentImages = controller.content.images;
+    if (!_sessionFrozen &&
+        !controller.content.isLoading &&
+        contentImages != null &&
+        contentImages.isNotEmpty) {
+      final keys = List<String>.unmodifiable(contentImages);
+      final work = imageWork;
+      final chapterId = eid;
+      cropPreview = (
+        page: page.clamp(1, keys.length).toInt(),
+        pageCount: keys.length,
+        image: (number) => ReaderDisplayImageProvider(
+          ReaderImageProvider(
+            keys[number - 1],
+            source?.key,
+            comic,
+            chapterId,
+            number,
+            enableResize: true,
+            diagnostics: work.diagnostics,
+          ),
+          work,
+        ),
+      );
+    }
     return ReaderSettingsRequest(
       comicId: comic,
       sourceKey: sourceKey,
@@ -650,6 +679,15 @@ class ReaderState extends State<Reader>
           type == comicType &&
           identical(ComicSource.find(sourceKey), source),
       currentPageImage: snapshotCurrentPageImage,
+      cropPreview: cropPreview,
+      isCropTargetCurrent: () =>
+          mounted &&
+          !_sessionFrozen &&
+          !controller.isDisposed &&
+          cid == comic &&
+          type == comicType,
+      editManualCrop: (context, crop) =>
+          showReaderBorderCropDialog(context, crop, cropPreview),
       currentMode: () => mode.key,
       isDetectingLayout: () => isDetectingLayout,
       detectLayout: () => detectLayout(force: true),

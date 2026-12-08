@@ -1,14 +1,19 @@
 import 'package:venera_unified/foundation/preferences.dart';
 import 'comic_layout.dart';
+import 'reader_border_crop.dart';
 import 'reader_preferences.dart';
 
 /// Immutable, validated effective settings. Storage keys remain compatible with
 /// existing JSON; UI and reading policies consume named, typed properties.
 class ReaderSettings {
-  ReaderSettings._(Map<String, Object?> values)
+  ReaderSettings._(Map<String, Object?> values, this.borderCrop)
     : _values = Map.unmodifiable(values);
 
   final Map<String, Object?> _values;
+
+  /// Manual left/right crop override. The fork's native automatic white-border
+  /// crop remains available through [cropWhiteBorders].
+  final ReaderBorderCrop borderCrop;
 
   factory ReaderSettings.resolve({
     required Map global,
@@ -61,7 +66,10 @@ class ReaderSettings {
       values['readerScreenPicNumberForPortrait'] = 1;
       values['preloadImageCount'] = 1;
     }
-    return ReaderSettings._(values);
+    final borderCrop =
+        ReaderBorderCrop.fromStorage(comic?[ReaderBorderCrop.overrideKey]) ??
+        ReaderBorderCrop.off;
+    return ReaderSettings._(values, borderCrop);
   }
 
   static String? _legacyAction(Map? values) {
