@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+// window_manager already owns this display API; keep the manifest unchanged.
+// ignore: depend_on_referenced_packages
+import 'package:screen_retriever/screen_retriever.dart';
 import 'package:venera_unified/app_runtime/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
@@ -14,6 +17,20 @@ const _latest = WindowPlacement(Rect.fromLTWH(40, 50, 1100, 750), true);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUp(() {
+    final originalScreens = ScreenRetrieverPlatform.instance;
+    const primary = Display(
+      id: 'primary',
+      name: 'Primary',
+      size: Size(1920, 1080),
+      visiblePosition: Offset.zero,
+      visibleSize: Size(1920, 1040),
+      scaleFactor: 1,
+    );
+    ScreenRetrieverPlatform.instance = _TestScreens(const [primary], primary);
+    addTearDown(() => ScreenRetrieverPlatform.instance = originalScreens);
+  });
 
   test('startup diagnostics reveal a titled, natively closable window', () {
     return _withTimers((timers) async {
@@ -507,6 +524,302 @@ void main() {
     );
   }
 
+  for (final restored in [
+    const Rect.fromLTWH(5000, 5000, 1280, 600),
+    Rect.zero,
+  ]) {
+    test(
+      'invalid restored bounds are never applied and center on primary: $restored',
+      () {
+        return _withTimers((timers) async {
+          const primary = Display(
+            id: 'primary',
+            name: 'Primary',
+            size: Size(1640, 960),
+            visiblePosition: Offset(40, 60),
+            visibleSize: Size(1600, 900),
+            scaleFactor: 1,
+          );
+          final screens = _TestScreens([primary], primary);
+          final originalScreens = ScreenRetrieverPlatform.instance;
+          ScreenRetrieverPlatform.instance = screens;
+          addTearDown(() => ScreenRetrieverPlatform.instance = originalScreens);
+          final directory = await Directory.systemTemp.createTemp(
+            'placement-disconnected-',
+          );
+          addTearDown(() => directory.delete(recursive: true));
+          final file = File('${directory.path}/window_placement');
+          await file.writeAsString(
+            jsonEncode(WindowPlacement(restored, false).toJson()),
+          );
+          var bounds = restored;
+          final calls = <MethodCall>[];
+          _mockWindow((call) async {
+            calls.add(call);
+            return switch (call.method) {
+              'isFullScreen' || 'isMaximized' || 'isMinimized' => false,
+              'getBounds' => _boundsArguments(bounds),
+              'setBounds' => () {
+                expect(screens.reads, greaterThan(0));
+                bounds = _rectArgument(call, bounds);
+              }(),
+              _ => null,
+            };
+          });
+          final host = WindowPlacementHost.platform(
+            dataPath: directory.path,
+            linux: false,
+            macos: false,
+          );
+          final owner = host.attach()..start();
+          await host.initialize();
+          final applied = calls
+              .where((call) => call.method == 'setBounds')
+              .toList();
+          expect(applied, hasLength(1));
+          expect(
+            applied.single.arguments,
+            allOf(
+              containsPair('x', 390.0),
+              containsPair('y', 210.0),
+              containsPair('width', 900.0),
+              containsPair('height', 600.0),
+            ),
+          );
+          final release = await owner.prepareForExit();
+          expect(
+            WindowPlacement.fromJson(jsonDecode(await file.readAsString())),
+            const WindowPlacement(Rect.fromLTWH(390, 210, 900, 600), false),
+          );
+          release();
+          await owner.dispose();
+        });
+      },
+    );
+  }
+
+  test('offscreen samples never replace the last valid cached placement', () {
+    return _withTimers((timers) async {
+      const primary = Display(
+        id: 'primary',
+        name: 'Primary',
+        size: Size(1920, 1080),
+        visiblePosition: Offset.zero,
+        visibleSize: Size(1920, 1040),
+        scaleFactor: 1,
+      );
+      final screens = _TestScreens([primary], primary);
+      final originalScreens = ScreenRetrieverPlatform.instance;
+      ScreenRetrieverPlatform.instance = screens;
+      addTearDown(() => ScreenRetrieverPlatform.instance = originalScreens);
+      final directory = await Directory.systemTemp.createTemp(
+        'placement-visible-cache-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/window_placement');
+      const valid = WindowPlacement(Rect.fromLTWH(100, 120, 900, 600), false);
+      const nextValid = WindowPlacement(
+        Rect.fromLTWH(140, 160, 920, 620),
+        false,
+      );
+      await file.writeAsString(jsonEncode(valid.toJson()));
+      var bounds = valid.rect;
+      _mockWindow((call) async {
+        return switch (call.method) {
+          'isFullScreen' || 'isMaximized' || 'isMinimized' => false,
+          'getBounds' => _boundsArguments(bounds),
+          'setBounds' => () {
+            bounds = _rectArgument(call, bounds);
+          }(),
+          _ => null,
+        };
+      });
+      final host = WindowPlacementHost.platform(
+        dataPath: directory.path,
+        linux: false,
+        macos: false,
+      );
+      final owner = host.attach()..start();
+      await host.initialize();
+      final release = await owner.prepareForExit();
+      expect(
+        WindowPlacement.fromJson(jsonDecode(await file.readAsString())).rect,
+        valid.rect,
+      );
+      release();
+      bounds = const Rect.fromLTWH(5000, 5000, 900, 600);
+      timers.last.fire();
+      await pumpEventQueue();
+      expect(
+        WindowPlacement.fromJson(jsonDecode(await file.readAsString())).rect,
+        valid.rect,
+      );
+      bounds = nextValid.rect;
+      timers.last.fire();
+      await pumpEventQueue();
+      expect(
+        WindowPlacement.fromJson(jsonDecode(await file.readAsString())).rect,
+        nextValid.rect,
+      );
+      await owner.dispose();
+    });
+  });
+
+  for (final lookupThrows in [true, false]) {
+    test(
+      'unavailable displays reset restored bounds to primary (throws: $lookupThrows)',
+      () {
+        return _withTimers((timers) async {
+          const primary = Display(
+            id: 'primary',
+            name: 'Primary',
+            size: Size(1640, 960),
+            visiblePosition: Offset(40, 60),
+            visibleSize: Size(1600, 900),
+            scaleFactor: 1,
+          );
+          final screens = _TestScreens(
+            const [],
+            primary,
+            allDisplaysError: lookupThrows
+                ? StateError('display lookup unavailable')
+                : null,
+          );
+          final originalScreens = ScreenRetrieverPlatform.instance;
+          ScreenRetrieverPlatform.instance = screens;
+          addTearDown(() => ScreenRetrieverPlatform.instance = originalScreens);
+          final directory = await Directory.systemTemp.createTemp(
+            'placement-unavailable-restore-',
+          );
+          addTearDown(() => directory.delete(recursive: true));
+          final file = File('${directory.path}/window_placement');
+          const restored = WindowPlacement(
+            Rect.fromLTWH(5000, 5000, 900, 600),
+            false,
+          );
+          await file.writeAsString(jsonEncode(restored.toJson()));
+          var bounds = restored.rect;
+          final calls = <MethodCall>[];
+          _mockWindow((call) async {
+            calls.add(call);
+            return switch (call.method) {
+              'isFullScreen' || 'isMaximized' || 'isMinimized' => false,
+              'getBounds' => _boundsArguments(bounds),
+              'setBounds' => () {
+                expect(screens.reads, greaterThan(0));
+                bounds = _rectArgument(call, bounds);
+              }(),
+              _ => null,
+            };
+          });
+          final host = WindowPlacementHost.platform(
+            dataPath: directory.path,
+            linux: false,
+            macos: false,
+          );
+          final owner = host.attach()..start();
+          await host.initialize();
+          final applied = calls
+              .where((call) => call.method == 'setBounds')
+              .toList();
+          expect(applied, hasLength(1));
+          expect(
+            applied.single.arguments,
+            allOf(
+              containsPair('x', 390.0),
+              containsPair('y', 210.0),
+              containsPair('width', 900.0),
+              containsPair('height', 600.0),
+            ),
+          );
+          final release = await owner.prepareForExit();
+          expect(
+            WindowPlacement.fromJson(
+              jsonDecode(await file.readAsString()),
+            ).rect,
+            const Rect.fromLTWH(390, 210, 900, 600),
+          );
+          release();
+          await owner.dispose();
+        });
+      },
+    );
+  }
+
+  for (final lookupThrows in [true, false]) {
+    test(
+      'unverifiable samples never replace valid cache (throws: $lookupThrows)',
+      () {
+        return _withTimers((timers) async {
+          const primary = Display(
+            id: 'primary',
+            name: 'Primary',
+            size: Size(1920, 1080),
+            visiblePosition: Offset.zero,
+            visibleSize: Size(1920, 1040),
+            scaleFactor: 1,
+          );
+          final screens = _TestScreens(const [primary], primary);
+          final originalScreens = ScreenRetrieverPlatform.instance;
+          ScreenRetrieverPlatform.instance = screens;
+          addTearDown(() => ScreenRetrieverPlatform.instance = originalScreens);
+          final directory = await Directory.systemTemp.createTemp(
+            'placement-unavailable-cache-',
+          );
+          addTearDown(() => directory.delete(recursive: true));
+          final file = File('${directory.path}/window_placement');
+          const valid = WindowPlacement(
+            Rect.fromLTWH(100, 120, 900, 600),
+            false,
+          );
+          await file.writeAsString(jsonEncode(valid.toJson()));
+          var bounds = valid.rect;
+          _mockWindow((call) async {
+            return switch (call.method) {
+              'isFullScreen' || 'isMaximized' || 'isMinimized' => false,
+              'getBounds' => _boundsArguments(bounds),
+              'setBounds' => () {
+                bounds = _rectArgument(call, bounds);
+              }(),
+              _ => null,
+            };
+          });
+          final host = WindowPlacementHost.platform(
+            dataPath: directory.path,
+            linux: false,
+            macos: false,
+          );
+          final owner = host.attach()..start();
+          await host.initialize();
+          final release = await owner.prepareForExit();
+          expect(
+            WindowPlacement.fromJson(
+              jsonDecode(await file.readAsString()),
+            ).rect,
+            valid.rect,
+          );
+          release();
+          ScreenRetrieverPlatform.instance = _TestScreens(
+            const [],
+            primary,
+            allDisplaysError: lookupThrows
+                ? StateError('display lookup unavailable')
+                : null,
+          );
+          bounds = const Rect.fromLTWH(5000, 5000, 900, 600);
+          timers.last.fire();
+          await pumpEventQueue();
+          expect(
+            WindowPlacement.fromJson(
+              jsonDecode(await file.readAsString()),
+            ).rect,
+            valid.rect,
+          );
+          await owner.dispose();
+        });
+      },
+    );
+  }
   test('platform readiness includes awaited native show completion', () {
     return _withTimers((timers) async {
       final directory = await Directory.systemTemp.createTemp(
@@ -672,6 +985,43 @@ void main() {
     });
   });
 }
+
+class _TestScreens extends ScreenRetrieverPlatform {
+  _TestScreens(this.displays, this.primary, {this.allDisplaysError});
+
+  final List<Display> displays;
+  final Display primary;
+  final Object? allDisplaysError;
+  var reads = 0;
+
+  @override
+  Future<List<Display>> getAllDisplays() async {
+    reads++;
+    final error = allDisplaysError;
+    if (error != null) throw error;
+    return displays;
+  }
+
+  @override
+  Future<Display> getPrimaryDisplay() async => primary;
+}
+
+Rect _rectArgument(MethodCall call, Rect current) {
+  final arguments = call.arguments as Map;
+  return Rect.fromLTWH(
+    (arguments['x'] as num?)?.toDouble() ?? current.left,
+    (arguments['y'] as num?)?.toDouble() ?? current.top,
+    (arguments['width'] as num?)?.toDouble() ?? current.width,
+    (arguments['height'] as num?)?.toDouble() ?? current.height,
+  );
+}
+
+Map<String, double> _boundsArguments(Rect rect) => {
+  'x': rect.left,
+  'y': rect.top,
+  'width': rect.width,
+  'height': rect.height,
+};
 
 void _mockWindow(Future<Object?> Function(MethodCall) handler) {
   const channel = MethodChannel('window_manager');

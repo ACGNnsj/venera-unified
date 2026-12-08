@@ -32,6 +32,8 @@ import 'search_discovery_shortcuts.dart';
 import 'search_history_entry.dart';
 import 'search_result_page.dart';
 import 'search_shortcuts.dart';
+import 'search_tag_bar.dart';
+import 'search_tag_query.dart';
 
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key});
@@ -59,23 +61,51 @@ class _SearchPageState extends State<SearchPage> {
   /// 标签输入框：与上方关键词框相互独立，都可空，至少填一个即可搜索
   var tagController = TextEditingController();
 
+  /// 标签输入框焦点：点击 chips 区的「添加标签」时聚焦输入框
+  var tagFocusNode = FocusNode();
+
+  /// 已选标签（chips）：多个标签之间为 AND 语义
+  var selectedTags = <String>[];
+
   void update() {
     setState(() {});
   }
 
-  /// 组合搜索词：关键词与标签输入合并为 `keyword tag:xxx` 语法，
+  /// 组合搜索词：关键词与已选标签合并为 `keyword tag:xxx tag:yyy` 语法，
   /// 由搜索层（SearchQuery）解析后自动下推给实现了 tagSearch 的书源
   String buildSearchText() {
-    var keyword = controller.text.trim();
-    var tag = tagController.text.trim();
-    if (tag.isEmpty) {
-      return keyword;
-    }
-    var tagToken = "tag:$tag";
-    if (keyword.isEmpty) {
-      return tagToken;
-    }
-    return "$keyword $tagToken";
+    return composeTagQuery(selectedTags, controller.text.trim());
+  }
+
+  /// 把标签输入框中的内容加入 chips（去重）
+  void addTag() {
+    final tag = tagController.text.trim().toLowerCase();
+    if (tag.isEmpty) return;
+    setState(() {
+      if (!selectedTags.contains(tag)) selectedTags.add(tag);
+    });
+    tagController.clear();
+    tagFocusNode.requestFocus();
+  }
+
+  /// 删除某个标签 chip
+  void removeTag(int index) {
+    if (index < 0 || index >= selectedTags.length) return;
+    setState(() {
+      selectedTags.removeAt(index);
+    });
+  }
+
+  /// 收编关键词里手输的 `tag:` 词：加入 chips 并从关键词中移除
+  void collectManualTags() {
+    final manual = parseTagTokens(controller.text);
+    if (manual.isEmpty) return;
+    controller.text = stripTagTokens(controller.text);
+    setState(() {
+      for (final tag in manual) {
+        if (!selectedTags.contains(tag)) selectedTags.add(tag);
+      }
+    });
   }
 
   /// Open a detailed-history record (new mode) with its saved source,
@@ -100,8 +130,11 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   void search([String? text]) {
-    // text == null：来自搜索框/标签框回车 → 组合两个输入框；
+    // text == null：来自搜索框 → 先收编手输的 `tag:` 词，再组合已选标签；
     // text != null：来自搜索历史点击 → 直接用历史词（本身可能已含 tag: 语法）
+    if (text == null) {
+      collectManualTags();
+    }
     var keyword = text ?? buildSearchText();
     // 关键词与标签都为空时不发起搜索
     if (keyword.removeAllBlank.isEmpty) {
@@ -223,6 +256,7 @@ class _SearchPageState extends State<SearchPage> {
   @override
   void dispose() {
     focusNode.dispose();
+    tagFocusNode.dispose();
     tagController.dispose();
     appdata.settings.removeListener(updateSearchSourcesIfNeeded);
     super.dispose();
@@ -425,15 +459,32 @@ class _SearchPageState extends State<SearchPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             ListTile(contentPadding: EdgeInsets.zero, title: Text("Tag".tl)),
-            TextField(
-              controller: tagController,
-              decoration: InputDecoration(
-                hintText: "Tag (Optional)".tl,
-                isDense: true,
-                border: const OutlineInputBorder(),
-              ),
-              onSubmitted: (_) => search(),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: tagController,
+                    focusNode: tagFocusNode,
+                    decoration: InputDecoration(
+                      hintText: "Tag (Optional)".tl,
+                      isDense: true,
+                      border: const OutlineInputBorder(),
+                    ),
+                    onSubmitted: (_) => addTag(),
+                  ),
+                ),
+                IconButton(icon: const Icon(Icons.add), onPressed: addTag),
+              ],
             ),
+            if (selectedTags.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: SearchTagBar(
+                  labels: selectedTags,
+                  onRemove: removeTag,
+                  onAdd: () => tagFocusNode.requestFocus(),
+                ),
+              ),
           ],
         ),
       ),

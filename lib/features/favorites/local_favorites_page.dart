@@ -164,6 +164,10 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
   String? _gridFolder;
   Widget? _comicGrid;
   late var _keywordFilter = KeywordFilter.fromSettings(appdata.settings);
+  late bool _filterPersonalLists = comicKeywordFilteringEnabled(
+    appdata.settings,
+    ComicKeywordScope.personal,
+  );
   late var _blockDisplayMode = appdata.settings['comicDisplayMode'];
   final _blockedCache = Map<FavoriteItem, bool>.identity();
 
@@ -242,7 +246,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
       return _visibleCache!;
     }
     _visibleInput = displayed;
-    if (_keywordFilter.rules.isEmpty) return _visibleCache = displayed;
+    if (!_filterPersonalLists || _keywordFilter.rules.isEmpty) {
+      return _visibleCache = displayed;
+    }
     final visible = displayed
         .where(
           (comic) => !_blockedCache.putIfAbsent(
@@ -283,11 +289,17 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
   void _onSettingsChanged() {
     final filter = KeywordFilter.fromSettings(appdata.settings);
     final displayMode = appdata.settings['comicDisplayMode'];
+    final filterPersonalLists = comicKeywordFilteringEnabled(
+      appdata.settings,
+      ComicKeywordScope.personal,
+    );
     if (_canReadObservedFolder &&
         (!listEquals(filter.rules, _keywordFilter.rules) ||
-            displayMode != _blockDisplayMode)) {
+            displayMode != _blockDisplayMode ||
+            filterPersonalLists != _filterPersonalLists)) {
       _keywordFilter = filter;
       _blockDisplayMode = displayMode;
+      _filterPersonalLists = filterPersonalLists;
       _blockedCache.clear();
       _visibleCache = null;
       _visibleInput = null;
@@ -1570,6 +1582,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
           _comicGrid ??= SliverGridComics(
             comics: displayedComics,
             visibleComics: visibleComics,
+            keywordScope: ComicKeywordScope.personal,
             showHiddenCount: true,
             selections: _gridSelection,
             useFavoriteDisplaySettings: true,

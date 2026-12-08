@@ -28,6 +28,9 @@ import 'package:venera_unified/features/reader/reader_session.dart';
 import 'package:venera_unified/foundation/gallery_layout.dart';
 import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
+import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
+import 'package:venera_unified/features/reader/border_crop_dialog.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 
@@ -343,7 +346,12 @@ class ReaderState extends State<Reader>
     final titles = chapters?.titles.toList(growable: false);
     final source = ComicSource.find(comicType.sourceKey);
     final layout = pageLayout;
-    final count = layout.pageCount(images?.length);
+    final count =
+        !content.isLoading &&
+            content.error == null &&
+            content.images?.isNotEmpty == true
+        ? layout.pageCount(content.images!.length)
+        : 0;
     return ReaderProgressRequest(
       identity: _ReaderInputTarget(
         (
@@ -418,6 +426,7 @@ class ReaderState extends State<Reader>
     final titles = chapters?.titles.toList(growable: false);
     final settings = preferences;
     final layout = pageLayout;
+    final bookTitle = widget.name;
     bool targetCurrent() =>
         mounted &&
         !_stateDisposed &&
@@ -434,9 +443,8 @@ class ReaderState extends State<Reader>
         mode == currentMode &&
         identical(ComicSource.find(comicType.sourceKey), source) &&
         (sources == null || identical(ComicSourceManager.current, sources)) &&
-        identical(widget.chapters, chapters) &&
-        listEquals(chapters?.ids.toList(growable: false), ids) &&
-        listEquals(chapters?.titles.toList(growable: false), titles) &&
+        listEquals(widget.chapters?.ids.toList(growable: false), ids) &&
+        listEquals(widget.chapters?.titles.toList(growable: false), titles) &&
         pageLayout.sameScreensAs(layout) &&
         preferences.enableDoubleTapToZoom == settings.enableDoubleTapToZoom &&
         preferences.enableTapToTurnPages == settings.enableTapToTurnPages &&
@@ -475,6 +483,28 @@ class ReaderState extends State<Reader>
       isTargetCurrent: targetCurrent,
       targetChanges: Listenable.merge([sources, _targetValidity]),
       viewport: viewport,
+      imageSelection: (image) {
+        final address = image.address;
+        final imageChapter = ids == null
+            ? (address.chapterId == '0' ? 1 : 0)
+            : ids.indexOf(address.chapterId) + 1;
+        if (!targetCurrent() ||
+            imageChapter < 1 ||
+            image.imageNumber < 1 ||
+            address.comicId != comic ||
+            address.sourceKey != source?.key) {
+          return null;
+        }
+        return ReaderImageSelection(
+          imageKey: address.imageKey,
+          sourceKey: address.sourceKey,
+          comicId: comic,
+          chapterId: address.chapterId,
+          title: bookTitle,
+          chapter: imageChapter,
+          imageNumber: image.imageNumber,
+        );
+      },
       preferences: settings,
       vertical: currentMode.isTopToBottom,
       reversed:
@@ -612,6 +642,32 @@ class ReaderState extends State<Reader>
     final comic = cid, comicType = type;
     final sourceKey = comicType.sourceKey;
     final source = ComicSource.find(sourceKey);
+    ReaderCropPreview? cropPreview;
+    final contentImages = controller.content.images;
+    if (!_sessionFrozen &&
+        !controller.content.isLoading &&
+        contentImages != null &&
+        contentImages.isNotEmpty) {
+      final keys = List<String>.unmodifiable(contentImages);
+      final work = imageWork;
+      final chapterId = eid;
+      cropPreview = (
+        page: page.clamp(1, keys.length).toInt(),
+        pageCount: keys.length,
+        image: (number) => ReaderDisplayImageProvider(
+          ReaderImageProvider(
+            keys[number - 1],
+            source?.key,
+            comic,
+            chapterId,
+            number,
+            enableResize: true,
+            diagnostics: work.diagnostics,
+          ),
+          work,
+        ),
+      );
+    }
     return ReaderSettingsRequest(
       comicId: comic,
       sourceKey: sourceKey,
@@ -623,6 +679,15 @@ class ReaderState extends State<Reader>
           type == comicType &&
           identical(ComicSource.find(sourceKey), source),
       currentPageImage: snapshotCurrentPageImage,
+      cropPreview: cropPreview,
+      isCropTargetCurrent: () =>
+          mounted &&
+          !_sessionFrozen &&
+          !controller.isDisposed &&
+          cid == comic &&
+          type == comicType,
+      editManualCrop: (context, crop) =>
+          showReaderBorderCropDialog(context, crop, cropPreview),
       currentMode: () => mode.key,
       isDetectingLayout: () => isDetectingLayout,
       detectLayout: () => detectLayout(force: true),
@@ -751,6 +816,9 @@ class ReaderState extends State<Reader>
     final access = imageFavorites.capture();
     final comic = cid, comicType = type, chapterId = eid, ep = chapter;
     final source = ComicSource.find(comicType.sourceKey);
+    final chapters = widget.chapters;
+    final ids = chapters?.ids.toList(growable: false);
+    final titles = chapters?.titles.toList(growable: false);
     final snapshot = List<String>.unmodifiable(originalImages);
     final title = history?.title ?? widget.name,
         subtitle = history?.subtitle ?? '';
@@ -759,7 +827,7 @@ class ReaderState extends State<Reader>
     final translatedTags = tags
         .map((tag) => tag.translateTagsToCN)
         .toList(growable: false);
-    final epName = widget.chapters?.titles.elementAtOrNull(ep - 1) ?? 'E$ep';
+    final epName = titles?.elementAtOrNull(ep - 1) ?? 'E$ep';
     bool current() =>
         mounted &&
         !_sessionFrozen &&
@@ -771,6 +839,9 @@ class ReaderState extends State<Reader>
         chapter == ep &&
         identical(images, originalImages) &&
         listEquals(images, snapshot) &&
+        identical(widget.chapters, chapters) &&
+        listEquals(chapters?.ids.toList(growable: false), ids) &&
+        listEquals(chapters?.titles.toList(growable: false), titles) &&
         identical(ComicSource.find(comicType.sourceKey), source);
     return ReaderImageFavoriteRequest(
       supported: !snapshot.first.startsWith('file://'),
@@ -796,6 +867,8 @@ class ReaderState extends State<Reader>
             page: index + 1,
             imageKey: snapshot[index],
             coverKey: snapshot.first,
+            chapterIds: ids ?? const [],
+            chapterTitles: titles ?? const [],
           ),
           checkActive: checkActive,
         );

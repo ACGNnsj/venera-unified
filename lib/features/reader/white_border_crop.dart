@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:venera_unified/foundation/image_work.dart';
+import 'package:venera_unified/foundation/reader_border_crop.dart';
 import 'package:venera_unified/foundation/white_border_native.dart';
 import 'package:venera_unified/foundation/log.dart';
 
@@ -46,6 +47,23 @@ import 'package:venera_unified/foundation/log.dart';
   return (keep(left), keep(right));
 }
 
+/// Manual override: fractional side insets become a full-height crop rect.
+/// This path never calls the native kernel or the automatic pixel scan.
+ui.Rect borderCropRect({
+  required int width,
+  required int height,
+  required ReaderBorderInsets insets,
+}) {
+  final left = insets.left.clamp(0.0, ReaderBorderCrop.maxInset);
+  final right = insets.right.clamp(0.0, ReaderBorderCrop.maxInset);
+  return ui.Rect.fromLTRB(
+    width * left,
+    0,
+    width * (1 - right),
+    height.toDouble(),
+  );
+}
+
 typedef _Scan = ({TransferableTypedData pixels, int width, int height});
 
 (int, int) _scan(_Scan input) => horizontalWhiteBorderInsets(
@@ -58,7 +76,8 @@ typedef _Scan = ({TransferableTypedData pixels, int width, int height});
 /// are retained only while a scan runs; queued scans and exit holds are owned
 /// by the existing ImageWork drain. Decoding/download cache keys never change.
 class ReaderWhiteBorderCrop extends ChangeNotifier {
-  ReaderWhiteBorderCrop(this.work) {
+  ReaderWhiteBorderCrop(this.work, {ReaderBorderCrop? crop})
+    : _crop = crop ?? ReaderBorderCrop.off {
     _removeResume = work.addResumeListener(() {
       _retryRevision++;
       notifyListeners();
@@ -66,6 +85,7 @@ class ReaderWhiteBorderCrop extends ChangeNotifier {
   }
 
   final ImageWork work;
+  ReaderBorderCrop _crop;
   static const pixelLimit = 8 * 1024 * 1024;
   static const pendingLimit = 4;
   final _cache = <(Object, int, int), ui.Rect>{};
@@ -81,8 +101,26 @@ class ReaderWhiteBorderCrop extends ChangeNotifier {
   /// including when the notification precedes its pending completion.
   int get retryRevision => _retryRevision;
 
+  /// Manual crop bypasses detection entirely; the caller's identity is treated
+  /// as the page number for alternating sides. Auto/native detection is unchanged.
+  void setCrop(ReaderBorderCrop crop) {
+    _crop = crop;
+    _cache.clear();
+    notifyListeners();
+  }
+
   Future<ui.Rect?> detect(ui.Image image, Object identity) {
     if (_disposed) return Future.value();
+    if (_crop.mode == ReaderBorderCropMode.manual) {
+      final insets = _crop.insetsForPage(identity is int ? identity : 0);
+      return SynchronousFuture(
+        borderCropRect(
+          width: image.width,
+          height: image.height,
+          insets: insets,
+        ),
+      );
+    }
     final key = (identity, image.width, image.height);
     final cached = _cache.remove(key);
     if (cached != null) {

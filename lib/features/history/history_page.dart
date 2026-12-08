@@ -336,6 +336,7 @@ class _HistoryPageState extends State<HistoryPage> {
 
     Widget grid(List<History> items) => SliverGridComics(
       comics: items,
+      keywordScope: ComicKeywordScope.personal,
       selections: selectedComics,
       onLongPressed: null,
       onTap: multiSelectMode

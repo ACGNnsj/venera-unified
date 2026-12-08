@@ -91,6 +91,18 @@ class BackgroundKeepAlive {
     unawaited(_invoke('remove', {'tag': tag}));
   }
 
+  /// Posts a one-shot notification on the shared background channel.
+  ///
+  /// Used for results that outlive the keep-alive window, e.g. a background
+  /// follow-up pass that found new chapters. The permission is never asked
+  /// for here: a background pass must not open a dialog, so without the
+  /// permission the notification is skipped.
+  Future<bool> notifyOnce({required String title, required String body}) async {
+    if (!_supported) return false;
+    if (await _invoke('notificationGranted') != true) return false;
+    return await _invoke('notify', {'title': title, 'body': body}) == true;
+  }
+
   Future<void> _pushUpdate(String tag, String status) async {
     if (!await _ensurePermission()) {
       // A foreground service needs its notification; without permission don't

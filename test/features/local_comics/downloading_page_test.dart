@@ -175,6 +175,65 @@ void main() {
       },
     );
   }
+
+  testWidgets('long press enters selection mode and pause hits only the head', (
+    tester,
+  ) async {
+    final manager = LocalManager();
+    final first = _Task('first');
+    final second = _Task('second');
+    manager.restorePausedDownloads([first, second]);
+    await tester.pumpWidget(page());
+    await tester.longPress(find.text('Task').first);
+    await tester.pump();
+    expect(find.text('Selected 1 items'), findsOneWidget);
+    expect(find.byTooltip('Select All'), findsOneWidget);
+    await tester.tap(find.byTooltip('Pause'));
+    await tester.pump();
+    expect(first.pauses, 1);
+    expect(second.pauses, 0);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('select all then cancel removes only selected tasks', (
+    tester,
+  ) async {
+    final manager = LocalManager();
+    final first = _Task('first');
+    final second = _Task('second');
+    manager.restorePausedDownloads([first, second]);
+    await tester.pumpWidget(page());
+    await tester.longPress(find.text('Task').first);
+    await tester.pump();
+    await tester.tap(find.byTooltip('Select All'));
+    await tester.pump();
+    expect(find.text('Selected 2 items'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel 2 downloads?'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(manager.downloadingTasks, isEmpty);
+    expect(find.text('Selected 2 items'), findsNothing);
+    expect(find.byTooltip('Select All'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('selection drops tasks that leave the queue', (tester) async {
+    final manager = LocalManager();
+    final first = _Task('first');
+    final second = _Task('second');
+    manager.restorePausedDownloads([first, second]);
+    await tester.pumpWidget(page());
+    await tester.longPress(find.text('Task').first);
+    await tester.pump();
+    manager.restorePausedDownloads([second]);
+    manager.resumeDownload(second);
+    await tester.pump();
+    expect(find.text('Selected 1 items'), findsNothing);
+    expect(find.byTooltip('Select All'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 class _Task extends DownloadTask {
@@ -191,6 +250,7 @@ class _Task extends DownloadTask {
   bool error = false;
   String status = 'Downloading';
   int resumes = 0;
+  int pauses = 0;
   Future<void>? cleanup;
 
   @override
@@ -226,6 +286,7 @@ class _Task extends DownloadTask {
   Future<void> get pendingCleanup => cleanup ?? Future.value();
   @override
   void pause() {
+    pauses++;
     paused = true;
     emit();
   }

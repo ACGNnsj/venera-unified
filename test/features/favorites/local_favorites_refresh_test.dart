@@ -369,6 +369,7 @@ Future<void> _chooseAction(WidgetTester tester, String label) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  appdata.settings['filterPersonalComicLists'] = true;
   App.dataPath = Directory.systemTemp.path;
   App.cachePath = Directory.systemTemp.path;
 

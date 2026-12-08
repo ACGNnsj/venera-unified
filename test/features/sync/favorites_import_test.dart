@@ -6,7 +6,6 @@ import 'package:venera_unified/foundation/app_data_operations.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:zip_flutter/zip_flutter.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/favorites/favorites_repository.dart';
 import 'package:venera_unified/features/sync/app_data_transfer.dart';
@@ -62,9 +61,14 @@ void main() {
         );
         incoming.close();
         final source = File('${root.path}/incoming.venera');
-        final zip = ZipFile.open(source.path);
-        zip.addFile('local_favorite.db', incomingPath);
-        zip.close();
+        source.writeAsBytesSync(
+          zipFixture([
+            ZipFixtureEntry(
+              utf8.encode('local_favorite.db'),
+              File(incomingPath).readAsBytesSync(),
+            ),
+          ]),
+        );
         final entered = Completer<void>();
         final held = AppDataOperations.instance.run(() async {
           entered.complete();
@@ -187,10 +191,18 @@ void main() {
         final settingsFile = File('${root.path}/incoming.json')
           ..writeAsStringSync(jsonEncode(settings));
         final source = File('${root.path}/data.venera');
-        final zip = ZipFile.open(source.path);
-        zip.addFile('local_favorite.db', incomingPath);
-        zip.addFile('appdata.json', settingsFile.path);
-        zip.close();
+        source.writeAsBytesSync(
+          zipFixture([
+            ZipFixtureEntry(
+              utf8.encode('local_favorite.db'),
+              File(incomingPath).readAsBytesSync(),
+            ),
+            ZipFixtureEntry(
+              utf8.encode('appdata.json'),
+              settingsFile.readAsBytesSync(),
+            ),
+          ]),
+        );
 
         expect(await importAppData(source), DataSyncCommitState.applied);
         for (var attempt = 0; attempt < 2; attempt++) {
@@ -279,9 +291,14 @@ void main() {
             }
           }
           final archivePath = '${root.path}/import.venera';
-          final zip = ZipFile.open(archivePath);
-          zip.addFile('local_favorite.db', incomingPath);
-          zip.close();
+          File(archivePath).writeAsBytesSync(
+            zipFixture([
+              ZipFixtureEntry(
+                utf8.encode('local_favorite.db'),
+                File(incomingPath).readAsBytesSync(),
+              ),
+            ]),
+          );
           final reads = <Future<void>>[
             for (var i = 0; i < 3; i++)
               manager.getAllComicsAsync().then<void>(

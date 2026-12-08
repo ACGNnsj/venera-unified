@@ -5,6 +5,7 @@ import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/preferences.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
 import 'package:venera_unified/foundation/reader_preference_store.dart';
+import 'package:venera_unified/foundation/reader_border_crop.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/code.dart';
@@ -14,6 +15,7 @@ import 'package:venera_unified/features/reader/brightness.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/reader_mode.dart';
 import 'package:venera_unified/features/settings/reader_brightness.dart';
+import 'package:venera_unified/features/settings/reader_image_save.dart';
 import 'package:venera_unified/features/settings/upscale.dart';
 import 'package:venera_unified/features/settings/image_translation.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
@@ -25,6 +27,7 @@ import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/reader/eink_ripple.dart';
+import 'package:venera_unified/features/reader/settings_effects.dart';
 
 class ReaderSettings extends StatefulWidget {
   const ReaderSettings({
@@ -37,6 +40,10 @@ class ReaderSettings extends StatefulWidget {
     this.onDetectLayout,
     this.brightnessPreview,
     this.pageImage,
+    this.onConfigureMenuLock,
+    this.editManualCrop,
+    this.isCropTargetCurrent,
+    this.cropPreview,
   });
 
   final void Function(String key)? onChanged;
@@ -47,6 +54,14 @@ class ReaderSettings extends StatefulWidget {
   final Future<void> Function()? onDetectLayout;
   final ReaderBrightnessPreview? brightnessPreview;
   final Future<ui.Image?> Function()? pageImage;
+  final VoidCallback? onConfigureMenuLock;
+  final Future<ReaderBorderCrop?> Function(
+    BuildContext context,
+    ReaderBorderCrop crop,
+  )?
+  editManualCrop;
+  final bool Function()? isCropTargetCurrent;
+  final ReaderCropSettingsPreview? cropPreview;
 
   @override
   State<ReaderSettings> createState() => _ReaderSettingsState();
@@ -77,6 +92,38 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
     comicId: widget.comicId,
     sourceKey: widget.comicSource,
   );
+
+  Widget? _comicCropSetting() {
+    final comicId = widget.comicId;
+    final sourceKey = widget.comicSource;
+    final edit = widget.editManualCrop;
+    if (comicId == null || sourceKey == null || edit == null) return null;
+    final crop = appdata.settings.readerSettings(comicId, sourceKey).borderCrop;
+    return SliverToBoxAdapter(
+      child: ListTile(
+        title: Text('Crop white borders'.tl),
+        subtitle: Text(
+          crop.mode == ReaderBorderCropMode.manual
+              ? 'Left ${(crop.left * 100).round()}%, right ${(crop.right * 100).round()}%'
+              : 'Automatic (native)'.tl,
+        ),
+        onTap: () async {
+          final edited = await edit(context, crop);
+          if (edited == null || !mounted) return;
+          await appdata.updateSettings((draft) {
+            draft.setReaderSetting(
+              comicId,
+              sourceKey,
+              ReaderBorderCrop.overrideKey,
+              edited.toStorage(),
+            );
+          });
+          setState(() {});
+          widget.onChanged?.call(ReaderBorderCrop.overrideKey);
+        },
+      ),
+    );
+  }
 
   T _value<T extends Object>(Preference<T> preference) {
     if (widget.comicId != null &&
@@ -158,6 +205,16 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
     final sourceKey = widget.comicSource;
     final key = "$comicId@$sourceKey";
 
+    final cropSetting = _comicCropSetting();
+    final menuLockSetting = widget.onConfigureMenuLock == null
+        ? null
+        : SliverToBoxAdapter(
+            child: ListTile(
+              title: Text('Menu lock position'.tl),
+              onTap: widget.onConfigureMenuLock,
+            ),
+          );
+
     bool isEnabledSpecificSettings =
         comicId != null &&
         appdata.settings.isComicSpecificSettingsEnabled(comicId, sourceKey);
@@ -170,6 +227,8 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
         slivers: [
           SliverAppbar(title: Text("Reading".tl)),
           settingsSaveStatus.toSliver(),
+          ?menuLockSetting,
+          ?cropSetting,
           if (AppProfile.current.isTv)
             SwitchSetting.preference(
               title: 'TV low-memory mode'.tl,
@@ -907,6 +966,7 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
               useDeviceSettings: useDeviceSpecificSettings,
             ),
           ),
+          const ReaderImageSaveSetting().toSliver(),
         ],
       ),
     );

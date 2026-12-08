@@ -1,0 +1,15 @@
+# Venera follow-up update check (systemd user service).
+#
+# Install:
+#   mkdir -p ~/.config/systemd/user
+#   cp linux_systemd_user.service linux_systemd_user.timer ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now linux_systemd_user.timer
+#
+# Replace the path below with the absolute path of your venera binary.
+[Unit]
+Description=Venera follow-up update check
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/venera --headless updatesubscribe

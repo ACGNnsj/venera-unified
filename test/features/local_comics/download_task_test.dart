@@ -595,4 +595,104 @@ void main() {
       isFalse,
     );
   });
+
+  Future<({ImagesDownloadTask task, Directory downloadDir})> runImageDownload(
+    List<int> payload,
+    String imageKey,
+  ) async {
+    final dataDir = Directory.systemTemp.createTempSync(
+      'venera-download-data-',
+    );
+    final cacheDir = Directory.systemTemp.createTempSync(
+      'venera-download-cache-',
+    );
+    final downloadDir = Directory.systemTemp.createTempSync(
+      'venera-download-task-',
+    );
+    addTearDown(() {
+      if (dataDir.existsSync()) {
+        dataDir.deleteSync(recursive: true);
+      }
+      if (cacheDir.existsSync()) {
+        cacheDir.deleteSync(recursive: true);
+      }
+      if (downloadDir.existsSync()) {
+        downloadDir.deleteSync(recursive: true);
+      }
+    });
+
+    App.dataPath = dataDir.path;
+    App.cachePath = cacheDir.path;
+    Stream<ImageDownloadProgress> loadImage(
+      String key,
+      String? source,
+      String cid,
+      String eid,
+    ) => Stream.value(
+      ImageDownloadProgress(
+        currentBytes: payload.length,
+        totalBytes: payload.length,
+        imageBytes: Uint8List.fromList(payload),
+      ),
+    );
+
+    final task = ImagesDownloadTask.fromJson(LocalManager(), {
+      'type': 'ImagesDownloadTask',
+      'source': sourceKey,
+      'comicId': 'comic-1',
+      'comic': {
+        'title': 'Test Comic',
+        'subtitle': '',
+        'cover': 'cover.jpg',
+        'description': '',
+        'tags': <String, List<String>>{},
+        'chapters': null,
+        'sourceKey': sourceKey,
+        'comicId': 'comic-1',
+      },
+      'chapters': null,
+      'path': downloadDir.path,
+      'cover': 'cover.jpg',
+      'images': {
+        '': [imageKey],
+      },
+      'downloadedCount': 0,
+      'totalCount': 1,
+      'index': 0,
+      'chapter': 0,
+    }, loadImage: loadImage)!;
+
+    task.resume();
+    await task.debugResumeFuture!.timeout(const Duration(seconds: 1));
+    return (task: task, downloadDir: downloadDir);
+  }
+
+  test('ImagesDownloadTask rejects an empty image payload', () async {
+    final result = await runImageDownload(const [], 'image-1.jpg');
+
+    expect(result.task.isError, isTrue);
+    expect(result.task.message, contains('empty'));
+    expect(
+      File(
+        '${result.downloadDir.path}${Platform.pathSeparator}0.jpg',
+      ).existsSync(),
+      isFalse,
+    );
+  });
+
+  test(
+    'ImagesDownloadTask rejects image data that cannot be decoded',
+    () async {
+      final result = await runImageDownload(const [1, 2, 3], 'image-1.jpg');
+
+      expect(result.task.isError, isTrue);
+      expect(result.task.message, contains('Unsupported image data'));
+      expect(
+        File(
+          '${result.downloadDir.path}${Platform.pathSeparator}0.jpg',
+        ).existsSync(),
+        isFalse,
+      );
+    },
+  );
 }

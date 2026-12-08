@@ -3,6 +3,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_profile.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
+import 'package:venera_unified/foundation/reader_menu_lock.dart';
 import 'reader_page.dart';
 import 'scaffold.dart';
 import 'shell_data.dart';
@@ -65,6 +66,18 @@ class ReaderShellHost extends StatelessWidget {
       createImageFavorite: reader.createImageFavoriteRequest,
       createImageExport: reader.createImageExportRequest,
       createSettings: reader.createSettingsRequest,
+      readMenuLockPreferences: () =>
+          ReaderMenuLockPreferences.fromStorage(appdata.implicitData),
+      saveMenuLockPosition: ({required isLandscape, required position}) =>
+          appdata.updateImplicit(
+            (draft) => ReaderMenuLockPreferences.writePosition(
+              draft,
+              isLandscape: isLandscape,
+              position: position,
+            ),
+          ),
+      markMenuLockHintShown: () =>
+          appdata.updateImplicit(ReaderMenuLockPreferences.markHintShown),
       createChapterComments: reader.createChapterCommentsRequest,
       onScaffoldChanged: reader.setScaffoldState,
       onTranslatePage: reader.translateCurrentPage,

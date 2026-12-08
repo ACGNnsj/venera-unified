@@ -26,6 +26,15 @@ class WindowPlacement {
   /// Preserve the existing fallback policy for invalid native bounds.
   static bool validate(Rect rect) => rect.left >= 0 && rect.top >= 0;
 
+  /// Restored bounds need a usable visible overlap on a connected display.
+  static bool overlapsDisplays(Rect rect, Iterable<Rect> displays) {
+    if (!rect.isFinite || rect.isEmpty) return false;
+    return displays.any((display) {
+      final overlap = rect.intersect(display);
+      return overlap.width >= 100 && overlap.height >= 50;
+    });
+  }
+
   Map<String, Object> toJson() => {
     'width': rect.width,
     'height': rect.height,

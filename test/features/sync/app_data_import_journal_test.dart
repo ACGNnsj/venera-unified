@@ -478,6 +478,38 @@ void main() {
       }
     },
   );
+
+  test(
+    'replaces and restores referenced collection covers atomically',
+    () async {
+      final covers = Directory(p.join(data.path, 'collection_covers'))
+        ..createSync();
+      File(p.join(covers.path, 'old.png')).writeAsStringSync('original cover');
+      final incomingCovers = Directory(
+        p.join(incoming.path, 'collection_covers'),
+      )..createSync();
+      File(
+        p.join(incomingCovers.path, 'new.png'),
+      ).writeAsStringSync('incoming cover');
+
+      final transaction = await journal.prepare(
+        resources: {'collection_covers'},
+      );
+      await transaction.replaceDirectory('collection_covers', incomingCovers);
+      expect(
+        File(p.join(covers.path, 'new.png')).readAsStringSync(),
+        'incoming cover',
+      );
+      expect(File(p.join(covers.path, 'old.png')).existsSync(), isFalse);
+
+      expect(await transaction.restore(), isEmpty);
+      expect(
+        File(p.join(covers.path, 'old.png')).readAsStringSync(),
+        'original cover',
+      );
+      expect(File(p.join(covers.path, 'new.png')).existsSync(), isFalse);
+    },
+  );
 }
 
 final class _NoUnrelatedListing extends IOOverrides {

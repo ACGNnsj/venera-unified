@@ -7,10 +7,10 @@ import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/features/image_favorites/image_favorites_photo_view.dart';
+import 'package:venera_unified/features/image_favorites/image_favorite_place.dart';
 import 'package:venera_unified/features/reader/reader.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
-import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -110,7 +110,11 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
     bool current() => mounted && identical(owner, _manager);
     setState(() => _deleting = true);
     try {
-      await owner.deleteImageFavorite(selectedImages.keys);
+      final missed = await owner.deleteImageFavorite(selectedImages.keys);
+      if (missed > 0 && mounted) {
+        // Some selections no longer matched a saved chapter.
+        context.showMessage(message: 'Error'.tl);
+      }
     } catch (error, stack) {
       Log.error('Image Favorites', error, stack);
       if (mounted && identical(owner, _manager)) {
@@ -139,6 +143,7 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
         id: image.id,
         sourceKey: image.sourceKey,
         initialEp: image.ep,
+        initialEid: image.eid,
         initialPage: image.page,
       ),
     );
@@ -227,10 +232,6 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
     Widget buildGridItem(int index) {
       var image = imgList[index];
       bool isSelected = selectedImages[image] ?? false;
-      int curPage = image.page;
-      String pageText = curPage == firstPage
-          ? '@a Cover'.tlParams({"a": image.epName})
-          : '@a - @b'.tlParams({"a": image.epName, "b": curPage.toString()});
 
       return ClickInkWell(
         onTap: () {
@@ -320,7 +321,7 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
                     vertical: 2,
                   ),
                   child: Text(
-                    pageText,
+                    imageFavoritePlaceText(image),
                     style: const TextStyle(fontSize: 10),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
