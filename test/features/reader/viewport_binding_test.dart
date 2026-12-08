@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/features/reader/image_read.dart';
 import 'package:venera_unified/features/reader/reader_viewport.dart';
 
 class _Viewport implements ReaderImageViewController {
@@ -25,6 +26,9 @@ class _Viewport implements ReaderImageViewController {
   bool handleOnTap(Offset location) => false;
   @override
   Future<Uint8List?> getImageByOffset(Offset offset) async => null;
+
+  @override
+  ReaderImageRead? getImageReadByOffset(Offset offset) => null;
   @override
   int? getImageIndexByOffset(Offset offset) => null;
 }

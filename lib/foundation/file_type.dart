@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:mime/mime.dart';
 
 class FileType {
@@ -77,14 +79,57 @@ bool _isAvif(List<int> data) {
   return false;
 }
 
+/// Whether [data] carries a recognised image magic number.
+///
+/// Only a conclusive magic number can skip the decode probe of a
+/// download; anything else has to decode as an image.
+bool hasImageMagicNumber(List<int> data) {
+  final mime = _detectMime(data);
+  return mime != null &&
+      mime != 'application/octet-stream' &&
+      mime.startsWith('image/');
+}
+
+String? _detectMime(List<int> data) => _isAvif(data)
+    ? 'image/avif'
+    : _resolver.lookup('no-file', headerBytes: data);
+
+/// Detects textual payloads so an HTML or JSON error page can never be
+/// stored as an image through the URL extension fallback.
+String? _detectTextMime(List<int> data) {
+  if (data.isEmpty) return null;
+  final text = utf8.decode(data.take(512).toList(), allowMalformed: true);
+  for (final rune in text.runes) {
+    if (!_isTextRune(rune)) return null;
+  }
+  final trimmed = text.trimLeft();
+  if (trimmed.isEmpty) return null;
+  if (trimmed.startsWith('<')) return 'text/html';
+  if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+    return 'application/json';
+  }
+  return 'text/plain';
+}
+
+bool _isTextRune(int rune) =>
+    rune == 0x09 ||
+    rune == 0x0a ||
+    rune == 0x0d ||
+    (rune >= 0x20 && rune != 0x7f);
+
 FileType detectFileType(List<int> data, {String? fallbackExtension}) {
-  var mime = _isAvif(data)
-      ? 'image/avif'
-      : _resolver.lookup('no-file', headerBytes: data);
-  if ((mime == null || mime == 'application/octet-stream') &&
-      fallbackExtension != null) {
-    final fallback = FileType.fromExtension(fallbackExtension);
-    if (fallback.mime.startsWith('image/')) return fallback;
+  var mime = _detectMime(data);
+  if (mime == null || mime == 'application/octet-stream') {
+    // Text payloads are never images, so a URL extension must not
+    // promote an error page to one.
+    final textMime = _detectTextMime(data);
+    if (textMime != null) {
+      return FileType('.${extensionFromMime(textMime)}', textMime);
+    }
+    if (fallbackExtension != null && data.isNotEmpty) {
+      final fallback = FileType.fromExtension(fallbackExtension);
+      if (fallback.mime.startsWith('image/')) return fallback;
+    }
   }
   var ext = mime == null ? '' : extensionFromMime(mime);
   if (ext == 'jpe') {

@@ -27,6 +27,8 @@ extension KeywordFieldLabel on KeywordMatchField {
     KeywordMatchField.subtitle => 'Subtitle'.tl,
     KeywordMatchField.description => 'Description'.tl,
     KeywordMatchField.tag => 'Tag'.tl,
+    KeywordMatchField.artist => 'Artist'.tl,
+    KeywordMatchField.exactId => 'Comic id'.tl,
     KeywordMatchField.comment => 'Comment'.tl,
   };
 }

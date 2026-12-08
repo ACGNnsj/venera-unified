@@ -2,8 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/translations.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final previousLanguage = appdata.settings['language'];
+  setUpAll(AppTranslation.init);
+  tearDown(() => appdata.settings['language'] = previousLanguage);
+
   final translations = Map<String, dynamic>.from(
     jsonDecode(File('assets/translation.json').readAsStringSync()),
   );
@@ -47,6 +54,37 @@ void main() {
         isEmpty,
         reason: '${entry.key} is missing translations:\n${missing.join('\n')}',
       );
+    }
+  });
+
+  test('bundled dictionaries cover both registered Chinese languages', () {
+    expect(AppTranslation.translations.keys.toSet(), {'zh_CN', 'zh_TW'});
+  });
+
+  test('switching languages translates confirmation and preserves fallback', () {
+    const confirmation =
+        'Local changes will be overwritten by the downloaded backup. Continue?';
+    for (final (language, expected) in [
+      ('zh-CN', '下载备份会覆盖本地修改，是否继续？'),
+      ('zh-TW', '下載備份會覆寫本機修改，是否繼續？'),
+      ('en-US', confirmation),
+      ('zh-CN', '下载备份会覆盖本地修改，是否继续？'),
+    ]) {
+      appdata.settings['language'] = language;
+      expect(confirmation.tl, expected);
+      expect('An unknown translation key'.tl, 'An unknown translation key');
+    }
+  });
+
+  test('parameters replace complete tokens and preserve unknown tokens', () {
+    expect(
+      '@a and @amount: @a / @unknown'.tlParams({'a': '@amount', 'amount': 10}),
+      '@amount and 10: @amount / @unknown',
+    );
+    for (final language in ['zh-CN', 'zh-TW', 'en-US']) {
+      appdata.settings['language'] = language;
+      expect('Page @page'.tlParams({'page': 12}), isNot(contains('@page')));
+      expect('Page @page'.tlParams({'page': 12}), contains('12'));
     }
   });
 

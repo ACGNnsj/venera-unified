@@ -19,6 +19,7 @@ const appDataLocalFields = {
 /// Device policies must not travel in portable backups or WebDAV uploads.
 const appDataDeviceOnlyFields = {
   'windowsWindowHotkey',
+  'readerImageSaveDirectory',
   'appLauncherIcon',
   // Shortcuts follow the machine: modifiers differ between macOS and the
   // rest, and a binding free on one PC may be taken on another.

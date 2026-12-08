@@ -255,13 +255,58 @@ abstract class ComicCollectionStore {
   /// Builds the value to persist for a cover file named [fileName].
   static String localCoverRef(String fileName) => '$localCoverScheme$fileName';
 
+  /// Image extensions accepted for a cover file.
+  static const coverFileExtensions = {'jpg', 'jpeg', 'png', 'webp', 'gif'};
+
+  /// Longest accepted cover file name. Keeps a hostile name from turning into
+  /// a path the platform rejects in the middle of a write.
+  static const maxCoverFileNameLength = 200;
+
+  /// Whether [name] is a plain file name that may live in [coverDirName].
+  ///
+  /// Stored covers travel through sync and can be hand-edited, so a name is
+  /// untrusted input: absolute paths, separators, '..' and unknown extensions
+  /// are rejected, which keeps a reference inside the cover directory.
+  static bool isValidCoverFileName(String name) {
+    if (name.isEmpty || name.length > maxCoverFileNameLength) return false;
+    if (name.contains('/') || name.contains('\\') || name.contains(':')) {
+      return false;
+    }
+    if (name == '.' || name == '..' || name.contains('..')) return false;
+    final dot = name.lastIndexOf('.');
+    if (dot <= 0) return false;
+    return coverFileExtensions.contains(name.substring(dot + 1).toLowerCase());
+  }
+
+  /// The file name behind a stored cover reference, or null when the
+  /// reference is malformed.
+  static String? coverFileNameFromRef(String stored) {
+    if (!stored.startsWith(localCoverScheme)) return null;
+    final name = stored.substring(localCoverScheme.length);
+    return isValidCoverFileName(name) ? name : null;
+  }
+
+  /// The cover file names the collections in [settings] actually reference.
+  static Set<String> referencedCoverFileNames(Map<String, dynamic>? settings) {
+    final names = <String>{};
+    final raw = settings?[settingsKey];
+    if (raw is! List) return names;
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final name = coverFileNameFromRef(e['customCover']?.toString() ?? '');
+      if (name != null) names.add(name);
+    }
+    return names;
+  }
+
   /// Turns a persisted cover value into something the image loaders accept.
   /// Anything that isn't a [localCoverScheme] marker is passed through, so
-  /// borrowed member covers and plain URLs are unaffected.
+  /// borrowed member covers and plain URLs are unaffected. A marker whose file
+  /// name is not a legal cover name resolves to nothing.
   static String resolveCover(String stored) {
     if (!stored.startsWith(localCoverScheme)) return stored;
-    final name = stored.substring(localCoverScheme.length);
-    if (name.isEmpty) return '';
+    final name = coverFileNameFromRef(stored);
+    if (name == null) return '';
     return 'file://${FilePath.join(App.dataPath, coverDirName, name)}';
   }
 

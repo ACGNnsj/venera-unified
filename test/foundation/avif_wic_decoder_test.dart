@@ -34,10 +34,20 @@ void main() {
 
   test('decodes every AVIF fixture through WIC', () {
     if (!_canDecodeHere()) return;
+    // A host without the HEIF/AV1 extension cannot create any AVIF decoder;
+    // that is a platform gap rather than a decoder bug, so the suite skips.
     for (final name in fixtures) {
       final bytes = File('test/fixtures/avif/$name').readAsBytesSync();
       final decoded = decodeAvifWithWic(bytes);
-      expect(decoded, isNotNull, reason: name);
+      if (decoded == null && isAvifCodecMissing) {
+        markTestSkipped('no AVIF codec component here ($lastWicFailure)');
+        return;
+      }
+      expect(
+        decoded,
+        isNotNull,
+        reason: '$name: ${lastWicFailure ?? 'no failure recorded'}',
+      );
       expect(decoded!.width, greaterThan(0), reason: name);
       expect(decoded.height, greaterThan(0), reason: name);
       expect(

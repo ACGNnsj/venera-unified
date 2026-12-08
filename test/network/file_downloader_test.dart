@@ -200,6 +200,45 @@ void main() {
       await done.timeout(const Duration(seconds: 1));
     },
   );
+
+  test('FileDownloader fails when the server reports no content', () async {
+    final dir = Directory.systemTemp.createTempSync('venera-downloader-');
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    unawaited(() async {
+      await for (final request in server) {
+        request.response.headers.contentLength = 0;
+        await request.response.close();
+      }
+    }());
+    addTearDown(() async {
+      await server.close(force: true);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+
+    final savePath = '${dir.path}/download.bin';
+    final downloader = FileDownloader(
+      'http://127.0.0.1:${server.port}/download.bin',
+      savePath,
+      maxConcurrent: 1,
+      chunkSize: 8 * 1024,
+    );
+
+    Object? error;
+    final statuses = <DownloadingStatus>[];
+    try {
+      await for (final status in downloader.start()) {
+        statuses.add(status);
+      }
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error, isA<Exception>());
+    expect(error.toString(), contains('empty file'));
+    expect(statuses.where((status) => status.isFinished), isEmpty);
+  });
 }
 
 Future<HttpServer> _serveBytes(

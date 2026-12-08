@@ -1129,7 +1129,7 @@ function Comment({userName, avatar, content, time, replyCount, id, isLiked, scor
  *  A js script string.
  *  The script will be executed in a new Isolate.
  *  A function named `modifyImage` should be defined in the script, which receives an [Image] as the only argument, and returns an [Image]..
- * @param onLoadFailed {(() => ImageLoadingConfig)?} - called when the image loading failed
+ * @param onLoadFailed {(() => (ImageLoadingConfig | Promise<ImageLoadingConfig | null> | null))?} - bounded recovery after body-image or thumbnail download/byte-processing failure
  * @constructor
  * @since 1.0.5
  *
@@ -1520,7 +1520,7 @@ let APP = {
 
     /**
      * Get current app locale
-     * @returns {string} - The app locale, in the format of [languageCode]_[countryCode]
+     * @returns {string} - The app locale: zh_CN, zh_TW, or en_US
      */
     get locale() {
         return sendMessage({

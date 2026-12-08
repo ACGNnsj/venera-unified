@@ -213,6 +213,32 @@ void _trace(String step, [int? hr]) {
   print('[wic] $step hr=${hr == null ? '-' : hr.toRadixString(16)}');
 }
 
+/// The WIC step that declined the most recent [decodeAvifWithWic] call, and the
+/// HRESULT it reported. Both stay `null` when nothing failed.
+String? _lastFailureStep;
+int? _lastFailureHr;
+
+/// Why the most recent [decodeAvifWithWic] call declined, for example
+/// `createDecoder 0x88982f40`. `null` when the decode succeeded or never ran.
+String? get lastWicFailure {
+  final step = _lastFailureStep;
+  if (step == null) return null;
+  final hr = _lastFailureHr;
+  return hr == null ? step : '$step 0x${hr.toRadixString(16)}';
+}
+
+/// Whether the most recent decline happened while WIC looked for an AVIF
+/// decoder component. On Windows that means the HEIF/AV1 codec extension is
+/// missing, so the host cannot decode AVIF at all.
+bool get isAvifCodecMissing => _lastFailureStep == 'createDecoder';
+
+/// Records why a decode step declined and mirrors it into the debug trace.
+void _fail(String step, [int? hr]) {
+  _lastFailureStep = step;
+  _lastFailureHr = hr == null ? null : hr & 0xFFFFFFFF;
+  _trace(step, _lastFailureHr);
+}
+
 class _Bindings {
   _Bindings(this.coInitializeEx, this.coUninitialize, this.coCreateInstance);
 
@@ -356,9 +382,14 @@ Uint8List bgraToRgba(Uint8List bgra) {
 /// Decodes [bytes] through WIC, or returns null when COM is unavailable, the
 /// payload is not AVIF, the host has no AVIF codec, or any step fails.
 ({Uint8List rgba, int width, int height})? decodeAvifWithWic(Uint8List bytes) {
+  _lastFailureStep = null;
+  _lastFailureHr = null;
   if (!isAvifContainer(bytes)) return null;
   final api = _load();
-  if (api == null) return null;
+  if (api == null) {
+    _fail('bind');
+    return null;
+  }
 
   final hresult = api.coInitializeEx(nullptr, _coinitApartmentThreaded);
   // HRESULTs arrive as signed 32-bit values; compare the unsigned form so the
@@ -368,7 +399,7 @@ Uint8List bgraToRgba(Uint8List bgra) {
   // thread; that is usable, but it owns the uninitialise.
   final ownsCom = code == _sicOk || code == _sfcOk;
   if (!ownsCom && code != _rpcEChangedMode) {
-    _trace('CoInitializeEx', code);
+    _fail('CoInitializeEx', code);
     return null;
   }
   _trace('CoInitializeEx ok, owns=$ownsCom');
@@ -417,7 +448,7 @@ Uint8List bgraToRgba(Uint8List bgra) {
         _wicBitmapPaletteTypeCustom,
       );
       if (hr < 0) {
-        _trace('converterInitialize', hr);
+        _fail('converterInitialize', hr);
         return null;
       }
       _trace('converted');
@@ -431,7 +462,7 @@ Uint8List bgraToRgba(Uint8List bgra) {
     try {
       final hr = _getSizeFn(converter)(converter, size, size + 1);
       if (hr < 0) {
-        _trace('getSize', hr);
+        _fail('getSize', hr);
         return null;
       }
       width = size[0];
@@ -439,7 +470,10 @@ Uint8List bgraToRgba(Uint8List bgra) {
     } finally {
       calloc.free(size);
     }
-    if (width <= 0 || height <= 0) return null;
+    if (width <= 0 || height <= 0) {
+      _fail('size');
+      return null;
+    }
     _trace('size $width x $height');
 
     final pf = calloc<_Guid>();
@@ -478,7 +512,7 @@ Uint8List bgraToRgba(Uint8List bgra) {
       calloc.free(rect);
     }
     if (copyHr < 0) {
-      _trace('copyPixels', copyHr);
+      _fail('copyPixels', copyHr);
       return null;
     }
     _trace('copied ${width}x$height');
@@ -489,6 +523,7 @@ Uint8List bgraToRgba(Uint8List bgra) {
       height: height,
     );
   } catch (_) {
+    _fail('exception');
     return null;
   } finally {
     _releaseObject(converter);
@@ -517,7 +552,7 @@ Pointer<Void> _createFactory(_Bindings api) {
       out,
     );
     if (hr < 0) {
-      _trace('CoCreateInstance', hr);
+      _fail('CoCreateInstance', hr);
       return nullptr;
     }
     return out.value;
@@ -537,14 +572,14 @@ Pointer<Void> _createStream(
   try {
     final hr = _createStreamFn(factory)(factory, out);
     if (hr < 0) {
-      _trace('createStream', hr);
+      _fail('createStream', hr);
       return nullptr;
     }
     final stream = out.value;
     if (stream == nullptr) return nullptr;
     final initHr = _streamInitializeFn(stream)(stream, buffer, length);
     if (initHr < 0) {
-      _trace('initializeFromMemory', initHr);
+      _fail('initializeFromMemory', initHr);
       _releaseObject(stream);
       return nullptr;
     }
@@ -564,7 +599,10 @@ Pointer<Void> _createDecoder(Pointer<Void> factory, Pointer<Void> stream) {
       _wicDecodeMetadataCacheOnDemand,
       out,
     );
-    if (hr < 0) return nullptr;
+    if (hr < 0) {
+      _fail('createDecoder', hr);
+      return nullptr;
+    }
     return out.value;
   } finally {
     calloc.free(out);
@@ -575,7 +613,10 @@ Pointer<Void> _getFrame(Pointer<Void> decoder) {
   final out = calloc<Pointer<Void>>();
   try {
     final hr = _getFrameFn(decoder)(decoder, 0, out);
-    if (hr < 0) return nullptr;
+    if (hr < 0) {
+      _fail('getFrame', hr);
+      return nullptr;
+    }
     return out.value;
   } finally {
     calloc.free(out);
@@ -586,7 +627,10 @@ Pointer<Void> _createConverter(Pointer<Void> factory) {
   final out = calloc<Pointer<Void>>();
   try {
     final hr = _createFormatConverterFn(factory)(factory, out);
-    if (hr < 0) return nullptr;
+    if (hr < 0) {
+      _fail('createConverter', hr);
+      return nullptr;
+    }
     return out.value;
   } finally {
     calloc.free(out);

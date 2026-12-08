@@ -22,12 +22,14 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';
+import 'package:venera_unified/foundation/secure_window.dart';
 
 import 'core_bootstrap.dart';
 
 /// Interactive startup uses the caller-owned, idempotent core bootstrap.
 Future<void> init(CoreBootstrap core) async {
   await core.start();
+  await applySecureWindow();
   configureComicWidgets(
     comicPageBuilder:
         ({
@@ -36,12 +38,14 @@ Future<void> init(CoreBootstrap core) async {
           String? cover,
           String? title,
           int? heroID,
+          required bool useListCover,
         }) => ComicPage(
           id: id,
           sourceKey: sourceKey,
           cover: cover,
           title: title,
           heroID: heroID,
+          useListCover: useListCover,
         ),
     addFavorite: addFavorite,
     keywordRuleEditor: (context, rule) => showKeywordRuleEditor(
@@ -52,6 +56,7 @@ Future<void> init(CoreBootstrap core) async {
     addToCollection: showAddToCollectionDialog,
     tileStateResolver: _resolveComicTileState,
     tileImageProviderResolver: _resolveComicTileImageProvider,
+    comicCoverReuseResolver: _resolveComicCoverReuse,
     addStateListener: (listener) {
       HistoryManager().addListener(listener);
       LocalFavoritesManager().addListener(listener);
@@ -122,6 +127,12 @@ ComicTileState _resolveComicTileState(Comic comic) {
         LocalFavoritesManager().hasNewUpdate(comic.id, type),
   );
 }
+
+bool _resolveComicCoverReuse(Comic comic) =>
+    comic is! LocalComic &&
+    comic is! FavoriteItem &&
+    comic is! History &&
+    comic.sourceKey != 'local';
 
 ComicType _comicTypeOf(Comic comic) {
   if (comic is FavoriteItem) return comic.type;

@@ -9,12 +9,12 @@ import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/history/history_api.dart';
 import 'package:venera_unified/features/history/image_favorites_provider.dart';
+import 'package:venera_unified/features/image_favorites/image_favorite_place.dart';
 import 'package:venera_unified/features/image_favorites/image_favorites_gallery_page.dart';
 import 'package:venera_unified/features/image_favorites/image_favorites_photo_view.dart';
 import 'package:venera_unified/features/reader/reader.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
-import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -44,7 +44,8 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
     with ContextMenuOwner {
   @override
   Object get contextMenuIdentity => widget.imageFavoritesComic;
-  late final imageFavorites = widget.imageFavoritesComic.images.toList();
+  List<ImageFavorite> get imageFavorites =>
+      widget.imageFavoritesComic.images.toList();
 
   void goComicInfo(ImageFavoritesComic comic) {
     appNavigation.mainNavigatorKey?.currentContext?.to(
@@ -52,13 +53,14 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
     );
   }
 
-  void goReaderPage(ImageFavoritesComic comic, int ep, int page) {
+  void goReaderPage(ImageFavoritesComic comic, ImageFavorite image) {
     appNavigation.rootContext.to(
       () => ReaderWithLoading(
         id: comic.id,
         sourceKey: comic.sourceKey,
-        initialEp: ep,
-        initialPage: page,
+        initialEp: image.ep,
+        initialEid: image.eid,
+        initialPage: image.page,
       ),
     );
   }
@@ -189,10 +191,6 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
   Widget buildItem(BuildContext context, int index) {
     var image = imageFavorites[index];
     bool isSelected = widget.selectedImageFavorites[image] ?? false;
-    int curPage = image.page;
-    String pageText = curPage == firstPage
-        ? '@a Cover'.tlParams({"a": image.epName})
-        : curPage.toString();
 
     return ClickInkWell(
       onTap: () {
@@ -200,7 +198,7 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
         if (widget.multiSelectMode) {
           widget.addSelected(image);
         } else {
-          goReaderPage(widget.imageFavoritesComic, image.ep, curPage);
+          goReaderPage(widget.imageFavoritesComic, image);
         }
       },
       onLongPress: () {
@@ -238,7 +236,7 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
               ),
             ),
             Text(
-              pageText,
+              imageFavoritePlaceText(image),
               style: ts.s10,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,

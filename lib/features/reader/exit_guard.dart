@@ -25,6 +25,18 @@ class ReaderExitGuard extends StatefulWidget {
   /// A visible menu may consume back before the save-and-leave transaction.
   final bool Function()? onBackRequested;
 
+  static final _routeOwners = Expando<ReaderExitGuardState>();
+  static final _ownedRoutes = <Route<dynamic>>{};
+
+  /// Joins the reader's normal exit transaction when the route owns one.
+  static Future<void>? requestRouteExit(Route<dynamic> route) =>
+      _routeOwners[route]?.requestExit();
+
+  /// Whether a reader still waits inside [navigator], possibly under other pages.
+  static bool hasActiveReader(NavigatorState navigator) => _ownedRoutes.any(
+    (route) => route.navigator == navigator && route.isActive,
+  );
+
   @override
   ReaderExitGuardState createState() => ReaderExitGuardState();
 }
@@ -33,11 +45,33 @@ class ReaderExitGuardState extends State<ReaderExitGuard> {
   final _contentFocus = FocusScopeNode(debugLabel: 'Reader content');
   final _waitingFocus = FocusScopeNode(debugLabel: 'Reader saving');
   final _pointers = <int>{};
+  ModalRoute<dynamic>? _route;
   _ExitAttempt? _attempt;
   ModalRoute<dynamic>? _failedRoute;
   FocusNode? _previousFocus;
   bool _closing = false;
   bool _popped = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _bindRoute(ModalRoute.of(context));
+  }
+
+  void _bindRoute(ModalRoute<dynamic>? route) {
+    final previous = _route;
+    if (identical(previous, route)) return;
+    final owners = ReaderExitGuard._routeOwners;
+    if (previous != null && identical(owners[previous], this)) {
+      owners[previous] = null;
+      ReaderExitGuard._ownedRoutes.remove(previous);
+    }
+    _route = route;
+    if (route != null) {
+      owners[route] = this;
+      ReaderExitGuard._ownedRoutes.add(route);
+    }
+  }
 
   bool _allowsNavigation() =>
       mounted && !_closing && NavigationAdmission.allows(context);
@@ -172,6 +206,7 @@ class ReaderExitGuardState extends State<ReaderExitGuard> {
 
   @override
   void dispose() {
+    _bindRoute(null);
     final attempt = _attempt;
     if (attempt != null) {
       attempt.detached = true;

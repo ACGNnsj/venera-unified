@@ -34,7 +34,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -49,6 +49,11 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- app_links delivers ACTION_VIEW/ACTION_SEND itself; Flutter's
+                 default deep-link router would dispatch the same URI twice. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
             <!-- flutter tool 只认 activity 上的 MAIN/LAUNCHER（不认 activity-alias），
                  所以 MainActivity 必须带一份，否则 flutter run / integration_test 报
                  "package identifier or launch activity not found"。

@@ -15,6 +15,7 @@ class ReaderSettingsPanel extends StatelessWidget {
     required this.brightnessPreview,
     required this.onChanged,
     required this.isCurrent,
+    this.configureMenuLock,
   });
 
   final ReaderSettingsRequest request;
@@ -22,6 +23,7 @@ class ReaderSettingsPanel extends StatelessWidget {
   final ReaderBrightnessPreview brightnessPreview;
   final void Function(String) onChanged;
   final bool Function() isCurrent;
+  final VoidCallback? configureMenuLock;
 
   @override
   Widget build(BuildContext context) => SettingsSaveScope(
@@ -30,6 +32,10 @@ class ReaderSettingsPanel extends StatelessWidget {
       comicId: request.comicId,
       comicSource: request.sourceKey,
       pageImage: request.currentPageImage,
+      onConfigureMenuLock: request.configureMenuLock,
+      editManualCrop: request.editManualCrop,
+      isCropTargetCurrent: request.isCropTargetCurrent,
+      cropPreview: request.cropPreview,
       currentReaderMode: () => request.currentMode,
       isDetectingLayout: () => isCurrent() && request.isDetectingLayout,
       onDetectLayout: () =>

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/foundation/image_work.dart';
+import 'package:venera_unified/features/reader/reader_controller.dart'
+    show emptyReaderChapter;
 import 'package:venera_unified/features/reader/waterfall_controller.dart';
 import 'package:venera_unified/features/reader/waterfall_flow.dart';
 import 'package:venera_unified/network/request_scope.dart';
@@ -114,6 +116,41 @@ void main() {
       );
     });
   }
+
+  test('navigation refuses to show an empty chapter', () async {
+    response = (_) async => const <String>[];
+    await expectLater(
+      controller.navigate(5),
+      throwsA(same(emptyReaderChapter)),
+    );
+    expect(controller.flow.segmentOfChapter(5), isNull);
+  });
+
+  test('navigation retries a cached chapter whose images were empty', () async {
+    controller.dispose();
+    controller =
+        WaterfallController(
+          maxChapter: 8,
+          imageWork: work,
+          load: (chapter, _) {
+            requests.add(chapter);
+            return response(chapter);
+          },
+          chapterId: (chapter) => 'chapter-$chapter',
+          onChanged: () {},
+          onPreviousError: (error, _) => errors.add(error),
+        )..initialize(
+          WaterfallChapterSegment(
+            chapter: 3,
+            eid: 'chapter-3',
+            images: const [],
+          ),
+        );
+    response = (chapter) async => ['$chapter-a'];
+    expect(await controller.navigate(3), isTrue);
+    expect(requests, [3]);
+    expect(controller.flow.segmentOfChapter(3)!.images, ['3-a']);
+  });
 
   test(
     'prefetch deduplicates and fills threshold across empty chapters',

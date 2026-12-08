@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/features/comic_source/source_transaction_journal.dart';
-import 'package:zip_flutter/zip_flutter.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/favorites/favorites_repository.dart';
 import 'package:venera_unified/features/history/history.dart';
@@ -33,6 +32,7 @@ import 'package:venera_unified/app_runtime/data_sync_transfer.dart';
 import 'package:venera_unified/features/sync/data_sync_content.dart';
 
 import '../../support/directory_alias.dart';
+import '../../support/zip_fixture.dart';
 
 import '../../support/native_test_environment.dart';
 
@@ -85,33 +85,50 @@ void main() {
           'searchHistory': ['remote'],
         }),
       );
-    final file = File('${directory.path}/snapshot.venera');
-    final zip = ZipFile.open(file.path);
-    zip.addFile('appdata.json', metadata.path);
+    final entries = <ZipFixtureEntry>[
+      ZipFixtureEntry(utf8.encode('appdata.json'), metadata.readAsBytesSync()),
+    ];
     if (includeSources) {
       final marker = File('${directory.path}/empty-source-marker')
         ..writeAsStringSync('No source scripts');
-      zip.addFile('comic_source/.keep', marker.path);
+      entries.add(
+        ZipFixtureEntry(
+          utf8.encode('comic_source/.keep'),
+          marker.readAsBytesSync(),
+        ),
+      );
       if (sourceScript != null) {
         final script = File('${directory.path}/incoming-source.js')
           ..writeAsStringSync(sourceScript);
-        zip.addFile('comic_source/cache_alias.js', script.path);
+        entries.add(
+          ZipFixtureEntry(
+            utf8.encode('comic_source/cache_alias.js'),
+            script.readAsBytesSync(),
+          ),
+        );
       }
     }
     if (includeFavorites || includeDatabases) {
       final incoming = '${directory.path}/local_favorite.db';
       _writeMarker(incoming, 'remote-favorite');
-      zip.addFile('local_favorite.db', incoming);
+      entries.add(
+        ZipFixtureEntry(
+          utf8.encode('local_favorite.db'),
+          File(incoming).readAsBytesSync(),
+        ),
+      );
     }
     if (includeDatabases) {
       for (final name in ['history.db', 'cookie.db']) {
         final incoming = '${directory.path}/$name';
         _writeMarker(incoming, 'remote-$name');
-        zip.addFile(name, incoming);
+        entries.add(
+          ZipFixtureEntry(utf8.encode(name), File(incoming).readAsBytesSync()),
+        );
       }
     }
-    zip.close();
-    return file;
+    return File('${directory.path}/snapshot.venera')
+      ..writeAsBytesSync(zipFixture(entries));
   }
 
   test(
@@ -929,11 +946,17 @@ class CacheAliasSource extends ComicSource {
           malformed.close();
         }
         final source = archive(8);
-        final zip = ZipFile.open(source.path);
-        for (final name in ['history.db', 'local_favorite.db', 'cookie.db']) {
-          zip.addFile(name, '${incoming.path}/$name');
-        }
-        zip.close();
+        // ZipFile.open truncated the archive before writing, so rebuild it
+        // with only the incoming databases.
+        source.writeAsBytesSync(
+          zipFixture([
+            for (final name in ['history.db', 'local_favorite.db', 'cookie.db'])
+              ZipFixtureEntry(
+                utf8.encode(name),
+                File('${incoming.path}/$name').readAsBytesSync(),
+              ),
+          ]),
+        );
         final historyError = StateError('history backup restore failed');
         final favoritesError = StateError('favorites backup restore failed');
         final hooks = _ImportIOHooks()
@@ -1587,6 +1610,8 @@ class _ImportFile implements File {
       raw.readAsStringSync(encoding: encoding);
   @override
   Future<Uint8List> readAsBytes() => raw.readAsBytes();
+  @override
+  Uint8List readAsBytesSync() => raw.readAsBytesSync();
   @override
   int lengthSync() => raw.lengthSync();
   @override

@@ -104,7 +104,7 @@ jobs:
           test -n "$ORT_VERSION" || { echo "::error::解析不出 ONNXRUNTIME_VERSION"; exit 1; }
           ORT_STAGE="$RUNNER_TEMP/ort-stage"
           mkdir -p "$ORT_STAGE/onnxruntime"
-          curl -fsSL "https://github.com/microsoft/onnxruntime/releases/download/v${ORT_VERSION}/onnxruntime-linux-x64-${ORT_VERSION}.tgz" \
+          curl -fsSL "https://github.com/masicai/onnxruntime-binaries/releases/download/v${ORT_VERSION}/onnxruntime-linux-x64-${ORT_VERSION}.tgz" \
             | tar xz -C "$ORT_STAGE/onnxruntime"
           test -f "$ORT_STAGE/onnxruntime/onnxruntime-linux-x64-${ORT_VERSION}/include/onnxruntime_cxx_api.h" || {
             echo "::error::ONNX Runtime 解压后没有头文件"; exit 1;

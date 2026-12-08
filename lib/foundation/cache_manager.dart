@@ -1,4 +1,5 @@
 import 'cache_scan.dart';
+import 'cover_cache_record.dart';
 import 'log.dart';
 
 import 'package:crypto/crypto.dart';
@@ -76,6 +77,17 @@ class CacheManager {
         name TEXT NOT NULL,
         expires INTEGER NOT NULL,
         type TEXT
+      )
+      ''');
+      database.execute('''
+      CREATE TABLE IF NOT EXISTS cover_validation (
+        identity TEXT PRIMARY KEY NOT NULL,
+        url TEXT NOT NULL,
+        cache_key TEXT NOT NULL,
+        checked_at INTEGER NOT NULL,
+        request_key TEXT NOT NULL,
+        etag TEXT,
+        last_modified TEXT
       )
       ''');
       _db = database;
@@ -358,6 +370,60 @@ class CacheManager {
   static String _escapeLike(String s) =>
       s.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
 
+  /// Last validated cover version, independent of ordinary image cache keys.
+  Future<CoverCacheRecord?> readCoverRecord(String identity) =>
+      _enqueue(() async {
+        final rows = _db.select(
+          'SELECT url, cache_key, checked_at, request_key, etag, last_modified '
+          'FROM cover_validation WHERE identity = ?',
+          [identity],
+        );
+        if (rows.isEmpty) return null;
+        final row = rows.first;
+        return CoverCacheRecord(
+          url: row['url'] as String,
+          cacheKey: row['cache_key'] as String,
+          checkedAt: DateTime.fromMillisecondsSinceEpoch(
+            (row['checked_at'] as num).toInt(),
+          ),
+          validators: ThumbnailValidators(
+            requestKey: row['request_key'] as String? ?? '',
+            etag: row['etag'] as String?,
+            lastModified: row['last_modified'] as String?,
+          ),
+        );
+      });
+
+  /// Store a validated version and bound the audit table.
+  Future<void> writeCoverRecord(
+    String identity,
+    CoverCacheRecord record, {
+    bool checkActive = true,
+  }) => _enqueue(() async {
+    if (checkActive && _closing) {
+      throw StateError('CacheManager is closing');
+    }
+    _db.execute(
+      'INSERT OR REPLACE INTO cover_validation '
+      '(identity, url, cache_key, checked_at, request_key, etag, last_modified) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        identity,
+        record.url,
+        record.cacheKey,
+        record.checkedAt.millisecondsSinceEpoch,
+        record.validators.requestKey,
+        record.validators.etag,
+        record.validators.lastModified,
+      ],
+    );
+    _db.execute(
+      'DELETE FROM cover_validation WHERE identity IN '
+      '(SELECT identity FROM cover_validation '
+      'ORDER BY checked_at DESC LIMIT -1 OFFSET 4096)',
+    );
+  });
+
   /// Delete all cache.
   Future<void> clear() => _enqueue(_clear);
 
@@ -367,6 +433,7 @@ class CacheManager {
     _db.execute('''
       DELETE FROM cache
     ''');
+    _db.execute('DELETE FROM cover_validation');
     _currentSize = 0;
   }
 }

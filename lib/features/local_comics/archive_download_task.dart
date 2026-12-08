@@ -271,6 +271,15 @@ class ArchiveDownloadTask extends DownloadTask {
       _setError("Error: Download failed");
       return;
     }
+    // A server can answer with an error page instead of the archive, so
+    // the payload type is checked before anything is extracted.
+    final archiveType = await CBZ.checkType(archiveFile);
+    if (!_isCurrent(generation)) return;
+    if (archiveType.mime != 'application/zip' &&
+        archiveType.mime != 'application/x-7z-compressed') {
+      _setError("Error: the downloaded package is not a valid archive");
+      return;
+    }
     try {
       await _extract(archiveFile.path, outputPath);
     } catch (error) {

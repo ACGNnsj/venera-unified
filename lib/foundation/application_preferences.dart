@@ -1,12 +1,8 @@
+import 'app_language.dart';
 import 'preferences.dart';
 
 abstract final class AppPreferences {
-  static const language = ChoicePreference('language', 'system', [
-    'system',
-    'zh-CN',
-    'zh-TW',
-    'en-US',
-  ]);
+  static const language = AppLanguage.choicePreference;
   static const checkUpdateOnStart = BoolPreference('checkUpdateOnStart', false);
   // The editor range is not a storage limit: older settings may retain history
   // longer. 100 million days fit DateTime/Duration without integer overflow.
@@ -58,6 +54,15 @@ abstract final class AppPreferences {
     false,
   );
   static const minimizeToTray = BoolPreference('minimizeToTray', false);
+  // Content grading reads only these persisted user choices.
+  static const contentMaskStrength = ChoicePreference(
+    'contentMaskStrength',
+    'off',
+    ['off', 'blur', 'hide'],
+  );
+  static const sourceContentLevels = StringMapPreference('sourceContentLevels');
+  // Blocks screenshots and the recents thumbnail on Android.
+  static const secureWindow = BoolPreference('secureWindow', false);
   static const all = <Preference<Object>>[
     language,
     checkUpdateOnStart,
@@ -69,6 +74,9 @@ abstract final class AppPreferences {
     chapterOrder,
     hideDuplicateChapters,
     minimizeToTray,
+    contentMaskStrength,
+    sourceContentLevels,
+    secureWindow,
   ];
 }
 
@@ -286,7 +294,16 @@ abstract final class KeywordPreferences {
   static const comicRules = StringMapPreference('blockedWordRules');
   static const commentRules = StringMapPreference('blockedCommentWordRules');
   // Keep legacy lists independently readable by existing consumers/backups.
-  static const all = [comics, comments];
+  /// Personal comic lists keep blocked comics unless this is enabled.
+  static const filterPersonalComicLists = BoolPreference(
+    'filterPersonalComicLists',
+    false,
+  );
+  static const all = <Preference<Object?>>[
+    comics,
+    comments,
+    filterPersonalComicLists,
+  ];
   static const ruleOptions = [comicRules, commentRules];
 }
 
@@ -368,6 +385,12 @@ async function processImage(image, cid, eid, page, sourceKey) {
 }
 ''';
 
+abstract final class ImageSavePreferences {
+  /// A device-local path or persisted Android document-tree reference.
+  static const directory = NullableStringPreference('readerImageSaveDirectory');
+  static const all = <Preference<Object?>>[directory];
+}
+
 Map<String, Object?> get applicationPreferenceDefaults => {
   for (final preference in [
     ...AppPreferences.all,
@@ -378,6 +401,7 @@ Map<String, Object?> get applicationPreferenceDefaults => {
     ...KeywordPreferences.ruleOptions,
     ...FavoritePreferences.all,
     ...ImageProcessingPreferences.all,
+    ...ImageSavePreferences.all,
   ])
     preference.key: preference.storageDefault,
 };

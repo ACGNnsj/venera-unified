@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:zip_flutter/zip_flutter.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/favorites/favorites_repository.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
@@ -13,6 +12,8 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/network/cookie_jar.dart';
+
+import '../../support/zip_fixture.dart';
 
 FavoriteItem _comic(String id) => FavoriteItem.withTime(
   id: id,
@@ -61,11 +62,14 @@ void main() {
     } finally {
       db.close();
     }
-    final file = File('${root.path}/incoming.venera');
-    final zip = ZipFile.open(file.path);
-    zip.addFile('local_favorite.db', path);
-    zip.close();
-    return file;
+    return File('${root.path}/incoming.venera')..writeAsBytesSync(
+      zipFixture([
+        ZipFixtureEntry(
+          utf8.encode('local_favorite.db'),
+          File(path).readAsBytesSync(),
+        ),
+      ]),
+    );
   }
 
   test(

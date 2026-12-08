@@ -180,6 +180,9 @@ class ApplicationUpdatePrompt {
       );
       _dialog = dialog;
       await Future.any<void>([_navigator.push(dialog), _scope.whenCancelled]);
+      if (!_scope.isCancelled && _dialog?.isCurrent == true) {
+        service.markReminderShown();
+      }
     } on RequestCancelled {
       // Cancellation never presents a successful "no update" message.
     } catch (error, stack) {

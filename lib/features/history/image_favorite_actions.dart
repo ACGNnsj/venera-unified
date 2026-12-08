@@ -25,6 +25,8 @@ class ImageFavoriteInput {
     required this.page,
     required this.imageKey,
     required this.coverKey,
+    this.chapterIds = const [],
+    this.chapterTitles = const [],
   });
   final String id,
       sourceKey,
@@ -36,7 +38,7 @@ class ImageFavoriteInput {
       imageKey,
       coverKey;
   final int ep, maxPage, page;
-  final List<String> tags, translatedTags;
+  final List<String> tags, translatedTags, chapterIds, chapterTitles;
 
   ImageFavoriteInput detached() => ImageFavoriteInput(
     id: id,
@@ -53,6 +55,8 @@ class ImageFavoriteInput {
     page: page,
     imageKey: imageKey,
     coverKey: coverKey,
+    chapterIds: List.of(chapterIds),
+    chapterTitles: List.of(chapterTitles),
   );
 }
 
@@ -103,19 +107,42 @@ class ImageFavoriteActions {
           data.subtitle,
           data.maxPage,
         );
+    final remap = comic.remapChaptersById(data.chapterIds, data.chapterTitles);
+    // The source chapter ID identifies the saved chapter even when the stored
+    // positions are stale; the numeric position only identifies legacy
+    // chapters without a source ID.
+    var chapter = data.eid.isEmpty
+        ? comic.imageFavoritesEp.where((e) => e.ep == data.ep).firstOrNull
+        : comic.imageFavoritesEp.where((e) => e.eid == data.eid).firstOrNull;
+    if (chapter == null && data.eid.isNotEmpty) {
+      final occupant = comic.imageFavoritesEp
+          .where((e) => e.ep == data.ep)
+          .firstOrNull;
+      if (occupant != null) {
+        if (occupant.eid.isNotEmpty) {
+          // Another chapter owns this position; the reader must reload.
+          return ImageFavoriteResult.chapterOrderChanged;
+        }
+        // Imported chapters have no source ID. Persist the resolved identity
+        // on the chapter and keep existing in-memory image identities aligned.
+        chapter = occupant;
+      }
+    }
+    if (chapter == null && remap == ImageFavoriteRemap.conflict) {
+      // The stored positions are stale, so a new chapter could land on a
+      // position that another chapter already owns.
+      return ImageFavoriteResult.chapterOrderChanged;
+    }
     final image = ImageFavorite(
       data.page,
       data.imageKey,
       null,
       data.eid,
       data.id,
-      data.ep,
+      chapter?.ep ?? data.ep,
       data.sourceKey,
-      data.epName,
+      chapter?.epName ?? data.epName,
     );
-    var chapter = comic.imageFavoritesEp
-        .where((e) => e.ep == data.ep)
-        .firstOrNull;
     if (chapter == null) {
       chapter = ImageFavoritesEp(
         data.eid,
@@ -134,9 +161,6 @@ class ImageFavoriteActions {
       );
       comic.imageFavoritesEp.add(chapter);
     } else {
-      if (chapter.eid != data.eid && chapter.eid.isNotEmpty) {
-        return ImageFavoriteResult.chapterOrderChanged;
-      }
       if (chapter.eid.isEmpty && data.eid.isNotEmpty) {
         // Imported chapters have no source ID. Persist the resolved identity
         // on the chapter and keep existing in-memory image identities aligned.

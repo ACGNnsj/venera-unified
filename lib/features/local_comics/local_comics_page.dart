@@ -27,7 +27,9 @@ import 'package:venera_unified/features/local_comics/import_export/import_export
 import 'package:venera_unified/features/sync/sync.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:venera_unified/foundation/zip_writer.dart';
+
+import 'import_export/comic_archive_compressor.dart';
+
 import 'package:url_launcher/url_launcher_string.dart';
 
 class LocalComicsPage extends StatefulWidget {
@@ -727,7 +729,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           cachePath: App.cachePath,
           extension: ext,
           export: export,
-          compress: writeZipFromDirectory,
+          compress: compressComicArchive,
           save: (file, name) =>
               saveFile(operation: operation, file: file, filename: name),
           isCancelled: () => canceled || !task.active,

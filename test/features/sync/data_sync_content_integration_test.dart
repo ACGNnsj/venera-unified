@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:zip_flutter/zip_flutter.dart';
 import 'package:venera_unified/app_runtime/data_sync.dart';
 import 'package:venera_unified/app_runtime/data_sync_content.dart';
 import 'package:venera_unified/app_runtime/data_sync_transfer.dart';
@@ -22,6 +21,8 @@ import 'package:venera_unified/features/sync/data_sync_transfer.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/network/cookie_jar.dart';
+
+import '../../support/zip_fixture.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -545,9 +546,14 @@ class _Fixture {
         }),
       );
     final file = File('${root.path}/remote.venera');
-    final zip = ZipFile.open(file.path);
-    zip.addFile('appdata.json', metadata.path);
-    zip.close();
+    file.writeAsBytesSync(
+      zipFixture([
+        ZipFixtureEntry(
+          utf8.encode('appdata.json'),
+          metadata.readAsBytesSync(),
+        ),
+      ]),
+    );
     remote.files['99999-200.venera'] = file.readAsBytesSync();
   }
 

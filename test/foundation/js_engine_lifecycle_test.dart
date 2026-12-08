@@ -112,6 +112,28 @@ void main() {
 
   group('native JS resource ownership', () {
     test(
+      'locale bridge reports canonical identifiers after each switch',
+      () async {
+        final previousLanguage = appdata.settings['language'];
+        addTearDown(() => appdata.settings['language'] = previousLanguage);
+        final engine = JsEngine.create(
+          createHttpClient: () => Dio()..httpClientAdapter = _Adapter(),
+          loadInitScript: () async => Uint8List(0),
+        );
+        addTearDown(engine.closeAndWait);
+        await engine.init();
+        for (final (preference, expected) in [
+          ('zh-CN', 'zh_CN'),
+          ('zh-TW', 'zh_TW'),
+          ('en-US', 'en_US'),
+        ]) {
+          appdata.settings['language'] = preference;
+          expect(engine.runCode('sendMessage({method:"getLocale"})'), expected);
+        }
+      },
+    );
+
+    test(
       'independent engines keep their original UI handler and identity',
       () async {
         final firstUi = _UiReceipt('first');

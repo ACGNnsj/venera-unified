@@ -142,6 +142,18 @@ class FileDownloader {
         return;
       }
 
+      // The file on disk is pre-allocated to the reported size, so a
+      // missing or empty content-length means nothing was downloaded.
+      if (_fileSize <= 0) {
+        await _file?.close();
+        _file = null;
+        resultStream.addError(
+          Exception("Download failed: the server reported an empty file."),
+        );
+        resultStream.close();
+        return;
+      }
+
       // check if file is downloaded
       if (_currentBytes >= _fileSize) {
         await _file!.close();

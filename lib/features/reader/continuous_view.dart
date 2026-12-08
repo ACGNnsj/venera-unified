@@ -27,6 +27,7 @@ import 'continuous_data.dart';
 import 'continuous_scroll.dart';
 import 'current_image.dart';
 import 'page_margin.dart';
+import 'image_read.dart';
 import 'display_image_provider.dart';
 import 'white_border_crop.dart';
 import 'reader_controller.dart';
@@ -90,7 +91,11 @@ class ContinuousModeState extends State<ReaderContinuousView>
         AutoReadingViewport,
         AutoReadingImageViewport {
   late var _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
-  late var _whiteBorderCrop = ReaderWhiteBorderCrop(widget.imageWork);
+  late var _borderCrop = data.borderCrop;
+  late var _whiteBorderCrop = ReaderWhiteBorderCrop(
+    widget.imageWork,
+    crop: _borderCrop,
+  );
   late var _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
 
   @override
@@ -458,16 +463,17 @@ class ContinuousModeState extends State<ReaderContinuousView>
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.imageWork, widget.imageWork) ||
         !identical(oldWidget.navigation, widget.navigation) ||
-        oldWidget.data.comicId != data.comicId ||
-        oldWidget.data.sourceKey != data.sourceKey ||
-        oldWidget.data.maxChapter != data.maxChapter ||
-        oldWidget.data.crossChapter != data.crossChapter) {
+        continuousDataChanged(oldWidget.data, widget.data)) {
       unawaited(_imageDownloads.dispose());
       unawaited(_imagePrecache.dispose());
       _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
       _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
+      _borderCrop = data.borderCrop;
       _whiteBorderCrop.dispose();
-      _whiteBorderCrop = ReaderWhiteBorderCrop(widget.imageWork);
+      _whiteBorderCrop = ReaderWhiteBorderCrop(
+        widget.imageWork,
+        crop: _borderCrop,
+      );
       unawaited(_waterfall.dispose());
       _waterfall = _createWaterfall();
       _scrollController?.resetLayoutAnchor();
@@ -475,6 +481,10 @@ class ContinuousModeState extends State<ReaderContinuousView>
       _isNavigatingWaterfallLocation = false;
       _releaseWaterfallLoading?.call();
       _initSegments();
+    }
+    if (_borderCrop != data.borderCrop) {
+      _borderCrop = data.borderCrop;
+      _whiteBorderCrop.setCrop(_borderCrop);
     }
     if (oldWidget.onViewportChanged != widget.onViewportChanged) {
       oldWidget.onViewportChanged(this, false);
@@ -522,7 +532,15 @@ class ContinuousModeState extends State<ReaderContinuousView>
     SchedulerBinding.instance.ensureVisualUpdate();
   }
 
-  Iterable<({int index, Rect bounds, bool loading, bool fullyVisible})>
+  Iterable<
+    ({
+      int index,
+      Rect bounds,
+      ReaderImageProvider image,
+      bool loading,
+      bool fullyVisible,
+    })
+  >
   _visibleImageBounds(RenderBox viewport) sync* {
     // A distant scroll can mount a second, hidden list for its crossfade.
     // Match the active scroll owner, not cached indices that can predate a resize.
@@ -573,6 +591,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       yield (
         index: index,
         bounds: bounds,
+        image: image,
         loading:
             state is ComicImageState &&
             state.autoReadingImageState == AutoReadingImageState.loading,
@@ -1544,15 +1563,22 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   @override
   Future<Uint8List?> getImageByOffset(Offset offset) async {
+    return getImageReadByOffset(offset)?.read();
+  }
+
+  @override
+  ReaderImageRead? getImageReadByOffset(Offset offset) {
     final image = _imageAt(offset);
     if (image == null) return null;
-    return widget.readImage(
-      ReaderImageAddress(
+    return ReaderImageRead(
+      address: ReaderImageAddress(
         imageKey: image.imageKey,
         sourceKey: image.sourceKey,
         comicId: image.cid,
         chapterId: image.eid,
       ),
+      imageNumber: image.page,
+      readBytes: widget.readImage,
     );
   }
 
@@ -1572,7 +1598,16 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   ReaderImageProvider? _imageAt(Offset offset) {
     if (_disposed || !mounted) return null;
-    for (var imageState in imageStates) {
+    final viewport = context.findRenderObject();
+    if (viewport is! RenderBox || !viewport.attached || !viewport.hasSize) {
+      return null;
+    }
+    final point = viewport.globalToLocal(offset);
+    final viewportBounds = Offset.zero & viewport.size;
+    if (!viewportBounds.contains(point)) return null;
+    // A direct hit uses the widget's own geometry; only the blank sides of a
+    // narrowed flow fall back to the visible-bounds scan below.
+    for (final imageState in imageStates) {
       if ((imageState as ComicImageState).containsPoint(offset)) {
         final image =
             (imageState.widget.image as ReaderDisplayImageProvider).image;
@@ -1581,6 +1616,22 @@ class ContinuousModeState extends State<ReaderContinuousView>
         }
       }
     }
-    return null;
+
+    ReaderImageProvider? marginImage;
+    for (final candidate in _visibleImageBounds(viewport)) {
+      final bounds = candidate.bounds.intersect(viewportBounds);
+      if (!bounds.isFinite || bounds.isEmpty) continue;
+      if (bounds.contains(point)) return candidate.image;
+      // A narrowed flow still owns the blank sides of its visible image row.
+      // Do not select across chapter dividers or outside the active viewport.
+      final alongImage = data.vertical
+          ? point.dy >= bounds.top && point.dy < bounds.bottom
+          : point.dx >= bounds.left && point.dx < bounds.right;
+      if (alongImage) {
+        if (marginImage != null) return null;
+        marginImage = candidate.image;
+      }
+    }
+    return marginImage;
   }
 }

@@ -5,6 +5,9 @@ import 'package:archive/archive_io.dart' as archive;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/local_comics/import_export/cbz.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
+import 'package:venera_unified/features/local_comics/import_export/import_comic.dart';
+import 'package:venera_unified/foundation/file_selection.dart';
+import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
@@ -304,6 +307,70 @@ void main() {
       expect(Directory(App.cachePath).listSync(), isEmpty);
     },
   );
+
+  test(
+    'single file CBZ stages the document before the asynchronous extraction',
+    () async {
+      final document = book('Staged');
+      final revocable = _RevocableDocument(document);
+      final selection = _DocumentSelection(revocable);
+      final importer = ImportComic(
+        service: ComicImportService(
+          localManager: () => manager,
+          favoritesManager: LocalFavoritesManager.new,
+        ),
+      );
+      final operation = SelectionOperation();
+      final imported = await operation.run((operation) async {
+        await operation.pickFile(() async => selection);
+        return importer.importSingleCbz(operation, selection);
+      });
+      expect(imported, isTrue);
+      // The grant was revoked right after the stable copy was taken, so
+      // the extraction could only succeed from the staged copy.
+      expect(revocable.revoked, isTrue);
+      expect(document.existsSync(), isFalse);
+      expect(manager.findByName('Staged'), isNotNull);
+      expect(Directory(App.cachePath).listSync(), isEmpty);
+    },
+  );
+
+  test(
+    'a failed single file CBZ import still removes the staged copy',
+    () async {
+      final document = File('${root.path}/Broken.cbz')
+        ..writeAsStringSync('not an archive');
+      final revocable = _RevocableDocument(document);
+      final selection = _DocumentSelection(revocable);
+      final importer = ImportComic(
+        service: ComicImportService(
+          localManager: () => manager,
+          favoritesManager: LocalFavoritesManager.new,
+        ),
+      );
+      final operation = SelectionOperation();
+      final imported = await operation.run((operation) async {
+        await operation.pickFile(() async => selection);
+        return importer.importSingleCbz(operation, selection);
+      });
+      expect(imported, isFalse);
+      expect(revocable.revoked, isTrue);
+      expect(Directory(App.cachePath).listSync(), isEmpty);
+    },
+  );
+
+  test('the batch import still reads the picked archives in place', () async {
+    final directory = Directory('${root.path}/batch')..createSync();
+    book('Batch').copySync('${directory.path}/Batch.cbz');
+    final service = ComicImportService(
+      localManager: () => manager,
+      favoritesManager: LocalFavoritesManager.new,
+    );
+    final result = await service.archives(directory);
+    expect(result.importedCount, 1);
+    expect(File('${directory.path}/Batch.cbz').existsSync(), isTrue);
+    expect(Directory(App.cachePath).listSync(), isEmpty);
+  });
 }
 
 BackupConfig _backupConfig() => BackupConfig(
@@ -312,6 +379,53 @@ BackupConfig _backupConfig() => BackupConfig(
   pass: 'test',
   remotePath: '/backup',
 );
+
+/// A SAF document whose grant disappears as soon as it is read or copied.
+class _RevocableDocument extends Fake implements File {
+  _RevocableDocument(this.source);
+
+  final File source;
+  bool revoked = false;
+
+  void _revoke() {
+    if (revoked) return;
+    revoked = true;
+    if (source.existsSync()) source.deleteSync();
+  }
+
+  @override
+  String get path => source.path;
+
+  @override
+  bool existsSync() => source.existsSync();
+
+  @override
+  int lengthSync() => source.lengthSync();
+
+  @override
+  Future<File> copy(String newPath) async {
+    final copied = await source.copy(newPath);
+    _revoke();
+    return copied;
+  }
+
+  @override
+  Stream<List<int>> openRead([int? start, int? end]) {
+    _revoke();
+    return source.openRead(start, end);
+  }
+}
+
+/// A document selection that hands out the revocable SAF proxy path.
+class _DocumentSelection extends FileSelection {
+  _DocumentSelection(this.document)
+    : super.androidDocument(uri: 'content://book.cbz', name: 'book.cbz');
+
+  final File document;
+
+  @override
+  Future<File> prepare() async => document;
+}
 
 class _ArchiveDownloadOps implements ComicBackupWebDavOps {
   _ArchiveDownloadOps(this.archiveFile);

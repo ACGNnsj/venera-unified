@@ -39,6 +39,8 @@ import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
 import 'package:venera_unified/features/reader/settings_effects.dart';
 import 'package:venera_unified/features/reader/settings_panel.dart';
+import 'package:venera_unified/features/reader/menu_lock_control.dart';
+import 'package:venera_unified/foundation/reader_menu_lock.dart';
 import 'package:venera_unified/features/reader/image_selection.dart';
 import 'package:venera_unified/features/reader/image_picker.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -77,6 +79,9 @@ class ReaderScaffold extends StatefulWidget {
     this.onTranslatePage,
     this.onRemoteKey,
     this.onCancelRemoteKeys,
+    this.readMenuLockPreferences,
+    this.saveMenuLockPosition,
+    this.markMenuLockHintShown,
   });
 
   final ReaderShellData data;
@@ -104,6 +109,9 @@ class ReaderScaffold extends StatefulWidget {
   final VoidCallback? onDiagnostics;
   final ValueChanged<KeyEvent>? onRemoteKey;
   final VoidCallback? onCancelRemoteKeys;
+  final ReaderMenuLockPreferences Function()? readMenuLockPreferences;
+  final ReaderMenuLockPositionWriter? saveMenuLockPosition;
+  final Future<void> Function()? markMenuLockHintShown;
 
   /// Reports this state for keyboard-shortcut dispatch (menu/collect).
   /// Wired by composition only; the scaffold never imports the reader.
@@ -135,6 +143,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
 
   bool _isMenuLocked = false;
 
+  final _menuLockKey = GlobalKey<ReaderMenuLockControlState>();
+
   bool _brightnessPanelOpen = false;
 
   final EInkRefreshController _eInkRefreshController = EInkRefreshController();
@@ -145,6 +155,17 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       EInkRefreshController();
 
   static const kTopBarHeight = 56.0;
+
+  /// Compact landscape chrome keeps more of the page visible on short
+  /// landscape windows.
+  static const kCompactTopBarHeight = 48.0;
+
+  /// Whether the reader chrome should collapse into compact mode.
+  ///
+  /// Thresholds mirror upstream Venera Prime: wide enough, landscape and
+  /// short enough that the bars would eat the page.
+  static bool useCompactLayout(Size size) =>
+      size.width >= 520 && size.width > size.height && size.height <= 600;
 
   bool get isOpen => _isOpen;
 
@@ -357,7 +378,12 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final titleScale = [12.0, 16.0, 18.0]
         .map((size) => scaler.scale(size) / size)
         .fold(1.0, (largest, scale) => scale > largest ? scale : largest);
-    final topBarHeight = kTopBarHeight * titleScale;
+    final compact = useCompactLayout(MediaQuery.sizeOf(context));
+    final topBarHeight =
+        (compact ? kCompactTopBarHeight : kTopBarHeight) * titleScale;
+    final bottomBarHeight = compact
+        ? ReaderBottomBar.compactHeight
+        : ReaderBottomBar.height;
     return TvReaderInput(
       menuOpen: _isOpen,
       contentInteractive: isOnChapterCommentsPage,
@@ -396,8 +422,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             duration: menuDuration,
             bottom: _isOpen
                 ? 0
-                : -(ReaderBottomBar.height +
-                      MediaQuery.of(context).padding.bottom),
+                : -(bottomBarHeight + MediaQuery.of(context).padding.bottom),
             left: 0,
             right: 0,
             child: _menuRegion(
@@ -413,7 +438,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             curve: Curves.easeOut,
             right: 16 + context.padding.right,
             bottom: brightnessPanelVisible
-                ? ReaderBottomBar.height + context.padding.bottom + 12
+                ? bottomBarHeight + context.padding.bottom + 12
                 : -context.height,
             child: _menuRegion(
               visible: brightnessPanelVisible,
@@ -422,34 +447,15 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
           ),
           if (_isMenuLocked)
             Positioned.fill(
-              child: SafeArea(
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Material(
-                    color: context.colorScheme.surface.withValues(alpha: 0.9),
-                    borderRadius: const BorderRadius.horizontal(
-                      left: Radius.circular(24),
-                    ),
-                    elevation: 2,
-                    child: IconButton(
-                      key: const ValueKey('reader-menu-unlock'),
-                      constraints: const BoxConstraints.tightFor(
-                        width: 48,
-                        height: 48,
-                      ),
-                      iconSize: 22,
-                      icon: Semantics(
-                        label: "Unlock reader menu".tl,
-                        child: Tooltip(
-                          message: "Unlock reader menu".tl,
-                          excludeFromSemantics: true,
-                          child: const Icon(Icons.lock_outline),
-                        ),
-                      ),
-                      onPressed: unlockMenu,
-                    ),
-                  ),
-                ),
+              child: ReaderMenuLockControl(
+                key: _menuLockKey,
+                visible: true,
+                identity: widget.data.comicId,
+                onUnlock: unlockMenu,
+                readPreferences: widget.readMenuLockPreferences,
+                savePosition: widget.saveMenuLockPosition,
+                markHintShown: widget.markMenuLockHintShown,
+                bottomClearance: bottomBarHeight + context.padding.bottom,
               ),
             ),
           Positioned.fill(
@@ -635,11 +641,14 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     // Use maxPage for display (excluding chapter comments page)
     final progress = widget.progress;
     final work = widget.imageWork;
-    final displayPage = progress.page.clamp(1, progress.maxPage);
-    var text = "E${progress.chapter} : P$displayPage";
-    if (!widget.data.hasChapters) {
-      text = "P$displayPage";
-    }
+    final displayPage = progress.maxPage > 0
+        ? progress.page.clamp(1, progress.maxPage)
+        : null;
+    final text = displayPage == null
+        ? null
+        : widget.data.hasChapters
+        ? "E${progress.chapter} : P$displayPage"
+        : "P$displayPage";
     String edgeLabel(int direction) {
       final target = progress.chapter + direction;
       if (target >= 1 && target <= progress.maxChapter) {
@@ -710,11 +719,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
         ),
         onChapters: widget.data.hasChapters ? openChapterDrawer : null,
         onSave: saveCurrentImage,
+        onSaveAs: saveCurrentImageAs,
         onShare: share,
       );
     }
 
     return ReaderBottomBar(
+      compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
       actions: _bottomActions!,
       page: progress.page,
@@ -743,10 +754,10 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
 
   Widget _buildInformation() {
     final preferences = widget.data.preferences;
-    final showPage = preferences.showPageNumberInReader;
+    final progress = widget.progress;
+    final showPage = preferences.showPageNumberInReader && progress.maxPage > 0;
     final showStatus = preferences.enableClockAndBatteryInfoInReader;
     if (!showPage && !showStatus) return const SizedBox.shrink();
-    final progress = widget.progress;
     final padding = context.padding;
     return Positioned(
       bottom: 13 + padding.bottom,
@@ -809,6 +820,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       );
 
   void saveCurrentImage() => unawaited(_imageExporter.export(sharing: false));
+  void saveCurrentImageAs() =>
+      unawaited(_imageExporter.export(sharing: false, chooseLocation: true));
   void share() => unawaited(_imageExporter.export(sharing: true));
 
   void openSetting() {
@@ -833,6 +846,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
           }
         },
         brightnessPreview: _brightnessPreview,
+        configureMenuLock: _menuLockKey.currentState?.openPositionPanel,
       ),
       width: 400,
     );

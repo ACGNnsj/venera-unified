@@ -75,7 +75,7 @@ Windows 安装器在静默安装或升级时不会自动启动应用，交互安
 原生启动日志在 Dart 初始化之前开始记录，位置为：
 
 ```text
-%LOCALAPPDATA%\com.github.cyrilpeng\VeneraNext\logs\windows-startup.log
+%LOCALAPPDATA%\io.github.venera.unified\VeneraUnified\logs\windows-startup.log
 ```
 
 日志记录 UTC 时间、进程 ID、启动阶段和适用的 Windows 错误码，不记录漫画内容、账号或命令行参数。单个日志上限为 128 KiB，轮转后最多保留一份 `windows-startup.previous.log`。日志目录不可写或文件被占用时，不会阻止应用启动。加载程序在进入应用入口前因缺少 DLL 等原因失败时，可能还来不及生成该日志，需要结合 Windows 错误提示检查。

@@ -108,7 +108,6 @@ jobs:
           test "$(git -C "$sdk" rev-parse HEAD)" = "$revision"
           echo "FLUTTER_OH_SDK=$sdk" >> "$GITHUB_ENV"
           echo "$sdk/bin" >> "$GITHUB_PATH"
-          "$sdk/bin/flutter" --version
           for attempt in 1 2 3; do
             if "$sdk/bin/flutter" precache --ohos --linux; then
               break
@@ -122,6 +121,7 @@ jobs:
             fi
             sleep 15
           done
+          "$sdk/bin/flutter" --version
           ohpm --version
           hvigorw --version
 
