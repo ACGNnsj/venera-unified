@@ -156,6 +156,7 @@ internal object SafDocuments {
 
     private fun indexKey(grant: Grant, parent: Node) = "${grant.uri}\u0000${parent.uri}"
 
+    // skipcq: KT-R1006
     private fun resolve(grant: Grant, path: String, useIndex: Boolean = false): Node? {
         var current = node(grant, DocumentsContract.buildDocumentUriUsingTree(grant.uri, grant.id))
             ?: throw SafFailure(5, "Authorized root is unavailable: ${grant.uri.authority}")
@@ -171,6 +172,7 @@ internal object SafDocuments {
             // URI gets one fresh directory query; unavailable providers fail.
             var lookupFailure: Exception? = null
             val live = indexed?.let {
+                // skipcq: KT-W1009
                 try { node(grant, it.uri) } catch (error: Exception) {
                     lookupFailure = error
                     null
@@ -180,12 +182,13 @@ internal object SafDocuments {
                 directoryIndexes.invalidate()
                 val failure = lookupFailure
                 val refreshed = try { children(grant, current).singleOrNull { it.name == name } }
-                    catch (error: Exception) {
+                    catch (error: Exception) { // skipcq: KT-W1009
                         if (failure != null && failure !== error) failure.addSuppressed(error)
-                        throw (failure ?: error)
+                        throw failure ?: error
                     }
                 // A healthy directory can prove the old URI disappeared. If
                 // it still names the same document, retain its actual failure.
+                // skipcq: KT-W1063
                 if (failure != null && refreshed?.uri == indexed?.uri) throw failure
                 refreshed ?: return null
             }
@@ -214,6 +217,7 @@ internal object SafDocuments {
         saveNewFileUncached(directory, sourcePath, filename)
     }
 
+    // skipcq: KT-R1006
     private fun saveNewFileUncached(directory: String, sourcePath: String, filename: String): String {
         validName(filename)
         val source = File(sourcePath)

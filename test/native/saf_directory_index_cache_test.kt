@@ -1,5 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package com.cyrilpeng.venera_saf
+
+import com.cyrilpeng.venera_saf.SafDirectoryIndexCache
+
+private const val CHAPTER = "chapter"
+private const val FIRST_IMAGE = "1.jpg"
+private const val SECOND_IMAGE = "2.jpg"
+private const val FIRST = "first"
+private const val SECOND = "second"
+private const val THIRD = "third"
+private const val LARGE = "large"
+private const val OVERSIZED = "oversized"
+private const val LATE = "late"
+private const val FRESH = "fresh"
+private const val OTHER_GRANT = "other-grant"
+private const val NEW_NAME = "new-name"
+private const val A = "a"
 
 fun main() {
     var clock = 100L
@@ -7,35 +22,35 @@ fun main() {
         nameOf = { it }, nowMillis = { clock }, ttlMillis = 50,
         maxDirectories = 2, maxEntries = 3,
     )
-    cache.remember("chapter", listOf("1.jpg", "2.jpg"), cache.ticket())
-    check(cache.find("chapter")?.get("2.jpg") == "2.jpg")
+    cache.remember(CHAPTER, listOf(FIRST_IMAGE, SECOND_IMAGE), cache.ticket())
+    check(cache.find(CHAPTER)?.get(SECOND_IMAGE) == SECOND_IMAGE)
     clock = 149
-    check(cache.find("chapter") != null)
+    check(cache.find(CHAPTER) != null)
     clock = 150
-    check(cache.find("chapter") == null)
+    check(cache.find(CHAPTER) == null)
 
-    cache.remember("first", listOf("a"), cache.ticket())
-    cache.remember("second", listOf("b"), cache.ticket())
-    cache.find("first")
-    cache.remember("third", listOf("c"), cache.ticket())
-    check(cache.find("second") == null)
-    check(cache.find("first") != null && cache.find("third") != null)
-    cache.remember("large", listOf("d", "e", "f"), cache.ticket())
-    check(cache.find("first") == null && cache.find("third") == null)
-    check(cache.find("large")?.size == 3)
-    cache.remember("oversized", listOf("a", "b", "c", "d"), cache.ticket())
-    check(cache.find("oversized") == null && cache.find("large")?.size == 3)
+    cache.remember(FIRST, listOf(A), cache.ticket())
+    cache.remember(SECOND, listOf("b"), cache.ticket())
+    cache.find(FIRST)
+    cache.remember(THIRD, listOf("c"), cache.ticket())
+    check(cache.find(SECOND) == null)
+    check(cache.find(FIRST) != null && cache.find(THIRD) != null)
+    cache.remember(LARGE, listOf("d", "e", "f"), cache.ticket())
+    check(cache.find(FIRST) == null && cache.find(THIRD) == null)
+    check(cache.find(LARGE)?.size == 3)
+    cache.remember(OVERSIZED, listOf(A, "b", "c", "d"), cache.ticket())
+    check(cache.find(OVERSIZED) == null && cache.find(LARGE)?.size == 3)
 
     val pendingQuery = cache.ticket()
     cache.invalidate()
-    cache.remember("late", listOf("old-name"), pendingQuery)
-    check(cache.find("late") == null && cache.find("large") == null)
-    cache.remember("fresh", listOf("new-name"), cache.ticket())
-    check(cache.find("fresh")?.containsKey("new-name") == true)
-    cache.remember("other-grant", listOf("new-name"), cache.ticket())
-    check(cache.find("fresh") != null && cache.find("other-grant") != null)
+    cache.remember(LATE, listOf("old-name"), pendingQuery)
+    check(cache.find(LATE) == null && cache.find(LARGE) == null)
+    cache.remember(FRESH, listOf(NEW_NAME), cache.ticket())
+    check(cache.find(FRESH)?.containsKey(NEW_NAME) == true)
+    cache.remember(OTHER_GRANT, listOf(NEW_NAME), cache.ticket())
+    check(cache.find(FRESH) != null && cache.find(OTHER_GRANT) != null)
     cache.invalidate()
-    check(cache.find("fresh") == null && cache.find("other-grant") == null)
+    check(cache.find(FRESH) == null && cache.find(OTHER_GRANT) == null)
 
     var rejected = false
     try { cache.remember("ambiguous", listOf("same", "same"), cache.ticket()) }
