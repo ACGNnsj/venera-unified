@@ -139,6 +139,7 @@
       ],
       "include": [
         "test/app_runtime/tv_build_profile_test.dart",
+        "test/components/navigation_bar_insets_test.dart",
         "test/components/tv_navigation_test.dart",
         "test/components/application_update_prompt_test.dart",
         "test/features/favorites/favorite_folder_browser_test.dart",
