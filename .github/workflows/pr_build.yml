@@ -115,7 +115,7 @@ jobs:
     needs: changes
     if: ${{ needs.changes.outputs.platform == 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 50
     env:
       GIT_CONFIG_COUNT: '1'
       GIT_CONFIG_KEY_0: core.longpaths
@@ -131,6 +131,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python .github/scripts/patch_sqlite3_hook.py
+      - name: 预热原生测试资产映射
+        run: dart run test/support/hook_warmup.dart
       - name: 构建 Windows Debug 应用
         run: flutter build windows --debug
       - name: 验证桌面 WebView 第三方声明随应用分发
