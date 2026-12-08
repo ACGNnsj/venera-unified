@@ -22,6 +22,8 @@ import 'search_filter.dart';
 import 'search_history_entry.dart';
 import 'search_page.dart';
 import 'search_query.dart';
+import 'search_tag_bar.dart';
+import 'search_tag_query.dart';
 
 class SearchResultPage extends StatefulWidget {
   const SearchResultPage({
@@ -195,10 +197,27 @@ class _SearchResultPageState extends State<SearchResultPage> {
         }
       },
       errorLeading: AppSearchBar(controller: controller, action: buildAction()),
-      leadingSliver: SliverSearchBar(
-        controller: controller,
-        onChanged: onChanged,
-        action: buildAction(),
+      leadingSliver: SliverMainAxisGroup(
+        slivers: [
+          SliverSearchBar(
+            controller: controller,
+            onChanged: onChanged,
+            action: buildAction(),
+          ),
+          if (query.tagFilters.isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: SearchTagBar(
+                  labels: query.tagFilters,
+                  onRemove: removeTag,
+                ),
+              ),
+            ),
+        ],
       ),
       loadPage: source!.searchPageData!.loadPage == null
           ? null
@@ -234,6 +253,15 @@ class _SearchResultPageState extends State<SearchResultPage> {
               return query.filterResult(res);
             },
     );
+  }
+
+  /// 删除某个生效标签：重建关键词并重新搜索
+  void removeTag(int index) {
+    final query = SearchQuery.parse(text);
+    final tags = [...query.tagFilters];
+    if (index < 0 || index >= tags.length) return;
+    tags.removeAt(index);
+    search(composeTagQuery(tags, stripTagTokens(text)));
   }
 
   Widget buildAction() {
