@@ -16,7 +16,9 @@ import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/preferences.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 Future<void> _flush(WidgetTester tester, Future<void> operation) async {
   var finished = false;

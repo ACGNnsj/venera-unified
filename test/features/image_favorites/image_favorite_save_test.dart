@@ -16,7 +16,9 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/file_interaction.dart' as interaction;
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
 import 'package:venera_unified/foundation/log.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 const _selector = MethodChannel('plugins.flutter.io/file_selector');
 

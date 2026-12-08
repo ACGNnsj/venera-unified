@@ -46,7 +46,8 @@ abstract final class DataSyncContentFingerprint {
     final sources = Directory(p.join(root, 'comic_source'));
     final sourceHashes = <String, String>{};
     if (await sources.exists()) {
-      await for (final file in sources.list().where((e) => e is File).cast<File>()) {
+      await for (final file
+          in sources.list().where((e) => e is File).cast<File>()) {
         sourceHashes[p.basename(file.path)] =
             (await sha256.bind(file.openRead()).first).toString();
       }

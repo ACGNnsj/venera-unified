@@ -108,9 +108,9 @@ class _UpscalePreviewState extends State<UpscalePreview> {
   @override
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
-    final captionStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: colorScheme.onSurfaceVariant,
-    );
+    final captionStyle = Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: colorScheme.onSurfaceVariant);
     if (_unsupported) {
       return Text(
         'Image enhancement is not supported on this device'.tl,
@@ -224,11 +224,7 @@ class _CompareView extends StatelessWidget {
                   child: const Center(child: _Handle()),
                 ),
                 if (split > 0.2)
-                  Positioned(
-                    left: 8,
-                    top: 8,
-                    child: _Tag('Original image'.tl),
-                  ),
+                  Positioned(left: 8, top: 8, child: _Tag('Original image'.tl)),
                 if (split < 0.8)
                   Positioned(right: 8, top: 8, child: _Tag('Enhanced'.tl)),
               ],
@@ -410,10 +406,7 @@ Future<ui.Image> renderEnhanceSample(TextStyle textStyle) async {
     ui.PathOperation.difference,
     sphere,
     Path()..addOval(
-      Rect.fromCircle(
-        center: sphereCenter - const Offset(18, 18),
-        radius: 62,
-      ),
+      Rect.fromCircle(center: sphereCenter - const Offset(18, 18), radius: 62),
     ),
   );
   canvas.save();

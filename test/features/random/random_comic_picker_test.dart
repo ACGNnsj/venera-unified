@@ -74,10 +74,7 @@ void main() {
     final source = _FakeSource([_comic('a'), _comic('b'), _comic('c')]);
     final seen = <String>{};
     for (var seed = 0; seed < 50; seed++) {
-      final picked = RandomComicPicker.pick(
-        source,
-        random: Random(seed),
-      );
+      final picked = RandomComicPicker.pick(source, random: Random(seed));
       seen.add(picked!.id);
     }
     expect(seen, {'a', 'b', 'c'});

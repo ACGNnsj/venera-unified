@@ -12,7 +12,9 @@ import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/routing/page_replacement.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

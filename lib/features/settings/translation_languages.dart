@@ -97,7 +97,8 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
         ? 'Download @size?'.tlParams({'size': _formatSize(size)})
         : 'The host did not report the size. Download anyway?'.tl;
     if (size > 100 << 20) {
-      content += '\n\n${'Large models load slower and use more memory; on phones they may be slow or run out of memory.'.tl}';
+      content +=
+          '\n\n${'Large models load slower and use more memory; on phones they may be slow or run out of memory.'.tl}';
     }
     showConfirmDialog(
       context: context,
@@ -287,7 +288,9 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
                 '${language.code} · ${_modelStatus(language.component, language.sizeBytes)}',
               ),
               isThreeLine:
-                  TranslationModelStore.instance.stateOf(language.component).error !=
+                  TranslationModelStore.instance
+                      .stateOf(language.component)
+                      .error !=
                   null,
               onTap: () => _editSource(language),
               trailing: Row(
@@ -688,9 +691,8 @@ class _DetectorEditorState extends State<_DetectorEditor> {
                   for (var p in _detectorPresets)
                     ActionChip(
                       label: Text('${p.$1} · ${p.$3} MB'),
-                      onPressed: () => setState(
-                        () => _url.text = '$_rapidOcrBase/${p.$2}',
-                      ),
+                      onPressed: () =>
+                          setState(() => _url.text = '$_rapidOcrBase/${p.$2}'),
                     ),
                 ],
               ),

@@ -38,50 +38,48 @@ void main() {
         .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
-  testWidgets(
-    'application default policy is owned before any reader exists',
-    (tester) async {
-      final registry = SelectionTaskRegistry();
-      final acknowledgement = Completer<void>();
-      final calls = <String>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-            calls.add(call.method);
-            await acknowledgement.future;
-            return null;
-          });
-      try {
-        await tester.pumpWidget(
-          SelectionTasksScope(
-            registry: registry,
-            child: const ReaderPlatformEffectsScope(child: SizedBox()),
-          ),
-        );
-        expect(
-          calls,
-          containsAll([
-            'SystemChrome.setPreferredOrientations',
-            'SystemChrome.setEnabledSystemUIMode',
-          ]),
-        );
-        await tester.pumpWidget(const SizedBox());
-        var closed = false;
-        final closing = registry.closeAndWait().then((_) => closed = true);
-        await tester.pump();
-        expect(closed, isFalse);
-        acknowledgement.complete();
-        await tester.pump();
-        expect(closed, isTrue);
-        await closing;
-        expect(calls, hasLength(2));
-      } finally {
-        if (!acknowledgement.isCompleted) acknowledgement.complete();
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump();
-      }
-    },
-    variant: android,
-  );
+  testWidgets('application default policy is owned before any reader exists', (
+    tester,
+  ) async {
+    final registry = SelectionTaskRegistry();
+    final acknowledgement = Completer<void>();
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          calls.add(call.method);
+          await acknowledgement.future;
+          return null;
+        });
+    try {
+      await tester.pumpWidget(
+        SelectionTasksScope(
+          registry: registry,
+          child: const ReaderPlatformEffectsScope(child: SizedBox()),
+        ),
+      );
+      expect(
+        calls,
+        containsAll([
+          'SystemChrome.setPreferredOrientations',
+          'SystemChrome.setEnabledSystemUIMode',
+        ]),
+      );
+      await tester.pumpWidget(const SizedBox());
+      var closed = false;
+      final closing = registry.closeAndWait().then((_) => closed = true);
+      await tester.pump();
+      expect(closed, isFalse);
+      acknowledgement.complete();
+      await tester.pump();
+      expect(closed, isTrue);
+      await closing;
+      expect(calls, hasLength(2));
+    } finally {
+      if (!acknowledgement.isCompleted) acknowledgement.complete();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
+  }, variant: android);
 
   testWidgets(
     'scope replacement waits for old native restore without overwriting new reader',
@@ -128,36 +126,34 @@ void main() {
     variant: android,
   );
 
-  testWidgets(
-    'automatic reader orientation defers to the operating system',
-    (tester) async {
-      await _openReader(tester);
-      expect(find.text('system'), findsOneWidget);
-      expect(orientationRequests, [<String>[]]);
+  testWidgets('automatic reader orientation defers to the operating system', (
+    tester,
+  ) async {
+    await _openReader(tester);
+    expect(find.text('system'), findsOneWidget);
+    expect(orientationRequests, [<String>[]]);
 
-      await tester.tap(find.text('Rotate'));
-      await tester.pump();
-      expect(find.text('portrait'), findsOneWidget);
+    await tester.tap(find.text('Rotate'));
+    await tester.pump();
+    expect(find.text('portrait'), findsOneWidget);
 
-      await tester.tap(find.text('Rotate'));
-      await tester.pump();
-      expect(find.text('landscape'), findsOneWidget);
+    await tester.tap(find.text('Rotate'));
+    await tester.pump();
+    expect(find.text('landscape'), findsOneWidget);
 
-      await tester.tap(find.text('Rotate'));
-      await tester.pump();
-      expect(find.text('system'), findsOneWidget);
-      expect(orientationRequests, [
-        <String>[],
-        _portrait,
-        _landscape,
-        <String>[],
-      ]);
+    await tester.tap(find.text('Rotate'));
+    await tester.pump();
+    expect(find.text('system'), findsOneWidget);
+    expect(orientationRequests, [
+      <String>[],
+      _portrait,
+      _landscape,
+      <String>[],
+    ]);
 
-      await tester.pumpWidget(const SizedBox());
-      expect(orientationRequests.last, isEmpty);
-    },
-    variant: android,
-  );
+    await tester.pumpWidget(const SizedBox());
+    expect(orientationRequests.last, isEmpty);
+  }, variant: android);
 
   for (final turns in [1, 2]) {
     for (final systemBack in [false, true]) {
@@ -244,94 +240,86 @@ void main() {
     expect(orientationRequests.last, isEmpty);
   }, variant: android);
 
-  testWidgets(
-    'exit drains pending rotation before restoring system policy',
-    (tester) async {
-      final pending = Completer<void>();
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-            if (call.method == 'SystemChrome.setPreferredOrientations') {
-              orientationRequests.add(
-                List<String>.from(call.arguments as List),
-              );
-              if (orientationRequests.last.toString() == _portrait.toString()) {
-                await pending.future;
-              }
+  testWidgets('exit drains pending rotation before restoring system policy', (
+    tester,
+  ) async {
+    final pending = Completer<void>();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'SystemChrome.setPreferredOrientations') {
+            orientationRequests.add(List<String>.from(call.arguments as List));
+            if (orientationRequests.last.toString() == _portrait.toString()) {
+              await pending.future;
             }
-            return null;
-          });
+          }
+          return null;
+        });
 
-      try {
-        await _openReader(tester);
-        await tester.tap(find.text('Rotate'));
-        await tester.pump();
-        await tester.tap(find.text('Rotate'));
-        await tester.pump();
-        await tester.pumpWidget(const SizedBox());
-        expect(orientationRequests, [<String>[], _portrait]);
-        pending.complete();
-        await tester.pump();
-        expect(orientationRequests, [<String>[], _portrait, <String>[]]);
-        expect(orientationRequests.last, isEmpty);
-        expect(tester.takeException(), isNull);
-      } finally {
-        if (!pending.isCompleted) pending.complete();
-        await tester.pumpWidget(const SizedBox());
-        await tester.pump();
-      }
-    },
-    variant: android,
-  );
-
-  testWidgets(
-    'returning to an existing reader restores its temporary lock',
-    (tester) async {
+    try {
       await _openReader(tester);
       await tester.tap(find.text('Rotate'));
       await tester.pump();
-      expect(orientationRequests.last, _portrait);
-
-      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-      unawaited(
-        navigator.push(
-          MaterialPageRoute<void>(builder: (_) => const _TestReader()),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(orientationRequests.last, isEmpty);
-      for (var i = 0; i < 2; i++) {
-        await tester.tap(find.text('Rotate'));
-        await tester.pump();
-      }
-      expect(orientationRequests.last, _landscape);
-
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(find.text('portrait'), findsOneWidget);
-      expect(orientationRequests.last, _portrait);
-
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(find.text('Open reader'), findsOneWidget);
-      expect(orientationRequests.last, isEmpty);
+      await tester.tap(find.text('Rotate'));
+      await tester.pump();
       await tester.pumpWidget(const SizedBox());
-    },
-    variant: android,
-  );
+      expect(orientationRequests, [<String>[], _portrait]);
+      pending.complete();
+      await tester.pump();
+      expect(orientationRequests, [<String>[], _portrait, <String>[]]);
+      expect(orientationRequests.last, isEmpty);
+      expect(tester.takeException(), isNull);
+    } finally {
+      if (!pending.isCompleted) pending.complete();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    }
+  }, variant: android);
+
+  testWidgets('returning to an existing reader restores its temporary lock', (
+    tester,
+  ) async {
+    await _openReader(tester);
+    await tester.tap(find.text('Rotate'));
+    await tester.pump();
+    expect(orientationRequests.last, _portrait);
+
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(builder: (_) => const _TestReader()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(orientationRequests.last, isEmpty);
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Rotate'));
+      await tester.pump();
+    }
+    expect(orientationRequests.last, _landscape);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('portrait'), findsOneWidget);
+    expect(orientationRequests.last, _portrait);
+
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('Open reader'), findsOneWidget);
+    expect(orientationRequests.last, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  }, variant: android);
 
   for (final platform in [TargetPlatform.iOS, TargetPlatform.windows]) {
-    testWidgets(
-      'does not request reader orientation on ${platform.name}',
-      (tester) async {
-        await _openReader(tester);
-        await tester.tap(find.text('Rotate'));
-        await tester.pump();
-        expect(find.text('system'), findsOneWidget);
-        await tester.pumpWidget(const SizedBox());
-        expect(orientationRequests, isEmpty);
-      },
-      variant: TargetPlatformVariant.only(platform),
-    );
+    testWidgets('does not request reader orientation on ${platform.name}', (
+      tester,
+    ) async {
+      await _openReader(tester);
+      await tester.tap(find.text('Rotate'));
+      await tester.pump();
+      expect(find.text('system'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      expect(orientationRequests, isEmpty);
+    }, variant: TargetPlatformVariant.only(platform));
   }
 }
 

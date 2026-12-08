@@ -37,19 +37,13 @@ void main() {
       EdgeInsets.zero,
     );
     expect(
-      resolveGalleryPageMargin(
-        fraction: 0.9,
-        viewport: const Size(800, 600),
-      ),
+      resolveGalleryPageMargin(fraction: 0.9, viewport: const Size(800, 600)),
       const EdgeInsets.fromLTRB(320, 240, 320, 240),
     );
   });
 
   test('continuous margin narrows across the scrolling axis', () {
-    final vertical = resolveContinuousPageMargin(
-      fraction: 0.1,
-      vertical: true,
-    );
+    final vertical = resolveContinuousPageMargin(fraction: 0.1, vertical: true);
     expect(vertical.widthScale, closeTo(0.8, 1e-9));
     expect(vertical.heightScale, 1.0);
     final horizontal = resolveContinuousPageMargin(
@@ -58,14 +52,14 @@ void main() {
     );
     expect(horizontal.widthScale, 1.0);
     expect(horizontal.heightScale, closeTo(0.8, 1e-9));
-    expect(
-      resolveContinuousPageMargin(fraction: 0, vertical: true),
-      (widthScale: 1.0, heightScale: 1.0),
-    );
-    expect(
-      resolveContinuousPageMargin(fraction: 0, vertical: false),
-      (widthScale: 1.0, heightScale: 1.0),
-    );
+    expect(resolveContinuousPageMargin(fraction: 0, vertical: true), (
+      widthScale: 1.0,
+      heightScale: 1.0,
+    ));
+    expect(resolveContinuousPageMargin(fraction: 0, vertical: false), (
+      widthScale: 1.0,
+      heightScale: 1.0,
+    ));
   });
 
   test('page-turn flash is paged-only', () {

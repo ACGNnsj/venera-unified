@@ -33,76 +33,69 @@ void main() {
     await pdfrxFlutterInitialize();
   }
 
-  group(
-    'real engine rendering',
-    () {
-      late Directory root;
+  group('real engine rendering', () {
+    late Directory root;
 
-      setUpAll(initPdfEngine);
+    setUpAll(initPdfEngine);
 
-      setUp(() {
-        root = Directory.systemTemp.createTempSync('venera-pdf-engine-');
-      });
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('venera-pdf-engine-');
+    });
 
-      tearDown(() => root.deleteSync(recursive: true));
+    tearDown(() => root.deleteSync(recursive: true));
 
-      test('renders rotated and oversized pages with exact pixels', () async {
-        final source = File(FilePath.join(root.path, 'vector.pdf'))
-          ..writeAsBytesSync(_vectorPdf(pageCount: 3));
-        final document = await PdfDocument.openFile(source.path);
-        try {
-          expect(document.pages, hasLength(3));
-          // 口径：3.0/3000（calculatePdfRenderSize 默认值）。
-          // p0 红 100x200 → 300x600；p1 绿 100x200+Rotate90 → 600x300；
-          // p2 蓝 10000x5000 → 封顶 3000x1500。
-          const expected = [(300, 600), (600, 300), (3000, 1500)];
-          // PdfImage.pixels 是 BGRA 字节序：红=[0,0,255,255]，蓝=[255,0,0,255]。
-          const expectedBgra = [
-            [0, 0, 255, 255],
-            [0, 255, 0, 255],
-            [255, 0, 0, 255],
-          ];
-          for (var i = 0; i < 3; i++) {
-            final page = document.pages[i];
-            final size = calculatePdfRenderSize(page.width, page.height);
-            final rendered = await page.render(
-              fullWidth: size.width.toDouble(),
-              fullHeight: size.height.toDouble(),
-            );
-            expect(rendered, isNotNull);
-            try {
-              expect((rendered!.width, rendered.height), expected[i]);
-              final center =
-                  ((rendered.height ~/ 2) * rendered.width +
-                      rendered.width ~/ 2) *
-                  4;
-              expect(
-                rendered.pixels.sublist(center, center + 4),
-                expectedBgra[i],
-              );
-            } finally {
-              rendered!.dispose();
-            }
-          }
-        } finally {
-          await document.dispose();
-        }
-      });
-
-      test('openFile rejects damaged bytes', () async {
-        final source = File(FilePath.join(root.path, 'invalid.pdf'));
-        for (final bytes in [utf8.encode('not a PDF'), <int>[]]) {
-          source.writeAsBytesSync(bytes);
-          await expectLater(
-            PdfDocument.openFile(source.path),
-            throwsA(anything),
+    test('renders rotated and oversized pages with exact pixels', () async {
+      final source = File(FilePath.join(root.path, 'vector.pdf'))
+        ..writeAsBytesSync(_vectorPdf(pageCount: 3));
+      final document = await PdfDocument.openFile(source.path);
+      try {
+        expect(document.pages, hasLength(3));
+        // 口径：3.0/3000（calculatePdfRenderSize 默认值）。
+        // p0 红 100x200 → 300x600；p1 绿 100x200+Rotate90 → 600x300；
+        // p2 蓝 10000x5000 → 封顶 3000x1500。
+        const expected = [(300, 600), (600, 300), (3000, 1500)];
+        // PdfImage.pixels 是 BGRA 字节序：红=[0,0,255,255]，蓝=[255,0,0,255]。
+        const expectedBgra = [
+          [0, 0, 255, 255],
+          [0, 255, 0, 255],
+          [255, 0, 0, 255],
+        ];
+        for (var i = 0; i < 3; i++) {
+          final page = document.pages[i];
+          final size = calculatePdfRenderSize(page.width, page.height);
+          final rendered = await page.render(
+            fullWidth: size.width.toDouble(),
+            fullHeight: size.height.toDouble(),
           );
-          expect(source.readAsBytesSync(), bytes);
+          expect(rendered, isNotNull);
+          try {
+            expect((rendered!.width, rendered.height), expected[i]);
+            final center =
+                ((rendered.height ~/ 2) * rendered.width +
+                    rendered.width ~/ 2) *
+                4;
+            expect(
+              rendered.pixels.sublist(center, center + 4),
+              expectedBgra[i],
+            );
+          } finally {
+            rendered!.dispose();
+          }
         }
-      });
-    },
-    skip: _pdfiumAvailable() ? false : 'pdfium native library is unavailable',
-  );
+      } finally {
+        await document.dispose();
+      }
+    });
+
+    test('openFile rejects damaged bytes', () async {
+      final source = File(FilePath.join(root.path, 'invalid.pdf'));
+      for (final bytes in [utf8.encode('not a PDF'), <int>[]]) {
+        source.writeAsBytesSync(bytes);
+        await expectLater(PdfDocument.openFile(source.path), throwsA(anything));
+        expect(source.readAsBytesSync(), bytes);
+      }
+    });
+  }, skip: _pdfiumAvailable() ? false : 'pdfium native library is unavailable');
 
   group('real PDF import lifecycle', () {
     late Directory dataDirectory;

@@ -129,9 +129,7 @@ class _SearchShortcutsSliverState extends State<SearchShortcutsSliver> {
         .where((shortcut) => shortcut.isAuthor)
         .toList(growable: false);
     final tags = shortcuts
-        .where(
-          (shortcut) => !shortcut.isAuthor && !shortcut.isCategory,
-        )
+        .where((shortcut) => !shortcut.isAuthor && !shortcut.isCategory)
         .toList(growable: false);
     final categories = shortcuts
         .where((shortcut) => shortcut.isCategory)

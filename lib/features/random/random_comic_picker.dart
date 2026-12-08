@@ -92,11 +92,11 @@ abstract final class RandomComicPicker {
     final attempts = (budget + window - 1) ~/ window;
     final candidates = <Comic>{};
     for (var attempt = 0; attempt < attempts; attempt++) {
-      final limit = attempt == attempts - 1 ? budget - attempt * window : window;
+      final limit = attempt == attempts - 1
+          ? budget - attempt * window
+          : window;
       if (limit <= 0) break;
-      final offset = total == window
-          ? 0
-          : rng.nextInt(total - window + 1);
+      final offset = total == window ? 0 : rng.nextInt(total - window + 1);
       final readLimit = limit > window ? window : limit;
       for (final comic in source.readRange(offset, readLimit)) {
         if (matches(comic, status, historyOf: historyOf)) {
@@ -149,11 +149,7 @@ class FavoritesRandomSource implements RandomComicDataSource {
         skip -= folderCount;
         continue;
       }
-      final rows = _manager.getFolderComics(
-        folder,
-        limit: take,
-        offset: skip,
-      );
+      final rows = _manager.getFolderComics(folder, limit: take, offset: skip);
       result.addAll(rows);
       take -= rows.length;
       skip = 0;

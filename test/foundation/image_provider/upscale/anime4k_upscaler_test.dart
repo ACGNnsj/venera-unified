@@ -122,9 +122,7 @@ void main() {
 
   group('Anime4KUpscaler.processInIsolate', () {
     test('compute path returns correctly sized PNG', () async {
-      final bytes = Uint8List.fromList(
-        img.encodePng(_halfSplitImage(size: 4)),
-      );
+      final bytes = Uint8List.fromList(img.encodePng(_halfSplitImage(size: 4)));
       final out = await Anime4KUpscaler.processInIsolate(
         Anime4KParams(imageBytes: bytes),
       );
@@ -138,9 +136,7 @@ void main() {
 
   group('Anime4KService', () {
     test('processImage works with cache disabled (no init)', () async {
-      final bytes = Uint8List.fromList(
-        img.encodePng(_halfSplitImage(size: 4)),
-      );
+      final bytes = Uint8List.fromList(img.encodePng(_halfSplitImage(size: 4)));
       final out = await Anime4KService.instance.processImage(
         imageBytes: bytes,
         cacheKey: 'a15-test-no-cache',

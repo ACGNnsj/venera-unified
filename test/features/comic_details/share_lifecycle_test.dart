@@ -18,7 +18,9 @@ import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/file_interaction.dart' show Share;
 import 'package:venera_unified/foundation/log.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 class _Actions with ComicPageActions {
   @override

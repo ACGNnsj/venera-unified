@@ -305,52 +305,36 @@ void main() {
     });
     tearDown(() => HardwareKeyboard.instance.removeHandler(record));
 
-    testWidgets(
-      'modifiers pick the action',
-      (tester) async {
-        await tester.pumpWidget(
-          const Focus(autofocus: true, child: SizedBox()),
-        );
-        await tester.sendKeyEvent(LogicalKeyboardKey.space);
-        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.space);
-        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-        await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
-        expect(matched, [
-          ShortcutAction.nextPage,
-          null, // the Shift key itself
-          ShortcutAction.prevPage,
-          null,
-        ]);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.windows),
-    );
+    testWidgets('modifiers pick the action', (tester) async {
+      await tester.pumpWidget(const Focus(autofocus: true, child: SizedBox()));
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyQ);
+      expect(matched, [
+        ShortcutAction.nextPage,
+        null, // the Shift key itself
+        ShortcutAction.prevPage,
+        null,
+      ]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets(
-      'a focused text field keeps typed keys',
-      (tester) async {
-        await tester.pumpWidget(
-          const MaterialApp(home: Material(child: TextField(autofocus: true))),
-        );
-        await tester.pump();
-        await tester.sendKeyEvent(LogicalKeyboardKey.space);
-        await tester.sendKeyEvent(LogicalKeyboardKey.f11);
-        expect(matched, [null, ShortcutAction.toggleFullscreen]);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.windows),
-    );
+    testWidgets('a focused text field keeps typed keys', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Material(child: TextField(autofocus: true))),
+      );
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+      expect(matched, [null, ShortcutAction.toggleFullscreen]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-    testWidgets(
-      'nothing fires while the editor records',
-      (tester) async {
-        await tester.pumpWidget(
-          const Focus(autofocus: true, child: SizedBox()),
-        );
-        AppShortcuts.suspended = true;
-        await tester.sendKeyEvent(LogicalKeyboardKey.f11);
-        expect(matched, [null]);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.windows),
-    );
+    testWidgets('nothing fires while the editor records', (tester) async {
+      await tester.pumpWidget(const Focus(autofocus: true, child: SizedBox()));
+      AppShortcuts.suspended = true;
+      await tester.sendKeyEvent(LogicalKeyboardKey.f11);
+      expect(matched, [null]);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
   });
 }

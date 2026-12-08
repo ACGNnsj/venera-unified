@@ -16,46 +16,48 @@ void main() {
     expect(normalizeCacheRetentionDays(double.nan), 7);
   });
 
-  test('startup clean runs once per calendar day, manual always runs',
-      () async {
-    final settings = appdata.settings;
-    final previous = settings['cacheRetentionDays'];
-    addTearDown(() => settings['cacheRetentionDays'] = previous);
-    settings['cacheRetentionDays'] = 7;
-    final implicit = <String, dynamic>{};
-    var runs = 0;
-    var persists = 0;
-    final applied = <int>[];
-    final service = CacheMaintenanceService(
-      settings: settings,
-      applyRetention: applied.add,
-      runCleanup: () async => runs++,
-      implicitData: implicit,
-      persist: () => persists++,
-    );
-    addTearDown(service.stop);
+  test(
+    'startup clean runs once per calendar day, manual always runs',
+    () async {
+      final settings = appdata.settings;
+      final previous = settings['cacheRetentionDays'];
+      addTearDown(() => settings['cacheRetentionDays'] = previous);
+      settings['cacheRetentionDays'] = 7;
+      final implicit = <String, dynamic>{};
+      var runs = 0;
+      var persists = 0;
+      final applied = <int>[];
+      final service = CacheMaintenanceService(
+        settings: settings,
+        applyRetention: applied.add,
+        runCleanup: () async => runs++,
+        implicitData: implicit,
+        persist: () => persists++,
+      );
+      addTearDown(service.stop);
 
-    await service.clean(reason: 'startup');
-    expect(runs, 1);
-    expect(persists, 1);
-    // clean() and _run() each apply retention, like prime; idempotent.
-    expect(applied, [7, 7]);
-    final record = implicit['cacheMaintenance'] as Map;
-    expect(record['retentionDays'], 7);
-    expect(record['finishedAt'], isA<int>());
+      await service.clean(reason: 'startup');
+      expect(runs, 1);
+      expect(persists, 1);
+      // clean() and _run() each apply retention, like prime; idempotent.
+      expect(applied, [7, 7]);
+      final record = implicit['cacheMaintenance'] as Map;
+      expect(record['retentionDays'], 7);
+      expect(record['finishedAt'], isA<int>());
 
-    await service.clean(reason: 'startup');
-    await service.clean(reason: 'periodic');
-    expect(runs, 1);
-    expect(persists, 1);
-    // Gated cleans still re-apply retention without running cleanup.
-    expect(applied, [7, 7, 7, 7]);
+      await service.clean(reason: 'startup');
+      await service.clean(reason: 'periodic');
+      expect(runs, 1);
+      expect(persists, 1);
+      // Gated cleans still re-apply retention without running cleanup.
+      expect(applied, [7, 7, 7, 7]);
 
-    await service.clean();
-    expect(runs, 2);
-    expect(persists, 2);
-    expect(applied, [7, 7, 7, 7, 7, 7]);
-  });
+      await service.clean();
+      expect(runs, 2);
+      expect(persists, 2);
+      expect(applied, [7, 7, 7, 7, 7, 7]);
+    },
+  );
 
   test('retention change re-arms the daily gate', () async {
     final settings = appdata.settings;
@@ -78,10 +80,7 @@ void main() {
     settings['cacheRetentionDays'] = 3;
     await service.clean(reason: 'startup');
     expect(runs, 2);
-    expect(
-      (implicit['cacheMaintenance'] as Map)['retentionDays'],
-      3,
-    );
+    expect((implicit['cacheMaintenance'] as Map)['retentionDays'], 3);
   });
 
   test('yesterday record is due again today', () async {

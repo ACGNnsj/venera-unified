@@ -24,7 +24,7 @@ import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/persistence_failure.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../support/sidebar_test_support.dart'
     show pumpSidebar, settleSidebarWork, sidebarCauses;
@@ -140,6 +140,7 @@ class _Host {
   }
 
   void closeWindow(WidgetTester tester) =>
+      // ignore: deprecated_member_use
       (tester.state(find.byType(WindowFrame)) as WindowListener)
           .onWindowClose();
 }

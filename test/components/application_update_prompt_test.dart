@@ -15,7 +15,9 @@ import 'package:venera_unified/foundation/application_update_service.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/network/app_dio.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 import '../support/application_update_adapter.dart';
 

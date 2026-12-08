@@ -543,46 +543,42 @@ void main() {
     );
   }
 
-  test(
-    'native upload cancellation waits for upstream release',
-    () async {
-      final release = Completer<void>();
-      final cancelling = Completer<void>();
-      final input = StreamController<Uint8List>(
-        onCancel: () {
-          cancelling.complete();
-          return release.future;
-        },
-      );
-      final server = await _Peer.start(partial: false);
-      final adapter = _Adapter();
-      addTearDown(() async {
-        if (!release.isCompleted) release.complete();
-        adapter.close(force: true);
-        await adapter.waitForIdle();
-        await server.close();
-        unawaited(input.close());
-      });
-      final request = adapter.fetch(
-        RequestOptions(path: server.url, method: 'POST'),
-        input.stream,
-        null,
-      );
-      final failed = expectLater(request, throwsA(anything));
-      input.add(Uint8List(1024 * 1024));
-      await server.requested.future.timeout(const Duration(seconds: 10));
+  test('native upload cancellation waits for upstream release', () async {
+    final release = Completer<void>();
+    final cancelling = Completer<void>();
+    final input = StreamController<Uint8List>(
+      onCancel: () {
+        cancelling.complete();
+        return release.future;
+      },
+    );
+    final server = await _Peer.start(partial: false);
+    final adapter = _Adapter();
+    addTearDown(() async {
+      if (!release.isCompleted) release.complete();
       adapter.close(force: true);
-      await failed;
-      await cancelling.future.timeout(const Duration(seconds: 10));
-      var idle = false;
-      final waiting = adapter.waitForIdle().then((_) => idle = true);
-      await pumpEventQueue();
-      expect(idle, isFalse);
-      release.complete();
-      await waiting.timeout(const Duration(seconds: 10));
-    },
-    skip: !Platform.isWindows,
-  );
+      await adapter.waitForIdle();
+      await server.close();
+      unawaited(input.close());
+    });
+    final request = adapter.fetch(
+      RequestOptions(path: server.url, method: 'POST'),
+      input.stream,
+      null,
+    );
+    final failed = expectLater(request, throwsA(anything));
+    input.add(Uint8List(1024 * 1024));
+    await server.requested.future.timeout(const Duration(seconds: 10));
+    adapter.close(force: true);
+    await failed;
+    await cancelling.future.timeout(const Duration(seconds: 10));
+    var idle = false;
+    final waiting = adapter.waitForIdle().then((_) => idle = true);
+    await pumpEventQueue();
+    expect(idle, isFalse);
+    release.complete();
+    await waiting.timeout(const Duration(seconds: 10));
+  }, skip: !Platform.isWindows);
 
   test('native successful upload returns complete bytes', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

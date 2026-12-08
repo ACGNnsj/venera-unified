@@ -4,8 +4,11 @@ import 'package:venera_unified/components/rich_comment_content.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 
-Widget _harness(Widget child) =>
-    MaterialApp(home: Scaffold(body: DefaultTextStyle(style: const TextStyle(fontSize: 99), child: child)));
+Widget _harness(Widget child) => MaterialApp(
+  home: Scaffold(
+    body: DefaultTextStyle(style: const TextStyle(fontSize: 99), child: child),
+  ),
+);
 
 TextSpan _spanOf(WidgetTester tester) {
   final selectable = tester.widget<SelectableText>(find.byType(SelectableText));
