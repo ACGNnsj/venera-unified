@@ -5,6 +5,18 @@ import 'reader_preference_settings.dart';
 
 export 'keyword_rule.dart';
 
+/// Keyword filtering is always on for discovery lists; personal lists opt in.
+enum ComicKeywordScope { discovery, personal }
+
+bool comicKeywordFilteringEnabled(
+  ReaderPreferenceSettings settings,
+  ComicKeywordScope scope,
+) =>
+    scope == ComicKeywordScope.discovery ||
+    GlobalPreferenceStore(
+      settings,
+    ).read(KeywordPreferences.filterPersonalComicLists);
+
 /// Immutable matching snapshots shared by lists, comments and rule previews.
 /// User text is always literal; no user-supplied regular expression is run.
 class KeywordFilter {

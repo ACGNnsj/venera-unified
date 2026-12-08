@@ -197,12 +197,27 @@ class _SearchResultPageState extends State<SearchResultPage> {
         }
       },
       errorLeading: AppSearchBar(controller: controller, action: buildAction()),
-      leadingSliver: SliverMainAxisGroup(
+      buildFavoriteSelectionLeading: (selectComics) => SliverMainAxisGroup(
         slivers: [
           SliverSearchBar(
             controller: controller,
             onChanged: onChanged,
-            action: buildAction(),
+            action: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                buildAction(),
+                IconButton(
+                  tooltip: 'Select comics'.tl,
+                  icon: const Icon(Icons.checklist),
+                  onPressed: () {
+                    controller.setText('');
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    suggestionsController.remove();
+                    selectComics?.call();
+                  },
+                ),
+              ],
+            ),
           ),
           if (query.tagFilters.isNotEmpty)
             SliverToBoxAdapter(

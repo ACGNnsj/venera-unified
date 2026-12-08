@@ -2,11 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/preferences.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
 
 void main() {
   test('keywords retain defaults and valid legacy strings across JSON', () {
-    for (final preference in KeywordPreferences.all) {
+    for (final preference
+        in KeywordPreferences.all.whereType<StringListPreference>()) {
       final raw = ['a', ' A ', '', 'a', '标签'];
       final view = preference.normalize(jsonDecode(jsonEncode(raw)));
       expect(view, raw);
@@ -18,7 +20,8 @@ void main() {
     }
   });
   test('malformed values filter only strings without changing storage', () {
-    for (final preference in KeywordPreferences.all) {
+    for (final preference
+        in KeywordPreferences.all.whereType<StringListPreference>()) {
       for (final raw in [
         null,
         'x',
