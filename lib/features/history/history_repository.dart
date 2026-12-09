@@ -29,6 +29,7 @@ class HistoryRepository {
           chapter_group int,
           chapter_title text,
           group_title text,
+          chapter_id text,
           read_duration_ms integer not null default 0
         );
       """);
@@ -45,7 +46,7 @@ class HistoryRepository {
         "alter table $_table add column read_duration_ms integer not null default 0;",
       );
     }
-    for (final name in ['chapter_title', 'group_title']) {
+    for (final name in ['chapter_title', 'group_title', 'chapter_id']) {
       if (!columns.any((element) => element['name'] == name)) {
         db.execute('alter table $_table add column $name text;');
       }
@@ -217,8 +218,8 @@ class HistoryRepository {
 
   String get _insertHistorySql =>
       """
-        insert or replace into $_table (id, title, subtitle, cover, time, type, ep, page, readEpisode, max_page, max_chapter, chapter_group, chapter_title, group_title)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        insert or replace into $_table (id, title, subtitle, cover, time, type, ep, page, readEpisode, max_page, max_chapter, chapter_group, chapter_title, group_title, chapter_id)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
       """;
 
   /// Metadata refreshes never replace progress or recreate deleted records.
@@ -254,14 +255,15 @@ class HistoryRepository {
           max_chapter = ?,
           chapter_group = ?,
           chapter_title = ?,
-          group_title = ?
+          group_title = ?,
+          chapter_id = ?
         where id = ? and type = ?;
       """;
 
   String get _insertReadDurationSql =>
       """
-        insert or replace into $_table (id, title, subtitle, cover, time, type, ep, page, readEpisode, max_page, max_chapter, chapter_group, chapter_title, group_title, read_duration_ms)
-        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        insert or replace into $_table (id, title, subtitle, cover, time, type, ep, page, readEpisode, max_page, max_chapter, chapter_group, chapter_title, group_title, chapter_id, read_duration_ms)
+        values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
       """;
 
   String get _incrementReadDurationSql =>
@@ -287,6 +289,7 @@ class HistoryRepository {
       item.group,
       item.chapterTitle,
       item.groupTitle,
+      item.chapterId,
     ];
   }
 
@@ -311,6 +314,7 @@ class HistoryRepository {
         item.group,
         item.chapterTitle,
         item.groupTitle,
+        item.chapterId,
         item.id,
         item.type.value,
       ]);

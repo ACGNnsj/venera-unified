@@ -4,7 +4,10 @@ import 'package:venera_unified/network/request_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/loading.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
+import 'package:venera_unified/features/history/history_api.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
+import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/reader/reader_page.dart';
 import 'package:venera_unified/foundation/res.dart';
@@ -62,6 +65,22 @@ class _ReaderWithLoadingState
 
   @override
   Widget buildContent(BuildContext context, ReaderProps data) {
+    final start = resolveReaderChapterStart(
+      history: data.history,
+      initialEp: widget.initialEp,
+      initialEid: widget.initialEid,
+      chapters: data.chapters,
+    );
+    if (start.unresolved) {
+      return NetworkError(
+        message: historyChapterUnavailableMessage.tl,
+        retry: retry,
+        action: TextButton(
+          onPressed: () => context.pop(),
+          child: Text("Select chapters".tl),
+        ),
+      );
+    }
     return Reader(
       onClosed: ReaderSessionScope.onClosedOf(context),
       type: data.type,
@@ -69,14 +88,9 @@ class _ReaderWithLoadingState
       name: data.name,
       chapters: data.chapters,
       history: data.history,
-      initialChapter: resolveReaderInitialChapter(
-        fallback: data.history.ep,
-        initialEp: widget.initialEp,
-        initialEid: widget.initialEid,
-        chapters: data.chapters,
-      ),
+      initialChapter: start.chapter,
       initialPage: widget.initialPage ?? data.history.page,
-      initialChapterGroup: data.history.group,
+      initialChapterGroup: start.group,
       author: data.author,
       tags: data.tags,
     );

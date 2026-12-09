@@ -3,6 +3,11 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/history_contract.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
+/// Shown when a saved position cannot be matched to the current catalog.
+/// The saved row is kept, so a restored chapter list resumes it again.
+const historyChapterUnavailableMessage =
+    'The last chapter could not be found. Your reading progress has been kept.';
+
 class History implements Comic {
   HistoryType type;
 
@@ -30,6 +35,9 @@ class History implements Comic {
   /// Last read names remain available when the source or chapter list is gone.
   String? chapterTitle;
   String? groupTitle;
+
+  /// Source chapter identity. Survives a catalog reorder that moves [ep].
+  String? chapterId;
 
   @override
   String id;
@@ -64,6 +72,7 @@ class History implements Comic {
     this.group,
     this.chapterTitle,
     this.groupTitle,
+    this.chapterId,
     this.maxChapter,
   });
 
@@ -84,6 +93,7 @@ class History implements Comic {
     group: group,
     chapterTitle: chapterTitle,
     groupTitle: groupTitle,
+    chapterId: chapterId,
   );
 
   History.fromModel({
@@ -119,7 +129,36 @@ class History implements Comic {
       group = map['chapter_group'] as int?,
       chapterTitle = map['chapter_title'] as String?,
       groupTitle = map['group_title'] as String?,
+      chapterId = map['chapter_id'] as String?,
       readDurationMs = (map["read_duration_ms"] as num?)?.round() ?? 0;
+
+  /// Whether a chapter was saved, as opposed to a placeholder record.
+  ///
+  /// A page without a chapter is not resumable: the reader would have to pick
+  /// the chapter anyway, and its old fallback (chapter 1) still applies.
+  bool get hasReadingProgress => chapterId != null || ep >= 1;
+
+  /// Resolve the saved position against the current catalog.
+  ///
+  /// Returns a one-based flattened chapter, or null when the saved chapter is
+  /// gone (or ambiguous). An unresolvable identity is not a reason to guess:
+  /// the caller decides between a fallback and asking for a chapter.
+  int? resolveChapter(ComicChapters? chapters) {
+    if (chapters == null || chapters.length == 0) return null;
+    final id = chapterId;
+    if (id != null && id.isNotEmpty) {
+      final ids = chapters.ids.toList(growable: false);
+      final index = ids.indexOf(id);
+      // An id that appears twice cannot identify a single chapter.
+      if (index < 0 || ids.where((entry) => entry == id).length != 1) {
+        return null;
+      }
+      return index + 1;
+    }
+    if (ep < 1 || ep > chapters.length) return null;
+    // Legacy rows store [ep] relative to [group]; flatten it.
+    return chapters.isGrouped ? chapters.chapterIndex(ep, group: group) : ep;
+  }
 
   @override
   String toString() {

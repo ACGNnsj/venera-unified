@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/comic_details/actions.dart';
+import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/history/history_api.dart';
 
 void main() {
@@ -52,6 +53,14 @@ class _Actions extends Fake with ComicPageActions {
 
   @override
   final History? history;
+
+  @override
+  ComicDetails get comic => ComicDetails.fromJson(const {
+    'title': 'Book',
+    'cover': '',
+    'sourceKey': 'test',
+    'comicId': 'book',
+  });
 
   @override
   void onReadEnd() {}

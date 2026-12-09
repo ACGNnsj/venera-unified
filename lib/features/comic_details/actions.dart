@@ -39,6 +39,30 @@ import 'package:venera_unified/routing/page_jump_target.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/features/comic_details/rating_dialog.dart';
 
+/// Where "continue reading" opens, or null when the saved chapter is gone.
+///
+/// Kept pure so the decision is testable without a BuildContext; the caller
+/// owns the message and the navigation.
+({int chapter, int page, int? group})? continueReadingTarget({
+  required History? history,
+  required ComicChapters? chapters,
+}) {
+  if (history == null || !history.hasReadingProgress) {
+    return (
+      chapter: history?.ep ?? 1,
+      page: history?.page ?? 1,
+      group: history?.group,
+    );
+  }
+  if (chapters == null) {
+    return (chapter: history.ep, page: history.page, group: history.group);
+  }
+  final chapter = history.resolveChapter(chapters);
+  if (chapter == null) return null;
+  // A resolved chapter is flattened, so the saved group must not reapply.
+  return (chapter: chapter, page: history.page, group: null);
+}
+
 abstract mixin class ComicPageActions {
   void update();
 
@@ -297,8 +321,16 @@ abstract mixin class ComicPageActions {
   bool _openingReader = false;
 
   void continueRead() {
-    final latest = latestHistory() ?? history;
-    read(latest?.ep ?? 1, latest?.page ?? 1, latest?.group);
+    final target = continueReadingTarget(
+      history: latestHistory() ?? history,
+      chapters: comic.chapters,
+    );
+    if (target == null) {
+      // The saved chapter is gone. Keep the row and let the reader pick.
+      context.showMessage(message: historyChapterUnavailableMessage.tl);
+      return;
+    }
+    read(target.chapter, target.page, target.group);
   }
 
   /// The freshest progress for this comic. The detail page re-reads the shared

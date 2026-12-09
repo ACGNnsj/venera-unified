@@ -551,7 +551,23 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         return const Res.error('Local comic not found');
       }
       var history = HistoryScope.read(context).find(widget.id, ComicType.local);
-      if (isFirst) {
+      // Auto-open only where the saved chapter still exists: resuming a
+      // different chapter would look like the progress was lost.
+      var resumeChapter = history?.ep;
+      int? resumeGroup = history?.group;
+      var resumable = true;
+      if (history != null && history.hasReadingProgress) {
+        final resolved = history.resolveChapter(localComic.chapters);
+        if (resolved == null) {
+          resumable = false;
+        } else {
+          resumeChapter = resolved;
+          resumeGroup = null;
+        }
+      }
+      // Not resumable: stay on this page, whose Last Reading row already
+      // reports the missing chapter, instead of opening a wrong chapter.
+      if (isFirst && resumable) {
         final pageContext = context;
         Future.microtask(() {
           if (!pageContext.mounted || scope.isCancelled) return;
@@ -564,8 +580,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               name: localComic.title,
               chapters: localComic.chapters,
               initialPage: history?.page,
-              initialChapter: history?.ep,
-              initialChapterGroup: history?.group,
+              initialChapter: resumeChapter,
+              initialChapterGroup: resumeGroup,
               history:
                   history ??
                   History.fromModel(model: localComic, ep: 0, page: 0),
@@ -721,7 +737,9 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   Widget buildActions() {
-    bool hasHistory = history != null && (history!.ep > 1 || history!.page > 1);
+    bool hasHistory =
+        history != null &&
+        (history!.ep > 1 || history!.page > 1 || history!.chapterId != null);
     bool hasUpdate = FavoritesScope.read(
       context,
     ).hasNewUpdate(comic.id, comic.comicType);
@@ -849,45 +867,19 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       return "${"Last Reading".tl}: P$page";
     }
 
-    String chapterTitle = "E${currentHistory.ep}";
-    String chapterProgress;
-    String? groupName;
-
-    try {
-      if (chapters.isGrouped) {
-        final groupIndex = (currentHistory.group ?? 1)
-            .clamp(1, chapters.groupCount)
-            .toInt();
-        final group = chapters.getGroupByIndex(groupIndex - 1);
-        final groupChapterIndex = currentHistory.ep
-            .clamp(1, group.length)
-            .toInt();
-        var globalChapterIndex = groupChapterIndex;
-        for (int i = 0; i < groupIndex - 1; i++) {
-          globalChapterIndex += chapters.getGroupByIndex(i).length;
-        }
-        chapterTitle = group.values.elementAt(groupChapterIndex - 1);
-        chapterProgress = "Chapter @ep".tlParams({
-          "ep": "$globalChapterIndex/${chapters.length}",
-        });
-        groupName = chapters.groups.elementAt(groupIndex - 1);
-      } else {
-        final chapterIndex = currentHistory.ep
-            .clamp(1, chapters.length)
-            .toInt();
-        chapterTitle = chapters.titles.elementAt(chapterIndex - 1);
-        chapterProgress = "Chapter @ep".tlParams({
-          "ep": "$chapterIndex/${chapters.length}",
-        });
-      }
-    } catch (_) {
-      chapterProgress = "Chapter @ep".tlParams({"ep": currentHistory.ep});
+    // Resolve by chapter identity first: a catalog reorder moves the number.
+    final chapter = currentHistory.resolveChapter(chapters);
+    if (chapter == null) {
+      return "${"Last Reading".tl}: ${"Chapter unavailable".tl} - P$page";
     }
-
+    final position = chapters.positionAt(chapter);
+    final groupName = position.group == null
+        ? null
+        : chapters.groups.elementAt(position.group! - 1);
     final parts = [
-      chapterProgress,
+      "Chapter @ep".tlParams({"ep": "$chapter/${chapters.length}"}),
       ?groupName?.displayText,
-      chapterTitle.displayText,
+      chapters.titles.elementAt(chapter - 1).displayText,
       "P$page",
     ];
     return "${"Last Reading".tl}: ${parts.join(" - ")}";

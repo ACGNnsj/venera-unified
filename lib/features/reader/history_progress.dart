@@ -18,8 +18,11 @@ void applyReaderHistoryProgress({
   history.maxChapter = null;
   history.chapterTitle = null;
   history.groupTitle = null;
+  history.chapterId = null;
   if (chapters != null && chapter >= 1 && chapter <= chapters.length) {
     final position = chapters.positionAt(chapter);
+    // Identity survives a catalog reorder that moves the numeric position.
+    history.chapterId = position.id;
     history.maxChapter = position.groupLength;
     if (position.group case final group?) {
       history.groupTitle = chapters.groups.elementAt(group - 1);
