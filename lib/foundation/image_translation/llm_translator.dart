@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:uuid/uuid.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/image_translation/glossary_selection.dart';
 import 'package:venera_unified/foundation/image_translation/public_translator.dart';
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
 import 'package:venera_unified/foundation/image_translation/script_translator.dart';
@@ -369,6 +370,8 @@ abstract class LlmTranslator {
     if (texts.isEmpty) {
       return const LlmTranslationResult([], {});
     }
+    // A comic may hold thousands of terms; only the ones on this page matter.
+    glossary = GlossarySelection.select(glossary, texts);
     final provider = LlmProviderStore.active;
     if (provider?.isCustomScript ?? false) {
       await _gate.acquire(provider!.id, maxWait: _slotWaitBackstop);

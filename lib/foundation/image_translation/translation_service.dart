@@ -947,11 +947,11 @@ class ImageTranslationService with ChangeNotifier {
   /// inherits the same names.
   static const _comicGlossaryKey = 'imageTranslationComicGlossary';
 
-  /// Cap per comic. The glossary is sent verbatim with every page request, so
-  /// an oversized one both wastes tokens and risks overflowing the model's
-  /// context. It only holds short proper nouns, so a modest cap is plenty;
-  /// once full, the oldest entries are dropped.
-  static const _maxGlossaryEntries = 80;
+  /// Cap per comic. The whole table is no longer sent with every request —
+  /// [GlossarySelection] narrows it to the terms on the current page — so this
+  /// only bounds storage for an imported glossary. Once full, the oldest
+  /// entries are dropped.
+  static const _maxGlossaryEntries = 10000;
   Map<String, Map<String, String>>? _glossaries;
 
   Map<String, Map<String, String>> get _allGlossaries {
@@ -1059,6 +1059,71 @@ class ImageTranslationService with ChangeNotifier {
       appdata.writeImplicitData();
       notifyListeners();
     }
+  }
+
+  /// Merges a decoded glossary file (or another comic's table) into a comic.
+  ///
+  /// [replace] drops the terms this file does not carry, which is what a user
+  /// re-importing a corrected file expects. Without it the file is added to
+  /// what the comic already learned. On a conflict [preferImported] decides
+  /// whether the file's translation wins over the established one. Returns the
+  /// number of terms added or changed.
+  int importGlossary(
+    String cid,
+    String sourceKey,
+    Map<String, String> terms, {
+    bool replace = false,
+    bool preferImported = false,
+  }) {
+    var comicKey = '$cid@$sourceKey';
+    var all = _allGlossaries;
+    var current = all.putIfAbsent(comicKey, () => <String, String>{});
+    var merged = <String, String>{};
+    var changed = 0;
+    for (final entry in terms.entries) {
+      final source = entry.key.trim();
+      final translation = entry.value.trim();
+      if (!LlmTranslator.isValidGlossaryTerm(source, translation)) continue;
+      merged[source] = translation;
+    }
+    if (replace) {
+      changed = merged.length;
+      current
+        ..clear()
+        ..addAll(merged);
+      // The file is the new truth: an imported name must not be filtered out
+      // later by a block the user set on the old one.
+      _unblockImported(comicKey, merged.keys);
+    } else {
+      merged.forEach((source, translation) {
+        final existing = current[source];
+        if (existing == translation) return;
+        if (existing != null && !preferImported) return;
+        current[source] = translation;
+        changed++;
+      });
+      _unblockImported(comicKey, merged.keys);
+    }
+    if (changed == 0) return 0;
+    while (current.length > _maxGlossaryEntries) {
+      current.remove(current.keys.first);
+    }
+    appdata.implicitData[_comicGlossaryKey] = all;
+    appdata.writeImplicitData();
+    notifyListeners();
+    return changed;
+  }
+
+  /// Lifts blocks on freshly imported terms: an imported name is a deliberate
+  /// instruction, so a stale block must not keep it out of later pages.
+  void _unblockImported(String comicKey, Iterable<String> sources) {
+    var blocked = _allBlockedTerms[comicKey];
+    if (blocked == null) return;
+    var changed = false;
+    for (final source in sources) {
+      if (blocked.remove(source)) changed = true;
+    }
+    if (changed) _persistBlockedTerms();
   }
 
   // ---------------------------------------------------------------------
