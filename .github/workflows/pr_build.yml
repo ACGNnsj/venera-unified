@@ -197,12 +197,14 @@ jobs:
       matrix:
         include:
           - platform: Linux
+            timeout_minutes: 40
             runner: ubuntu-24.04
             target: linux
             architecture: x64
             build_args: --debug
             bundle_root: build/linux/x64/debug/bundle
           - platform: macOS
+            timeout_minutes: 90
             runner: macos-26-intel
             target: macos
             architecture: x64
@@ -212,13 +214,14 @@ jobs:
             build_args: --release
             bundle_root: build/macos/Build/Products/Release
           - platform: iOS
+            timeout_minutes: 40
             runner: macos-26-intel
             target: ios
             architecture: x64
             build_args: --simulator --debug --no-codesign
             bundle_root: build/ios/iphonesimulator
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.timeout_minutes }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
