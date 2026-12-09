@@ -18,6 +18,7 @@ class CreateFavoriteFolderDialog extends StatefulWidget {
     required this.importJson,
     this.isCurrent,
     this.parentSelector,
+    this.placementSelector,
   });
   final String? Function(String) validate;
   final FutureOr<void> Function(String) create;
@@ -25,6 +26,7 @@ class CreateFavoriteFolderDialog extends StatefulWidget {
   final FutureOr<void> Function(String) importJson;
   final bool Function()? isCurrent;
   final Widget Function(BuildContext context, bool enabled)? parentSelector;
+  final Widget Function(BuildContext context, bool enabled)? placementSelector;
 
   @override
   State<CreateFavoriteFolderDialog> createState() =>
@@ -175,6 +177,15 @@ class _CreateFavoriteFolderDialogState
               context,
               !importing && !_completed && _canAct,
             ),
+            if (widget.placementSelector != null) ...[
+              const SizedBox(height: 16),
+              Text('Folder position'.tl),
+              const SizedBox(height: 8),
+              widget.placementSelector!(
+                context,
+                !importing && !_completed && _canAct,
+              ),
+            ],
             const SizedBox(height: 8),
             Text('Imported legacy folders are created at the first level.'.tl),
           ],
