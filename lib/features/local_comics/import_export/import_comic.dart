@@ -396,6 +396,9 @@ class ImportComic {
       try {
         return await importing.localDownloads(
           isCancelled: () => cancelled,
+          onScanProgress: (scanned) => controller?.setMessage(
+            'Scanned @a folders; preparing import'.tlParams({'a': scanned}),
+          ),
           onScanComplete: controller?.close,
         );
       } finally {
