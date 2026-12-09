@@ -86,6 +86,47 @@ int resolveReaderInitialChapter({
   return initialEp ?? fallback;
 }
 
+/// Reader start resolved against the current catalog.
+///
+/// [unresolved] means history holds progress that the catalog can no longer
+/// place; the caller must ask for a chapter instead of guessing one.
+typedef ReaderChapterStart = ({int? chapter, int? group, bool unresolved});
+
+ReaderChapterStart resolveReaderChapterStart({
+  required History history,
+  int? initialEp,
+  String? initialEid,
+  ComicChapters? chapters,
+}) {
+  // An explicit target (image favorite, external link) wins over saved state.
+  if (initialEp != null || (initialEid != null && initialEid.isNotEmpty)) {
+    return (
+      chapter: resolveReaderInitialChapter(
+        fallback: history.ep,
+        initialEp: initialEp,
+        initialEid: initialEid,
+        chapters: chapters,
+      ),
+      // The target is a flattened index; a saved group would reapply on top.
+      group: null,
+      unresolved: false,
+    );
+  }
+  // Without a catalog the saved coordinates are all there is.
+  if (chapters == null) {
+    return (chapter: history.ep, group: history.group, unresolved: false);
+  }
+  final chapter = history.resolveChapter(chapters);
+  if (chapter != null) {
+    // A resolved chapter is already flattened, so the group must not reapply.
+    return (chapter: chapter, group: null, unresolved: false);
+  }
+  if (!history.hasReadingProgress) {
+    return (chapter: 1, group: null, unresolved: false);
+  }
+  return (chapter: null, group: null, unresolved: true);
+}
+
 class ReaderProps {
   final ComicType type;
 
