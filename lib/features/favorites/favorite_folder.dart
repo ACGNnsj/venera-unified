@@ -72,3 +72,38 @@ class FavoriteFolderTree {
     return parent == null ? name : '${parent.name} / $name';
   }
 }
+
+/// Where a newly created folder goes among its siblings.
+enum NewFolderPlacement { first, last, afterCurrent }
+
+/// The full folder order after inserting [name] at [placement] under
+/// [parentId], computed from the tree as it was before creation.
+///
+/// Returns null when the folder already lands where it belongs: a new folder
+/// is appended to its level by default, so only earlier placements reorder.
+List<String>? placedFolderOrder(
+  FavoriteFolderTree tree, {
+  required String name,
+  required String? parentId,
+  required NewFolderPlacement placement,
+  String? afterName,
+}) {
+  if (placement == NewFolderPlacement.last) return null;
+  final siblings = [
+    for (final folder in tree.childrenOf(parentId))
+      if (folder.name != name) folder.name,
+  ];
+  // A changed parent or a retired anchor leaves no sibling to follow.
+  final anchor =
+      placement == NewFolderPlacement.afterCurrent && afterName != null
+      ? siblings.indexOf(afterName)
+      : -1;
+  siblings.insert(anchor < 0 ? 0 : anchor + 1, name);
+  return [
+    for (final parent in <String?>[null, ...tree.roots.map((root) => root.id)])
+      if (parent == parentId)
+        ...siblings
+      else
+        for (final folder in tree.childrenOf(parent)) folder.name,
+  ];
+}

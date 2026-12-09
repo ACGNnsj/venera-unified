@@ -26,6 +26,8 @@ Comic-detail favorites, bulk add/transfer, Quick Favorite settings, and update-t
 ## Creating, Moving And Sorting
 
 - New Folder lets you choose First-level folder or a root folder as the parent. A root folder's menu also offers Create subfolder. A child cannot have another level beneath it.
+- Folder position puts the new folder first among its siblings, last among them, or right after the folder currently selected in the sidebar. The default is last; the "after" choice appears only when that selected folder shares the chosen parent.
+- The order is applied after the folder exists. If writing the order fails, the folder stays and only the placement is reported as not applied.
 - Move folder changes ancestry only. Comics and folder names stay in place, as do Quick Favorite, Read Later, update-tracking, and network-favorite references.
 - A root without children can move under another root. A child can change parents or return to the root level. A root with children cannot move under another folder, preventing a third level.
 - Sorting defaults to root folders. When children exist, choose a parent to sort its children. Dragging and Move up/Move down buttons are available. Closing the sorting window saves the order without changing ancestry.

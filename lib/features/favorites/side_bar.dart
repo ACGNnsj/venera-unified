@@ -184,6 +184,7 @@ class _FavoritesFolderSidebarState extends State<FavoritesFolderSidebar>
                   if (!_hasManager) return;
                   newFolder(
                     context,
+                    currentFolder: widget.selectedFolder,
                     onChanged: (next) {
                       if (!mounted || !_hasManager) return;
                       updateFolders();
