@@ -150,7 +150,10 @@ class WindowPlacementHost {
         return WindowPlacement(bounds, maximized);
       },
       save: (placement) async {
-        await file.writeAsString(jsonEncode(placement.toJson()));
+        // A synchronous write cannot interleave with a reader on this
+        // isolate, so no snapshot can observe the truncated window between
+        // create and write and mistake it for an empty placement.
+        file.writeAsStringSync(jsonEncode(placement.toJson()));
       },
       validate: _validatePlacement,
       onError: onError,
