@@ -44,6 +44,7 @@ import 'package:venera_unified/app_shell/startup_failure.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'components/gesture.dart';
+import 'components/system_bar_insets.dart';
 import 'components/tv_navigation.dart';
 import 'components/js_ui.dart';
 import 'components/message.dart';
@@ -498,22 +499,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               );
             };
             if (widget != null) {
-              /// 如果无法检测到状态栏高度设定指定高度
-              /// https://github.com/flutter/flutter/issues/161086
-              var isPaddingCheckError =
-                  MediaQuery.of(context).viewPadding.top <= 0 ||
-                  MediaQuery.of(context).viewPadding.top > 200;
-
-              if (isPaddingCheckError &&
-                  Platform.isAndroid &&
-                  !AppProfile.current.isTv) {
-                widget = MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    viewPadding: const EdgeInsets.only(top: 15, bottom: 15),
-                    padding: const EdgeInsets.only(top: 15, bottom: 15),
-                  ),
-                  child: widget,
-                );
+              if (Platform.isAndroid && !AppProfile.current.isTv) {
+                final media = MediaQuery.of(context);
+                final restored = restoreAndroidStatusBarInsets(media);
+                if (!identical(restored, media)) {
+                  widget = MediaQuery(data: restored, child: widget);
+                }
               }
 
               /// Compose the user UI font scale with the system text scale and
