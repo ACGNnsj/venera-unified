@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/foundation/comment_body.dart';
 import 'package:venera_unified/foundation/history_contract.dart';
 
 import 'json_coercion.dart';
@@ -26,10 +27,16 @@ Map<String, dynamic> _asMap(dynamic value) {
 List<String>? _asStringListOrNull(dynamic value) =>
     value == null ? null : coerceStringList(value);
 
+/// Structured comment blocks are kept as-is; legacy values are coerced to text.
+CommentBody _commentBody(dynamic value) {
+  if (value is List) return CommentBody.fromSource(value);
+  return CommentBody.text(coerceString(value));
+}
+
 class Comment {
   final String userName;
   final String? avatar;
-  final String content;
+  final CommentBody body;
   final String? time;
   final int? replyCount;
   final String? id;
@@ -37,12 +44,15 @@ class Comment {
   final bool? isLiked;
   int? voteStatus; // 1: upvote, -1: downvote, 0: none
 
+  /// Plain text projection of the comment body (structured blocks included).
+  String get content => body.text;
+
   static String? parseTime(dynamic value) => coerceTime(value);
 
   Comment.fromJson(Map<String, dynamic> json)
     : userName = coerceString(json["userName"]),
       avatar = coerceNullableString(json["avatar"]),
-      content = coerceString(json["content"]),
+      body = _commentBody(json["content"]),
       time = parseTime(json["time"]),
       replyCount = coerceInt(json["replyCount"]),
       id = coerceNullableString(json["id"]),
@@ -373,16 +383,33 @@ class ComicChapters {
 
   final Map<String, Map<String, String>>? _groupedChapters;
 
+  /// Whether the chapters came from an ordered array and must be serialized back
+  /// as an array instead of a map.
+  final bool _usesOrderedArray;
+
   /// Create a ComicChapters object with a flat map
   const ComicChapters(Map<String, String> this._chapters)
-    : _groupedChapters = null;
+    : _groupedChapters = null,
+      _usesOrderedArray = false;
 
   /// Create a ComicChapters object with a grouped map
   const ComicChapters.grouped(
     Map<String, Map<String, String>> this._groupedChapters,
-  ) : _chapters = null;
+  ) : _chapters = null,
+      _usesOrderedArray = false;
+
+  ComicChapters._ordered(Map<String, String> chapters)
+    : _chapters = Map.unmodifiable(chapters),
+      _groupedChapters = null,
+      _usesOrderedArray = true;
+
+  ComicChapters._orderedGroups(Map<String, Map<String, String>> groups)
+    : _chapters = null,
+      _groupedChapters = Map.unmodifiable(groups),
+      _usesOrderedArray = true;
 
   factory ComicChapters.fromJson(dynamic json) {
+    if (json is List) return _fromOrderedArray(json);
     // 书源的章节字段偶尔会给出非 Map（null / 列表 / 字符串），旧实现直接抛
     // 非 Map 的标量（如字符串）按空章节处理；回调函数这类根本不是数据的值继续抛，
     // 由上层按「书源返回了无效结果」失败处理并释放引用。
@@ -424,7 +451,96 @@ class ComicChapters {
     return ComicChapters.fromJson(json);
   }
 
-  Map<String, dynamic> toJson() {
+  /// Read an ordered chapter array (`[{id, title}]` or `[{title, chapters}]`).
+  ///
+  /// Ordered arrays keep the source order and are stricter than the legacy map
+  /// format: malformed entries are rejected instead of being coerced.
+  static ComicChapters _fromOrderedArray(List value) {
+    final grouped =
+        value.isNotEmpty &&
+        value.first is Map &&
+        (value.first as Map).containsKey('chapters');
+    if (grouped) {
+      if (value.length > 10000) {
+        throw const FormatException(
+          'Ordered chapter group count exceeds the limit',
+        );
+      }
+      final groups = <String, Map<String, String>>{};
+      for (final rawGroup in value) {
+        if (rawGroup is! Map) {
+          throw const FormatException(
+            'Ordered chapter groups must contain title and chapters',
+          );
+        }
+        final title = rawGroup['title'];
+        final children = rawGroup['chapters'];
+        if (title is! String ||
+            title.isEmpty ||
+            title.length > 65536 ||
+            children is! List) {
+          throw const FormatException('Invalid ordered chapter group');
+        }
+        if (groups.containsKey(title)) {
+          throw const FormatException(
+            'Ordered chapter group titles must be unique',
+          );
+        }
+        groups[title] = _readOrderedChapters(children);
+      }
+      return ComicChapters._orderedGroups(groups);
+    }
+    return ComicChapters._ordered(_readOrderedChapters(value));
+  }
+
+  static Map<String, String> _readOrderedChapters(List value) {
+    if (value.length > 100000) {
+      throw const FormatException('Ordered chapter count exceeds the limit');
+    }
+    final result = <String, String>{};
+    for (final rawChapter in value) {
+      if (rawChapter is! Map || rawChapter.containsKey('chapters')) {
+        throw const FormatException(
+          'Ordered chapters must contain id and title',
+        );
+      }
+      final id = rawChapter['id'];
+      final title = rawChapter['title'];
+      if (id is! String ||
+          id.isEmpty ||
+          id.length > 8192 ||
+          title is! String ||
+          title.length > 65536) {
+        throw const FormatException('Invalid ordered chapter id or title');
+      }
+      if (result.containsKey(id)) {
+        throw const FormatException(
+          'Ordered chapter IDs must be unique within a group',
+        );
+      }
+      result[id] = title;
+    }
+    return Map.unmodifiable(result);
+  }
+
+  Object toJson() {
+    if (_usesOrderedArray) {
+      if (_chapters != null) {
+        return _chapters.entries
+            .map((entry) => {"id": entry.key, "title": entry.value})
+            .toList();
+      }
+      return _groupedChapters!.entries
+          .map(
+            (entry) => {
+              "title": entry.key,
+              "chapters": entry.value.entries
+                  .map((chapter) => {"id": chapter.key, "title": chapter.value})
+                  .toList(),
+            },
+          )
+          .toList();
+    }
     if (_chapters != null) {
       return _chapters;
     } else {

@@ -7,6 +7,7 @@ import 'network_favorite_import_dialog.dart';
 import 'favorite_models.dart';
 import 'create_favorite_folder_dialog.dart';
 import 'favorite_folder_browser.dart';
+import 'favorite_folder.dart';
 import 'dart:convert';
 import 'dart:async';
 
@@ -14,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:venera_unified/components/async_confirm_dialog.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
+import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/network/request_scope.dart';
@@ -32,8 +34,14 @@ Future<void> newFolder(
   BuildContext context, {
   ValueChanged<List<String>>? onChanged,
   String? parentId,
+  String? currentFolder,
 }) {
-  final result = _newFolder(context, onChanged: onChanged, parentId: parentId);
+  final result = _newFolder(
+    context,
+    onChanged: onChanged,
+    parentId: parentId,
+    currentFolder: currentFolder,
+  );
   unawaited(
     result.then<void>(
       (_) {},
@@ -49,6 +57,7 @@ Future<void> _newFolder(
   BuildContext context, {
   ValueChanged<List<String>>? onChanged,
   String? parentId,
+  String? currentFolder,
 }) async {
   final owner = WindowSelectionTask(context);
   if (!owner.canPresent) return;
@@ -71,6 +80,18 @@ Future<void> _newFolder(
   String? parentName = parentId == null
       ? null
       : tree.identified(parentId)?.name;
+  // Only a folder that really shares the new folder's level can anchor it.
+  final anchorName =
+      currentFolder != null &&
+          tree.named(currentFolder) != null &&
+          tree.named(currentFolder)!.parentId == parentId
+      ? currentFolder
+      : null;
+  final placements = [
+    NewFolderPlacement.first,
+    NewFolderPlacement.last,
+    if (anchorName != null) NewFolderPlacement.afterCurrent,
+  ];
   bool isCurrent() =>
       store.isCurrent &&
       manager.connectionGeneration == generation &&
@@ -87,6 +108,8 @@ Future<void> _newFolder(
   final navigator = Navigator.of(context, rootNavigator: true);
   final disposed = Completer<void>();
   final removalFailed = Completer<void>();
+  // Appending is the storage default, so an untouched picker writes nothing.
+  var placement = NewFolderPlacement.last;
   removalFailed.future.ignore();
   try {
     await owner.run<void>((operation) async {
@@ -135,8 +158,51 @@ Future<void> _newFolder(
               } else {
                 await manager.createChildFolder(name, selectedParentId);
               }
+              final order = placedFolderOrder(
+                tree,
+                name: name,
+                parentId: selectedParentId,
+                placement: placement,
+                afterName: anchorName,
+              );
+              if (order == null) return;
+              try {
+                await manager.updateOrder(order);
+              } catch (error, stack) {
+                // The folder exists either way; only its place is missing.
+                Log.error('Place favorite folder', error, stack);
+                if (context.mounted) {
+                  context.showMessage(
+                    message:
+                        'Folder created, but its placement could not be applied.'
+                            .tl,
+                  );
+                }
+              }
             });
           },
+          placementSelector: (ownerContext, enabled) => StatefulBuilder(
+            builder: (context, setState) => Select(
+              menuOwnerContext: ownerContext,
+              current: placement.name,
+              values: [for (final value in placements) value.name],
+              labels: {
+                NewFolderPlacement.first.name: 'First at this level'.tl,
+                NewFolderPlacement.last.name: 'Last at this level'.tl,
+                NewFolderPlacement.afterCurrent.name: 'After "@f"'.tlParams({
+                  'f': anchorName ?? '',
+                }),
+              },
+              minWidth: 132,
+              onTap: !enabled
+                  ? null
+                  : (index) {
+                      if (isCurrent()) {
+                        setState(() => placement = placements[index]);
+                      }
+                    },
+            ),
+          ),
           selectImport: (operation) async {
             checkCurrent();
             final file = await operation.pickFile(
@@ -184,8 +250,14 @@ Future<void> addFavorite(
   BuildContext context,
   List<Comic> comics, {
   bool Function()? isCurrent,
+  VoidCallback? onAdded,
 }) {
-  final result = _addFavorite(context, comics, isCurrent: isCurrent);
+  final result = _addFavorite(
+    context,
+    comics,
+    isCurrent: isCurrent,
+    onAdded: onAdded,
+  );
   unawaited(
     result.then<void>(
       (_) {},
@@ -201,6 +273,7 @@ Future<void> _addFavorite(
   BuildContext context,
   List<Comic> comics, {
   bool Function()? isCurrent,
+  VoidCallback? onAdded,
 }) async {
   if (!context.mounted || isCurrent?.call() == false) return;
   final owner = WindowSelectionTask(context);
@@ -234,6 +307,7 @@ Future<void> _addFavorite(
     appdata.settings,
   ).read(FavoritePreferences.quickFavorite);
   if (!folders.contains(selectedFolder)) selectedFolder = null;
+  var added = false;
   await showAsyncConfirmDialog(
     context: context,
     title: 'Select a folder'.tl,
@@ -269,13 +343,18 @@ Future<void> _addFavorite(
         throw const SelectionCancelled();
       }
       await AppDataOperations.instance.access(() async {
-        if (!currentDatabase() || !manager.existsFolder(folder)) {
+        if (!owner.active ||
+            isCurrent?.call() == false ||
+            !currentDatabase() ||
+            !manager.existsFolder(folder)) {
           throw const SelectionCancelled();
         }
         await manager.addComics(folder, items);
+        added = true;
       });
     },
   );
+  if (added && context.mounted) onAdded?.call();
 }
 
 Future<void> importNetworkFolder(

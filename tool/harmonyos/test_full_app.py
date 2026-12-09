@@ -261,7 +261,7 @@ class FullAppTests(unittest.TestCase):
     def test_native_loaders_patch_only_the_reviewed_default(self):
         original = 'if (Platform.isAndroid || Platform.isLinux) { return lib; }'
         self.assertIn("Platform.operatingSystem == 'ohos'", patch_so_loader(original))
-        # sqlite3 3.8.0 loads through code_assets hooks; the OHOS patch resolves
+        # sqlite3 3.9.2 loads through code_assets hooks; the OHOS patch resolves
         # the NDK-built library from the system loader instead of a prebuilt.
         feed = ('    final targetOS = input.config.code.targetOS;\n\n'
                 '    // `source` and `name` are either')
@@ -411,7 +411,9 @@ class FullAppTests(unittest.TestCase):
         original = (ROOT / 'pubspec.yaml').read_text(encoding='utf-8')
         prepared = configure_pubspec(original, {'version_name': '1.19.0-rc.1', 'version_code': 245})
         self.assertIn('version: 1.19.0-rc.1+245\n', prepared)
-        self.assertIn('archive: ^4.6.0', prepared)
+        archive = next((line for line in original.splitlines() if line.startswith('  archive:')), None)
+        self.assertIsNotNone(archive)
+        self.assertIn(archive, prepared)
         self.assertEqual((ROOT / 'pubspec.yaml').read_text(encoding='utf-8'), original)
 
     def test_release_context_is_bound_to_both_commits_run_and_changelog(self):

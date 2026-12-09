@@ -15,6 +15,7 @@ import 'package:venera_unified/foundation/app_data_sync_fields.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
+import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_source/source_data_storage.dart';
 import 'package:venera_unified/features/comic_source/source_transaction_journal.dart';
@@ -193,6 +194,14 @@ Future<DataSyncCommitState> _importAppData(
     if (appdataFile.existsSync()) {
       importedAppdata = _decodeImportAppdata(await appdataFile.readAsString());
     }
+    // The imported settings decide which covers are restored; an archive that
+    // references no cover leaves the local ones untouched.
+    final importedSettings = importedAppdata?['settings'];
+    final referencedCovers = ComicCollectionStore.referencedCoverFileNames(
+      importedSettings is Map
+          ? Map<String, dynamic>.from(importedSettings)
+          : null,
+    );
     if (checkVersion && !force && importedAppdata != null) {
       var importedSettings = importedAppdata["settings"];
       var version = importedSettings is Map
@@ -273,6 +282,33 @@ Future<DataSyncCommitState> _importAppData(
     }
     var comicSourceDir = FilePath.join(cacheDirPath, "comic_source");
     final hasComicSources = Directory(comicSourceDir).existsSync();
+    // Only the covers the imported collections reference are restored; an
+    // unreferenced file in the archive is dropped before the swap.
+    var coverDir = FilePath.join(
+      cacheDirPath,
+      ComicCollectionStore.coverDirName,
+    );
+    final coverDirectory = Directory(coverDir);
+    var hasCovers = false;
+    // The local exclusion policy owns the collection field, so the local
+    // covers must survive: the archive's copies never replace them.
+    final keepsLocalCovers = appdata
+        .splitField(
+          SyncConfiguration.readExcludedFields(
+            appdata.settings['disableSyncFields'],
+          ),
+        )
+        .contains(ComicCollectionStore.settingsKey);
+    if (!keepsLocalCovers &&
+        coverDirectory.existsSync() &&
+        referencedCovers.isNotEmpty) {
+      for (final entity in coverDirectory.listSync()) {
+        if (entity is! File || !referencedCovers.contains(entity.name)) {
+          await entity.deleteIgnoreError(recursive: true);
+        }
+      }
+      hasCovers = coverDirectory.listSync().isNotEmpty;
+    }
     checkActive?.call();
     transaction = await journal.prepare(
       resources: {
@@ -280,6 +316,7 @@ Future<DataSyncCommitState> _importAppData(
         if (reloadLocalFavorites) 'local_favorite.db',
         if (reloadCookies) 'cookie.db',
         if (hasComicSources) 'comic_source',
+        if (hasCovers) ComicCollectionStore.coverDirName,
       },
       syncOperationId: syncOperationId,
     );
@@ -311,6 +348,12 @@ Future<DataSyncCommitState> _importAppData(
       await transaction.replaceDirectory(
         'comic_source',
         Directory(comicSourceDir),
+      );
+    }
+    if (hasCovers) {
+      await transaction.replaceDirectory(
+        ComicCollectionStore.coverDirName,
+        coverDirectory,
       );
     }
 
@@ -573,6 +616,7 @@ Future<List<DataSyncDiagnostic>> _rollbackImport({
         'local_favorite.db',
         'cookie.db',
         'comic_source',
+        'collection_covers',
       });
       return failures;
     }

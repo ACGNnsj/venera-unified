@@ -20,5 +20,6 @@ History historyFromRow(Row row) => History(
   group: row['chapter_group'],
   chapterTitle: row['chapter_title'],
   groupTitle: row['group_title'],
+  chapterId: row['chapter_id'],
   readDurationMs: (row['read_duration_ms'] as num).round(),
 );

@@ -27,7 +27,9 @@ import 'package:venera_unified/features/local_comics/import_export/import_export
 import 'package:venera_unified/features/sync/sync.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:venera_unified/foundation/zip_writer.dart';
+
+import 'import_export/comic_archive_compressor.dart';
+
 import 'package:url_launcher/url_launcher_string.dart';
 
 class LocalComicsPage extends StatefulWidget {
@@ -677,6 +679,17 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           await exportComics(comics, CBZ.export, ".cbz");
         },
       ),
+      if (comics.length == 1 &&
+          comics.single.hasChapters &&
+          comics.single.downloadedChapters.isNotEmpty)
+        MenuEntry(
+          icon: Icons.library_books_outlined,
+          text: "Export each chapter as a cbz".tl,
+          onClick: () async {
+            if (isCurrent?.call() == false) return;
+            await exportComics(comics, CBZ.exportSeparate, ".zip");
+          },
+        ),
       MenuEntry(
         icon: Icons.picture_as_pdf_outlined,
         text: "Export as pdf".tl,
@@ -727,7 +740,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           cachePath: App.cachePath,
           extension: ext,
           export: export,
-          compress: writeZipFromDirectory,
+          compress: compressComicArchive,
           save: (file, name) =>
               saveFile(operation: operation, file: file, filename: name),
           isCancelled: () => canceled || !task.active,

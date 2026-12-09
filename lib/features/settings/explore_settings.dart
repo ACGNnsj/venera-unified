@@ -5,6 +5,7 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/keyword_blocking.dart';
+import 'package:venera_unified/features/settings/content_levels.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
@@ -104,6 +105,10 @@ class _ExploreSettingsState extends State<ExploreSettings> {
         PopupWindowSetting(
           title: "Keyword blocking".tl,
           builder: () => const KeywordBlockingSettings(),
+        ).toSliver(),
+        PopupWindowSetting(
+          title: "Content levels".tl,
+          builder: () => const ContentLevelsSettings(),
         ).toSliver(),
         PopupWindowSetting(
           title: "Comment keyword blocking".tl,

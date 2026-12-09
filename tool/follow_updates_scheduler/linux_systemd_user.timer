@@ -1,0 +1,14 @@
+# Venera follow-up update check (systemd user timer).
+#
+# Runs the matching service once a day at 03:00 and catches up after a
+# missed run, for example when the machine was asleep.
+[Unit]
+Description=Daily Venera follow-up update check
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+Unit=linux_systemd_user.service
+
+[Install]
+WantedBy=timers.target

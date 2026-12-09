@@ -39,6 +39,30 @@ import 'package:venera_unified/routing/page_jump_target.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/features/comic_details/rating_dialog.dart';
 
+/// Where "continue reading" opens, or null when the saved chapter is gone.
+///
+/// Kept pure so the decision is testable without a BuildContext; the caller
+/// owns the message and the navigation.
+({int chapter, int page, int? group})? continueReadingTarget({
+  required History? history,
+  required ComicChapters? chapters,
+}) {
+  if (history == null || !history.hasReadingProgress) {
+    return (
+      chapter: history?.ep ?? 1,
+      page: history?.page ?? 1,
+      group: history?.group,
+    );
+  }
+  if (chapters == null) {
+    return (chapter: history.ep, page: history.page, group: history.group);
+  }
+  final chapter = history.resolveChapter(chapters);
+  if (chapter == null) return null;
+  // A resolved chapter is flattened, so the saved group must not reapply.
+  return (chapter: chapter, page: history.page, group: null);
+}
+
 abstract mixin class ComicPageActions {
   void update();
 
@@ -259,33 +283,59 @@ abstract mixin class ComicPageActions {
   ///
   /// [group] the chapter group number, start from 1
   void read([int? ep, int? page, int? group]) {
-    appNavigation.rootContext
-        .to(
-          () => Reader(
-            onClosed: ReaderSessionScope.onClosedOf(appNavigation.rootContext),
-            type: comic.comicType,
-            cid: comic.id,
-            name: comic.title,
-            chapters: comic.chapters,
-            initialChapter: ep,
-            initialPage: page,
-            initialChapterGroup: group,
-            history: history ?? History.fromModel(model: comic, ep: 0, page: 0),
-            author: comic.findAuthor() ?? '',
-            tags: comic.plainTags,
-          ),
-        )
-        .then((_) {
-          onReadEnd();
-        });
+    if (_openingReader) return;
+    _openingReader = true;
+    Future<void> opening;
+    try {
+      opening = openReader(ep, page, group);
+    } catch (error) {
+      _openingReader = false;
+      rethrow;
+    }
+    opening.whenComplete(() => _openingReader = false).then((_) {
+      onReadEnd();
+    });
   }
 
-  void continueRead() {
-    var ep = history?.ep ?? 1;
-    var page = history?.page ?? 1;
-    var group = history?.group;
-    read(ep, page, group);
+  /// Pushes the reader route. Kept apart from [read] so the re-entry guard
+  /// can be exercised without opening a real reader.
+  Future<void> openReader(int? ep, int? page, int? group) async {
+    await appNavigation.rootContext.to<void>(
+      () => Reader(
+        onClosed: ReaderSessionScope.onClosedOf(appNavigation.rootContext),
+        type: comic.comicType,
+        cid: comic.id,
+        name: comic.title,
+        chapters: comic.chapters,
+        initialChapter: ep,
+        initialPage: page,
+        initialChapterGroup: group,
+        history: history ?? History.fromModel(model: comic, ep: 0, page: 0),
+        author: comic.findAuthor() ?? '',
+        tags: comic.plainTags,
+      ),
+    );
   }
+
+  /// Whether a reader opened from this page is still open.
+  bool _openingReader = false;
+
+  void continueRead() {
+    final target = continueReadingTarget(
+      history: latestHistory() ?? history,
+      chapters: comic.chapters,
+    );
+    if (target == null) {
+      // The saved chapter is gone. Keep the row and let the reader pick.
+      context.showMessage(message: historyChapterUnavailableMessage.tl);
+      return;
+    }
+    read(target.chapter, target.page, target.group);
+  }
+
+  /// The freshest progress for this comic. The detail page re-reads the shared
+  /// history cache so a stale snapshot cannot send the reader back.
+  History? latestHistory() => history;
 
   void onReadEnd();
 
@@ -573,6 +623,28 @@ abstract mixin class ComicPageActions {
   }
 }
 
+/// Chapter indices covered by a 1-based inclusive chapter number range.
+///
+/// The range is clamped to the available chapters and already downloaded
+/// chapters are skipped, so only downloadable chapters remain.
+List<int> chapterRangeIndices({
+  required int start,
+  required int end,
+  required int chapterCount,
+  required Iterable<int> downloaded,
+}) {
+  final from = start <= end ? start : end;
+  final to = start <= end ? end : start;
+  final first = from < 1 ? 1 : from;
+  final last = to > chapterCount ? chapterCount : to;
+  if (first > last) return const [];
+  final skip = downloaded.toSet();
+  return [
+    for (var index = first - 1; index < last; index++)
+      if (!skip.contains(index)) index,
+  ];
+}
+
 class _SelectDownloadChapter extends StatefulWidget {
   const _SelectDownloadChapter(
     this.eps,
@@ -594,6 +666,15 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
   NavigatorState? _navigator;
   Object _generation = Object();
   bool _confirming = false;
+  final TextEditingController _startController = TextEditingController();
+  final TextEditingController _endController = TextEditingController();
+
+  @override
+  void dispose() {
+    _startController.dispose();
+    _endController.dispose();
+    super.dispose();
+  }
 
   @override
   void didChangeDependencies() {
@@ -632,6 +713,19 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
     }
   }
 
+  void _submitRange(Object generation, int chapterCount, List<int> downloaded) {
+    final start = int.tryParse(_startController.text.trim()) ?? 1;
+    final end = int.tryParse(_endController.text.trim()) ?? chapterCount;
+    final selection = chapterRangeIndices(
+      start: start,
+      end: end,
+      chapterCount: chapterCount,
+      downloaded: downloaded,
+    );
+    if (selection.isEmpty) return;
+    _submit(generation, selection);
+  }
+
   @override
   Widget build(BuildContext context) {
     final generation = _generation;
@@ -668,6 +762,43 @@ class _SelectDownloadChapterState extends State<_SelectDownloadChapter> {
                         },
                 );
               },
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chapter-range-start'),
+                    controller: _startController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: "Start".tl,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chapter-range-end'),
+                    controller: _endController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      isDense: true,
+                      labelText: "End".tl,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: !active
+                      ? null
+                      : () => _submitRange(generation, eps.length, downloaded),
+                  child: Text("Select".tl),
+                ),
+              ],
             ),
           ),
           Container(

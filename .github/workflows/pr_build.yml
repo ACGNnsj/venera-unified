@@ -197,19 +197,31 @@ jobs:
       matrix:
         include:
           - platform: Linux
+            timeout_minutes: 40
             runner: ubuntu-24.04
             target: linux
             architecture: x64
+            build_args: --debug
+            bundle_root: build/linux/x64/debug/bundle
           - platform: macOS
+            timeout_minutes: 90
             runner: macos-26-intel
             target: macos
             architecture: x64
+            # Release uses the generic macOS destination, so the bundle and the
+            # bundled codec carry both arm64 and x86_64 slices like the shipped
+            # app; a debug build on this Intel runner is x86_64 only.
+            build_args: --release
+            bundle_root: build/macos/Build/Products/Release
           - platform: iOS
+            timeout_minutes: 40
             runner: macos-26-intel
             target: ios
             architecture: x64
+            build_args: --simulator --debug --no-codesign
+            bundle_root: build/ios/iphonesimulator
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: ${{ matrix.timeout_minutes }}
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -253,16 +265,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
-      - name: 编译桌面应用及全部原生插件
-        if: ${{ matrix.target != 'ios' }}
-        run: flutter build ${{ matrix.target }} --debug
-      - name: 编译 iOS 模拟器应用及全部原生插件
-        if: ${{ matrix.target == 'ios' }}
-        run: flutter build ios --simulator --debug --no-codesign
+      - name: 编译应用及全部原生插件
+        run: flutter build ${{ matrix.target }} ${{ matrix.build_args }}
       - name: 验证原生编码导出与随包声明
         env:
           BUNDLE_PLATFORM: ${{ matrix.target }}
-          BUNDLE_ROOT: ${{ matrix.target == 'linux' && 'build/linux/x64/debug/bundle' || matrix.target == 'macos' && 'build/macos/Build/Products/Debug' || 'build/ios/iphonesimulator' }}
+          BUNDLE_ROOT: ${{ matrix.bundle_root }}
         run: python3 .github/scripts/check_native_codec_bundle.py --platform "$BUNDLE_PLATFORM" --root "$BUNDLE_ROOT"
 
   platform_gate:

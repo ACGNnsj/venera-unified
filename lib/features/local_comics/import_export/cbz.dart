@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:archive/archive_io.dart' as archive_io;
 import 'package:enough_convert/enough_convert.dart';
 import 'package:venera_native/venera_native.dart';
@@ -10,11 +11,12 @@ import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_type.dart';
 import 'package:venera_unified/foundation/file_system.dart';
-import 'package:venera_unified/foundation/zip_writer.dart';
 import 'package:zip_flutter/zip_flutter.dart';
+
 import '../local_storage_guard.dart';
 import 'comic_import_output.dart';
 import 'comic_export_service.dart';
+import 'comic_archive_compressor.dart';
 
 /// Comic Book Archive. Currently supports CBZ, ZIP and 7Z formats.
 abstract class CBZ {
@@ -133,17 +135,19 @@ abstract class CBZ {
   static Future<LocalComic> import(
     File file, {
     Future<void> Function(LocalComic comic)? registerComic,
+    Future<void> Function(File source, Directory workspace)? extract,
   }) => LocalComicStorageGuard.instance.runImport(
-    () => _import(file, registerComic: registerComic),
+    () => _import(file, registerComic: registerComic, extract: extract),
   );
 
   static Future<LocalComic> _import(
     File file, {
     Future<void> Function(LocalComic comic)? registerComic,
+    Future<void> Function(File source, Directory workspace)? extract,
   }) async {
     final workspace = Directory(App.cachePath).createTempSync('cbz_import_');
     try {
-      await extractArchive(file, workspace);
+      await (extract ?? extractArchive)(file, workspace);
       return await _importExtracted(file, workspace, registerComic);
     } finally {
       await workspace.deleteIgnoreError(recursive: true);
@@ -356,6 +360,103 @@ abstract class CBZ {
     return cbz;
   }
 
+  /// Exports one archive per downloaded chapter into a single zip, so the
+  /// chapter boundaries survive in readers that only accept one file per book.
+  static Future<File> exportSeparate(
+    LocalComic comic,
+    String outFilePath,
+  ) async {
+    final chapters = comic.chapters;
+    if (chapters == null || comic.downloadedChapters.isEmpty) {
+      return export(comic, outFilePath);
+    }
+    requireCompleteComicForExport(comic);
+    final root = Directory(FilePath.join(App.cachePath, 'cbz_export_split'));
+    if (root.existsSync()) {
+      root.deleteSync(recursive: true);
+    }
+    final books = Directory(FilePath.join(root.path, 'books'));
+    books.createSync(recursive: true);
+    try {
+      final names = <String>{};
+      var exported = 0;
+      for (final id in comic.downloadedChapters) {
+        final chapterTitle = chapters[id] ?? id;
+        final images = await LocalManager().getImages(
+          comic.id,
+          comic.comicType,
+          id,
+        );
+        if (images.isEmpty) {
+          continue;
+        }
+        final stage = Directory(FilePath.join(root.path, 'stage'));
+        if (stage.existsSync()) {
+          stage.deleteSync(recursive: true);
+        }
+        stage.createSync(recursive: true);
+        for (var i = 0; i < images.length; i++) {
+          await File(localFilePathFromImageUri(images[i])).copy(
+            FilePath.join(
+              stage.path,
+              compatiblePageFileName(i + 1, images[i].split('.').last),
+            ),
+          );
+        }
+        final cover = comic.coverFile;
+        if (cover.existsSync()) {
+          await cover.copy(
+            FilePath.join(stage.path, 'cover.${cover.path.split('.').last}'),
+          );
+        }
+        final metaData = ComicMetaData(
+          title: '${comic.title} - $chapterTitle',
+          author: comic.subtitle,
+          tags: comic.tags,
+          chapters: [
+            ComicChapter(title: chapterTitle, start: 1, end: images.length),
+          ],
+        );
+        await File(
+          FilePath.join(stage.path, 'metadata.json'),
+        ).writeAsString(jsonEncode(metaData.toJson()));
+        await File(
+          FilePath.join(stage.path, 'ComicInfo.xml'),
+        ).writeAsString(buildComicInfoXml(metaData, pageCount: images.length));
+        var name = sanitizeFileNameWithSuffix(
+          comic.title,
+          middle: ' - $chapterTitle',
+          extension: '.cbz',
+          fallback: chapterTitle,
+        );
+        for (var copy = 2; !names.add(name.toLowerCase()); copy++) {
+          name = sanitizeFileNameWithSuffix(
+            comic.title,
+            middle: ' - $chapterTitle ($copy)',
+            extension: '.cbz',
+            fallback: chapterTitle,
+          );
+        }
+        await _compress(stage.path, FilePath.join(books.path, name));
+        stage.deleteSync(recursive: true);
+        exported++;
+      }
+      if (exported == 0) {
+        return await export(comic, outFilePath);
+      }
+      final target = File(outFilePath);
+      if (target.existsSync()) {
+        target.deleteSync();
+      }
+      await _compress(books.path, target.path);
+      return target;
+    } finally {
+      if (root.existsSync()) {
+        root.deleteSync(recursive: true);
+      }
+    }
+  }
+
   static String compatiblePageFileName(int pageIndex, String extension) {
     final normalizedExtension = extension.startsWith('.')
         ? extension.substring(1)
@@ -512,9 +613,8 @@ abstract class CBZ {
     return values.toSet().toList();
   }
 
-  static Future<void> _compress(String src, String dst) async {
-    await writeZipFromDirectory(src, dst);
-  }
+  static Future<void> _compress(String src, String dst) =>
+      compressComicArchive(src, dst);
 }
 
 // ZipDecoder invokes this only for unflagged raw names and still gives valid

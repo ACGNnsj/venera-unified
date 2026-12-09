@@ -274,4 +274,58 @@ void main() {
       expect(results.map((r) => r.data.cid), ['one', 'two']);
     },
   );
+
+  test(
+    'initial chapter follows a saved id and retains position when unresolved',
+    () {
+      const chapters = ComicChapters({'a': 'A', 'b': 'B'});
+
+      expect(
+        resolveReaderInitialChapter(
+          fallback: 4,
+          initialEp: 1,
+          initialEid: 'b',
+          chapters: chapters,
+        ),
+        2,
+      );
+      for (final eid in ['gone', '']) {
+        expect(
+          resolveReaderInitialChapter(
+            fallback: 4,
+            initialEp: 1,
+            initialEid: eid,
+            chapters: chapters,
+          ),
+          1,
+        );
+      }
+      expect(
+        resolveReaderInitialChapter(
+          fallback: 4,
+          initialEid: 'b',
+          chapters: chapters,
+        ),
+        2,
+      );
+      expect(resolveReaderInitialChapter(fallback: 4, initialEid: 'b'), 4);
+    },
+  );
+
+  test('a duplicated chapter id retains the saved numeric position', () {
+    const chapters = ComicChapters.grouped({
+      'group-1': {'eid-a': 'A'},
+      'group-2': {'eid-a': 'A'},
+    });
+
+    expect(
+      resolveReaderInitialChapter(
+        fallback: 4,
+        initialEp: 3,
+        initialEid: 'eid-a',
+        chapters: chapters,
+      ),
+      3,
+    );
+  });
 }

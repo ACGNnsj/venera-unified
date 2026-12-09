@@ -146,14 +146,17 @@ class ImageFavoriteManager with ChangeNotifier {
     });
   }
 
-  Future<void> deleteImageFavorite(Iterable<ImageFavorite> selected) {
+  /// Remove the selected favorites and report how many no longer matched a
+  /// saved chapter.
+  Future<int> deleteImageFavorite(Iterable<ImageFavorite> selected) {
     final images = selected.map((image) => image.copyWith()).toList();
-    if (images.isEmpty) return Future.value();
+    if (images.isEmpty) return Future.value(0);
     final history = _history();
     return history.accessImageFavorites((repository, _) async {
       _invalidateChapter();
-      repository.removeImages(images);
+      final missed = repository.removeImages(images);
       await _finishCommit(history, images);
+      return missed;
     });
   }
 

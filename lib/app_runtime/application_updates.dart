@@ -4,6 +4,7 @@ import 'package:venera_unified/foundation/app_profile.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
+import 'package:venera_unified/foundation/application_update_reminder.dart';
 import 'package:venera_unified/foundation/application_update_service.dart';
 import 'package:venera_unified/foundation/startup_update_check.dart';
 import 'package:venera_unified/network/app_dio.dart';
@@ -17,6 +18,18 @@ ApplicationUpdateService createApplicationUpdates() => ApplicationUpdateService(
   enabled: AppProfile.current.applicationUpdatesEnabled,
   forHarmonyOS: App.isHarmonyOS,
   forAndroidTv: AppProfile.current.isTv,
+  reminder: ApplicationUpdateReminder(
+    enabled: () => GlobalPreferenceStore(
+      appdata.settings,
+    ).read(AppPreferences.checkUpdateOnStart),
+    readDate: () {
+      final value = appdata.implicitData['lastApplicationUpdateReminderDate'];
+      return value is String ? value : null;
+    },
+    writeDate: (date) => appdata.updateImplicit((data) {
+      data['lastApplicationUpdateReminderDate'] = date;
+    }),
+  ),
 );
 
 StartupUpdateCheck createStartupUpdateCheck({

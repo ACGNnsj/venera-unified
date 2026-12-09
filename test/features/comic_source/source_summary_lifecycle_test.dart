@@ -13,6 +13,8 @@ class _Source extends Fake implements ComicSource {
   String get key => name;
   @override
   String get version => '1.0.0';
+  @override
+  List<ExplorePageData> get explorePages => const [];
 }
 
 class _Manager extends ChangeNotifier implements ComicSourceManager {

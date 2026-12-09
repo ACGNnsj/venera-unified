@@ -66,7 +66,7 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22.23.4'
 
@@ -108,7 +108,6 @@ jobs:
           test "$(git -C "$sdk" rev-parse HEAD)" = "$revision"
           echo "FLUTTER_OH_SDK=$sdk" >> "$GITHUB_ENV"
           echo "$sdk/bin" >> "$GITHUB_PATH"
-          "$sdk/bin/flutter" --version
           for attempt in 1 2 3; do
             if "$sdk/bin/flutter" precache --ohos --linux; then
               break
@@ -122,6 +121,7 @@ jobs:
             fi
             sleep 15
           done
+          "$sdk/bin/flutter" --version
           ohpm --version
           hvigorw --version
 

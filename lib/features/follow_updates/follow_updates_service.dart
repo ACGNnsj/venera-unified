@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'follow_update_background.dart';
 import 'follow_update_task.dart';
 import 'package:venera_unified/foundation/background_keepalive.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -12,13 +13,32 @@ class FollowUpdatesService {
     required this.createTask,
     required this.onUpdated,
     required this.onError,
-  });
+    this.timerFactory = Timer.periodic,
+  }) {
+    // The background pass is registered for the whole service lifetime: the
+    // app lifecycle hook asks for it when the app moves to the background.
+    FollowUpdateBackground.register(_backgroundPass);
+  }
   final String? Function() folder;
   final bool Function() isChecking;
   final Future<void> Function() waitForDownload;
   final FollowUpdateTask Function(String folder) createTask;
   final void Function() onUpdated;
   final void Function(Object error, StackTrace stack) onError;
+
+  /// Creates the polling timer. Injected so the ten minute cadence can be
+  /// driven by tests instead of the wall clock.
+  final Timer Function(Duration duration, void Function(Timer timer) callback)
+  timerFactory;
+
+  /// Number of comics updated by the last check pass.
+  int _updatedCount = 0;
+
+  /// The background pass registered for the app lifecycle hook.
+  late final Future<bool> Function() _backgroundPass = _runBackgroundPass;
+
+  /// Number of comics that received new chapters in the last check pass.
+  int get updatedCount => _updatedCount;
   Timer? _timer;
   _Check? _active;
   final _ownedChecks = <_Check>{};
@@ -41,18 +61,28 @@ class FollowUpdatesService {
 
   void _scheduleChecks() {
     final generation = ++_generation;
-    _timer = Timer.periodic(const Duration(minutes: 10), (_) {
+    _timer = timerFactory(const Duration(minutes: 10), (_) {
       if (isRunning && generation == _generation) unawaited(check());
     });
     unawaited(check());
   }
 
   Future<void> check() {
-    if (!isRunning) return Future.value();
+    if (!isRunning) {
+      _updatedCount = 0;
+      return Future.value();
+    }
     if (_active != null) return _active!.future;
-    if (isChecking()) return Future.value();
+    if (isChecking()) {
+      _updatedCount = 0;
+      return Future.value();
+    }
     final selected = folder();
-    if (selected == null || !isRunning) return Future.value();
+    if (selected == null || !isRunning) {
+      _updatedCount = 0;
+      return Future.value();
+    }
+    _updatedCount = 0;
     final run = _Check();
     _active = run;
     _ownedChecks.add(run);
@@ -69,6 +99,19 @@ class FollowUpdatesService {
       ),
     );
     return run.future;
+  }
+
+  /// Runs one background follow-up pass and notifies when it found new chapters.
+  Future<bool> _runBackgroundPass() async {
+    final runner = FollowUpdateBackgroundRunner(
+      run: () async {
+        await check();
+        return FollowUpdateSummary(updated: updatedCount);
+      },
+      notifier: const FollowUpdateNotificationNotifier(),
+      onError: onError,
+    );
+    return runner.execute();
   }
 
   Future<void> _check(_Check run, String selected) async {
@@ -119,6 +162,7 @@ class FollowUpdatesService {
       if (!run.cancelled && isRunning) {
         final failure = run.failure;
         if (failure != null) onError(failure.error, failure.stack);
+        _updatedCount = updated;
         if (updated > 0) onUpdated();
       }
     }
@@ -207,6 +251,7 @@ class FollowUpdatesService {
     final closing = _closeFuture;
     if (closing != null) return closing;
     _closed = true;
+    FollowUpdateBackground.unregister(_backgroundPass);
     _running = false;
     _exitHeld = true;
     _exitGeneration++;
@@ -314,5 +359,19 @@ class _Check {
     final current = subscription;
     if (current == null) return Future.value();
     return _progressCancellation ??= Future<void>.sync(current.cancel);
+  }
+}
+
+/// Requests the one-shot "new chapters found" notification through the
+/// shared native notification channel.
+class FollowUpdateNotificationNotifier implements FollowUpdateNotifier {
+  const FollowUpdateNotificationNotifier();
+
+  @override
+  Future<void> notify(FollowUpdateSummary summary) async {
+    await BackgroundKeepAlive.instance.notifyOnce(
+      title: 'Follow Update'.tl,
+      body: '${summary.updated}',
+    );
   }
 }

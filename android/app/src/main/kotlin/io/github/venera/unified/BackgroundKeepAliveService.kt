@@ -186,20 +186,7 @@ class BackgroundKeepAliveService : Service() {
     }
 
     private fun ensureChannelRegistered() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = getSystemService(NotificationManager::class.java) ?: return
-        // Recreating an existing channel is a no-op, but refreshes the
-        // localized channel name after upgrades.
-        manager.createNotificationChannel(
-            NotificationChannel(
-                CHANNEL_ID,
-                getString(R.string.background_channel_name),
-                NotificationManager.IMPORTANCE_LOW,
-            ).apply {
-                description = getString(R.string.background_channel_desc)
-                setShowBadge(false)
-            }
-        )
+        ensureChannel(this)
     }
 
     private fun keepCpuAwake() {
@@ -221,6 +208,10 @@ class BackgroundKeepAliveService : Service() {
         // Each tag owns a fixed notification slot so one task kind always
         // reuses its own notice. DownloadService uses id 107; no overlap.
         private const val BASE_NOTE_ID = 1200
+
+        // One-shot results use their own slot so they never replace a running
+        // task notice.
+        private const val ONE_SHOT_NOTE_ID = BASE_NOTE_ID + 100
 
         const val TAG_FOLLOW_UPDATE = "follow_update"
         const val TAG_IMPORT = "import"
@@ -249,6 +240,50 @@ class BackgroundKeepAliveService : Service() {
                 .putExtra(KEY_TAG, tag)
                 .putExtra(KEY_STOP, true)
             ContextCompat.startForegroundService(context, intent)
+        }
+
+        /**
+         * Posts a one-shot result notification on the shared background channel.
+         *
+         * Unlike the keep-alive notices this one is dismissible and does not
+         * keep the service alive; it only reports the outcome of a finished
+         * task, e.g. a background follow-up pass that found new chapters.
+         */
+        fun notifyOnce(context: Context, title: String, body: String) {
+            ensureChannel(context)
+            val resume = Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val openApp = PendingIntent.getActivity(
+                context, ONE_SHOT_NOTE_ID, resume,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setContentIntent(openApp)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .build()
+            NotificationManagerCompat.from(context).notify(ONE_SHOT_NOTE_ID, notification)
+        }
+
+        private fun ensureChannel(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            // Recreating an existing channel is a no-op, but refreshes the
+            // localized channel name after upgrades.
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    context.getString(R.string.background_channel_name),
+                    NotificationManager.IMPORTANCE_LOW,
+                ).apply {
+                    description = context.getString(R.string.background_channel_desc)
+                    setShowBadge(false)
+                }
+            )
         }
     }
 }

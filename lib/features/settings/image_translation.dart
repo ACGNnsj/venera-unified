@@ -1,13 +1,18 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/button.dart';
+import 'package:venera_unified/components/file_save_task.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/translation_languages.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/file_interaction.dart';
+import 'package:venera_unified/foundation/image_translation/glossary_file.dart';
 import 'package:venera_unified/foundation/image_translation/llm_translator.dart';
 import 'package:venera_unified/foundation/image_translation/translation_config.dart';
 import 'package:venera_unified/foundation/image_translation/translation_models.dart';
@@ -602,6 +607,69 @@ class _GlossaryCardState extends State<_GlossaryCard> {
     super.dispose();
   }
 
+  /// Imports a glossary file, or another comic's table, after showing what it
+  /// would change. Nothing is written until the preview is confirmed.
+  Future<void> _import(String cid, String sourceKey) async {
+    GlossaryFileData data;
+    FileSelection? file;
+    try {
+      file = await selectFile(ext: GlossaryFile.extensions);
+      if (file == null) return;
+      final extension = file.name.split('.').last;
+      data = GlossaryFile.decode(await file.readAsBytes(), extension);
+    } on FormatException catch (error) {
+      if (mounted) setState(() => _error = error.message.tl);
+      return;
+    } finally {
+      await file?.dispose();
+    }
+    if (!mounted) return;
+    final choice = await showDialog<({bool replace, bool preferImported})>(
+      context: context,
+      builder: (_) => _GlossaryImportDialog(
+        current: ImageTranslationService.instance.glossaryOf(cid, sourceKey),
+        file: data,
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final changed = ImageTranslationService.instance.importGlossary(
+      cid,
+      sourceKey,
+      data.terms,
+      replace: choice.replace,
+      preferImported: choice.preferImported,
+    );
+    if (!mounted) return;
+    setState(() {
+      _error = changed == 0 ? 'No new terms'.tl : null;
+    });
+    context.showMessage(
+      message: 'Imported @count terms'.tlParams({'count': changed}),
+    );
+  }
+
+  Future<void> _export(String cid, String sourceKey) async {
+    final service = ImageTranslationService.instance;
+    final entries = service.glossaryOf(cid, sourceKey);
+    if (entries.isEmpty) {
+      setState(() => _error = 'No terms to export'.tl);
+      return;
+    }
+    final config = TranslationConfig.of(cid, sourceKey);
+    final text = GlossaryFile.encode(
+      entries,
+      'json',
+      sourceLang: config.sourceLang,
+      targetLang: config.targetLang,
+    );
+    final name = widget.comicKey.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_');
+    await saveFileForWindow(
+      context,
+      data: utf8.encode(text),
+      filename: 'glossary-$name.json',
+    );
+  }
+
   void _add(String cid, String sourceKey) {
     final ok = ImageTranslationService.instance.setGlossaryEntry(
       cid,
@@ -690,6 +758,23 @@ class _GlossaryCardState extends State<_GlossaryCard> {
                 child: Text(_error!, style: TextStyle(color: errorColor)),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Row(
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.file_open),
+                  label: Text('Import'.tl),
+                  onPressed: () => _import(cid, sourceKey),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.save_alt),
+                  label: Text('Export'.tl),
+                  onPressed: () => _export(cid, sourceKey),
+                ),
+              ],
+            ),
+          ),
           if (blocked.isNotEmpty)
             ListTile(dense: true, title: Text('Blocked terms'.tl)),
           for (final term in blocked)
@@ -703,6 +788,96 @@ class _GlossaryCardState extends State<_GlossaryCard> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Preview of a glossary import: what is added, what conflicts, and whether
+/// the file replaces the comic's terms or merges into them.
+class _GlossaryImportDialog extends StatefulWidget {
+  const _GlossaryImportDialog({required this.current, required this.file});
+
+  final Map<String, String> current;
+  final GlossaryFileData file;
+
+  @override
+  State<_GlossaryImportDialog> createState() => _GlossaryImportDialogState();
+}
+
+class _GlossaryImportDialogState extends State<_GlossaryImportDialog> {
+  bool _replace = false;
+  bool _preferImported = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final incoming = widget.file.terms;
+    final current = widget.current;
+    final added = incoming.keys
+        .where((key) => !current.containsKey(key))
+        .length;
+    final conflicts = incoming.entries
+        .where(
+          (entry) =>
+              current.containsKey(entry.key) &&
+              current[entry.key] != entry.value,
+        )
+        .toList();
+    final removed = _replace
+        ? current.keys.where((key) => !incoming.containsKey(key)).length
+        : 0;
+    final errorColor = Theme.of(context).colorScheme.error;
+    return ContentDialog(
+      title: 'Import glossary'.tl,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('@count terms in the file'.tlParams({'count': incoming.length})),
+          if (added > 0) Text('@count new'.tlParams({'count': added})),
+          if (conflicts.isNotEmpty)
+            Text(
+              '@count conflicts'.tlParams({'count': conflicts.length}),
+              style: TextStyle(color: errorColor),
+            ),
+          if (widget.file.invalidEntries.isNotEmpty)
+            Text(
+              '@count rejected'.tlParams({
+                'count': widget.file.invalidEntries.length,
+              }),
+            ),
+          if (removed > 0) Text('@count removed'.tlParams({'count': removed})),
+          if (conflicts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final entry in conflicts.take(5))
+              Text(
+                '${entry.key}: ${current[entry.key]} → ${entry.value}',
+                style: const TextStyle(fontSize: 12),
+              ),
+            CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              value: _preferImported,
+              title: Text('Use the file translation on conflicts'.tl),
+              onChanged: (value) =>
+                  setState(() => _preferImported = value ?? false),
+            ),
+          ],
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            value: _replace,
+            title: Text('Replace existing terms'.tl),
+            onChanged: (value) => setState(() => _replace = value ?? false),
+          ),
+        ],
+      ),
+      actions: [
+        Button.filled(onPressed: context.pop, child: Text('Cancel'.tl)),
+        Button.filled(
+          onPressed: () => Navigator.of(
+            context,
+          ).pop((replace: _replace, preferImported: _preferImported)),
+          child: Text('Import'.tl),
+        ),
+      ],
     );
   }
 }

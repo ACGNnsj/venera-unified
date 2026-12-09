@@ -4,6 +4,26 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 
+/// Decode width for a cover image, in device pixels.
+///
+/// Returns null when the layout width is unknown so the provider keeps its
+/// own resolution, and caps the result so one oversized tile cannot
+/// allocate a huge bitmap.
+int? coverCacheWidth({
+  required double logicalWidth,
+  required double devicePixelRatio,
+  int maxWidth = 2048,
+}) {
+  if (!logicalWidth.isFinite || logicalWidth <= 0) {
+    return null;
+  }
+  final width = (logicalWidth * devicePixelRatio).ceil();
+  if (!width.isFinite || width <= 0) {
+    return null;
+  }
+  return width > maxWidth ? maxWidth : width;
+}
+
 class AnimatedImage extends StatefulWidget {
   /// show animation when loading is complete.
   AnimatedImage({
