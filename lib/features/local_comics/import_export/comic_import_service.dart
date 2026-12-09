@@ -482,6 +482,7 @@ class ComicImportOperation {
 
   Future<ComicImportResult> localDownloads({
     required bool Function() isCancelled,
+    void Function(int scanned)? onScanProgress,
     void Function()? onScanComplete,
   }) async {
     _checkActive();
@@ -505,9 +506,11 @@ class ComicImportOperation {
         );
       }
       final registeredDirectories = _manager.registeredComicDirectories;
+      var scanned = 0;
       await for (final entry in localDir.list()) {
         if (isCancelled()) break;
         if (entry is Directory) {
+          onScanProgress?.call(++scanned);
           if (registeredDirectories.any(
             (registered) => path.equals(
               path.absolute(registered),
