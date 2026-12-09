@@ -679,6 +679,17 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           await exportComics(comics, CBZ.export, ".cbz");
         },
       ),
+      if (comics.length == 1 &&
+          comics.single.hasChapters &&
+          comics.single.downloadedChapters.isNotEmpty)
+        MenuEntry(
+          icon: Icons.library_books_outlined,
+          text: "Export each chapter as a cbz".tl,
+          onClick: () async {
+            if (isCurrent?.call() == false) return;
+            await exportComics(comics, CBZ.exportSeparate, ".zip");
+          },
+        ),
       MenuEntry(
         icon: Icons.picture_as_pdf_outlined,
         text: "Export as pdf".tl,

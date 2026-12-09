@@ -103,6 +103,75 @@ void main() {
     );
   }
 
+  test('separate chapter export writes one cbz per chapter', () async {
+    final contents = archive.Archive();
+    void add(String name, String text) {
+      final bytes = utf8.encode(text);
+      contents.addFile(archive.ArchiveFile(name, bytes.length, bytes));
+    }
+
+    add('1.jpg', 'c1p1');
+    add('2.jpg', 'c1p2');
+    add('3.jpg', 'c2p1');
+    add(
+      'metadata.json',
+      jsonEncode({
+        'title': 'Split Book',
+        'author': 'Author',
+        'tags': ['tag'],
+        'chapters': [
+          {'title': 'Chapter A', 'start': 1, 'end': 2},
+          {'title': 'Chapter B', 'start': 3, 'end': 3},
+        ],
+      }),
+    );
+    final input = File('${root.path}/split-source.cbz')
+      ..writeAsBytesSync(archive.ZipEncoder().encodeBytes(contents));
+    final service = ComicImportService(
+      localManager: () => manager,
+      favoritesManager: LocalFavoritesManager.new,
+    );
+    await CBZ.import(input, registerComic: service.registerComic);
+    final comic = manager.getComics(LocalSortType.name).single;
+    expect(comic.downloadedChapters, hasLength(2));
+
+    final output = await CBZ.exportSeparate(comic, '${root.path}/split.zip');
+    final volumes =
+        archive.ZipDecoder()
+            .decodeBytes(output.readAsBytesSync())
+            .files
+            .where((file) => file.name.endsWith('.cbz'))
+            .toList()
+          ..sort((a, b) => a.name.compareTo(b.name));
+    expect(volumes, hasLength(2));
+
+    final titles = <String>[];
+    final pageCounts = <int>[];
+    for (final volume in volumes) {
+      final inner = archive.ZipDecoder().decodeBytes(
+        volume.content as List<int>,
+      );
+      final meta =
+          jsonDecode(
+                utf8.decode(
+                  inner.findFile('metadata.json')!.content as List<int>,
+                ),
+              )
+              as Map;
+      titles.add((meta['chapters'] as List).first['title'] as String);
+      pageCounts.add(
+        inner.files
+            .where(
+              (entry) =>
+                  entry.name.endsWith('.jpg') &&
+                  !entry.name.startsWith('cover.'),
+            )
+            .length,
+      );
+    }
+    expect(titles, ['Chapter A', 'Chapter B']);
+    expect(pageCounts, [2, 1]);
+  });
   test(
     'WebDAV restore keeps the real archive importer guarded until registration',
     () async {
