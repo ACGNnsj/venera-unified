@@ -34,7 +34,6 @@ import 'package:desktop_webview_window/desktop_webview_window.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:venera_unified/foundation/theme_colors.dart';
 import 'package:flex_seed_scheme/flex_seed_scheme.dart';
-import 'foundation/flex_color_scheme_compat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -392,14 +391,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ];
     }
     return ThemeData(
-      colorScheme: toFlutterColorScheme(
-        SeedColorScheme.fromSeeds(
-          primaryKey: primary,
-          secondaryKey: secondary,
-          tertiaryKey: tertiary,
-          brightness: brightness,
-          tones: FlexTones.vividBackground(brightness),
-        ),
+      colorScheme: SeedColorScheme.fromSeeds(
+        primaryKey: primary,
+        secondaryKey: secondary,
+        tertiaryKey: tertiary,
+        brightness: brightness,
+        tones: FlexTones.vividBackground(brightness),
       ),
       fontFamily: font,
       fontFamilyFallback: fallback,

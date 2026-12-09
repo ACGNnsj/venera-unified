@@ -64,8 +64,7 @@ dependencies:
   syntax_highlight: ^0.5.0
   venera_native:
     path: packages/venera_native
-  flex_seed_scheme: ^5.0.1
-  material_ui: ^1.2.0
+  flex_seed_scheme: ^4.0.1
   flutter_localizations:
     sdk: flutter
   yaml: ^3.1.4
