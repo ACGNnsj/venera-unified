@@ -394,8 +394,7 @@ void main() {
     final rootList = tester.widget<ReorderableListView>(
       find.byType(ReorderableListView),
     );
-    // ignore: deprecated_member_use, unnecessary_non_null_assertion
-    rootList.onReorder!(0, roots.length);
+    rootList.onReorderItem!(0, roots.length - 1);
     await tester.pump();
     tester
         .widget<FavoriteFolderSelect>(find.byType(FavoriteFolderSelect))

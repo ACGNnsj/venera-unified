@@ -457,8 +457,7 @@ abstract class ComicCollectionStore {
   }
 
   /// Moves a member within the collection. [newIndex] is a final list index
-  /// with the removal already accounted for; callers on the legacy
-  /// `onReorder` callback adjust the reported index first.
+  /// (`onReorderItem` already accounts for the removal).
   static void reorderMember(String id, int oldIndex, int newIndex) {
     final list = all();
     final index = list.indexWhere((e) => e.id == id);
