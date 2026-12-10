@@ -727,8 +727,7 @@ class JsEngine with _JSEngineApi, Init {
               _sourceIdentity(message),
               message["key"],
             );
-          // temporary solution for [setTimeout] function
-          // TODO: implement [setTimeout] in quickjs project
+          // [setTimeout] polyfill in assets/init.js routes here.
           case "delay":
             return _delay(Duration(milliseconds: message["time"]));
           case "UI":
