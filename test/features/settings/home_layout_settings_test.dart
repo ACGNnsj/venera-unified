@@ -17,7 +17,7 @@ import 'package:venera_unified/foundation/translations.dart';
 /// `homeSections` model (lib/foundation/home_layout.dart). The model itself is
 /// covered by test/foundation/home_layout_test.dart; this file locks the
 /// settings widget contract: one switch per section, persisted visibility, the
-/// reset action, and the legacy `onReorder` index adjustment.
+/// reset action, and the `onReorderItem` final-index adjustment.
 void main() {
   List<Map<String, Object?>> storedLayout() {
     final stored = appdata.settings['homeSections'];
@@ -63,9 +63,8 @@ void main() {
   Finder switchOf(String id) =>
       find.descendant(of: tileOf(id), matching: find.byType(Switch));
 
-  /// Drags a section down by [factor] tile heights. The reorder callback
-  /// reports the insertion index before the dragged item is removed, so a
-  /// one-slot drag has to end up as a plain swap.
+  /// Drags a section down by [factor] tile heights. A one-slot drag has to
+  /// end up as a plain swap under the final-index `onReorderItem` contract.
   Future<void> dragSection(
     WidgetTester tester,
     String id,

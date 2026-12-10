@@ -183,12 +183,8 @@ Future<void> _sortFolders(
                 ),
               ],
               body: ReorderableListView.builder(
-                // TODO(venera-unified): 升到 3.44 后改用 onReorderItem（newIndex 已自动修正）；
-                // 此处保留旧 API 以维持 3.41.4 回退档可编译，故临时压制弃用告警。
-                // ignore: deprecated_member_use
-                onReorder: (oldIndex, newIndex) {
+                onReorderItem: (oldIndex, newIndex) {
                   if (!canEdit(view)) return;
-                  if (oldIndex < newIndex) newIndex--;
                   setState(() {
                     final item = folders.removeAt(oldIndex);
                     folders.insert(newIndex, item);

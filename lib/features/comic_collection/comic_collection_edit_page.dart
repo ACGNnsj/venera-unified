@@ -25,8 +25,8 @@ import 'package:venera_unified/foundation/widget_utils.dart';
 /// source listed part 3 before part 1".
 ///
 /// Ported from VeneraX `lib/pages/comic_collection_edit_page.dart`. Unified
-/// alignments: reorder index adjustment for material `onReorder` (no
-/// `onReorderItem` on this Flutter version), and the cover file is persisted
+/// alignments: material `onReorderItem` (the framework already applies the
+/// removal adjustment to newIndex), and the cover file is persisted
 /// through `FileSelection.prepare` + `copyMem`.
 class ComicCollectionEditPage extends StatefulWidget {
   const ComicCollectionEditPage({super.key, required this.collectionId});
@@ -321,11 +321,7 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
         padding: EdgeInsets.fromLTRB(0, 0, 0, context.padding.bottom + 8),
         buildDefaultDragHandles: false,
         header: _buildHeader(c),
-        // Legacy callback for the 3.41 rollback SDK, which predates
-        // onReorderItem; account for the removal it does not apply.
-        // ignore: deprecated_member_use
-        onReorder: (oldIndex, newIndex) {
-          if (oldIndex < newIndex) newIndex--;
+        onReorderItem: (oldIndex, newIndex) {
           ComicCollectionStore.reorderMember(c.id, oldIndex, newIndex);
           _applyChange();
         },
