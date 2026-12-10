@@ -2,8 +2,8 @@
   "branch": "main",
   "flutter": {
     "repository": "https://gitcode.com/CPF-Flutter/flutter_flutter.git",
-    "tag": "3.41.9+ohos-1.0.2",
-    "revision": "62357a93d653bf844f730bb1f4b7cc9e2139d14e",
+    "tag": "3.44.9+ohos-1.0.0",
+    "revision": "fda3a43c32421c5cba9bcd5488b82903575e448d",
     "dart": "3.11.5"
   },
   "nativeSdk": {
