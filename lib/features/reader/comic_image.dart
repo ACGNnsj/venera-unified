@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -8,6 +9,9 @@ import 'package:venera_unified/features/reader/reader_tap_scope.dart';
 import 'package:venera_unified/features/reader/image_position.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
+import 'package:venera_unified/foundation/image_provider/cached_image.dart';
+import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/foundation/image_size_probe.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'image_dimensions.dart';
 import 'anime4k_shader.dart';
@@ -165,7 +169,65 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
   static final Map<int, Size> _cache = {};
 
-  static void clear() => _cache.clear();
+  // Sizes probed from image headers (ImageSizeProbe) for keys whose decode
+  // has not happened yet this session. Written into [_cache] on arrival, so
+  // build() only ever reads [_cache]. Failures are remembered and never
+  // retried; a probed size is an estimate until the real decode overwrites
+  // it (build() already does that when _imageInfo != null).
+  static final Set<int> _probePending = {};
+  static final Set<int> _probeFailed = {};
+
+  static void clear() {
+    _cache.clear();
+    _probePending.clear();
+    _probeFailed.clear();
+  }
+
+  /// The (url, headers) a header probe can use for [provider], or null when
+  /// the provider does not expose a fetchable URL (e.g. ResizeImage wrappers
+  /// are unwrapped by the caller via ResizeImage.imageProvider).
+  static ({String url, Map<String, String>? headers})? _probeSourceFor(
+    ImageProvider provider,
+  ) {
+    final inner = provider is ResizeImage ? provider.imageProvider : provider;
+    if (inner is CachedImageProvider) {
+      return (url: inner.url, headers: inner.headers);
+    }
+    if (inner is ReaderImageProvider) {
+      return (url: inner.imageKey, headers: null);
+    }
+    return null;
+  }
+
+  void _scheduleSizeProbe() {
+    final key = widget.image.hashCode;
+    if (_cache.containsKey(key) ||
+        _probePending.contains(key) ||
+        _probeFailed.contains(key)) {
+      return;
+    }
+    final source = _probeSourceFor(widget.image);
+    if (source == null) {
+      _probeFailed.add(key);
+      return;
+    }
+    _probePending.add(key);
+    unawaited(
+      ImageSizeProbe.probe(source.url, headers: source.headers).then((size) {
+        _probePending.remove(key);
+        if (size == null) {
+          _probeFailed.add(key);
+          return;
+        }
+        // ponytail: decoded size overwrites this on frame arrival; no
+        // invalidation needed since this widget rebuilds on its own stream.
+        _cache[key] = size;
+        if (mounted && widget.image.hashCode == key) {
+          setState(() {});
+        }
+      }),
+    );
+  }
 
   @override
   void initState() {
@@ -194,6 +256,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     _updateInvertColors();
+    _scheduleSizeProbe();
     _resolveImage();
 
     if (TickerMode.valuesOf(context).enabled) {
