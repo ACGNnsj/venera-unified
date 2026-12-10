@@ -1202,6 +1202,7 @@
     "foundation/image_provider/upscale/nnapi_devices.dart",
     "foundation/image_provider/upscale/upscale_gate.dart",
     "foundation/image_save_work.dart",
+    "foundation/image_size_probe.dart",
     "foundation/image_translation/glossary_file.dart",
     "foundation/image_translation/glossary_selection.dart",
     "foundation/image_translation/hf_tokenizer.dart",
