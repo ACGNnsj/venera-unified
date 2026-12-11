@@ -550,8 +550,8 @@ class FullAppTests(unittest.TestCase):
         # SDK: red 11 was 4 downgrades (intl/matcher/test_api/vector_math)
         # plus gtk 2.2.0 missing entirely (app_links_linux needs it, our 7.x
         # app_links never did).
-        sdk_pins = {'intl': '0.20.2', 'matcher': '0.12.19',
-                    'test_api': '0.7.11', 'vector_math': '2.2.0',
+        sdk_pins = {'intl': '0.20.3', 'matcher': '0.12.20',
+                    'test_api': '0.7.12', 'vector_math': '2.4.4',
                     'gtk': '2.2.0'}
         for name, version in sdk_pins.items():
             self.assertEqual(versions.get(name), version, name)

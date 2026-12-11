@@ -29,6 +29,11 @@ class PrepareProbeTests(unittest.TestCase):
         self.assertEqual(configured["compatibleSdkVersion"], "6.0.1(21)")
         self.assertEqual(configured["targetSdkVersion"], "6.0.1(21)")
         self.assertEqual(configured["signingConfigs"], [{"name": "local-developer"}])
+        canary = json.loads(probe.configure_profile(
+            json.dumps({"targetSdkVersion": "5.0.5(17)",
+                        "compatibleSdkVersion": "5.0.5(17)"}), "26.0.0"))
+        self.assertEqual(canary["compatibleSdkVersion"], "26.0.0")
+        self.assertEqual(canary["targetSdkVersion"], "26.0.0")
         self.assertEqual(probe.configure_profile(json.dumps(configured), "different-sdk"),
                          json.dumps(configured))
 
