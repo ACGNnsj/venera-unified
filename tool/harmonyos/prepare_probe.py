@@ -32,6 +32,7 @@ def patch_qjs_loader(text):
 def configure_profile(text, target_sdk):
     # Replace only upstream template defaults; preserve local SDK/signing choices.
     for key, default in (("targetSdkVersion", "26.0.0"),
+                         ("targetSdkVersion", "5.0.5(17)"),
                          ("compatibleSdkVersion", "5.0.5(17)")):
         text = text.replace(f'"{key}": "{default}"',
                             f'"{key}": ' + json.dumps(target_sdk))
