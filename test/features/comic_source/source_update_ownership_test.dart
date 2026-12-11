@@ -6,7 +6,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 import 'package:venera_unified/app_runtime/headless_source_updates.dart';
 import 'package:venera_unified/app_runtime/headless_source_update_command.dart';
 import 'package:venera_unified/components/window_frame.dart';

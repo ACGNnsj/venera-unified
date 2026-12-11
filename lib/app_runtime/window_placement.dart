@@ -8,7 +8,9 @@ import 'package:screen_retriever/screen_retriever.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 Rect _visibleArea(Display display) {
   final position = display.visiblePosition;

@@ -83,10 +83,7 @@ class _RandomComicEntryState extends State<RandomComicEntry> {
               showSelectedIcon: false,
               segments: [
                 for (final value in RandomComicSource.values)
-                  ButtonSegment(
-                    value: value,
-                    label: Text(_sourceLabel(value)),
-                  ),
+                  ButtonSegment(value: value, label: Text(_sourceLabel(value))),
               ],
               selected: {source},
               onSelectionChanged: (selected) {
@@ -100,10 +97,7 @@ class _RandomComicEntryState extends State<RandomComicEntry> {
               showSelectedIcon: false,
               segments: [
                 for (final value in RandomComicStatus.values)
-                  ButtonSegment(
-                    value: value,
-                    label: Text(_statusLabel(value)),
-                  ),
+                  ButtonSegment(value: value, label: Text(_statusLabel(value))),
               ],
               selected: {status},
               onSelectionChanged: (selected) {

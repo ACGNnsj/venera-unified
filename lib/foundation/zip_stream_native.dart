@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'zip_stream_sink.dart';
 
-
 /// Hand-written dart:ffi binding to `native/zip_stream` (venera_zip_stream).
 ///
 /// Zero-intrusion: [ZipStreamWriter.openSink] uses [tryOpenSink] and falls
@@ -73,15 +72,8 @@ abstract final class ZipStreamNative {
     return _versionFn!();
   }
 
-  static int Function(
-    int,
-    Pointer<Uint8>,
-    int,
-    Pointer<Uint8>,
-    int,
-    int,
-    int,
-  )? _addFn;
+  static int Function(int, Pointer<Uint8>, int, Pointer<Uint8>, int, int, int)?
+  _addFn;
   static void _add(
     int handle,
     Uint8List name,

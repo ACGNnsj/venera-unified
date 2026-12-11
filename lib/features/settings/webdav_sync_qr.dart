@@ -13,10 +13,7 @@ import 'webdav_qr_payload.dart';
 ///
 /// Available on all platforms. The code embeds the password in cleartext,
 /// so the dialog warns before displaying it.
-void showWebdavSyncQrDialog(
-  BuildContext context,
-  WebdavSyncQrPayload payload,
-) {
+void showWebdavSyncQrDialog(BuildContext context, WebdavSyncQrPayload payload) {
   final data = payload.toQrData();
   showDialog(
     context: context,
@@ -61,10 +58,7 @@ void showWebdavSyncQrDialog(
             },
             child: Text('Copy'.tl),
           ),
-          TextButton(
-            onPressed: () => context.pop(),
-            child: Text('Close'.tl),
-          ),
+          TextButton(onPressed: () => context.pop(), child: Text('Close'.tl)),
         ],
       );
     },

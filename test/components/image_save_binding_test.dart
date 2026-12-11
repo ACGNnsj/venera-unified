@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/image_save_binding.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/foundation/image_save_work.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+// ponytail: 0.5.x compatibility bridge; migrate to native API before 0.7.
+import 'package:window_manager/legacy.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

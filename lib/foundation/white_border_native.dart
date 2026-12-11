@@ -82,7 +82,8 @@ abstract final class WhiteBorderNative {
     int,
     Pointer<Int32>,
     Pointer<Int32>,
-  )? _insetsFn;
+  )?
+  _insetsFn;
 
   /// Mirrors [horizontalWhiteBorderInsets]: scans a w*h RGBA buffer and
   /// returns the kept (left, right) insets, or null when the native library
