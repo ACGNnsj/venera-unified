@@ -340,7 +340,7 @@ def verify_dependencies():
 # meta 1.17.0 exactly, but hooks 2.2.0 -> record_use needs ^1.19.0 (whose
 # own floor is only dart 3.5, so 1.19.0 runs on 3.11).
 VERSION_PINS = {
-    "pdfrx": "2.4.7", "pdfrx_engine": "0.4.5",
+    "pdfrx": "2.4.7", "pdfrx_engine": "0.4.7",
     "pdfium_flutter": "0.2.3",
     "dynamic_color": "1.7.0",
     "app_links": "6.2.0", "app_links_linux": "1.0.2",
