@@ -56,3 +56,8 @@ app.*.map.json
 
 # FVM 本地版本目录（.fvmrc 需要提交）
 .fvm/
+
+# 本地工具状态与交接草稿（保留在工作区，不入库）
+.flutter_tool_state
+/.scratch/
+/CON
