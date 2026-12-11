@@ -838,46 +838,41 @@ void main() {
     skip: !Platform.isWindows,
   );
 
-  testWidgets(
-    'window close waits for an active download and persistence',
-    (tester) async {
-      final download = Completer<Res<bool>>();
-      var exits = 0;
-      fixture.transfer.onDownload = () => download.future;
-      historyOwner = _PendingHistory(() async {});
-      await tester.pumpWidget(
-        MaterialApp(
-          navigatorKey: appNavigation.rootNavigatorKey,
-          builder: (_, child) => WindowFrame(
-            SyncWindowBinding(
-              waitForHistoryWrites: historyOwner.waitForAsyncWrites,
-              controller: fixture.controller,
-              prepareImports: () async => () {},
-              prepareDownloads: () async => () {},
-              child: child!,
-            ),
-            onExit: () => exits++,
+  testWidgets('window close waits for an active download and persistence', (
+    tester,
+  ) async {
+    final download = Completer<Res<bool>>();
+    var exits = 0;
+    fixture.transfer.onDownload = () => download.future;
+    historyOwner = _PendingHistory(() async {});
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: appNavigation.rootNavigatorKey,
+        builder: (_, child) => WindowFrame(
+          SyncWindowBinding(
+            waitForHistoryWrites: historyOwner.waitForAsyncWrites,
+            controller: fixture.controller,
+            prepareImports: () async => () {},
+            prepareDownloads: () async => () {},
+            child: child!,
           ),
-          home: const Scaffold(),
+          onExit: () => exits++,
         ),
-      );
-      final task = fixture.controller.downloadData();
-      tester
-          .widgetList<WindowButton>(find.byType(WindowButton))
-          .last
-          .onPressed();
-      await tester.pump();
-      expect(exits, 0);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      download.complete(const Res(false));
-      await task;
-      await tester.pumpAndSettle();
-      expect(exits, 1);
-      expect(find.byType(LinearProgressIndicator), findsNothing);
-      await tester.pumpWidget(const SizedBox());
-    },
-    skip: !Platform.isWindows,
-  );
+        home: const Scaffold(),
+      ),
+    );
+    final task = fixture.controller.downloadData();
+    tester.widgetList<WindowButton>(find.byType(WindowButton)).last.onPressed();
+    await tester.pump();
+    expect(exits, 0);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    download.complete(const Res(false));
+    await task;
+    await tester.pumpAndSettle();
+    expect(exits, 1);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !Platform.isWindows);
 
   for (final mode in ['success', 'failure', 'detach', 'no-root']) {
     testWidgets('window shutdown feedback and exit guards: $mode', (
@@ -1184,115 +1179,108 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   }, skip: !Platform.isWindows);
 
-  testWidgets(
-    'late write failure restores every prepared service',
-    (tester) async {
-      final write = Completer<void>();
-      late WindowFrameController frame;
-      var registerWrite = true;
-      var releases = 0;
-      var uploads = 0;
+  testWidgets('late write failure restores every prepared service', (
+    tester,
+  ) async {
+    final write = Completer<void>();
+    late WindowFrameController frame;
+    var registerWrite = true;
+    var releases = 0;
+    var uploads = 0;
+    var exits = 0;
+    fixture = SyncTestFixture(
+      persistImplicit: () {
+        if (registerWrite) {
+          registerWrite = false;
+          frame.trackExitTask(write.future);
+        }
+      },
+    );
+    fixture.transfer.onUpload = () async {
+      uploads++;
+      return const Res(true);
+    };
+    historyOwner = _PendingHistory(() async {});
+    Future<VoidCallback> prepare() async =>
+        () => releases++;
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: appNavigation.rootNavigatorKey,
+        builder: (_, child) => WindowFrame(
+          SyncWindowBinding(
+            waitForHistoryWrites: historyOwner.waitForAsyncWrites,
+            controller: fixture.controller,
+            prepareInteractive: prepare,
+            prepareFollowUpdates: prepare,
+            prepareWebDavLibrary: prepare,
+            prepareImports: prepare,
+            prepareDownloads: prepare,
+            prepareImages: prepare,
+            child: child!,
+          ),
+          onExit: () => exits++,
+        ),
+        home: Builder(
+          builder: (context) {
+            frame = WindowFrame.of(context);
+            return const Scaffold();
+          },
+        ),
+      ),
+    );
+    tester.widgetList<WindowButton>(find.byType(WindowButton)).last.onPressed();
+    await tester.pump();
+    expect(releases, 0);
+    expect(exits, 0);
+    write.completeError(StateError('late persistence failed'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isA<StateError>());
+    expect(releases, 6);
+    expect(exits, 0);
+    expect((await fixture.controller.uploadData()).success, isTrue);
+    expect(uploads, 1);
+    await tester.pumpWidget(const SizedBox());
+    expect(releases, 6);
+  }, skip: !Platform.isWindows);
+
+  for (final removeBeforeComplete in [false, true]) {
+    testWidgets('window close waits for upload; removed=$removeBeforeComplete', (
+      tester,
+    ) async {
+      final pending = Completer<Res<bool>>();
+      fixture.transfer.onUpload = () => pending.future;
+      final upload = fixture.controller.uploadData();
       var exits = 0;
-      fixture = SyncTestFixture(
-        persistImplicit: () {
-          if (registerWrite) {
-            registerWrite = false;
-            frame.trackExitTask(write.future);
-          }
-        },
-      );
-      fixture.transfer.onUpload = () async {
-        uploads++;
-        return const Res(true);
-      };
-      historyOwner = _PendingHistory(() async {});
-      Future<VoidCallback> prepare() async =>
-          () => releases++;
       await tester.pumpWidget(
         MaterialApp(
           navigatorKey: appNavigation.rootNavigatorKey,
-          builder: (_, child) => WindowFrame(
+          builder: (context, child) => WindowFrame(
             SyncWindowBinding(
               waitForHistoryWrites: historyOwner.waitForAsyncWrites,
               controller: fixture.controller,
-              prepareInteractive: prepare,
-              prepareFollowUpdates: prepare,
-              prepareWebDavLibrary: prepare,
-              prepareImports: prepare,
-              prepareDownloads: prepare,
-              prepareImages: prepare,
               child: child!,
             ),
             onExit: () => exits++,
           ),
-          home: Builder(
-            builder: (context) {
-              frame = WindowFrame.of(context);
-              return const Scaffold();
-            },
-          ),
+          home: const Scaffold(body: Text('content')),
         ),
       );
-      tester
-          .widgetList<WindowButton>(find.byType(WindowButton))
-          .last
-          .onPressed();
       await tester.pump();
-      expect(releases, 0);
+      // Invoke the close button directly so the modal cannot hide duplicate clicks.
+      final close = tester
+          .widgetList<WindowButton>(find.byType(WindowButton))
+          .last;
+      close.onPressed();
+      close.onPressed();
+      await tester.pump();
       expect(exits, 0);
-      write.completeError(StateError('late persistence failed'));
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isA<StateError>());
-      expect(releases, 6);
-      expect(exits, 0);
-      expect((await fixture.controller.uploadData()).success, isTrue);
-      expect(uploads, 1);
+      if (removeBeforeComplete) await tester.pumpWidget(const SizedBox());
+      pending.complete(const Res(true));
+      await upload;
+      await tester.pump();
+      expect(exits, removeBeforeComplete ? 0 : 1);
       await tester.pumpWidget(const SizedBox());
-      expect(releases, 6);
-    },
-    skip: !Platform.isWindows,
-  );
-
-  for (final removeBeforeComplete in [false, true]) {
-    testWidgets(
-      'window close waits for upload; removed=$removeBeforeComplete',
-      (tester) async {
-        final pending = Completer<Res<bool>>();
-        fixture.transfer.onUpload = () => pending.future;
-        final upload = fixture.controller.uploadData();
-        var exits = 0;
-        await tester.pumpWidget(
-          MaterialApp(
-            navigatorKey: appNavigation.rootNavigatorKey,
-            builder: (context, child) => WindowFrame(
-              SyncWindowBinding(
-                waitForHistoryWrites: historyOwner.waitForAsyncWrites,
-                controller: fixture.controller,
-                child: child!,
-              ),
-              onExit: () => exits++,
-            ),
-            home: const Scaffold(body: Text('content')),
-          ),
-        );
-        await tester.pump();
-        // Invoke the close button directly so the modal cannot hide duplicate clicks.
-        final close = tester
-            .widgetList<WindowButton>(find.byType(WindowButton))
-            .last;
-        close.onPressed();
-        close.onPressed();
-        await tester.pump();
-        expect(exits, 0);
-        if (removeBeforeComplete) await tester.pumpWidget(const SizedBox());
-        pending.complete(const Res(true));
-        await upload;
-        await tester.pump();
-        expect(exits, removeBeforeComplete ? 0 : 1);
-        await tester.pumpWidget(const SizedBox());
-      },
-      skip: !Platform.isWindows,
-    ); // Custom Windows title-bar behavior.
+    }, skip: !Platform.isWindows); // Custom Windows title-bar behavior.
   }
 
   testWidgets(
