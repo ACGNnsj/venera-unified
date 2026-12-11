@@ -113,7 +113,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.2.1"
-cnativeapi:
+  cnativeapi:
     dependency: transitive
     description:
       name: cnativeapi
@@ -722,7 +722,7 @@ cnativeapi:
       url: "https://pub.dev"
     source: hosted
     version: "2.1.0"
-nativeapi:
+  nativeapi:
     dependency: transitive
     description:
       name: nativeapi
@@ -731,7 +731,7 @@ nativeapi:
     source: hosted
     version: "0.5.10"
 
-nativeapi_flutter:
+  nativeapi_flutter:
     dependency: transitive
     description:
       name: nativeapi_flutter
