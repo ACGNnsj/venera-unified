@@ -41,7 +41,7 @@ class NativeBuildTests(unittest.TestCase):
         # at the toolchain pin below, and the prepared app overrides to it.
         self.assertIn("295f77421eedff356a02e92987181b525970c780", lock)
         self.assertEqual(NATIVE.CONFIG["quickjs"]["revision"],
-                         "f5a1f20d08c33b0a6b3e38eda2a7b27705420620")
+                         "f765cc860b2237e7a8b3facff165f52aac6213ea")
         self.assertIn('version: "2.11.1"', lock)
         self.assertEqual(NATIVE.CONFIG["rust"]["flutterRustBridge"], "2.11.1")
         self.assertEqual(NATIVE.CONFIG["rust"]["version"], "1.92.0")
