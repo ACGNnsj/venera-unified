@@ -80,7 +80,7 @@ import 'package:venera_unified/foundation/comic_layout.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:venera_unified/app_runtime/window_placement.dart'
+import 'package:venera_unified/foundation/window_manager_seam.dart'
     as wm_seam
     show windowManager;
 

@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
-import 'package:venera_unified/app_runtime/window_placement.dart'
+import 'package:venera_unified/foundation/window_manager_seam.dart'
     show WindowManagerApi, windowManager;
 import 'package:window_manager/legacy.dart' as legacy_wm;
 

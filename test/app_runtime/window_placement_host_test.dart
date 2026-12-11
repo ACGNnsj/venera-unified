@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 // ignore: depend_on_referenced_packages
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:venera_unified/app_runtime/window_placement.dart';
+import 'package:venera_unified/foundation/window_manager_seam.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
 import 'support/manual_timer.dart';
