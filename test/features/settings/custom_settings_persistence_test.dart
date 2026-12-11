@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -20,7 +21,7 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 Directory _prepare() {
   final root = Directory.systemTemp.createTempSync('custom-settings-');

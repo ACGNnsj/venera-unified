@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:venera_unified/features/sync/data_sync_controller.dart';
 import '../support/data_sync_fixture.dart';
 import 'dart:async';
@@ -15,7 +16,7 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:venera_unified/foundation/window_hotkey_controller.dart';
 import '../support/window_hotkey_fixture.dart';
 

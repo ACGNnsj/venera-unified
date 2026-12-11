@@ -1,15 +1,104 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Color, Offset, Rect;
 
 import 'package:flutter/material.dart' show Colors, Size;
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
-import 'package:window_manager/window_manager.dart';
+// ignore_for_file: deprecated_member_use
+import 'package:window_manager/legacy.dart';
+import 'package:window_manager/legacy.dart' as legacy_wm;
 
+// ponytail: 0.6 legacy API seam. window_manager 0.6 dropped the MethodChannel
+// the host tests mocked, so production touches the legacy singleton only
+// through here and tests swap in a fake recording the same calls.
+abstract interface class WindowManagerApi {
+  Future<void> ensureInitialized();
+  Future<void> setPreventClose(bool isPreventClose);
+  Future<void> waitUntilReadyToShow([
+    WindowOptions? options,
+    void Function()? callback,
+  ]);
+  Future<void> setTitleBarStyle(
+    TitleBarStyle titleBarStyle, {
+    bool windowButtonVisibility = true,
+  });
+  Future<void> setBackgroundColor(Color backgroundColor);
+  Future<void> setMinimumSize(Size size);
+  Future<void> setBounds(
+    Rect? bounds, {
+    Offset? position,
+    Size? size,
+    bool animate = false,
+  });
+  Future<void> center({bool animate = false});
+  Future<void> maximize({bool vertically = false});
+  Future<void> show({bool inactive = false});
+  Future<bool> isMinimized();
+  Future<bool> isMaximized();
+  Future<Rect> getBounds();
+}
+
+final class _LegacyWindowManager implements WindowManagerApi {
+  @override
+  Future<void> ensureInitialized() =>
+      legacy_wm.windowManager.ensureInitialized();
+  @override
+  Future<void> setPreventClose(bool isPreventClose) =>
+      legacy_wm.windowManager.setPreventClose(isPreventClose);
+  @override
+  Future<void> waitUntilReadyToShow([
+    WindowOptions? options,
+    void Function()? callback,
+  ]) => legacy_wm.windowManager.waitUntilReadyToShow(options, callback);
+  @override
+  Future<void> setTitleBarStyle(
+    TitleBarStyle titleBarStyle, {
+    bool windowButtonVisibility = true,
+  }) => legacy_wm.windowManager.setTitleBarStyle(
+    titleBarStyle,
+    windowButtonVisibility: windowButtonVisibility,
+  );
+  @override
+  Future<void> setBackgroundColor(Color backgroundColor) =>
+      legacy_wm.windowManager.setBackgroundColor(backgroundColor);
+  @override
+  Future<void> setMinimumSize(Size size) =>
+      legacy_wm.windowManager.setMinimumSize(size);
+  @override
+  Future<void> setBounds(
+    Rect? bounds, {
+    Offset? position,
+    Size? size,
+    bool animate = false,
+  }) => legacy_wm.windowManager.setBounds(
+    bounds,
+    position: position,
+    size: size,
+    animate: animate,
+  );
+  @override
+  Future<void> center({bool animate = false}) =>
+      legacy_wm.windowManager.center(animate: animate);
+  @override
+  Future<void> maximize({bool vertically = false}) =>
+      legacy_wm.windowManager.maximize(vertically: vertically);
+  @override
+  Future<void> show({bool inactive = false}) =>
+      legacy_wm.windowManager.show(inactive: inactive);
+  @override
+  Future<bool> isMinimized() => legacy_wm.windowManager.isMinimized();
+  @override
+  Future<bool> isMaximized() => legacy_wm.windowManager.isMaximized();
+  @override
+  Future<Rect> getBounds() => legacy_wm.windowManager.getBounds();
+}
+
+/// Replaceable so host tests can record window calls without a channel.
+WindowManagerApi windowManager = _LegacyWindowManager();
 Rect _visibleArea(Display display) {
   final position = display.visiblePosition;
   final size = display.visibleSize ?? display.size;

@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 
@@ -79,7 +80,7 @@ import 'package:venera_unified/foundation/comic_layout.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 extension ReaderContext on BuildContext {
   ReaderState get reader => findAncestorStateOfType<ReaderState>()!;

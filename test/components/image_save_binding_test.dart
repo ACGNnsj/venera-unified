@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/image_save_binding.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/foundation/image_save_work.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

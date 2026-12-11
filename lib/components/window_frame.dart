@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:io';
 
@@ -12,7 +13,7 @@ import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 const _kTitleBarHeight = 36.0;
 
@@ -451,7 +452,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                       child: Row(
                         children: [
                           if (App.isMacOS)
-                            const DragToMoveArea(
+                            DragToMoveArea(
                               child: SizedBox(
                                 height: double.infinity,
                                 width: 16,

@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/network/request_scope.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../support/archive_test_support.dart'
     show drainArchiveWork, frames, option;
