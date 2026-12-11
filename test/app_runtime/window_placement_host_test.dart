@@ -1044,6 +1044,11 @@ final class _FakeWindowManager implements WindowManagerApi {
   }
 
   @override
+  Future<void> hide() async {
+    await _invoke('hide');
+  }
+
+  @override
   Future<void> setPreventClose(bool isPreventClose) async {
     await _invoke('setPreventClose', {'isPreventClose': isPreventClose});
   }
@@ -1123,9 +1128,11 @@ final class _FakeWindowManager implements WindowManagerApi {
     await _invoke('setSkipTaskbar', {'skipTaskbar': skipTaskbar});
   }
 
+  @override
   Future<bool> isFullScreen() async =>
       await _invoke('isFullScreen') as bool? ?? false;
 
+  @override
   Future<void> setFullScreen(bool isFullScreen) async {
     await _invoke('setFullScreen', {'isFullScreen': isFullScreen});
   }

@@ -37,6 +37,9 @@ abstract interface class WindowManagerApi {
   Future<void> center({bool animate = false});
   Future<void> maximize({bool vertically = false});
   Future<void> show({bool inactive = false});
+  Future<void> hide();
+  Future<void> setFullScreen(bool isFullScreen);
+  Future<bool> isFullScreen();
   Future<bool> isMinimized();
   Future<bool> isMaximized();
   Future<Rect> getBounds();
@@ -89,6 +92,13 @@ final class _LegacyWindowManager implements WindowManagerApi {
   @override
   Future<void> show({bool inactive = false}) =>
       legacy_wm.windowManager.show(inactive: inactive);
+  @override
+  Future<void> hide() => legacy_wm.windowManager.hide();
+  @override
+  Future<void> setFullScreen(bool isFullScreen) =>
+      legacy_wm.windowManager.setFullScreen(isFullScreen);
+  @override
+  Future<bool> isFullScreen() => legacy_wm.windowManager.isFullScreen();
   @override
   Future<bool> isMinimized() => legacy_wm.windowManager.isMinimized();
   @override

@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,60 +7,183 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
+import 'package:venera_unified/app_runtime/window_placement.dart'
+    show WindowManagerApi, windowManager;
+import 'package:window_manager/legacy.dart' as legacy_wm;
 
 import 'support/reader_integration_fixture.dart';
+
+/// Records seam calls; stands in for the dropped window_manager channel.
+final class _RecordingWindowManager implements WindowManagerApi {
+  _RecordingWindowManager(this.onCall);
+
+  final Future<Object?> Function(MethodCall) onCall;
+  var fullscreen = false;
+
+  Future<Object?> _invoke(String method, [Map<String, Object?>? arguments]) =>
+      onCall(MethodCall(method, arguments));
+
+  @override
+  Future<void> ensureInitialized() async {
+    await _invoke('ensureInitialized');
+  }
+
+  @override
+  Future<void> setPreventClose(bool isPreventClose) async {
+    await _invoke('setPreventClose', {'isPreventClose': isPreventClose});
+  }
+
+  @override
+  Future<void> waitUntilReadyToShow([
+    legacy_wm.WindowOptions? options,
+    void Function()? callback,
+  ]) async {
+    await _invoke('waitUntilReadyToShow');
+    callback?.call();
+  }
+
+  @override
+  Future<void> setTitleBarStyle(
+    legacy_wm.TitleBarStyle titleBarStyle, {
+    bool windowButtonVisibility = true,
+  }) async {
+    await _invoke('setTitleBarStyle', {
+      'titleBarStyle': titleBarStyle.name,
+      'windowButtonVisibility': windowButtonVisibility,
+    });
+  }
+
+  @override
+  Future<void> setBackgroundColor(Color backgroundColor) async {
+    await _invoke('setBackgroundColor', {'color': backgroundColor});
+  }
+
+  @override
+  Future<void> setMinimumSize(Size size) async {
+    await _invoke('setMinimumSize', {
+      'width': size.width,
+      'height': size.height,
+    });
+  }
+
+  @override
+  Future<void> setBounds(
+    Rect? bounds, {
+    Offset? position,
+    Size? size,
+    bool animate = false,
+  }) async {
+    await _invoke('setBounds', {
+      'x': bounds?.left,
+      'y': bounds?.top,
+      'width': bounds?.width,
+      'height': bounds?.height,
+      'position': position,
+      'size': size,
+      'animate': animate,
+    });
+  }
+
+  @override
+  Future<void> center({bool animate = false}) async {
+    await _invoke('center', {'animate': animate});
+  }
+
+  @override
+  Future<void> maximize({bool vertically = false}) async {
+    await _invoke('maximize', {'vertically': vertically});
+  }
+
+  @override
+  Future<void> show({bool inactive = false}) async {
+    await _invoke('show', {'inactive': inactive});
+  }
+
+  @override
+  Future<void> hide() async {
+    await _invoke('hide');
+  }
+
+  @override
+  Future<void> setFullScreen(bool value) async {
+    await _invoke('setFullScreen', {'isFullScreen': value});
+    fullscreen = value;
+  }
+
+  @override
+  Future<bool> isFullScreen() async {
+    await _invoke('isFullScreen');
+    return fullscreen;
+  }
+
+  @override
+  Future<bool> isMinimized() async {
+    await _invoke('isMinimized');
+    return false;
+  }
+
+  @override
+  Future<bool> isMaximized() async {
+    await _invoke('isMaximized');
+    return false;
+  }
+
+  @override
+  Future<Rect> getBounds() async {
+    await _invoke('getBounds');
+    return const Rect.fromLTWH(10, 20, 900, 600);
+  }
+}
 
 void main() {
   setUpReaderIntegration();
 
-  testWidgets(
-    'production window manager channel acknowledgement gates core close',
-    (tester) async {
-      final fixture = await ReaderIntegrationFixture.create(tester);
-      var coreCloses = 0;
-      final host = await readerFixtureHost(() => coreCloses++);
-      final restoring = Completer<void>();
-      final calls = <MethodCall>[];
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(const MethodChannel('window_manager'), (
-            call,
-          ) async {
-            calls.add(call);
-            if (call.method == 'setFullScreen' &&
-                (call.arguments as Map)['isFullScreen'] == false) {
-              await restoring.future;
-            }
-            return false;
-          });
-      try {
-        await fixture.mount(tester, pushed: false, registry: host.selections);
-        fixture.readerKey.currentState!.fullscreen();
-        await pumpReaderUntil(
-          tester,
-          () => calls.any((call) => call.method == 'show'),
-        );
-        await tester.pump();
-        var closed = false;
-        final closing = host.close().then((_) => closed = true);
-        await tester.pump();
-        expect(
-          calls.where((call) => call.method == 'setFullScreen'),
-          hasLength(2),
-        );
-        expect(coreCloses, 0);
-        expect(closed, isFalse);
-        restoring.complete();
-        await pumpReaderUntil(tester, () => closed);
-        await closing;
-        expect(coreCloses, 1);
-        expect(tester.takeException(), isNull);
-      } finally {
-        if (!restoring.isCompleted) restoring.complete();
-        await fixture.dispose(tester);
-        await host.sync.closeAndWait();
+  testWidgets('production window manager acknowledgement gates core close', (
+    tester,
+  ) async {
+    final fixture = await ReaderIntegrationFixture.create(tester);
+    var coreCloses = 0;
+    final host = await readerFixtureHost(() => coreCloses++);
+    final restoring = Completer<void>();
+    final calls = <MethodCall>[];
+    final previousWindowManager = windowManager;
+    windowManager = _RecordingWindowManager((call) async {
+      calls.add(call);
+      if (call.method == 'setFullScreen' &&
+          (call.arguments as Map)['isFullScreen'] == false) {
+        await restoring.future;
       }
-    },
-  );
+      return false;
+    });
+    try {
+      await fixture.mount(tester, pushed: false, registry: host.selections);
+      fixture.readerKey.currentState!.fullscreen();
+      await pumpReaderUntil(
+        tester,
+        () => calls.any((call) => call.method == 'show'),
+      );
+      await tester.pump();
+      var closed = false;
+      final closing = host.close().then((_) => closed = true);
+      await tester.pump();
+      expect(
+        calls.where((call) => call.method == 'setFullScreen'),
+        hasLength(2),
+      );
+      expect(coreCloses, 0);
+      expect(closed, isFalse);
+      restoring.complete();
+      await pumpReaderUntil(tester, () => closed);
+      await closing;
+      expect(coreCloses, 1);
+      expect(tester.takeException(), isNull);
+    } finally {
+      windowManager = previousWindowManager;
+      if (!restoring.isCompleted) restoring.complete();
+      await fixture.dispose(tester);
+      await host.sync.closeAndWait();
+    }
+  });
 
   for (final detach in [false, true]) {
     testWidgets('host waits for window restoration; detached=$detach', (
