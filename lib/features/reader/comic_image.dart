@@ -10,6 +10,7 @@ import 'package:venera_unified/features/reader/image_position.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
 import 'package:venera_unified/foundation/image_provider/reader_image.dart';
 import 'package:venera_unified/foundation/image_size_probe.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -189,7 +190,10 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   static ({String url, Map<String, String>? headers})? _probeSourceFor(
     ImageProvider provider,
   ) {
-    final inner = provider is ResizeImage ? provider.imageProvider : provider;
+    var inner = provider is ResizeImage ? provider.imageProvider : provider;
+    if (inner is ReaderDisplayImageProvider) {
+      inner = inner.image;
+    }
     if (inner is CachedImageProvider) {
       return (url: inner.url, headers: inner.headers);
     }

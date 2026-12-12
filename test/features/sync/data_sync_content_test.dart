@@ -133,6 +133,34 @@ void main() {
     expect(await capture(), isNot(before));
   });
 
+  test('capturePair matches separate captures byte for byte', () async {
+    final pair = await DataSyncContentFingerprint.capturePair(
+      root.path,
+      excludedFields: scope.excludedFields,
+      memorySettingsJson: metadata(theme: 'unsaved'),
+      archiveSyncEnabled: false,
+    );
+    expect(
+      pair.current,
+      await DataSyncContentFingerprint.capture(
+        root.path,
+        excludedFields: scope.excludedFields,
+        memorySettingsJson: metadata(theme: 'unsaved'),
+        archiveSyncEnabled: false,
+      ),
+    );
+    expect(
+      pair.importGuard,
+      await DataSyncContentFingerprint.capture(
+        root.path,
+        excludedFields: scope.excludedFields,
+        memorySettingsJson: metadata(theme: 'unsaved'),
+        archiveSyncEnabled: false,
+        importGuard: true,
+      ),
+    );
+  });
+
   test('staged database backups match live logical content', () async {
     final staging = Directory('${root.path}/staged')..createSync();
     await createAppDataSnapshot(

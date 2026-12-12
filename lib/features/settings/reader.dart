@@ -908,7 +908,7 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
             actionTitle: "Edit".tl,
           ).toSliver(),
           CallbackSetting(
-            title: "Image Translation".tl,
+            title: "Image Translation (Dynamic)".tl,
             callback: () => context.to(() => const ImageTranslationSettings()),
             actionTitle: "Edit".tl,
           ).toSliver(),

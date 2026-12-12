@@ -201,6 +201,66 @@ void main() {
     },
   );
 
+  test('FileDownloader rejects a 200 full-body response terminally', () async {
+    final dir = Directory.systemTemp.createTempSync('venera-downloader-');
+    final bytes = List<int>.generate(16 * 1024, (index) => index % 251);
+    final server = await _serveBytes(bytes, ignoreRange: true);
+    addTearDown(() async {
+      await server.close(force: true);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+    final savePath = '${dir.path}/download.bin';
+    final downloader = FileDownloader(
+      'http://127.0.0.1:${server.port}/download.bin',
+      savePath,
+      maxConcurrent: 1,
+      chunkSize: 8 * 1024,
+    );
+    Object? error;
+    try {
+      await downloader.start().drain<void>();
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isA<DioException>());
+    expect((error as DioException).type, DioExceptionType.badResponse);
+    final saved = File(savePath);
+    if (saved.existsSync()) {
+      expect(saved.readAsBytesSync().every((b) => b == 0), isTrue);
+    }
+  });
+  test('FileDownloader rejects a mismatched Content-Range start', () async {
+    final dir = Directory.systemTemp.createTempSync('venera-downloader-');
+    final bytes = List<int>.generate(16 * 1024, (index) => index % 251);
+    final server = await _serveBytes(bytes, wrongRangeStart: true);
+    addTearDown(() async {
+      await server.close(force: true);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+    final savePath = '${dir.path}/download.bin';
+    final downloader = FileDownloader(
+      'http://127.0.0.1:${server.port}/download.bin',
+      savePath,
+      maxConcurrent: 1,
+      chunkSize: 8 * 1024,
+    );
+    Object? error;
+    try {
+      await downloader.start().drain<void>();
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isA<DioException>());
+    expect((error as DioException).type, DioExceptionType.badResponse);
+    final saved = File(savePath);
+    if (saved.existsSync()) {
+      expect(saved.readAsBytesSync().every((b) => b == 0), isTrue);
+    }
+  });
   test('FileDownloader fails when the server reports no content', () async {
     final dir = Directory.systemTemp.createTempSync('venera-downloader-');
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -248,6 +308,8 @@ Future<HttpServer> _serveBytes(
   Set<int> pausedRangeStarts = const {},
   void Function()? onPausedRangeStart,
   Future<void>? beforePausedRangeFinish,
+  bool ignoreRange = false,
+  bool wrongRangeStart = false,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   unawaited(() async {
@@ -260,6 +322,8 @@ Future<HttpServer> _serveBytes(
         pausedRangeStarts,
         onPausedRangeStart,
         beforePausedRangeFinish,
+        ignoreRange,
+        wrongRangeStart,
       );
     }
   }());
@@ -274,6 +338,8 @@ Future<void> _handleRequest(
   Set<int> pausedRangeStarts,
   void Function()? onPausedRangeStart,
   Future<void>? beforePausedRangeFinish,
+  bool ignoreRange,
+  bool wrongRangeStart,
 ) async {
   if (request.method == 'HEAD') {
     await beforeHeadResponse;
@@ -285,7 +351,7 @@ Future<void> _handleRequest(
   var start = 0;
   var end = data.length - 1;
   final range = request.headers.value(HttpHeaders.rangeHeader);
-  if (range != null) {
+  if (range != null && !ignoreRange) {
     final match = RegExp(r'bytes=(\d+)-(\d+)').firstMatch(range);
     if (match != null) {
       start = int.parse(match.group(1)!);
@@ -293,7 +359,7 @@ Future<void> _handleRequest(
       request.response.statusCode = HttpStatus.partialContent;
       request.response.headers.set(
         HttpHeaders.contentRangeHeader,
-        'bytes $start-$end/${data.length}',
+        'bytes ${wrongRangeStart ? start + 1 : start}-$end/${data.length}',
       );
     }
   }

@@ -276,6 +276,49 @@ class FileDownloader {
     }
   }
 
+  /// Guards against a server ignoring the Range header (200 + full body)
+  /// or returning a partial body that does not line up with the requested
+  /// file offset. Any mismatch is a terminal [DioExceptionType.badResponse]:
+  /// retrying would only append the wrong bytes again. A missing
+  /// Content-Range header is tolerated (some origins omit it on 206); the
+  /// total-length check only applies when the header is present.
+  void _validateRangeResponse(Response<dynamic> res, int requestedStart) {
+    DioException badResponse(String detail) => DioException(
+      requestOptions: res.requestOptions,
+      response: res,
+      type: DioExceptionType.badResponse,
+      message: 'Invalid range response for $url: $detail',
+    );
+    if (res.statusCode != HttpStatus.partialContent) {
+      throw badResponse('expected 206 Partial Content, got ${res.statusCode}');
+    }
+    final header = res.headers.value(HttpHeaders.contentRangeHeader);
+    if (header == null) return;
+    final match = RegExp(
+      r'^bytes (\d+)-(\d+)/(\d+)$',
+    ).firstMatch(header.trim());
+    if (match == null) {
+      // '*' total (unknown length) cannot be cross-checked; only the
+      // start offset is verifiable then, so parse leniently.
+      final star = RegExp(r'^bytes (\d+)-(\d+)/\*$').firstMatch(header.trim());
+      if (star == null) {
+        throw badResponse('unparseable Content-Range "$header"');
+      }
+      if (int.parse(star.group(1)!) != requestedStart) {
+        throw badResponse(
+          'Content-Range "$header" starts at ${star.group(1)}, expected $requestedStart',
+        );
+      }
+      return;
+    }
+    if (int.parse(match.group(1)!) != requestedStart ||
+        int.parse(match.group(3)!) != _fileSize) {
+      throw badResponse(
+        'Content-Range "$header" does not match requested start $requestedStart of $_fileSize bytes',
+      );
+    }
+  }
+
   Future<void> _fetchBlock(_DownloadBlock block) async {
     final start = block.start;
     final end = block.end;
@@ -302,6 +345,7 @@ class FileDownloader {
     if (res.data == null) {
       throw Exception("Failed to block $start-$end");
     }
+    _validateRangeResponse(res, start + block.downloadedBytes);
 
     var buffer = <int>[];
     await for (var data in res.data!.stream) {

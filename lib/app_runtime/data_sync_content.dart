@@ -89,6 +89,29 @@ class ApplicationDataSyncContent implements DataSyncContent {
     return hash;
   }
 
+  /// Single-snapshot capture of both fingerprints (S1). The database and
+  /// source hashes are shared; only the settings exclusions differ.
+  Future<({String current, String importGuard})> _capturePair(
+    String path,
+    DataSyncContentScope scope,
+  ) async {
+    await SourceTransactionJournal.checkReadyForTransfer(path);
+    await HistoryManager.cache?.waitForAsyncWrites();
+    final memory = jsonEncode(appdata.toJson());
+    final pair = await Isolate.run(
+      () => DataSyncContentFingerprint.capturePair(
+        path,
+        excludedFields: scope.excludedFields,
+        archiveSyncEnabled: scope.archiveSyncEnabled,
+        memorySettingsJson: memory,
+      ),
+    );
+    if (App.dataPath != path) {
+      throw StateError('Sync content directory changed');
+    }
+    return pair;
+  }
+
   @override
   Future<DataSyncContentState> inspect(
     List<String> connection,
@@ -117,12 +140,19 @@ class ApplicationDataSyncContent implements DataSyncContent {
   }) => AppDataOperations.instance.run(() async {
     final path = App.dataPath;
     final scope = _scope(operation.connection, operation.excludedFields);
-    final current = await _capture(path, scope);
-    final before =
+    final needsGuard =
         operation.direction == DataSyncDirection.download &&
-            scope.hasImportOnlyFields
-        ? await _capture(path, scope, importGuard: true)
-        : current;
+        scope.hasImportOnlyFields;
+    final String current;
+    final String before;
+    if (needsGuard) {
+      final pair = await _capturePair(path, scope);
+      current = pair.current;
+      before = pair.importGuard;
+    } else {
+      current = await _capture(path, scope);
+      before = current;
+    }
     final journal = DataSyncContentJournal.open(path);
     try {
       if (automatic && operation.direction == DataSyncDirection.download) {

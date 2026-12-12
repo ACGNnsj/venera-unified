@@ -8,13 +8,29 @@ import 'dart:io';
 
 import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
+import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/foundation/image_work.dart';
 
 /// A provider whose load never returns, so the header probe is the only
 /// thing that can size the placeholder (a truncated body would instead
 /// fail decode and land on the hardcoded-300 error branch).
 class _HangingProvider extends CachedImageProvider {
   _HangingProvider(super.url);
+
+  @override
+  Future<Uint8List> load(
+    StreamController<ImageChunkEvent> chunkEvents,
+    void Function() checkStop,
+  ) => Completer<Uint8List>().future;
+}
+
+/// Reader-side hanging provider: load never returns, so only the
+/// header probe (via imageKey) can size the placeholder.
+class _HangingReaderProvider extends ReaderImageProvider {
+  _HangingReaderProvider(String imageKey)
+    : super(imageKey, null, 'cid', 'eid', 0);
 
   @override
   Future<Uint8List> load(
@@ -220,6 +236,87 @@ void main() {
     expect(size.height, isNot(300));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('header probe sees through ReaderDisplayImageProvider', (
+    tester,
+  ) async {
+    ComicImage.clear();
+    addTearDown(ComicImage.clear);
+    late Directory dir;
+    late File file;
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('probe-display-test-');
+      file = File('${dir.path}${Platform.pathSeparator}page.png');
+      await file.writeAsBytes(
+        Uint8List.fromList([
+          0x89,
+          0x50,
+          0x4E,
+          0x47,
+          0x0D,
+          0x0A,
+          0x1A,
+          0x0A,
+          0,
+          0,
+          0,
+          13,
+          0x49,
+          0x48,
+          0x44,
+          0x52,
+          0,
+          0,
+          0x03,
+          0x20,
+          0,
+          0,
+          0x04,
+          0xB0,
+        ]),
+      );
+    });
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    App.dataPath = dir.path;
+    App.cachePath = dir.path;
+    final work = ImageWork();
+    final inner = _HangingReaderProvider('file://${file.path}');
+    final provider = ReaderDisplayImageProvider(inner, work);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: ComicImage(image: provider, width: double.infinity),
+          ),
+        ),
+      );
+      for (var i = 0; i < 60; i++) {
+        final s = tester.getSize(find.byType(ComicImage));
+        if (s.height == s.width * 1.5) break;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await tester.pump();
+      }
+    });
+    for (var i = 0; i < 20; i++) {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      });
+      await tester.pump();
+      if (tester.getSize(find.byType(ComicImage)).height != 300) break;
+    }
+    final size = tester.getSize(find.byType(ComicImage));
+    expect(size.height, size.width * 1.5);
+    expect(size.height, isNot(300));
+    // Skip the unmount pump: the hanging display attempt never completes,
+    // so disposing it would wait on a stream that can never release.
     expect(tester.takeException(), isNull);
   });
 }
