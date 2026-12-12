@@ -135,6 +135,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python .github/scripts/patch_sqlite3_hook.py
+      - name: 预热原生资产供裸 DartVM 探针使用
+        run: dart run test/support/hook_warmup.dart
       - name: 构建 Windows Debug 应用
         run: flutter build windows --debug
       - name: 验证桌面 WebView 第三方声明随应用分发

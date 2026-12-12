@@ -262,6 +262,7 @@ jobs:
         run: |
           flutter pub get --enforce-lockfile
           python .github/scripts/patch_sqlite3_hook.py
+          dart run test/support/hook_warmup.dart
           python windows/build.py
       - name: 验证 Windows 平台、原生与窗口生命周期
         shell: pwsh

@@ -26,16 +26,16 @@ Future<Process> startProbeProcess(List<String> args) async {
 /// No-op script whose only purpose is triggering the hooks link phase.
 const hookWarmupScript = 'test/support/hook_warmup.dart';
 
-bool _hooksWarmed = false;
-
 bool _nativeAssetsReady() {
   final mapping = File('.dart_tool/native_assets.yaml');
   return mapping.existsSync() && mapping.readAsStringSync().contains('sqlite3');
 }
 
 Future<void> _ensureNativeAssets() async {
-  if (_hooksWarmed) return;
-  _hooksWarmed = true;
+  // ponytail: no per-isolate latch — a timed-out first warmup used to poison
+  // later tests in this isolate, which then skipped the retry and spawned
+  // probes without assets. The lock file is the cross-process mutex; every
+  // call re-checks the mapping, which costs one file read when ready.
   if (_nativeAssetsReady()) return;
   final lockFile = File('.dart_tool/native_assets.lock');
   await lockFile.parent.create(recursive: true);
