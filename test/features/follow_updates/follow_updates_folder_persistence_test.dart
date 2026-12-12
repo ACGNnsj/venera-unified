@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -21,7 +22,7 @@ import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 final _gates = <Completer<void>>[];
 final _jobs = <_Job>[];

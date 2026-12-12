@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -18,7 +19,7 @@ import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 const _comic = Comic(
   'alpha, beta',

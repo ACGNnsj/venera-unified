@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import 'package:venera_unified/features/settings/settings_task_presenter.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../support/sidebar_test_support.dart' show settleSidebarWork;
 

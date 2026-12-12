@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,7 +14,7 @@ import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/context.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 Directory _prepare() {
   final root = Directory.systemTemp.createTempSync('app-controls-');

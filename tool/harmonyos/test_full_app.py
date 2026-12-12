@@ -12,7 +12,7 @@ from unittest.mock import patch
 from ci_full_app import ASSET_PREFIX, METADATA_ASSET, audit_full_hap, export_install_guides
 from prepare_full_app import (EXTRA_LIBRARIES, FULL_CONFIG, ROOT, PROJECT_PACKAGES,
                               NATIVE_NOTICE_ASSET, NATIVE_NOTICE_SOURCE, ORT_NOTICE_ASSETS, check_hosted_baseline,
-                              configure_pubspec, patch_pdfium_hook, patch_so_loader,
+                              configure_pubspec, patch_pdfium_hook, patch_cnativeapi_hook, patch_so_loader,
                               patch_sqlite_loader, patch_webview_native_profile,
                               patch_webview_environment_api)
 from prepare_probe import LIBRARIES
@@ -240,12 +240,18 @@ class FullAppTests(unittest.TestCase):
         self.assertIn('  pdfium_dart:\n    path: ../full-deps/pdfium_dart\n', overrides)
         self.assertNotIn('  pdfium_dart: 0.2.5\n', overrides)
         self.assertTrue(pdfium)
+        # cnativeapi is a path override on the patched 0.5.10 copy: only that
+        # copy carries the OHOS no-op hook that keeps Linux libcnativeapi out.
+        self.assertEqual(overrides.count('  cnativeapi:\n'), 1)
+        self.assertIn('  cnativeapi:\n    path: ../full-deps/cnativeapi\n', overrides)
+        self.assertNotIn('  cnativeapi: 0.5.10\n', overrides)
         self.assertIn('    path: ../full-deps/webview/flutter_inappwebview_ohos', prepared)
         self.assertNotIn('full-deps/lodepng_flutter', prepared)
         self.assertNotIn('full-deps/flutter_7zip', prepared)
         self.assertIn('    - ' + NATIVE_NOTICE_ASSET, prepared)
         self.assertIn('    - assets/init.js', prepared)
         self.assertIn('hooks:\n  user_defines:\n    pdfium_dart:\n      venera_harmonyos_experiment: true', prepared)
+        self.assertIn('    cnativeapi:\n      venera_harmonyos_experiment: true', prepared)
         self.assertIn('    sqlite3:\n      venera_harmonyos_system_sqlite: true', prepared)
         self.assertEqual((ROOT / 'pubspec.yaml').read_text(encoding='utf-8'), original)
 
@@ -288,6 +294,16 @@ class FullAppTests(unittest.TestCase):
         self.assertIn('targetOS == OS.iOS) return;', result)
         with self.assertRaises(ValueError):
             patch_pdfium_hook(result)
+
+    def test_cnativeapi_hook_explicitly_leaves_ohos_unsupported(self):
+        original = '    if (!input.config.buildCodeAssets) {\n      return;\n    }\n    final targetOS = input.config.code.targetOS;'
+        result = patch_cnativeapi_hook(original)
+        # cnativeapi declares no ohos platform; the define is the guard.
+        self.assertNotIn('OS.ohos', result)
+        self.assertIn("input.userDefines['venera_harmonyos_experiment'] == true) return;", result)
+        self.assertIn('final targetOS = input.config.code.targetOS;', result)
+        with self.assertRaises(ValueError):
+            patch_cnativeapi_hook(result)
 
     def test_hap_analyze_excludes_only_the_pdfrx_version_gap_tests(self):
         text = (ROOT / "analysis_options.yaml").read_text(encoding="utf-8")
@@ -525,6 +541,12 @@ class FullAppTests(unittest.TestCase):
         self.assertIn('  pdfium_dart:\n    dependency: "direct overridden"\n'
                       '    description:\n      path: "../full-deps/pdfium_dart"\n'
                       '      relative: true\n    source: path\n    version: "0.2.5"\n',
+                      lock_text)
+        # cnativeapi likewise resolves from its patched 0.5.10 copy.
+        self.assertEqual(types.get('cnativeapi'), 'direct overridden')
+        self.assertIn('  cnativeapi:\n    dependency: "direct overridden"\n'
+                      '    description:\n      path: "../full-deps/cnativeapi"\n'
+                      '      relative: true\n    source: path\n    version: "0.5.10"\n',
                       lock_text)
 
     def test_template_hosted_pins_match_prepare_pins(self):

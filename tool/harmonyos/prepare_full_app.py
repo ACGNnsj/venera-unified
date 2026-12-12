@@ -155,6 +155,19 @@ def patch_pdfium_hook(text):
                       f"    if ({marker}) return;")
 
 
+def patch_cnativeapi_hook(text):
+    # cnativeapi 0.5.10 declares no OHOS platform and its platformDir switch
+    # throws on OS.ohos; this SDK labels OHOS hook inputs as Linux, so without
+    # the define the hook bundles a Linux libcnativeapi.so into the HAP (the
+    # audit rejects it as an unreviewed reader library).
+    marker = "input.userDefines['venera_harmonyos_experiment'] == true"
+    if marker in text:
+        raise ValueError("cnativeapi's unsupported OHOS boundary must only be applied once")
+    return patch_once(text, "    if (!input.config.buildCodeAssets) {\n      return;\n    }",
+                      "    if (!input.config.buildCodeAssets) {\n      return;\n    }\n"
+                      f"    if ({marker}) return;")
+
+
 def patch_webview_native_profile(text):
     # The same pinned helper is compiled and hash-audited with the reader libs.
     return patch_once(text, '''  "buildOption": {
@@ -301,9 +314,12 @@ def prepare_dependencies(qjs_source):
     path.write_text(patch_sqlite_loader(path.read_text(encoding="utf-8")), encoding="utf-8")
     path = DEPS / "pdfium_dart/hook/build.dart"
     path.write_text(patch_pdfium_hook(path.read_text(encoding="utf-8")), encoding="utf-8")
+    path = DEPS / "cnativeapi/hook/build.dart"
+    path.write_text(patch_cnativeapi_hook(path.read_text(encoding="utf-8")), encoding="utf-8")
     path = DEPS / "webview/flutter_inappwebview_ohos/ohos/build-profile.json5"
     path.write_text(patch_webview_native_profile(path.read_text(encoding="utf-8")), encoding="utf-8")
-    for path in [DEPS / "pdfium_dart/pubspec.yaml", DEPS / "code_assets/pkgs/code_assets/pubspec.yaml"]:
+    for path in [DEPS / "pdfium_dart/pubspec.yaml", DEPS / "cnativeapi/pubspec.yaml",
+               DEPS / "code_assets/pkgs/code_assets/pubspec.yaml"]:
         path.write_text(patch_once(path.read_text(encoding="utf-8"), "resolution: workspace\n", ""),
                         encoding="utf-8")
     for name in records:
@@ -355,7 +371,7 @@ VERSION_PINS = {
 # override, so the exported copy (not the hosted package) carries our patch.
 # pdfium_dart 0.4.1 needs dart ^3.13; the 0.2.5 hook is the one we patch to keep
 # Linux PDFium out of the HAP.
-HAP_PINNED_HOSTED = {"pdfium_dart": "0.2.5"}
+HAP_PINNED_HOSTED = {"pdfium_dart": "0.2.5", "cnativeapi": "0.5.10"}
 
 
 def configure_pubspec(text, identity=None):
@@ -373,7 +389,7 @@ def configure_pubspec(text, identity=None):
     # Hosted code_assets 1.2.1 (our lock, CI-proven with this hook) is used.
     overrides = {
         "flutter_qjs": "../deps/flutter_qjs",
-        **{name: f"../full-deps/{name}" for name in ("sqlite3", "zip_flutter", "pdfium_dart")},
+        **{name: f"../full-deps/{name}" for name in ("sqlite3", "zip_flutter", "pdfium_dart", "cnativeapi")},
         **{name: f"../full-deps/webview/{name}" for name in WEBVIEW_PACKAGES},
     }
     # HAP-only pins live in VERSION_PINS (module level, single source of truth).
@@ -402,6 +418,8 @@ def configure_pubspec(text, identity=None):
     if re.search(r"^hooks:", text, re.M):
         raise ValueError("Main hook configuration changed; review the experiment")
     text += ("\nhooks:\n  user_defines:\n    pdfium_dart:\n"
+             "      venera_harmonyos_experiment: true\n"
+             "    cnativeapi:\n"
              "      venera_harmonyos_experiment: true\n"
              "    sqlite3:\n"
              "      venera_harmonyos_system_sqlite: true\n")

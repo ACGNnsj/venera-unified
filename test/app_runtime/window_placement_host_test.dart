@@ -1,13 +1,17 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/material.dart' show Alignment, Color;
 import 'package:flutter/services.dart';
+import 'package:window_manager/legacy.dart' as legacy_wm;
 import 'package:flutter_test/flutter_test.dart';
 // window_manager already owns this display API; keep the manifest unchanged.
 // ignore: depend_on_referenced_packages
 import 'package:screen_retriever/screen_retriever.dart';
 import 'package:venera_unified/app_runtime/window_placement.dart';
+import 'package:venera_unified/foundation/window_manager_seam.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
 import 'support/manual_timer.dart';
@@ -1023,12 +1027,205 @@ Map<String, double> _boundsArguments(Rect rect) => {
   'height': rect.height,
 };
 
+// ponytail: 0.6 legacy has no MethodChannel to mock. The fake records the
+// same MethodCall names/arguments the 0.5.x channel carried and forwards
+// each call to the test handler (including the gated-show completer and
+// the PlatformException failure case), so assertions stay untouched.
+final class _FakeWindowManager implements WindowManagerApi {
+  _FakeWindowManager(this.handler);
+
+  final Future<Object?> Function(MethodCall) handler;
+
+  Future<Object?> _invoke(String method, [Map<String, Object?>? arguments]) =>
+      handler(MethodCall(method, arguments));
+
+  @override
+  Future<void> ensureInitialized() async {
+    await _invoke('ensureInitialized');
+  }
+
+  @override
+  Future<void> hide() async {
+    await _invoke('hide');
+  }
+
+  @override
+  Future<void> setPreventClose(bool isPreventClose) async {
+    await _invoke('setPreventClose', {'isPreventClose': isPreventClose});
+  }
+
+  @override
+  Future<void> waitUntilReadyToShow([
+    legacy_wm.WindowOptions? options,
+    void Function()? callback,
+  ]) async {
+    await _invoke('waitUntilReadyToShow');
+    if (options?.titleBarStyle != null) {
+      await setTitleBarStyle(
+        options!.titleBarStyle!,
+        windowButtonVisibility: options.windowButtonVisibility ?? true,
+      );
+    }
+    if (await isFullScreen()) await setFullScreen(false);
+    if (await isMaximized()) await unmaximize();
+    if (await isMinimized()) await restore();
+    if (options?.size != null) await setSize(options!.size!);
+    if (options?.center == true) await setAlignment(Alignment.center);
+    if (options?.minimumSize != null) {
+      await setMinimumSize(options!.minimumSize!);
+    }
+    if (options?.maximumSize != null) {
+      await setMaximumSize(options!.maximumSize!);
+    }
+    if (options?.alwaysOnTop != null) {
+      await setAlwaysOnTop(options!.alwaysOnTop!);
+    }
+    if (options?.fullScreen != null) await setFullScreen(options!.fullScreen!);
+    if (options?.backgroundColor != null) {
+      await setBackgroundColor(options!.backgroundColor!);
+    }
+    if (options?.skipTaskbar != null) {
+      await setSkipTaskbar(options!.skipTaskbar!);
+    }
+    if (options?.title != null) await setTitle(options!.title!);
+    callback?.call();
+  }
+
+  @override
+  Future<void> setTitleBarStyle(
+    legacy_wm.TitleBarStyle titleBarStyle, {
+    bool windowButtonVisibility = true,
+  }) async {
+    await _invoke('setTitleBarStyle', {
+      'titleBarStyle': titleBarStyle.name,
+      'windowButtonVisibility': windowButtonVisibility,
+    });
+  }
+
+  Future<void> setTitle(String title) async {
+    await _invoke('setTitle', {'title': title});
+  }
+
+  Future<void> setSize(Size size, {bool animate = false}) async {
+    await _invoke('setSize', {'width': size.width, 'height': size.height});
+  }
+
+  Future<void> setAlignment(Alignment alignment, {bool animate = false}) async {
+    await _invoke('setAlignment');
+  }
+
+  Future<void> setMaximumSize(Size size) async {
+    await _invoke('setMaximumSize', {
+      'width': size.width,
+      'height': size.height,
+    });
+  }
+
+  Future<void> setAlwaysOnTop(bool alwaysOnTop) async {
+    await _invoke('setAlwaysOnTop', {'alwaysOnTop': alwaysOnTop});
+  }
+
+  Future<void> setSkipTaskbar(bool skipTaskbar) async {
+    await _invoke('setSkipTaskbar', {'skipTaskbar': skipTaskbar});
+  }
+
+  @override
+  Future<bool> isFullScreen() async =>
+      await _invoke('isFullScreen') as bool? ?? false;
+
+  @override
+  Future<void> setFullScreen(bool isFullScreen) async {
+    await _invoke('setFullScreen', {'isFullScreen': isFullScreen});
+  }
+
+  Future<void> unmaximize() async {
+    await _invoke('unmaximize');
+  }
+
+  Future<void> restore() async {
+    await _invoke('restore');
+  }
+
+  @override
+  Future<void> setBackgroundColor(Color backgroundColor) async {
+    await _invoke('setBackgroundColor');
+  }
+
+  @override
+  Future<void> setMinimumSize(Size size) async {
+    await _invoke('setMinimumSize', {
+      'width': size.width,
+      'height': size.height,
+    });
+  }
+
+  @override
+  Future<void> setBounds(
+    Rect? bounds, {
+    Offset? position,
+    Size? size,
+    bool animate = false,
+  }) async {
+    final arguments = <String, Object?>{'animate': animate};
+    if (bounds != null) {
+      arguments['x'] = bounds.left;
+      arguments['y'] = bounds.top;
+      arguments['width'] = bounds.width;
+      arguments['height'] = bounds.height;
+    } else {
+      if (position != null) {
+        arguments['x'] = position.dx;
+        arguments['y'] = position.dy;
+      }
+      if (size != null) {
+        arguments['width'] = size.width;
+        arguments['height'] = size.height;
+      }
+    }
+    await _invoke('setBounds', arguments);
+  }
+
+  @override
+  Future<void> center({bool animate = false}) async {
+    await _invoke('center');
+  }
+
+  @override
+  Future<void> maximize({bool vertically = false}) async {
+    await _invoke('maximize');
+  }
+
+  @override
+  Future<void> show({bool inactive = false}) async {
+    await _invoke('show', {'inactive': inactive});
+  }
+
+  @override
+  Future<bool> isMinimized() async =>
+      await _invoke('isMinimized') as bool? ?? false;
+
+  @override
+  Future<bool> isMaximized() async =>
+      await _invoke('isMaximized') as bool? ?? false;
+
+  @override
+  Future<Rect> getBounds() async {
+    final result = await _invoke('getBounds');
+    if (result is Rect) return result;
+    final map = result as Map;
+    return Rect.fromLTWH(
+      (map['x'] as num).toDouble(),
+      (map['y'] as num).toDouble(),
+      (map['width'] as num).toDouble(),
+      (map['height'] as num).toDouble(),
+    );
+  }
+}
+
 void _mockWindow(Future<Object?> Function(MethodCall) handler) {
-  const channel = MethodChannel('window_manager');
-  final messenger =
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-  messenger.setMockMethodCallHandler(channel, handler);
-  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  final original = windowManager;
+  windowManager = _FakeWindowManager(handler);
+  addTearDown(() => windowManager = original);
 }
 
 Future<void> _withTimers(

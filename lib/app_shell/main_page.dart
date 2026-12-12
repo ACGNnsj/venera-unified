@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -13,7 +14,7 @@ import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/launcher_icon.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/tray.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../components/navigation_bar.dart';
 import '../components/toolbox.dart';

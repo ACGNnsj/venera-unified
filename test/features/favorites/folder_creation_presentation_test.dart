@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -33,7 +34,7 @@ import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 
 import '../../support/sidebar_test_support.dart'
     show pumpSidebar, settleSidebarWork, sidebarCauses;

@@ -26,23 +26,67 @@ Future<Process> startProbeProcess(List<String> args) async {
 /// No-op script whose only purpose is triggering the hooks link phase.
 const hookWarmupScript = 'test/support/hook_warmup.dart';
 
-bool _hooksWarmed = false;
+bool _nativeAssetsReady() {
+  final mapping = File('.dart_tool/native_assets.yaml');
+  return mapping.existsSync() && mapping.readAsStringSync().contains('sqlite3');
+}
 
 Future<void> _ensureNativeAssets() async {
-  if (_hooksWarmed) return;
-  _hooksWarmed = true;
-  final mapping = File('.dart_tool/native_assets.yaml');
-  if (mapping.existsSync() && mapping.readAsStringSync().contains('sqlite3')) {
-    return;
-  }
-  final result = await Process.run(dartCliExecutable(), [
-    'run',
-    hookWarmupScript,
-  ]);
-  if (result.exitCode != 0) {
-    stderr.writeln(
-      'hook warmup failed (exit ${result.exitCode}): ${result.stderr}',
-    );
+  // ponytail: no per-isolate latch — a timed-out first warmup used to poison
+  // later tests in this isolate, which then skipped the retry and spawned
+  // probes without assets. The lock file is the cross-process mutex; every
+  // call re-checks the mapping, which costs one file read when ready.
+  if (_nativeAssetsReady()) return;
+  final lockFile = File('.dart_tool/native_assets.lock');
+  await lockFile.parent.create(recursive: true);
+  final deadline = DateTime.now().add(const Duration(seconds: 180));
+  while (true) {
+    if (_nativeAssetsReady()) return;
+    if (DateTime.now().isAfter(deadline)) {
+      throw StateError('hook warmup timed out waiting for sqlite3 assets');
+    }
+    var ownsLock = false;
+    try {
+      lockFile.createSync(exclusive: true);
+      ownsLock = true;
+    } on FileSystemException {
+      // Another test process is warming the hooks; wait for its yaml.
+    }
+    if (!ownsLock) {
+      try {
+        final modified = lockFile.lastModifiedSync();
+        if (DateTime.now().difference(modified) > const Duration(seconds: 90)) {
+          lockFile.deleteSync();
+          continue;
+        }
+      } on FileSystemException {
+        continue;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      continue;
+    }
+    try {
+      if (_nativeAssetsReady()) return;
+      final result = await Process.run(dartCliExecutable(), [
+        'run',
+        hookWarmupScript,
+      ]);
+      if (result.exitCode != 0) {
+        throw StateError(
+          'hook warmup failed (exit ${result.exitCode}): ${result.stderr}',
+        );
+      }
+      if (!_nativeAssetsReady()) {
+        throw StateError('hook warmup did not generate sqlite3 assets');
+      }
+      return;
+    } finally {
+      try {
+        lockFile.deleteSync();
+      } on FileSystemException {
+        // Lock already gone.
+      }
+    }
   }
 }
 

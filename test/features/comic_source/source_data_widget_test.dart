@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:venera_unified/features/comic_source/source_installation.dart';
 import 'package:venera_unified/features/comic_source/source_installations_scope.dart';
 import 'package:venera_unified/features/comic_source/source_repositories.dart';
@@ -23,7 +24,7 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/res.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import '../../support/comic_source_fixture.dart';
 
 class _Storage extends SourceDataStorage {

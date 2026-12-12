@@ -1283,6 +1283,7 @@
     "foundation/white_border_native.dart",
     "foundation/window_hotkey.dart",
     "foundation/window_hotkey_controller.dart",
+    "foundation/window_manager_seam.dart",
     "foundation/window_placement.dart",
     "foundation/window_placement_tracker.dart",
     "foundation/zip_entry_reader.dart",

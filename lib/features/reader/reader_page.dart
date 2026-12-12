@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 
@@ -79,7 +80,9 @@ import 'package:venera_unified/foundation/comic_layout.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:venera_unified/foundation/window_manager_seam.dart'
+    as wm_seam
+    show windowManager;
 
 extension ReaderContext on BuildContext {
   ReaderState get reader => findAncestorStateOfType<ReaderState>()!;
@@ -2010,7 +2013,7 @@ class ReaderState extends State<Reader>
     _observeWindow(_windowController!.attach());
     // Best-effort snapshot: set(true) is a frame-only sync when the native
     // state already matches, so this never flashes the window itself.
-    windowManager.isFullScreen().then((fullscreen) {
+    wm_seam.windowManager.isFullScreen().then((fullscreen) {
       _fullscreenBeforeReading ??= fullscreen;
       if (fullscreen) unawaited(WindowFullscreen.set(true));
     }, onError: (_) {});
@@ -2019,9 +2022,9 @@ class ReaderState extends State<Reader>
   // window_manager addresses one native window per engine. Keep its serial
   // coordinator across route and WindowFrame replacements, with scoped owners.
   static final _nativeWindowCoordinator = ReaderWindowCoordinator(
-    hide: windowManager.hide,
-    show: windowManager.show,
-    setFullscreen: windowManager.setFullScreen,
+    hide: wm_seam.windowManager.hide,
+    show: wm_seam.windowManager.show,
+    setFullscreen: wm_seam.windowManager.setFullScreen,
   );
 
   ReaderWindowCoordinator get windowCoordinator => _nativeWindowCoordinator;

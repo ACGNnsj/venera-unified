@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
@@ -7,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
-import 'package:window_manager/window_manager.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
