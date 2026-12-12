@@ -50,6 +50,7 @@ class ComicImage extends StatefulWidget {
     int? cacheHeight,
     this.onInit,
     this.onDispose,
+    this.onSizeKnown,
   }) : image = ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, image),
        assert(cacheWidth == null || cacheWidth > 0),
        assert(cacheHeight == null || cacheHeight > 0);
@@ -96,6 +97,10 @@ class ComicImage extends StatefulWidget {
   final void Function(State<ComicImage> state)? onInit;
 
   final void Function(State<ComicImage> state)? onDispose;
+
+  /// Called when this page's real size becomes known (header probe or
+  /// decoded frame), so scroll selection can recompute without a scroll.
+  final void Function()? onSizeKnown;
 
   static void clear() => ComicImageState.clear();
 
@@ -154,6 +159,12 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
   bool get readyForAutoReading =>
       autoReadingImageState == AutoReadingImageState.ready;
+
+  /// True once this page's real aspect ratio is known, whether from the
+  /// header probe or from a decoded frame. Scroll selection recomputes
+  /// when this flips while the page is still loading.
+  bool get hasKnownImageSize =>
+      _imageInfo != null || _cache.containsKey(widget.image.hashCode);
 
   bool get visibleInReader {
     if (!mounted) return false;
@@ -228,6 +239,10 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
         _cache[key] = size;
         if (mounted && widget.image.hashCode == key) {
           setState(() {});
+          // The placeholder just changed height: let scroll selection
+          // recompute under the real aspect ratio instead of waiting for
+          // the decode (or for a scroll that may never come).
+          widget.onSizeKnown?.call();
         }
       }),
     );
@@ -363,6 +378,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
       _frameNumber = _frameNumber == null ? 0 : _frameNumber! + 1;
       _wasSynchronouslyLoaded = _wasSynchronouslyLoaded | synchronousCall;
     });
+    widget.onSizeKnown?.call();
     _requestCrop();
   }
 

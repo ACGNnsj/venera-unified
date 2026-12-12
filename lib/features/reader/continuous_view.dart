@@ -635,8 +635,30 @@ class ContinuousModeState extends State<ReaderContinuousView>
         _scrollController!.position.isScrollingNotifier.value;
     // An idle placeholder must not rewrite the requested page from temporary
     // dimensions. Gestures and explicit navigation can still change location.
-    final keepLoadingPage =
-        current?.loading == true && fingers == 0 && !scrolling;
+    // A target whose real size is already known (probe or decode) has real
+    // dimensions, so recomputation is safe even while it is still loading.
+    ComicImageState? currentState;
+    if (current != null) {
+      // Match by page + key only: _visibleImageBounds already validated the
+      // chapter/eid against the current segment before yielding.
+      for (final state in imageStates.whereType<ComicImageState>()) {
+        final image = (state.widget.image as ReaderDisplayImageProvider).image;
+        if (image.page == current.image.page &&
+            image.imageKey == current.image.imageKey) {
+          currentState = state;
+          break;
+        }
+      }
+    }
+    // Cross-chapter waterfall selection keeps its original idle-only guard;
+    // the known-size relaxation below is for the single-chapter flow, where
+    // probe-driven height shifts during initial layout must not be treated
+    // as temporary placeholder dimensions.
+    final keepLoadingPage = crossChapter
+        ? current?.loading == true && fingers == 0 && !scrolling
+        : current?.loading == true &&
+              fingers == 0 &&
+              !(currentState?.hasKnownImageSize ?? false);
     final page = keepLoadingPage
         ? currentIndex
         : resolveCurrentReaderImage(
@@ -1155,6 +1177,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
         cropIdentity: image.key,
         onInit: (state) => imageStates.add(state),
         onDispose: (state) => imageStates.remove(state),
+        onSizeKnown: _schedulePositionUpdate,
       ),
     );
 
