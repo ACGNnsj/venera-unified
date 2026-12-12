@@ -36,6 +36,10 @@
     "pdfium_dart": {
       "version": "0.2.5",
       "sha256": "86e95c66b09f3245b95c4924f2edce8d4f7c9786876e5c5ee8e36b104a94bbb0"
+    },
+    "cnativeapi": {
+      "version": "0.5.10",
+      "sha256": "c43703998995e132b0656d2b8a95ed2bedc6b22ccee2c827bcdc075e0330e319"
     }
   },
   "unavailable": [
