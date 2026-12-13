@@ -151,6 +151,7 @@ void main() {
         expect(fixture.navigation.state.page, 3);
         fixture.state.itemScrollController.jumpTo(index: 4, alignment: 0.1);
         await fixture.settle(tester);
+        await fixture.settle(tester);
         expect(fixture.navigation.state.chapter, 2);
         expect(fixture.navigation.state.page, 1);
         final picker = fixture.picker();
