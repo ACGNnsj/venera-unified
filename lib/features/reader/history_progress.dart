@@ -19,23 +19,22 @@ void applyReaderHistoryProgress({
   history.chapterTitle = null;
   history.groupTitle = null;
   history.chapterId = null;
+  ComicChapterPosition? resolved;
   if (chapters != null && chapter >= 1 && chapter <= chapters.length) {
     final position = chapters.positionAt(chapter);
+    resolved = position;
     // Identity survives a catalog reorder that moves the numeric position.
     history.chapterId = position.id;
     history.maxChapter = position.groupLength;
     if (position.group case final group?) {
       history.groupTitle = chapters.groups.elementAt(group - 1);
-      history.chapterTitle = chapters
-          .getGroupByIndex(group - 1)
-          .values
-          .elementAt(position.chapter - 1);
+      history.chapterTitle = chapters.getGroupByIndex(group - 1)[position.id];
     } else {
-      history.chapterTitle = chapters.allChapters.values.elementAt(chapter - 1);
+      history.chapterTitle = chapters.allChapters[position.id];
     }
   }
   if (chapters?.isGrouped ?? false) {
-    final position = chapters!.positionAt(chapter);
+    final position = resolved ?? chapters!.positionAt(chapter);
     history.readEpisode.add(position.historyKey);
     history.ep = position.chapter;
     history.group = position.group;
