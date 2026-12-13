@@ -65,19 +65,14 @@ class _ChapterMenuBodyState extends State<_ChapterMenuBody> {
     final textScale = MediaQuery.textScalerOf(context);
     final filtering = _query.isNotEmpty || _unread;
     final matches = [
-      if (filtering && _query.isEmpty)
+      if (filtering)
         for (final group in data.groups)
           for (final entry in group.entries)
-            if (!_unread || !entry.read)
-              (group.name, entry)
-            else if (filtering)
-              for (final group in data.groups)
-                for (final entry in group.entries)
-                  if ((!_unread || !entry.read) &&
-                      (entry.title.toLowerCase().contains(_query) ||
-                          (group.name?.toLowerCase().contains(_query) ??
-                              false)))
-                    (group.name, entry),
+            if ((!_unread || !entry.read) &&
+                (_query.isEmpty ||
+                    entry.title.toLowerCase().contains(_query) ||
+                    (group.name?.toLowerCase().contains(_query) ?? false)))
+              (group.name, entry),
     ];
     if (_descending) matches.sort((a, b) => b.$2.index.compareTo(a.$2.index));
     return Material(
