@@ -69,7 +69,8 @@ class _ChapterMenuBodyState extends State<_ChapterMenuBody> {
         for (final group in data.groups)
           for (final entry in group.entries)
             if ((!_unread || !entry.read) &&
-                (entry.title.toLowerCase().contains(_query) ||
+                (_query.isEmpty ||
+                    entry.title.toLowerCase().contains(_query) ||
                     (group.name?.toLowerCase().contains(_query) ?? false)))
               (group.name, entry),
     ];
