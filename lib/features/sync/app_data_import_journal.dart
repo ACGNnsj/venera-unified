@@ -830,8 +830,7 @@ String _resourceManifest(List<Row> rows) => jsonEncode([
 ]);
 
 void _checkDirectoryLocation(String path) {
-  if (_type(path) != FileSystemEntityType.directory ||
-      !_samePath(path, Directory(path).resolveSymbolicLinksSync())) {
+  if (_type(path) != FileSystemEntityType.directory || _hasLinkAncestor(path)) {
     throw FileSystemException(
       'Import destination parent is missing or aliased',
       path,
@@ -842,38 +841,82 @@ void _checkDirectoryLocation(String path) {
 FileSystemEntityType _type(String path) =>
     FileSystemEntity.typeSync(path, followLinks: false);
 
-bool _samePath(String first, String second) {
-  first = p.normalize(p.absolute(first));
-  second = p.normalize(p.absolute(second));
-  return Platform.isWindows
-      ? first.toLowerCase() == second.toLowerCase()
-      : first == second;
+bool _samePath(String first, String second) =>
+    _canonical(first) == _canonical(second);
+
+String _canonical(String path) {
+  final normalized = p.normalize(p.absolute(_withoutLongPathPrefix(path)));
+  return Platform.isWindows ? normalized.toLowerCase() : normalized;
+}
+
+// GetFinalPathNameByHandle 返回的长路径前缀与普通路径形式不一致，比较前先剥掉，
+// 包括 UNC 长路径的 UNC 段，否则合法路径会被误报为别名。
+String _withoutLongPathPrefix(String path) {
+  if (!Platform.isWindows || path.length < 4) return path;
+  if (!_hasSeparatorAt(path, 0) ||
+      !_hasSeparatorAt(path, 1) ||
+      path[2] != '?' ||
+      !_hasSeparatorAt(path, 3)) {
+    return path;
+  }
+  final rest = path.substring(4);
+  if (rest.length >= 4 && rest.startsWith('UNC') && _hasSeparatorAt(rest, 3)) {
+    return String.fromCharCodes(const [92, 92]) + rest.substring(4);
+  }
+  return rest;
+}
+
+bool _hasSeparatorAt(String value, int index) =>
+    value.codeUnitAt(index) == 92 || value.codeUnitAt(index) == 47;
+
+bool _isWithinSamePath(String child, String root) {
+  final canonicalChild = _canonical(child);
+  final canonicalRoot = _canonical(root);
+  final prefix = canonicalRoot.endsWith(p.separator)
+      ? canonicalRoot
+      : canonicalRoot + p.separator;
+  return canonicalChild.startsWith(prefix);
+}
+
+String _resolve(String path) => File(path).resolveSymbolicLinksSync();
+
+bool _hasLinkAncestor(String path) {
+  var current = p.normalize(p.absolute(path));
+  while (true) {
+    if (_type(current) == FileSystemEntityType.link) return true;
+    final parent = p.dirname(current);
+    if (parent == current) return false;
+    current = parent;
+  }
 }
 
 void _checkPath(String root, String path) {
   final absolute = p.normalize(p.absolute(path));
-  if (!_samePath(root, absolute) && !p.isWithin(root, absolute)) {
+  if (!_samePath(root, absolute) && !_isWithinSamePath(absolute, root)) {
     throw FileSystemException('Import path escapes its data directory', path);
   }
   var current = absolute;
+  String? rootResolved;
   while (!_samePath(current, root)) {
     final type = _type(current);
     if (type == FileSystemEntityType.link) {
       throw FileSystemException('Import paths cannot contain links', current);
     }
     if (type != FileSystemEntityType.notFound) {
-      // Windows 上 resolveSymbolicLinksSync 会规范化分隔符与大小写，与原路径逐字
-      // 比较必然不一致；先 normalize 再比，与 upload journal 一致。
-      final resolved = p.normalize(
-        type == FileSystemEntityType.directory
-            ? Directory(current).resolveSymbolicLinksSync()
-            : File(current).resolveSymbolicLinksSync(),
-      );
+      final resolved = _resolve(current);
       if (!_samePath(current, resolved)) {
-        throw FileSystemException(
-          'Import paths cannot cross filesystem aliases',
-          current,
-        );
+        // MSIX 打包进程中 resolve 返回 LocalCache 物理路径，与逻辑路径形式不一致，
+        // 但仍在物理根之内；只有解析后逃出物理根才算跨别名，junction 组件已由 link 检查拒绝。
+        rootResolved ??= _type(root) == FileSystemEntityType.notFound
+            ? root
+            : _resolve(root);
+        if (!_samePath(resolved, rootResolved) &&
+            !_isWithinSamePath(resolved, rootResolved)) {
+          throw FileSystemException(
+            'Import paths cannot cross filesystem aliases',
+            current,
+          );
+        }
       }
     }
     current = p.dirname(current);
@@ -882,7 +925,9 @@ void _checkPath(String root, String path) {
 
 void _checkTree(String path) {
   // 应用数据根和缓存根的系统别名应由入口先解析；这里仍须拒绝根目录内的链接。
-  // 不能为兼容 Android 路径别名而直接放行 resolved，否则导入、回滚和清理可能越界。
+  // 不能用 resolve 结果与原路径是否相等判定别名：MSIX 下合法路径的 resolve 会映射到
+  // LocalCache 物理路径。junction/符号链接祖先的类型为 link，逐祖先查 link 拒绝别名来源，
+  // 又不会误报系统虚拟化映射。
   final absolute = p.normalize(p.absolute(path));
   final type = _type(absolute);
   if (type == FileSystemEntityType.notFound) return;
@@ -890,10 +935,7 @@ void _checkTree(String path) {
       type != FileSystemEntityType.directory) {
     throw FileSystemException('Unsupported import filesystem entry', path);
   }
-  final resolved = type == FileSystemEntityType.directory
-      ? Directory(absolute).resolveSymbolicLinksSync()
-      : File(absolute).resolveSymbolicLinksSync();
-  if (!_samePath(absolute, resolved)) {
+  if (_hasLinkAncestor(absolute)) {
     throw FileSystemException('Import filesystem entry is an alias', path);
   }
   if (type == FileSystemEntityType.directory) {
