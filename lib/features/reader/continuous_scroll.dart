@@ -159,6 +159,7 @@ class ContinuousScrollController extends ScrollController {
     // yield a correction larger than half the viewport while pixels never
     // moved; applying it rolls the list back. Skip and recapture next sync.
     if ((metrics.pixels - anchor.pixels).abs() < 0.01 &&
+        anchor.leading.abs() <= 50 &&
         correction.abs() > anchor.extent * 0.5) {
       return null;
     }
