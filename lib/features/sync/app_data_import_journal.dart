@@ -862,9 +862,13 @@ void _checkPath(String root, String path) {
       throw FileSystemException('Import paths cannot contain links', current);
     }
     if (type != FileSystemEntityType.notFound) {
-      final resolved = type == FileSystemEntityType.directory
-          ? Directory(current).resolveSymbolicLinksSync()
-          : File(current).resolveSymbolicLinksSync();
+      // Windows 上 resolveSymbolicLinksSync 会规范化分隔符与大小写，与原路径逐字
+      // 比较必然不一致；先 normalize 再比，与 upload journal 一致。
+      final resolved = p.normalize(
+        type == FileSystemEntityType.directory
+            ? Directory(current).resolveSymbolicLinksSync()
+            : File(current).resolveSymbolicLinksSync(),
+      );
       if (!_samePath(current, resolved)) {
         throw FileSystemException(
           'Import paths cannot cross filesystem aliases',
