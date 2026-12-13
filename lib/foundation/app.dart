@@ -50,21 +50,61 @@ class _App {
   ];
 
   Future<void> init() async {
-    await _initVersion();
-    cachePath = await _writablePath(
-      (await getApplicationCacheDirectory()).path,
-    );
-    dataPath = await _writablePath(
-      (await getApplicationSupportDirectory()).path,
-    );
+    // Version, cache path and data path are independent: run them
+    // concurrently, then publish paths and report failures in the
+    // historical serial order (version, cache, data) so error
+    // attribution and partial state are unchanged on failure.
+    final results = await Future.wait([
+      _initBranch(() async {
+        await _initVersion();
+        return true;
+      }),
+      _initBranch(
+        () async => _writablePath((await getApplicationCacheDirectory()).path),
+      ),
+      _initBranch(
+        () async =>
+            _writablePath((await getApplicationSupportDirectory()).path),
+      ),
+    ]);
+    for (final result in results) {
+      if (result is _InitBranchFailure) {
+        Error.throwWithStackTrace(result.error, result.stackTrace);
+      }
+    }
+    cachePath = results[1] as String;
+    dataPath = results[2] as String;
     if (isWindows) {
-      await _migrateLegacyWindowsPath(cachePath);
-      await _migrateLegacyWindowsPath(dataPath);
+      final migrations = await Future.wait([
+        _initBranch(() async {
+          await _migrateLegacyWindowsPath(cachePath);
+          return true;
+        }),
+        _initBranch(() async {
+          await _migrateLegacyWindowsPath(dataPath);
+          return true;
+        }),
+      ]);
+      for (final result in migrations) {
+        if (result is _InitBranchFailure) {
+          Error.throwWithStackTrace(result.error, result.stackTrace);
+        }
+      }
     }
     if (isAndroid) {
       externalStoragePath = (await getExternalStorageDirectory())!.path;
     }
     isInitialized = true;
+  }
+
+  /// Runs one [init] branch, capturing any failure so callers can report
+  /// branches in a fixed order instead of completion order.
+  Future<Object> _initBranch(Future<Object> Function() action) async {
+    try {
+      return await action();
+    } catch (error, stackTrace) {
+      return _InitBranchFailure(error, stackTrace);
+    }
   }
 
   /// Returns [preferred] when the process can write there, otherwise a
@@ -178,6 +218,12 @@ class _App {
     buildVersion = data["version"].toString();
     version = buildVersion.split('+').first;
   }
+}
+
+class _InitBranchFailure {
+  const _InitBranchFailure(this.error, this.stackTrace);
+  final Object error;
+  final StackTrace stackTrace;
 }
 
 // ignore: non_constant_identifier_names

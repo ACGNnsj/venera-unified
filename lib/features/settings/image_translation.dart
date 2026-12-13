@@ -478,96 +478,111 @@ class _ProviderDialogState extends State<_ProviderDialog> {
   Widget build(BuildContext context) {
     return ContentDialog(
       title: widget.existing == null ? 'Add provider'.tl : 'Edit provider'.tl,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          DropdownButton<LlmProviderKind>(
-            value: _kind,
-            isExpanded: true,
-            items: [
-              for (final kind in LlmProviderKind.values)
-                DropdownMenuItem(value: kind, child: Text(_kindLabel(kind))),
-            ],
-            onChanged: (kind) {
-              if (kind != null) setState(() => _kind = kind);
-            },
-          ),
-          TextField(
-            controller: _name,
-            decoration: InputDecoration(labelText: 'Provider name'.tl),
-          ),
-          if (_kind == LlmProviderKind.openai) ...[
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DropdownButton<LlmProviderKind>(
+              value: _kind,
+              isExpanded: true,
+              items: [
+                for (final kind in LlmProviderKind.values)
+                  DropdownMenuItem(value: kind, child: Text(_kindLabel(kind))),
+              ],
+              onChanged: (kind) {
+                if (kind != null) setState(() => _kind = kind);
+              },
+            ),
             TextField(
-              controller: _url,
-              decoration: InputDecoration(
-                labelText: 'API URL'.tl,
-                hintText: 'https://host/v1',
+              controller: _name,
+              decoration: InputDecoration(labelText: 'Provider name'.tl),
+            ),
+            if (_kind == LlmProviderKind.openai) ...[
+              TextField(
+                controller: _url,
+                decoration: InputDecoration(
+                  labelText: 'API URL'.tl,
+                  hintText: 'https://host/v1',
+                ),
               ),
-            ),
-            TextField(
-              controller: _key,
-              decoration: InputDecoration(labelText: 'API key'.tl),
-            ),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _model,
-                    decoration: InputDecoration(labelText: 'Model'.tl),
+              TextField(
+                controller: _key,
+                decoration: InputDecoration(labelText: 'API key'.tl),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _model,
+                      decoration: InputDecoration(labelText: 'Model'.tl),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  if (_fetching)
+                    const SizedBox.square(
+                      dimension: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    IconButton(
+                      icon: const Icon(Icons.cloud_download),
+                      tooltip: 'Fetch models'.tl,
+                      onPressed: _fetchModels,
+                    ),
+                ],
+              ),
+              if (_fetchError != null)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _fetchError!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                if (_fetching)
-                  const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                else
-                  IconButton(
-                    icon: const Icon(Icons.cloud_download),
-                    tooltip: 'Fetch models'.tl,
-                    onPressed: _fetchModels,
+              if (_fetched != null && _fetched!.isNotEmpty) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Models'.tl,
+                    style: Theme.of(context).textTheme.labelLarge,
                   ),
+                ),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 144),
+                  child: SingleChildScrollView(
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      children: [
+                        for (final name in _fetched!)
+                          ActionChip(
+                            label: Text(name),
+                            onPressed: () => setState(() => _model.text = name),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
-            ),
-            if (_fetchError != null)
+            ],
+            if (_kind == LlmProviderKind.customScript)
+              TextField(
+                controller: _script,
+                maxLines: 4,
+                decoration: InputDecoration(labelText: 'Script'.tl),
+              ),
+            if (_error != null)
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  _fetchError!,
+                  _error!,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (_fetched != null && _fetched!.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final name in _fetched!.take(30))
-                      ActionChip(
-                        label: Text(name),
-                        onPressed: () => setState(() => _model.text = name),
-                      ),
-                  ],
-                ),
-              ),
           ],
-          if (_kind == LlmProviderKind.customScript)
-            TextField(
-              controller: _script,
-              maxLines: 4,
-              decoration: InputDecoration(labelText: 'Script'.tl),
-            ),
-          if (_error != null)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-        ],
+        ),
       ).paddingHorizontal(16).fixWidth(double.infinity),
       actions: [
         Button.filled(onPressed: context.pop, child: Text('Cancel'.tl)),
@@ -828,46 +843,51 @@ class _GlossaryImportDialogState extends State<_GlossaryImportDialog> {
     final errorColor = Theme.of(context).colorScheme.error;
     return ContentDialog(
       title: 'Import glossary'.tl,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('@count terms in the file'.tlParams({'count': incoming.length})),
-          if (added > 0) Text('@count new'.tlParams({'count': added})),
-          if (conflicts.isNotEmpty)
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              '@count conflicts'.tlParams({'count': conflicts.length}),
-              style: TextStyle(color: errorColor),
+              '@count terms in the file'.tlParams({'count': incoming.length}),
             ),
-          if (widget.file.invalidEntries.isNotEmpty)
-            Text(
-              '@count rejected'.tlParams({
-                'count': widget.file.invalidEntries.length,
-              }),
-            ),
-          if (removed > 0) Text('@count removed'.tlParams({'count': removed})),
-          if (conflicts.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            for (final entry in conflicts.take(5))
+            if (added > 0) Text('@count new'.tlParams({'count': added})),
+            if (conflicts.isNotEmpty)
               Text(
-                '${entry.key}: ${current[entry.key]} → ${entry.value}',
-                style: const TextStyle(fontSize: 12),
+                '@count conflicts'.tlParams({'count': conflicts.length}),
+                style: TextStyle(color: errorColor),
               ),
+            if (widget.file.invalidEntries.isNotEmpty)
+              Text(
+                '@count rejected'.tlParams({
+                  'count': widget.file.invalidEntries.length,
+                }),
+              ),
+            if (removed > 0)
+              Text('@count removed'.tlParams({'count': removed})),
+            if (conflicts.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final entry in conflicts.take(5))
+                Text(
+                  '${entry.key}: ${current[entry.key]} → ${entry.value}',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _preferImported,
+                title: Text('Use the file translation on conflicts'.tl),
+                onChanged: (value) =>
+                    setState(() => _preferImported = value ?? false),
+              ),
+            ],
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
-              value: _preferImported,
-              title: Text('Use the file translation on conflicts'.tl),
-              onChanged: (value) =>
-                  setState(() => _preferImported = value ?? false),
+              value: _replace,
+              title: Text('Replace existing terms'.tl),
+              onChanged: (value) => setState(() => _replace = value ?? false),
             ),
           ],
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _replace,
-            title: Text('Replace existing terms'.tl),
-            onChanged: (value) => setState(() => _replace = value ?? false),
-          ),
-        ],
+        ),
       ),
       actions: [
         Button.filled(onPressed: context.pop, child: Text('Cancel'.tl)),

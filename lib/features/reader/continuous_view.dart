@@ -539,6 +539,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       ReaderImageProvider image,
       bool loading,
       bool fullyVisible,
+      bool sizeKnown,
     })
   >
   _visibleImageBounds(RenderBox viewport) sync* {
@@ -595,6 +596,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
         loading:
             state is ComicImageState &&
             state.autoReadingImageState == AutoReadingImageState.loading,
+        sizeKnown: state is ComicImageState && state.hasKnownImageSize,
         fullyVisible:
             fullBounds.isFinite &&
             !fullBounds.isEmpty &&
@@ -627,21 +629,42 @@ class ContinuousModeState extends State<ReaderContinuousView>
         .where((image) => image.index == currentIndex)
         .firstOrNull;
     // Loading placeholders have arbitrary dimensions. Do not let one replace
-    // a fully visible decoded page before its real image geometry is known.
+    // a decoded requested page before its real image geometry is known.
+    // A probe-sized placeholder still counts as arbitrary here: only a
+    // decoded frame (or the requested page itself) may compete.
     final keepDecodedPage =
-        current != null && current.fullyVisible && !current.loading;
+        current != null &&
+        !current.loading &&
+        (current.fullyVisible ||
+            current.bounds.intersect(viewportBounds).height >=
+                viewportBounds.height * 0.5);
     final scrolling =
         _scrollController?.hasClients == true &&
         _scrollController!.position.isScrollingNotifier.value;
-    // An idle placeholder must not rewrite the requested page from temporary
-    // dimensions. Gestures and explicit navigation can still change location.
+    // A loading placeholder must not rewrite the requested page from
+    // temporary dimensions: while the scroll position is still settling
+    // (initial layout, jumps) or before the target page's real size is
+    // known (header probe or decode), keep the requested page. Gestures
+    // and explicit navigation can still change location.
     final keepLoadingPage =
-        current?.loading == true && fingers == 0 && !scrolling;
+        current?.loading == true &&
+        fingers == 0 &&
+        (scrolling || !(current?.sizeKnown ?? false));
     final page = keepLoadingPage
         ? currentIndex
         : resolveCurrentReaderImage(
             images: visible
-                .where((image) => !keepDecodedPage || !image.loading)
+                .where(
+                  (image) =>
+                      // A decoded requested page keeps out every loading
+                      // neighbor; otherwise a neighbor still sized by the
+                      // placeholder (neither probe nor decode has landed)
+                      // must not win on arbitrary dimensions.
+                      (!keepDecodedPage || !image.loading) &&
+                      (!image.loading ||
+                          image.sizeKnown ||
+                          image.index == currentIndex),
+                )
                 .map((image) => (index: image.index, bounds: image.bounds)),
             viewport: viewportBounds,
             currentIndex: currentIndex,
@@ -652,6 +675,9 @@ class ContinuousModeState extends State<ReaderContinuousView>
     if (crossChapter) {
       if (_isRestoringPrependedSegmentPosition ||
           _isNavigatingWaterfallLocation) {
+        // The update dropped here would be lost once the flag clears and
+        // no further layout change fires it; retry on the next frame.
+        _schedulePositionUpdate();
         return;
       }
       if (imageRef.position.chapter != currentChapter ||
@@ -1155,6 +1181,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
         cropIdentity: image.key,
         onInit: (state) => imageStates.add(state),
         onDispose: (state) => imageStates.remove(state),
+        onSizeKnown: _schedulePositionUpdate,
       ),
     );
 

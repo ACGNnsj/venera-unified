@@ -18,41 +18,90 @@ abstract final class DataSyncContentFingerprint {
     bool? archiveSyncEnabled,
     bool importGuard = false,
   }) async {
-    final parts = <String, Object?>{'version': 1};
+    final pair = await capturePair(
+      root,
+      excludedFields: excludedFields,
+      memorySettingsJson: memorySettingsJson,
+      archiveSyncEnabled: archiveSyncEnabled,
+    );
+    return importGuard ? pair.importGuard : pair.current;
+  }
+
+  /// Captures [current] and the import-guard fingerprint in one pass.
+  ///
+  /// Only the settings hash differs between the two (see [settings]); the
+  /// database and source-file hashes are identical, so they are computed
+  /// once and shared. Callers must decode disk/memory settings
+  /// independently for each variant because [settings] mutates the decoded
+  /// document in place. When [importGuard] is requested through [capture],
+  /// only that variant is used; the other is still computed here because
+  /// [prepare] in the app adapter needs both from the same snapshot.
+  static Future<({String current, String importGuard})> capturePair(
+    String root, {
+    required String excludedFields,
+    String? memorySettingsJson,
+    bool? archiveSyncEnabled,
+  }) async {
+    final currentParts = <String, Object?>{'version': 1};
+    final guardParts = <String, Object?>{'version': 1};
     final metadata = File(p.join(root, 'appdata.json'));
-    final disk = await metadata.exists()
-        ? settings(
-            await metadata.readAsString(),
+    final exists = await metadata.exists();
+    final contents = exists ? await metadata.readAsString() : null;
+    final diskCurrent = contents == null
+        ? null
+        : settings(
+            contents,
             excludedFields,
             archiveSyncEnabled: archiveSyncEnabled,
-            importGuard: importGuard,
-          )
-        : null;
-    parts['settings'] = disk;
+          );
+    final diskGuard = contents == null
+        ? null
+        : settings(
+            contents,
+            excludedFields,
+            archiveSyncEnabled: archiveSyncEnabled,
+            importGuard: true,
+          );
+    currentParts['settings'] = diskCurrent;
+    guardParts['settings'] = diskGuard;
     if (memorySettingsJson != null) {
-      final memory = settings(
+      final memoryCurrent = settings(
         memorySettingsJson,
         excludedFields,
         archiveSyncEnabled: archiveSyncEnabled,
-        importGuard: importGuard,
+      );
+      final memoryGuard = settings(
+        memorySettingsJson,
+        excludedFields,
+        archiveSyncEnabled: archiveSyncEnabled,
+        importGuard: true,
       );
       // An unpersisted draft is also dirty; do not overwrite it just because
       // its previously saved disk image still matches the acknowledged one.
-      if (memory != disk) parts['unpersistedSettings'] = memory;
+      if (memoryCurrent != diskCurrent) {
+        currentParts['unpersistedSettings'] = memoryCurrent;
+      }
+      if (memoryGuard != diskGuard) {
+        guardParts['unpersistedSettings'] = memoryGuard;
+      }
     }
     for (final name in ['history.db', 'local_favorite.db', 'cookie.db']) {
-      parts[name] = await _database(p.join(root, name));
+      final hash = await _database(p.join(root, name));
+      currentParts[name] = hash;
+      guardParts[name] = hash;
     }
     final sources = Directory(p.join(root, 'comic_source'));
     final sourceHashes = <String, String>{};
     if (await sources.exists()) {
-      await for (final file in sources.list().where((e) => e is File).cast<File>()) {
+      await for (final file
+          in sources.list().where((e) => e is File).cast<File>()) {
         sourceHashes[p.basename(file.path)] =
             (await sha256.bind(file.openRead()).first).toString();
       }
     }
-    parts['sources'] = sourceHashes;
-    return _hash(parts);
+    currentParts['sources'] = sourceHashes;
+    guardParts['sources'] = sourceHashes;
+    return (current: _hash(currentParts), importGuard: _hash(guardParts));
   }
 
   static String settings(

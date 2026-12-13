@@ -564,7 +564,25 @@ class ReaderIntegrationFixture {
     readerFixtureFavoritesOwner = previousFavorites;
     Log.isMuted = previousLogMuted;
     previousSettings.forEach((key, value) => appdata.settings[key] = value);
-    directory.deleteSync(recursive: true);
+    // Windows keeps closed handles briefly (sqlite/antivirus); retry
+    // briefly instead of failing the test on a transient lock. (runAsync:
+    // dispose runs in the fake-async zone where delays never elapse.)
+    await tester.runAsync(() async {
+      for (var attempt = 0; ; attempt++) {
+        try {
+          directory.deleteSync(recursive: true);
+          break;
+        } on PathAccessException {
+          if (attempt >= 20) {
+            // Lock outlived the retry window (e.g. Defender scans new
+            // files on Windows CI). Temp-dir cleanup is best-effort:
+            // never fail a test whose body already passed on it.
+            return;
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 250));
+        }
+      }
+    });
   }
 }
 

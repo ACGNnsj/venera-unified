@@ -155,6 +155,14 @@ class ContinuousScrollController extends ScrollController {
     // since the previous frame. No jumpTo, which would cancel that activity.
     final correction =
         geometry.leading - anchor.leading + metrics.pixels - anchor.pixels;
+    // Stale-anchor guard: anchor captured before jump layout landed can
+    // yield a correction larger than half the viewport while pixels never
+    // moved; applying it rolls the list back. Skip and recapture next sync.
+    if ((metrics.pixels - anchor.pixels).abs() < 0.01 &&
+        anchor.leading.abs() <= 50 &&
+        correction.abs() > anchor.extent * 0.5) {
+      return null;
+    }
     if (!correction.isFinite || correction.abs() < 0.01) return null;
     return (metrics.pixels + correction).clamp(
       metrics.minScrollExtent,
