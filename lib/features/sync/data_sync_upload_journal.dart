@@ -396,6 +396,9 @@ bool _archiveName(Object? value) =>
 bool _strongEtag(Object? value) =>
     value is String && RegExp(r'^"[\x21\x23-\x7e\x80-\xff]*"$').hasMatch(value);
 
+bool _withinOrEqual(String root, String path) =>
+    p.equals(root, path) || p.isWithin(root, path);
+
 void _checkPath(String root, String path) {
   // root 必须是 open 已解析并固定的物理根，不能改回 Android 系统别名路径。
   // 根的别名兼容不代表内部链接可信；这些检查仍须阻止越界访问和误清理。
@@ -403,15 +406,26 @@ void _checkPath(String root, String path) {
     throw const FormatException('Upload path escaped data directory');
   }
   var current = path;
+  String? rootResolved;
   while (!p.equals(current, root)) {
     final type = FileSystemEntity.typeSync(current, followLinks: false);
-    if (type == FileSystemEntityType.link ||
-        (type != FileSystemEntityType.notFound &&
-            !p.equals(
-              p.normalize(File(current).resolveSymbolicLinksSync()),
-              current,
-            ))) {
+    if (type == FileSystemEntityType.link) {
       throw const FormatException('Upload path contains a link');
+    }
+    if (type != FileSystemEntityType.notFound) {
+      final resolved = p.normalize(File(current).resolveSymbolicLinksSync());
+      if (!p.equals(resolved, p.normalize(p.absolute(current)))) {
+        // MSIX 下 resolve 返回 LocalCache 物理路径，与逻辑路径形式不一致但仍在物理根内；
+        // 只有解析后逃出物理根才算链接越界。
+        rootResolved ??=
+            FileSystemEntity.typeSync(root, followLinks: false) ==
+                FileSystemEntityType.notFound
+            ? root
+            : p.normalize(File(root).resolveSymbolicLinksSync());
+        if (!_withinOrEqual(rootResolved, resolved)) {
+          throw const FormatException('Upload path contains a link');
+        }
+      }
     }
     current = p.dirname(current);
   }
