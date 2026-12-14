@@ -34,8 +34,7 @@ class _Fixture {
 
   File? _localPage;
   String localKey() {
-    _localPage ??= File('${directory.path}/page.png')
-      ..writeAsBytesSync(png);
+    _localPage ??= File('${directory.path}/page.png')..writeAsBytesSync(png);
     return 'file://${_localPage!.path}';
   }
 
@@ -211,14 +210,36 @@ void main() {
     // baseline (visible range is not a neighbour).
     final f = _Fixture();
     final local = f.localKey();
-    final keys = [local, local, 'decoded-ahead-2', 'decoded-ahead-3', 'decoded-ahead-4', local, local, 'decoded-ahead-7', 'decoded-ahead-8'];
+    final keys = [
+      local,
+      local,
+      'decoded-ahead-2',
+      'decoded-ahead-3',
+      'decoded-ahead-4',
+      local,
+      local,
+      'decoded-ahead-7',
+      'decoded-ahead-8',
+    ];
     await _expectAhead(tester, _Fixture(keys: keys), 8);
   });
 
-  testWidgets('missing-download placeholders skip decoded prefetch', (tester) async {
+  testWidgets('missing-download placeholders skip decoded prefetch', (
+    tester,
+  ) async {
     // Same neighbour slots carry placeholders here; only the two remote
     // neighbours (indices 6, 7) precache, two lookups each.
-    const keys = ['missing-download://1', 'missing-download://2', 'decoded-ahead-2', 'decoded-ahead-3', 'decoded-ahead-4', 'decoded-ahead-5', 'decoded-ahead-6', 'decoded-ahead-7', 'decoded-ahead-8'];
+    const keys = [
+      'missing-download://1',
+      'missing-download://2',
+      'decoded-ahead-2',
+      'decoded-ahead-3',
+      'decoded-ahead-4',
+      'decoded-ahead-5',
+      'decoded-ahead-6',
+      'decoded-ahead-7',
+      'decoded-ahead-8',
+    ];
     await _expectAhead(tester, _Fixture(keys: keys), 4);
   });
 }
