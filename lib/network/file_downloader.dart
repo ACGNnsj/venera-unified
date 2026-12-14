@@ -10,11 +10,16 @@ class FileDownloader {
   final String savePath;
   final int maxConcurrent;
 
+  /// How many newly written bytes may accumulate before the resume status
+  /// sidecar is rewritten. Zero restores the old write-on-every-buffer behavior.
+  final int statusWriteInterval;
+
   FileDownloader(
     this.url,
     this.savePath, {
     this.maxConcurrent = 4,
     int? chunkSize,
+    this.statusWriteInterval = 1024 * 1024,
   }) {
     if (chunkSize != null) {
       _kChunkSize = chunkSize;
@@ -22,6 +27,8 @@ class FileDownloader {
   }
 
   int _currentBytes = 0;
+
+  int _bytesSinceStatusWrite = 0;
 
   int _lastBytes = 0;
 
@@ -51,6 +58,7 @@ class FileDownloader {
   Future<void> _writeStatus() async {
     var file = File("$savePath.download");
     await file.writeAsString(_blocks.map((e) => e.toString()).join("\n"));
+    _bytesSinceStatusWrite = 0;
   }
 
   Future<void> _readStatus() async {
@@ -187,6 +195,7 @@ class FileDownloader {
         return;
       }
       await _writeQueue;
+      await _flushStatus();
       await _file!.close();
       _file = null;
       await File("$savePath.download").delete();
@@ -210,6 +219,7 @@ class FileDownloader {
       _canceled = true;
       _cancelActiveRequests();
       await _writeQueue.catchError((_) {});
+      await _flushStatus();
       await _file?.close();
       _file = null;
       if (wasCanceled &&
@@ -375,7 +385,11 @@ class FileDownloader {
       await _file!.writeFrom(bytes);
       block.downloadedBytes += bytes.length;
       _currentBytes += bytes.length;
-      await _writeStatus();
+      _bytesSinceStatusWrite += bytes.length;
+      if (statusWriteInterval <= 0 ||
+          _bytesSinceStatusWrite >= statusWriteInterval) {
+        await _writeStatus();
+      }
     });
   }
 
@@ -385,10 +399,19 @@ class FileDownloader {
     return next;
   }
 
+  /// Writes progress the throttle held back. Call after the write queue has
+  /// drained; safe even after cancellation because the data is already on disk.
+  Future<void> _flushStatus() async {
+    if (_bytesSinceStatusWrite > 0 && _file != null) {
+      await _writeStatus();
+    }
+  }
+
   Future<void> stop() async {
     _canceled = true;
     _cancelActiveRequests();
     await _writeQueue.catchError((_) {});
+    await _flushStatus();
     await _file?.close();
     _file = null;
   }
