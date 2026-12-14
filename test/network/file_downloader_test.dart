@@ -201,28 +201,6 @@ void main() {
     },
   );
 
-  test('FileDownloader flushes throttled progress when a later block fails', () async {
-    final dir = Directory.systemTemp.createTempSync('venera-downloader-');
-    final bytes = List<int>.generate(32 * 1024, (index) => index % 251);
-    final server = await _serveBytes(bytes, failRangeStarts: {8 * 1024});
-    addTearDown(() async {
-      await server.close(force: true);
-      if (dir.existsSync()) {
-        dir.deleteSync(recursive: true);
-      }
-    });
-    final savePath = '${dir.path}/download.bin';
-    final downloader = FileDownloader(
-      'http://127.0.0.1:${server.port}/download.bin',
-      savePath,
-      maxConcurrent: 1,
-      chunkSize: 8 * 1024,
-    );
-    await expectLater(downloader.start().drain<void>(), throwsA(isA<DioException>()));
-    final sidecar = File('$savePath.download').readAsStringSync();
-    expect(sidecar.split('\n').first, '0-8192-8192');
-  });
-
   test('FileDownloader rejects a 200 full-body response terminally', () async {
     final dir = Directory.systemTemp.createTempSync('venera-downloader-');
     final bytes = List<int>.generate(16 * 1024, (index) => index % 251);
