@@ -116,13 +116,13 @@ Future<String> _captureSyncContent(
   DataSyncContentScope scope, {
   bool importGuard = false,
 }) {
-  final memory = jsonEncode(appdata.toJson());
+  final memoryData = appdata.toJson();
   return Isolate.run(
     () => DataSyncContentFingerprint.capture(
       path,
       excludedFields: scope.excludedFields,
       archiveSyncEnabled: scope.archiveSyncEnabled,
-      memorySettingsJson: memory,
+      memorySettingsJson: jsonEncode(memoryData),
       importGuard: importGuard,
     ),
   );

@@ -73,13 +73,13 @@ class ApplicationDataSyncContent implements DataSyncContent {
   }) async {
     await SourceTransactionJournal.checkReadyForTransfer(path);
     await HistoryManager.cache?.waitForAsyncWrites();
-    final memory = jsonEncode(appdata.toJson());
+    final memoryData = appdata.toJson();
     final hash = await Isolate.run(
       () => DataSyncContentFingerprint.capture(
         path,
         excludedFields: scope.excludedFields,
         archiveSyncEnabled: scope.archiveSyncEnabled,
-        memorySettingsJson: memory,
+        memorySettingsJson: jsonEncode(memoryData),
         importGuard: importGuard,
       ),
     );
@@ -97,13 +97,13 @@ class ApplicationDataSyncContent implements DataSyncContent {
   ) async {
     await SourceTransactionJournal.checkReadyForTransfer(path);
     await HistoryManager.cache?.waitForAsyncWrites();
-    final memory = jsonEncode(appdata.toJson());
+    final memoryData = appdata.toJson();
     final pair = await Isolate.run(
       () => DataSyncContentFingerprint.capturePair(
         path,
         excludedFields: scope.excludedFields,
         archiveSyncEnabled: scope.archiveSyncEnabled,
-        memorySettingsJson: memory,
+        memorySettingsJson: jsonEncode(memoryData),
       ),
     );
     if (App.dataPath != path) {
