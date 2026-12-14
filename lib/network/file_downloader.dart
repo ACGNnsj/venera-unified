@@ -357,26 +357,31 @@ class FileDownloader {
     }
     _validateRangeResponse(res, start + block.downloadedBytes);
 
-    var buffer = <int>[];
+    // Chunks larger than the threshold are handed to the write queue as-is;
+    // only small chunks are aggregated, so no second copy of each chunk is made.
+    final builder = BytesBuilder(copy: false);
     await for (var data in res.data!.stream) {
       if (_canceled) return;
-      buffer.addAll(data);
-      if (buffer.length > 16 * 1024) {
-        await _writeBlockBuffer(block, buffer);
+      if (data.isEmpty) continue;
+      if (builder.isEmpty && data.length > 16 * 1024) {
+        await _writeBlockBytes(block, data);
+      } else {
+        builder.add(data);
+        if (builder.length > 16 * 1024) {
+          await _writeBlockBytes(block, builder.takeBytes());
+        }
       }
     }
 
-    if (buffer.isNotEmpty) {
-      await _writeBlockBuffer(block, buffer);
+    if (builder.isNotEmpty) {
+      await _writeBlockBytes(block, builder.takeBytes());
     }
   }
 
-  Future<void> _writeBlockBuffer(_DownloadBlock block, List<int> buffer) {
-    if (buffer.isEmpty) {
+  Future<void> _writeBlockBytes(_DownloadBlock block, Uint8List bytes) {
+    if (bytes.isEmpty) {
       return Future.value();
     }
-    final bytes = Uint8List.fromList(buffer);
-    buffer.clear();
     return _enqueueWrite(() async {
       if (_canceled || _file == null) {
         return;

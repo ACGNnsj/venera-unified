@@ -201,6 +201,32 @@ void main() {
     },
   );
 
+  test('FileDownloader writes large range chunks without corruption', () async {
+    final dir = Directory.systemTemp.createTempSync('venera-downloader-');
+    final bytes = List<int>.generate(256 * 1024, (index) => (index * 7) % 256);
+    final server = await _serveBytes(bytes);
+    addTearDown(() async {
+      await server.close(force: true);
+      if (dir.existsSync()) {
+        dir.deleteSync(recursive: true);
+      }
+    });
+
+    final savePath = '${dir.path}/download.bin';
+    final downloader = FileDownloader(
+      'http://127.0.0.1:${server.port}/download.bin',
+      savePath,
+      maxConcurrent: 2,
+      chunkSize: 128 * 1024,
+    );
+
+    final statuses = await downloader.start().toList();
+    final savedBytes = await File(savePath).readAsBytes();
+
+    expect(statuses.last.isFinished, isTrue);
+    expect(savedBytes, bytes);
+    expect(File('$savePath.download').existsSync(), isFalse);
+  });
   test('FileDownloader rejects a 200 full-body response terminally', () async {
     final dir = Directory.systemTemp.createTempSync('venera-downloader-');
     final bytes = List<int>.generate(16 * 1024, (index) => index % 251);
