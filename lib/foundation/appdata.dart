@@ -403,13 +403,34 @@ class Appdata with Init {
   Future<void> doInit() {
     var dataPath = App.dataPath;
     return _enqueueWrite(() async {
-      await _loadAppData(dataPath);
-      final deviceId = settings['deviceId'];
-      if (deviceId is! String || deviceId.isEmpty) {
-        settings._data["deviceId"] = const Uuid().v4();
-        await _writeAppData(dataPath, _appDataContents(jsonEncode(toJson())));
+      // implicitData 与 appdata/deviceId 无数据依赖，两文件并行加载；
+      // 异常归属仍按 appdata 支优先，且都在 doInit 返回前 join。
+      final appDataLoad = _loadAppData(dataPath);
+      final implicitLoad = _loadImplicitData(dataPath);
+      Object? appDataError;
+      StackTrace? appDataStack;
+      try {
+        await appDataLoad;
+        final deviceId = settings['deviceId'];
+        if (deviceId is! String || deviceId.isEmpty) {
+          settings._data["deviceId"] = const Uuid().v4();
+          await _writeAppData(dataPath, _appDataContents(jsonEncode(toJson())));
+        }
+      } catch (error, stack) {
+        appDataError = error;
+        appDataStack = stack;
       }
-      await _loadImplicitData(dataPath);
+      try {
+        await implicitLoad;
+      } catch (error, stack) {
+        if (appDataError == null) {
+          appDataError = error;
+          appDataStack = stack;
+        }
+      }
+      if (appDataError != null) {
+        Error.throwWithStackTrace(appDataError, appDataStack!);
+      }
     });
   }
 

@@ -388,4 +388,140 @@ void main() {
       );
     },
   );
+
+  test(
+    'doInit loads both data files and preserves recovery behavior',
+    () async {
+      final previousDeviceId = appdata.settings['deviceId'];
+      final previousProxy = appdata.settings['proxy'];
+      final previousHistory = [...appdata.searchHistory];
+      final previousImplicit =
+          jsonDecode(jsonEncode(appdata.implicitData)) as Map<String, dynamic>;
+      final dirs = <Directory>[];
+      addTearDown(() {
+        appdata.settings['deviceId'] = previousDeviceId;
+        appdata.settings['proxy'] = previousProxy;
+        appdata.searchHistory = previousHistory;
+        appdata.implicitData = previousImplicit;
+        for (final dir in dirs) {
+          if (dir.existsSync()) dir.deleteSync(recursive: true);
+        }
+      });
+      Directory makeDir() {
+        final dir = Directory.systemTemp.createTempSync('venera-c2-');
+        dirs.add(dir);
+        return dir;
+      }
+
+      final primary = makeDir();
+      File(p.join(primary.path, 'appdata.json')).writeAsStringSync(
+        jsonEncode({
+          'settings': {'deviceId': 'c2-device', 'proxy': 'p1'},
+          'searchHistory': ['h1'],
+        }),
+      );
+      File(
+        p.join(primary.path, 'implicitData.json'),
+      ).writeAsStringSync(jsonEncode({'foo': 'bar'}));
+      App.dataPath = primary.path;
+      await appdata.doInit();
+      expect(appdata.settings['deviceId'], 'c2-device');
+      expect(appdata.settings['proxy'], 'p1');
+      expect(appdata.searchHistory, ['h1']);
+      expect(appdata.implicitData['foo'], 'bar');
+
+      final missingDevice = makeDir();
+      File(p.join(missingDevice.path, 'appdata.json')).writeAsStringSync(
+        jsonEncode({
+          'settings': {'proxy': 'p2'},
+          'searchHistory': <String>[],
+        }),
+      );
+      File(
+        p.join(missingDevice.path, 'implicitData.json'),
+      ).writeAsStringSync(jsonEncode({'foo': 'baz'}));
+      appdata.settings['deviceId'] = '';
+      App.dataPath = missingDevice.path;
+      await appdata.doInit();
+      final written =
+          jsonDecode(
+                File(
+                  p.join(missingDevice.path, 'appdata.json'),
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      expect(written['settings']['deviceId'], isNotEmpty);
+      expect(appdata.settings['deviceId'], written['settings']['deviceId']);
+      expect(appdata.implicitData['foo'], 'baz');
+
+      final recovered = makeDir();
+      File(
+        p.join(recovered.path, 'appdata.json'),
+      ).writeAsStringSync('{invalid');
+      File(p.join(recovered.path, 'appdata.json.bak')).writeAsStringSync(
+        jsonEncode({
+          'settings': {'deviceId': 'c2-bak', 'proxy': 'pb'},
+          'searchHistory': ['hb'],
+        }),
+      );
+      File(
+        p.join(recovered.path, 'implicitData.json'),
+      ).writeAsStringSync('{invalid');
+      File(
+        p.join(recovered.path, 'implicitData.json.bak'),
+      ).writeAsStringSync(jsonEncode({'foo': 'implicit-bak'}));
+      App.dataPath = recovered.path;
+      await appdata.doInit();
+      expect(appdata.settings['deviceId'], 'c2-bak');
+      expect(appdata.settings['proxy'], 'pb');
+      expect(appdata.searchHistory, ['hb']);
+      expect(appdata.implicitData['foo'], 'implicit-bak');
+      expect(
+        jsonDecode(
+          File(p.join(recovered.path, 'appdata.json')).readAsStringSync(),
+        ),
+        isA<Map>(),
+      );
+      expect(
+        jsonDecode(
+          File(p.join(recovered.path, 'implicitData.json')).readAsStringSync(),
+        ),
+        isA<Map>(),
+      );
+      final corruptNames = recovered
+          .listSync()
+          .whereType<File>()
+          .map((file) => p.basename(file.path))
+          .where((name) => name.contains('.corrupt-'))
+          .toList();
+      expect(
+        corruptNames.where((name) => name.startsWith('appdata.json.corrupt-')),
+        hasLength(1),
+      );
+      expect(
+        corruptNames.where(
+          (name) => name.startsWith('implicitData.json.corrupt-'),
+        ),
+        hasLength(1),
+      );
+
+      final syncOnly = makeDir();
+      File(p.join(syncOnly.path, 'syncdata.json')).writeAsStringSync(
+        jsonEncode({
+          'settings': {'deviceId': 'c2-sync', 'proxy': 'ps'},
+          'searchHistory': ['hs'],
+        }),
+      );
+      File(
+        p.join(syncOnly.path, 'implicitData.json'),
+      ).writeAsStringSync(jsonEncode({'foo': 'imp'}));
+      App.dataPath = syncOnly.path;
+      await appdata.doInit();
+      expect(appdata.settings['deviceId'], 'c2-sync');
+      expect(appdata.settings['proxy'], 'ps');
+      expect(appdata.searchHistory, ['hs']);
+      expect(appdata.implicitData['foo'], 'imp');
+      expect(File(p.join(syncOnly.path, 'appdata.json')).existsSync(), isTrue);
+    },
+  );
 }
