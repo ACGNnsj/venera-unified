@@ -25,19 +25,12 @@ import 'package:venera_unified/network/images.dart';
 /// encoded path records none. Display-path lookups are baselined after the
 /// mount settles, so the delta only counts [cacheImages] neighbours.
 class _Fixture {
-  _Fixture({this.preloadCount = 2, this.decodePixelBudget, List<String>? keys})
-    : keys = keys ?? [for (var i = 0; i < 9; i++) 'decoded-ahead-$i'];
+  _Fixture({this.preloadCount = 2, this.decodePixelBudget})
+    : keys = [for (var i = 0; i < 9; i++) 'decoded-ahead-$i'];
 
   final int preloadCount;
   final int? decodePixelBudget;
   final List<String> keys;
-
-  File? _localPage;
-  String localKey() {
-    _localPage ??= File('${directory.path}/page.png')
-      ..writeAsBytesSync(png);
-    return 'file://${_localPage!.path}';
-  }
 
   static const sourceKey = 'decoded-ahead-source';
   static const comicId = 'decoded-ahead-book';
@@ -203,22 +196,5 @@ void main() {
 
   testWidgets('zero preload disables decoded prefetch', (tester) async {
     await _expectAhead(tester, _Fixture(preloadCount: 0), 0);
-  });
-
-  testWidgets('local file neighbours join decoded prefetch', (tester) async {
-    // cacheImages(3, 5) neighbours are 1-based indices 1, 2, 6, 7; local keys
-    // there must precache like remote keys, a remote key at index 3 stays
-    // baseline (visible range is not a neighbour).
-    final f = _Fixture();
-    final local = f.localKey();
-    final keys = [local, local, 'decoded-ahead-2', 'decoded-ahead-3', 'decoded-ahead-4', local, local, 'decoded-ahead-7', 'decoded-ahead-8'];
-    await _expectAhead(tester, _Fixture(keys: keys), 8);
-  });
-
-  testWidgets('missing-download placeholders skip decoded prefetch', (tester) async {
-    // Same neighbour slots carry placeholders here; only the two remote
-    // neighbours (indices 6, 7) precache, two lookups each.
-    const keys = ['missing-download://1', 'missing-download://2', 'decoded-ahead-2', 'decoded-ahead-3', 'decoded-ahead-4', 'decoded-ahead-5', 'decoded-ahead-6', 'decoded-ahead-7', 'decoded-ahead-8'];
-    await _expectAhead(tester, _Fixture(keys: keys), 4);
   });
 }

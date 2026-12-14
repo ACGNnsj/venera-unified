@@ -916,8 +916,9 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   void _precacheDecode(WaterfallImageRef image) {
     final key = image.imageKey;
-    // Error-page gate: missing-download placeholders need no decoded prefetch.
-    if (key.startsWith(missingDownloadPagePrefix)) {
+    // Error-page gate: placeholders and local files need no decoded prefetch.
+    if (key.startsWith('file://') ||
+        key.startsWith(missingDownloadPagePrefix)) {
       return;
     }
     // Pixel guards live inside the provider (TV decodeSize, maxImagePixel,
