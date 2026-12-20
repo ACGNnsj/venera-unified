@@ -85,7 +85,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock', 'tool/harmonyos/app/pubspec.lock.template', 'tool/harmonyos/probe/pubspec.lock.template') }}
+          key: pub-${{ runner.os }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
           restore-keys: |
             pub-${{ runner.os }}-
 
@@ -125,6 +125,7 @@ jobs:
         run: python3 tool/harmonyos/ci_build.py blank --flutter-sdk "$FLUTTER_OH_SDK"
 
       - name: Upload blank build evidence
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: harmonyos-blank
@@ -236,7 +237,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock', 'tool/harmonyos/app/pubspec.lock.template', 'tool/harmonyos/probe/pubspec.lock.template') }}
+          key: pub-${{ runner.os }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
           restore-keys: |
             pub-${{ runner.os }}-
 
@@ -271,12 +272,6 @@ jobs:
           "$sdk/bin/flutter" --version
           ohpm --version
           hvigorw --version
-
-      - name: Download blank build evidence
-        uses: actions/download-artifact@v8
-        with:
-          name: harmonyos-blank
-          path: harmonyos/build/harmonyos/ci
 
       - name: Prepare pinned Rust QuickJS and SQLite sources
         run: |
@@ -341,8 +336,48 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Record the packaging outcome without claiming device acceptance
+      - name: Upload logs and build provenance without SDK or signing material
         if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: harmonyos-release-evidence
+          path: |
+            harmonyos/build/harmonyos/ci/*.json
+            harmonyos/build/harmonyos/ci/logs/*.txt
+            harmonyos/build/harmonyos/native/native-build.json
+            harmonyos/build/harmonyos/full-native/extra-native-build.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  report:
+    needs: [blank-hap, unsigned-hap]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: harmonyos
+    steps:
+      - name: Prepare evidence directory
+        working-directory: .
+        run: mkdir -p harmonyos/build/harmonyos
+
+      - name: Download blank build evidence
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: harmonyos-blank
+          path: harmonyos/build/harmonyos/ci
+
+      - name: Download build evidence
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: harmonyos-release-evidence
+          path: harmonyos/build/harmonyos
+
+      - name: Record the packaging outcome without claiming device acceptance
         run: |
           python3 - <<'PY'
           import json, os
@@ -359,16 +394,3 @@ jobs:
               summary.write('\nUnsigned ARM64 phone/tablet beta only. No signing, device installation, '
                             'certificate renewal or feature acceptance is claimed. This job does not publish a release.\n')
           PY
-
-      - name: Upload logs and build provenance without SDK or signing material
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: harmonyos-release-evidence
-          path: |
-            harmonyos/build/harmonyos/ci/*.json
-            harmonyos/build/harmonyos/ci/logs/*.txt
-            harmonyos/build/harmonyos/native/native-build.json
-            harmonyos/build/harmonyos/full-native/extra-native-build.json
-          if-no-files-found: warn
-          retention-days: 14
