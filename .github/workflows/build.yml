@@ -146,6 +146,17 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
+      - name: 安装 Android NDK
+        run: |
+          set +o pipefail
+          sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ ! -d "$sdk_root/ndk/28.0.13004108" ]; then
+            yes | sdkmanager "ndk;28.0.13004108" > /dev/null
+          fi
+      - name: 打包 Android 原生库
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/ndk/28.0.13004108"
+          python3 .github/scripts/build_venera_native.py android
       - name: 构建隔离的 Android 安装包
         env:
           ANDROID_FLAVOR: ${{ steps.profile.outputs.flavor }}

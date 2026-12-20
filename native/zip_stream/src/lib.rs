@@ -241,8 +241,9 @@ pub unsafe extern "C" fn zip_stream_close(handle: i64) -> i32 {
         write_u32(&mut session, 0x06054b50)?;
         write_u16(&mut session, 0)?;
         write_u16(&mut session, 0)?;
-        write_u16(&mut session, session.central.len() as u16)?;
-        write_u16(&mut session, session.central.len() as u16)?;
+        let central_count = session.central.len() as u16;
+        write_u16(&mut session, central_count)?;
+        write_u16(&mut session, central_count)?;
         write_u32(&mut session, central_size as u32)?;
         write_u32(&mut session, central_offset as u32)?;
         write_u16(&mut session, 0)?;
@@ -283,9 +284,10 @@ mod tests {
         let handle = unsafe { zip_stream_open(path_str.as_ptr(), path_str.len()) };
         assert!(handle > 0);
         let mimetype = b"application/epub+zip";
+        let mimetype_name = b"mimetype";
         assert_eq!(
             unsafe {
-                zip_stream_add(handle, mimetype.as_ptr(), mimetype.len(), mimetype.as_ptr(), mimetype.len(), 0, 0)
+                zip_stream_add(handle, mimetype_name.as_ptr(), mimetype_name.len(), mimetype.as_ptr(), mimetype.len(), 0, 0)
             },
             0
         );

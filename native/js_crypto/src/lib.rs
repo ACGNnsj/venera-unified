@@ -117,7 +117,7 @@ pub unsafe extern "C" fn js_crypto_hmac(
     };
     macro_rules! emit {
         ($mac:ty) => {{
-            let mut m = match <$mac>::new_from_slice(key) {
+            let mut m = match <$mac as hmac::Mac>::new_from_slice(key) {
                 Ok(m) => m,
                 Err(_) => return -3,
             };
