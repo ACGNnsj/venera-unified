@@ -132,7 +132,7 @@ jobs:
           path: |
             harmonyos/build/harmonyos/ci/blank-build.json
             harmonyos/build/harmonyos/ci/logs/blank-*.txt
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
 
   unsigned-hap:
@@ -289,6 +289,7 @@ jobs:
 
       - name: Rebuild and audit core native libraries with API 26
         run: |
+          mkdir -p build/harmonyos/ci/logs
           python3 tool/harmonyos/native_build.py \
             --sdk-native "$HARMONY_NATIVE_SDK" --sdk-profile harmony-ci \
             --sdk-receipt build/harmonyos/ci/sdk.json \
@@ -364,14 +365,14 @@ jobs:
         run: mkdir -p harmonyos/build/harmonyos
 
       - name: Download blank build evidence
-        continue-on-error: true
+        if: needs.blank-hap.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: harmonyos-blank
           path: harmonyos/build/harmonyos/ci
 
       - name: Download build evidence
-        continue-on-error: true
+        if: needs.unsigned-hap.result == 'success'
         uses: actions/download-artifact@v8
         with:
           name: harmonyos-release-evidence
