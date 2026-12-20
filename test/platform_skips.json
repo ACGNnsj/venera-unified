@@ -455,6 +455,13 @@
           "WhiteBorderNative parity with horizontalWhiteBorderInsets length mismatch mirrors the Dart (0, 0) guard"
         ],
         "reason": "venera_white_border 未为此平台构建（WhiteBorderNative.available 为假）；测试按设计 skip，本地 Windows 有库时实际执行。"
+      },
+      {
+        "path": "test/features/comic_source/hidden_source_test.dart",
+        "cases": [
+          "hidden flag persists in source data and filters by key"
+        ],
+        "reason": "依赖 Windows 原生测试 bundle（flutter_windows.dll / flutter_qjs_plugin.dll）；源码限定 Platform.isWindows，其余平台按设计 skip。"
       }
     ],
     "windows": [
@@ -900,6 +907,13 @@
           "reports the 1x1 sample as undecodable"
         ],
         "reason": "WIC 为 Windows 专属解码路径；macOS 按设计 skip。"
+      },
+      {
+        "path": "test/features/comic_source/hidden_source_test.dart",
+        "cases": [
+          "hidden flag persists in source data and filters by key"
+        ],
+        "reason": "依赖 Windows 原生测试 bundle（flutter_windows.dll / flutter_qjs_plugin.dll）；源码限定 Platform.isWindows，其余平台按设计 skip。"
       }
     ]
   }

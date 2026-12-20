@@ -655,6 +655,22 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
     );
   }
 
+  Future<void> _saveHidden(ComicSource target, bool value) async {
+    if (!_current(target) || !acceptsSettingsChanges) return;
+    SourceDataEdit? edit;
+    await saveSetting(
+      (target, 'hidden'),
+      () => (edit ??= target.prepareDataEdit((draft) {
+        if (value) {
+          draft['hidden'] = true;
+        } else {
+          draft.remove('hidden');
+        }
+      })).save(),
+      isCurrent: () => _current(target),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!expanded) {
@@ -805,7 +821,7 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
             .tl,
       ),
       onChanged: (value) async {
-        await target.setHidden(value);
+        await _saveHidden(target, value);
         if (mounted) setState(() {});
       },
     );

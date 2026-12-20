@@ -19,8 +19,9 @@ List<String> availableExportChapters(
   final downloaded = comic.downloadedChapters.toSet();
   final available = <String>[];
   final missing = <String>[];
+  final seen = <String>{};
   for (final id in chapters.ids) {
-    if (!downloaded.contains(id)) continue;
+    if (!downloaded.contains(id) || !seen.add(id)) continue;
     final directory = Directory(
       FilePath.join(baseDir, localChapterDirectoryName(id)),
     );

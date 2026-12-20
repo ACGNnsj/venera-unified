@@ -314,7 +314,9 @@ List<FavoriteItemWithUpdateInfo> getFollowUpdatesPreviewComics(
 }) {
   return (manager ?? LocalFavoritesManager())
       .getComicsWithUpdatesInfo(folder)
-      .where((comic) => !ComicSource.isHidden(comic.type.sourceKey))
+      .where(
+        (comic) => ComicSource.fromIntKey(comic.type.value)?.hidden != true,
+      )
       .toList();
 }
 

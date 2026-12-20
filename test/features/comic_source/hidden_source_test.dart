@@ -72,6 +72,6 @@ void main() {
         File('${root.path}/comic_source/hidden.data').readAsStringSync(),
         isNot(contains('"hidden"')),
       );
-    });
+    }, skip: !Platform.isWindows);
   });
 }
