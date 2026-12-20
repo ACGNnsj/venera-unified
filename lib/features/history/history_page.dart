@@ -49,6 +49,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   void onUpdate() {
+    if (!mounted || !_manager.isInitialized) return;
     setState(() {
       comics = _manager.getAll();
       if (multiSelectMode) {
