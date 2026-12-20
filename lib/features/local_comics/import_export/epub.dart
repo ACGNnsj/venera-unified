@@ -9,6 +9,7 @@ import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/zip_stream_writer.dart';
 
 import 'comic_export_service.dart';
+import 'export_chapters.dart';
 
 class EpubData {
   final String title;
@@ -232,7 +233,12 @@ Future<File> createEpubWithLocalComic(
       0,
     );
   } else {
-    for (var chapter in comic.downloadedChapters) {
+    final chapterIds = availableExportChapters(
+      comic,
+      baseDir: comic.baseDir,
+      format: 'EPUB',
+    );
+    for (var chapter in chapterIds) {
       chapters[comic.chapters![chapter]!] = await LocalManager().getImages(
         comic.id,
         comic.comicType,
