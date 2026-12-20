@@ -119,7 +119,11 @@ pub unsafe extern "C" fn zip_stream_add(
     if name.is_empty() || name.len() > 0xffff {
         return -5;
     }
-    let data = core::slice::from_raw_parts(data_ptr, data_len);
+    let data: &[u8] = if data_len == 0 {
+        &[]
+    } else {
+        core::slice::from_raw_parts(data_ptr, data_len)
+    };
     if data.len() > u32::MAX as usize {
         return -5;
     }
@@ -322,6 +326,23 @@ mod tests {
         assert_eq!(&bytes[eocd..eocd + 4], &[0x50, 0x4B, 0x05, 0x06]);
         assert_eq!(le_u16(&bytes, eocd + 8), 2);
         assert_eq!(le_u16(&bytes, eocd + 10), 2);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn empty_entry_accepts_null_data_pointer() {
+        let path = temp_output("empty.zip");
+        let path_str = path.to_string_lossy().into_owned();
+        let handle = unsafe { zip_stream_open(path_str.as_ptr(), path_str.len()) };
+        assert!(handle > 0);
+        let name = b"empty.txt";
+        assert_eq!(
+            unsafe { zip_stream_add(handle, name.as_ptr(), name.len(), std::ptr::null(), 0, 0, 0) },
+            0
+        );
+        assert_eq!(unsafe { zip_stream_close(handle) }, 0);
+        let bytes = std::fs::read(&path).unwrap();
+        assert_eq!(&bytes[0..4], &[0x50, 0x4B, 0x03, 0x04]);
         let _ = std::fs::remove_file(&path);
     }
 
