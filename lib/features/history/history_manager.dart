@@ -606,9 +606,12 @@ class HistoryManager with ChangeNotifier {
   List<History> getRecent() =>
       _repository.getRecent(excludeTypes: _hiddenTypes);
   int count() => _repository.count(excludeTypes: _hiddenTypes);
-  int getTotalReadDurationMs() => _repository.getTotalReadDurationMs();
-  int countWithReadDuration() => _repository.countWithReadDuration();
-  List<History> getAllByReadDuration() => _repository.getAllByReadDuration();
+  int getTotalReadDurationMs() =>
+      _repository.getTotalReadDurationMs(excludeTypes: _hiddenTypes);
+  int countWithReadDuration() =>
+      _repository.countWithReadDuration(excludeTypes: _hiddenTypes);
+  List<History> getAllByReadDuration() =>
+      _repository.getAllByReadDuration(excludeTypes: _hiddenTypes);
 
   void close() {
     ++_generation;

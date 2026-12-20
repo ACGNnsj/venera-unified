@@ -226,6 +226,12 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
   FollowUpdatesRuntime? _runtime;
 
   @override
+  void initState() {
+    super.initState();
+    SourceVisibility.instance.addListener(updateComics);
+  }
+
+  @override
   void didUpdateWidget(FollowUpdatesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.createCheck != widget.createCheck) _retireSelector();
@@ -279,6 +285,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
 
   @override
   void dispose() {
+    SourceVisibility.instance.removeListener(updateComics);
     _runtime?.changes.removeListener(updateComics);
     _retireSelector();
     super.dispose();

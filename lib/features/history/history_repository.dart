@@ -100,26 +100,26 @@ class HistoryRepository {
     return res.first['total'] as int;
   }
 
-  int getTotalReadDurationMs() {
+  int getTotalReadDurationMs({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select coalesce(sum(read_duration_ms), 0) AS total from $_table;
-    """);
+      select coalesce(sum(read_duration_ms), 0) AS total from $_table${_excludeTypesClause(excludeTypes)};
+    """, excludeTypes.toList());
     return (res.first['total'] as num).round();
   }
 
-  int countWithReadDuration() {
+  int countWithReadDuration({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select count(*) AS total from $_table where read_duration_ms > 0;
-    """);
+      select count(*) AS total from $_table where read_duration_ms > 0${excludeTypes.map((_) => ' and type != ?').join()};
+    """, excludeTypes.toList());
     return (res.first['total'] as num).round();
   }
 
-  List<History> getAllByReadDuration() {
+  List<History> getAllByReadDuration({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
       select * from $_table
-      where read_duration_ms > 0
+      where read_duration_ms > 0${excludeTypes.map((_) => ' and type != ?').join()}
       order by read_duration_ms desc, time desc;
-    """);
+    """, excludeTypes.toList());
     return res.map(historyFromRow).toList();
   }
 

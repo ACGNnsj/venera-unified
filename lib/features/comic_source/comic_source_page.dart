@@ -659,7 +659,7 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
   Future<void> _saveHidden(ComicSource target, bool value) async {
     if (!_current(target) || !acceptsSettingsChanges) return;
     SourceDataEdit? edit;
-    final saved = await saveSetting(
+    await saveSetting(
       (target, 'hidden'),
       () => (edit ??= target.prepareDataEdit((draft) {
         if (value) {
@@ -668,9 +668,9 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
           draft.remove('hidden');
         }
       })).save(),
+      onSaved: SourceVisibility.instance.notifyChanged,
       isCurrent: () => _current(target),
     );
-    if (saved) SourceVisibility.instance.notifyChanged();
   }
 
   @override
