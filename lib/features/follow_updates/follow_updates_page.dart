@@ -589,6 +589,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
   }
 
   void updateComics() {
+    if (!mounted) return;
     final selectedFolder = folder;
     if (selectedFolder == null) {
       setState(() {
