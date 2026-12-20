@@ -459,7 +459,8 @@
       {
         "path": "test/features/comic_source/hidden_source_test.dart",
         "cases": [
-          "hidden flag persists in source data and filters by key"
+          "hidden source hidden flag persists in source data and filters by key",
+          "hidden source hiding a source notifies cached views"
         ],
         "reason": "依赖 Windows 原生测试 bundle（flutter_windows.dll / flutter_qjs_plugin.dll）；源码限定 Platform.isWindows，其余平台按设计 skip。"
       }
@@ -911,7 +912,8 @@
       {
         "path": "test/features/comic_source/hidden_source_test.dart",
         "cases": [
-          "hidden flag persists in source data and filters by key"
+          "hidden source hidden flag persists in source data and filters by key",
+          "hidden source hiding a source notifies cached views"
         ],
         "reason": "依赖 Windows 原生测试 bundle（flutter_windows.dll / flutter_qjs_plugin.dll）；源码限定 Platform.isWindows，其余平台按设计 skip。"
       }
