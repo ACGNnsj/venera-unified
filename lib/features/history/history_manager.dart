@@ -593,11 +593,16 @@ class HistoryManager with ChangeNotifier {
     }
   });
 
-  List<History> getAll() => _repository.getAll();
+  List<History> getAll() => _visible(_repository.getAll());
   List<History> readRange(int offset, int limit) =>
       _repository.readRange(offset, limit);
-  List<History> getRecent() => _repository.getRecent();
-  int count() => _repository.count();
+  List<History> getRecent() => _visible(_repository.getRecent());
+  int count() => getAll().length;
+
+  /// Hidden sources stay out of history lists and counts; their reading
+  /// progress is still recorded.
+  static List<History> _visible(Iterable<History> rows) =>
+      rows.where((row) => !ComicSource.isHidden(row.type.sourceKey)).toList();
   int getTotalReadDurationMs() => _repository.getTotalReadDurationMs();
   int countWithReadDuration() => _repository.countWithReadDuration();
   List<History> getAllByReadDuration() => _repository.getAllByReadDuration();

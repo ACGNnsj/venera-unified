@@ -797,6 +797,19 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
     var settingsMap =
         source.getSettingsDynamic(callbacks: callbacks) ?? source.settings;
 
+    yield SwitchListTile(
+      value: target.hidden,
+      title: Text('Hide from History'.tl),
+      subtitle: Text(
+        'Comics from this source will not appear in history or update counts'
+            .tl,
+      ),
+      onChanged: (value) async {
+        await target.setHidden(value);
+        if (mounted) setState(() {});
+      },
+    );
+    yield const Divider(indent: 16, endIndent: 16);
     if (settingsMap == null) {
       return;
     }

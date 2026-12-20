@@ -144,6 +144,22 @@ class ComicSource {
 
   bool get isLogged => data["account"] != null;
 
+  /// Whether the user hid this source from history and follow-up lists.
+  /// Runtime setting persisted in [data]; absent means visible.
+  bool get hidden => data["hidden"] == true;
+
+  Future<void> setHidden(bool value) => editData((data) {
+    if (value) {
+      data["hidden"] = true;
+    } else {
+      data.remove("hidden");
+    }
+  });
+
+  /// Whether the source owning [key] is hidden. Unknown keys stay visible.
+  static bool isHidden(String? key) =>
+      key != null && (find(key)?.hidden ?? false);
+
   final String filePath;
 
   final String url;

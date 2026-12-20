@@ -99,11 +99,11 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
         });
       }
     } else {
-      _count = FavoritesScope.read(context).countUpdates(folder!);
       previewComics = getFollowUpdatesPreviewComics(
         folder!,
         manager: FavoritesScope.read(context),
       );
+      _count = previewComics.where((comic) => comic.hasNewUpdate).length;
     }
     _heroIds.retain(previewComics);
   }
@@ -585,7 +585,10 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     }
     final manager = FavoritesScope.read(context);
     setState(() {
-      allComics = manager.getComicsWithUpdatesInfo(selectedFolder);
+      allComics = getFollowUpdatesPreviewComics(
+        selectedFolder,
+        manager: manager,
+      );
       _listTarget = (
         manager: manager,
         generation: manager.connectionGeneration,
