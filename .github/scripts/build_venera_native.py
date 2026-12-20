@@ -1,8 +1,8 @@
 """Build the hand-rolled venera Rust crates and stage them per platform.
 
-Zero new dependencies (stdlib only). Each subcommand builds the three
-cdylib crates (inpaint, ocr_preprocess, jpg_encode) with the locked
-toolchain and copies the artifacts where the packager picks them up:
+Zero new dependencies (stdlib only). Each subcommand builds the CRATES
+list (Android stages ANDROID_CRATES as well) with the locked toolchain
+and copies the artifacts where the packager picks them up:
 
   android  -> android/app/src/main/jniLibs/<abi>/libvenera_*.so
   windows  -> --out dir/venera_*.dll (build.py passes Release/)
@@ -22,6 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 CRATES = ("native/inpaint", "native/ocr_preprocess", "native/jpg_encode", "native/image_transpose", "native/anime4k")
+# Android's Dart loaders also open these (lib/foundation/*_native.dart), but
+# the host packagers ship only CRATES: iOS links just the archives listed in
+# ios/VeneraNativeLibs/venera_native_libs.podspec.
+ANDROID_CRATES = CRATES + ("native/js_crypto", "native/white_border", "native/zip_stream")
 
 ANDROID_TARGETS = {
     "aarch64-linux-android": "arm64-v8a",
@@ -103,7 +107,7 @@ def cmd_android(_args):
             key = "CARGO_TARGET_" + triple.upper().replace("-", "_") + "_LINKER"
             os.environ[key] = str(clang)
         for triple, abi in ANDROID_TARGETS.items():
-            for crate in CRATES:
+            for crate in ANDROID_CRATES:
                 cargo_build(crate, triple)
                 src = artifact(crate, triple, ".so")
                 dest = ROOT / "android/app/src/main/jniLibs" / abi / src.name
