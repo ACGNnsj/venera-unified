@@ -1,4 +1,5 @@
 import 'source_failure_presentation.dart';
+import 'source_visibility.dart';
 import 'dart:async';
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/components/window_frame.dart';
@@ -655,6 +656,23 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
     );
   }
 
+  Future<void> _saveHidden(ComicSource target, bool value) async {
+    if (!_current(target) || !acceptsSettingsChanges) return;
+    SourceDataEdit? edit;
+    await saveSetting(
+      (target, 'hidden'),
+      () => (edit ??= target.prepareDataEdit((draft) {
+        if (value) {
+          draft['hidden'] = true;
+        } else {
+          draft.remove('hidden');
+        }
+      })).save(),
+      onSaved: SourceVisibility.instance.notifyChanged,
+      isCurrent: () => _current(target),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!expanded) {
@@ -797,6 +815,19 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
     var settingsMap =
         source.getSettingsDynamic(callbacks: callbacks) ?? source.settings;
 
+    yield SwitchListTile(
+      value: target.hidden,
+      title: Text('Hide from History'.tl),
+      subtitle: Text(
+        'Comics from this source will not appear in history or update counts'
+            .tl,
+      ),
+      onChanged: (value) async {
+        await _saveHidden(target, value);
+        if (mounted) setState(() {});
+      },
+    );
+    yield const Divider(indent: 16, endIndent: 16);
     if (settingsMap == null) {
       return;
     }

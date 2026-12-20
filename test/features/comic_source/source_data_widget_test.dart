@@ -57,6 +57,12 @@ const _settings = <String, Map<String, dynamic>>{
   'text': {'type': 'input', 'title': 'Source text setting', 'default': ''},
 };
 
+/// The source setting switch, not the Hide from History toggle.
+Finder _enabledSwitch() => find.descendant(
+  of: find.widgetWithText(ListTile, 'Enable source option'),
+  matching: find.byType(Switch),
+);
+
 void main() {
   late ComicSourceManager manager;
   late ComicSource source;
@@ -196,7 +202,7 @@ void main() {
       expect(storage.writes, 0);
       final release = Completer<void>();
       final exclusive = AppDataOperations.instance.run(() => release.future);
-      await tester.tap(find.byType(Switch));
+      await tester.tap(_enabledSwitch());
       await tester.pump();
       expect(source.data, isEmpty);
       expect(
@@ -224,7 +230,7 @@ void main() {
   ) async {
     await show(tester);
     storage.before = () async => throw StateError('write failed');
-    await tester.tap(find.byType(Switch));
+    await tester.tap(_enabledSwitch());
     await tester.pumpAndSettle();
     expect(find.text('Retry'), findsOneWidget);
     storage.before = null;
@@ -288,7 +294,7 @@ void main() {
       await show(tester, window: true);
       final release = Completer<void>();
       storage.before = () => release.future;
-      await tester.tap(find.byType(Switch));
+      await tester.tap(_enabledSwitch());
       await tester.pump();
       // Removing this source removes its keyed settings owner while keeping the window.
       manager.remove(source.key);

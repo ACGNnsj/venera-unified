@@ -312,7 +312,12 @@ List<FavoriteItemWithUpdateInfo> getFollowUpdatesPreviewComics(
   String folder, {
   LocalFavoritesManager? manager,
 }) {
-  return (manager ?? LocalFavoritesManager()).getComicsWithUpdatesInfo(folder);
+  return (manager ?? LocalFavoritesManager())
+      .getComicsWithUpdatesInfo(folder)
+      .where(
+        (comic) => ComicSource.fromIntKey(comic.type.value)?.hidden != true,
+      )
+      .toList();
 }
 
 Future<String> getUpdatedComicsAsJson(

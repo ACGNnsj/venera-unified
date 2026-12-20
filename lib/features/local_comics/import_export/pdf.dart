@@ -10,7 +10,9 @@ import 'package:venera_unified/foundation/image_processing.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/saf_directories.dart';
 
+import '../local_chapter_storage.dart';
 import 'comic_export_service.dart';
+import 'export_chapters.dart';
 
 typedef DecodeImage = Future<Image> Function(Uint8List data);
 
@@ -55,9 +57,14 @@ Future<void> _createPdfFromComic({
       images.add(file.path);
     }
   } else {
-    for (var chapter in comic.downloadedChapters) {
+    final chapterIds = availableExportChapters(
+      comic,
+      baseDir: baseDir,
+      format: 'PDF',
+    );
+    for (var chapter in chapterIds) {
       var files = await Directory(
-        FilePath.join(baseDir, chapter),
+        FilePath.join(baseDir, localChapterDirectoryName(chapter)),
       ).list().toList();
       reorderFiles(files);
       for (var file in files) {

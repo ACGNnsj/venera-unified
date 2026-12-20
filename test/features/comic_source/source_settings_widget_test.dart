@@ -28,6 +28,8 @@ class _Callback extends JSInvokable {
 class _Source extends Fake implements ComicSource {
   @override
   Future<void> closeDataWrites() async {}
+  @override
+  bool get hidden => data['hidden'] == true;
 
   final root = JsCallbackScope();
   final callbacks = <_Callback>[];

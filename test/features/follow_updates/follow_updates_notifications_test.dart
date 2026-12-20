@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 
 class _Favorites extends Fake implements LocalFavoritesManager {
   int updates = 1;
@@ -13,7 +14,22 @@ class _Favorites extends Fake implements LocalFavoritesManager {
   int countUpdates(String folder) => updates;
   @override
   List<FavoriteItemWithUpdateInfo> getComicsWithUpdatesInfo(String folder) =>
-      [];
+      List.generate(
+        updates,
+        (index) => FavoriteItemWithUpdateInfo(
+          FavoriteItem(
+            id: 'comic-$index',
+            name: 'Comic $index',
+            coverPath: '',
+            author: '',
+            type: ComicType.local,
+            tags: const [],
+          ),
+          null,
+          true,
+          null,
+        ),
+      );
 }
 
 void main() {

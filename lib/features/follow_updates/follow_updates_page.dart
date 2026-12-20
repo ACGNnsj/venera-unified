@@ -26,6 +26,7 @@ import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates_manager.dart';
+import 'package:venera_unified/features/comic_source/source_visibility.dart';
 
 class FollowUpdatesWidget extends StatefulWidget {
   const FollowUpdatesWidget({super.key});
@@ -42,6 +43,12 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
 
   void _progressChanged() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SourceVisibility.instance.addListener(updateCount);
   }
 
   @override
@@ -99,11 +106,11 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
         });
       }
     } else {
-      _count = FavoritesScope.read(context).countUpdates(folder!);
       previewComics = getFollowUpdatesPreviewComics(
         folder!,
         manager: FavoritesScope.read(context),
       );
+      _count = previewComics.where((comic) => comic.hasNewUpdate).length;
     }
     _heroIds.retain(previewComics);
   }
@@ -117,6 +124,7 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
 
   @override
   void dispose() {
+    SourceVisibility.instance.removeListener(updateCount);
     _history?.removeListener(_progressChanged);
     _runtime?.changes.removeListener(updateCount);
     super.dispose();
@@ -218,6 +226,12 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
   FollowUpdatesRuntime? _runtime;
 
   @override
+  void initState() {
+    super.initState();
+    SourceVisibility.instance.addListener(updateComics);
+  }
+
+  @override
   void didUpdateWidget(FollowUpdatesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.createCheck != widget.createCheck) _retireSelector();
@@ -271,6 +285,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
 
   @override
   void dispose() {
+    SourceVisibility.instance.removeListener(updateComics);
     _runtime?.changes.removeListener(updateComics);
     _retireSelector();
     super.dispose();
@@ -574,6 +589,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
   }
 
   void updateComics() {
+    if (!mounted) return;
     final selectedFolder = folder;
     if (selectedFolder == null) {
       setState(() {
@@ -585,7 +601,10 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     }
     final manager = FavoritesScope.read(context);
     setState(() {
-      allComics = manager.getComicsWithUpdatesInfo(selectedFolder);
+      allComics = getFollowUpdatesPreviewComics(
+        selectedFolder,
+        manager: manager,
+      );
       _listTarget = (
         manager: manager,
         generation: manager.connectionGeneration,

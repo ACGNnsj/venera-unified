@@ -16,6 +16,7 @@ import 'favorites.dart';
 import 'models.dart';
 import 'normalization.dart';
 import 'source_mutation_failure.dart';
+import 'source_visibility.dart';
 import 'source_data_storage.dart';
 import 'source_parser_context.dart';
 import 'types.dart';
@@ -143,6 +144,25 @@ class ComicSource {
   }
 
   bool get isLogged => data["account"] != null;
+
+  /// Whether the user hid this source from history and follow-up lists.
+  /// Runtime setting persisted in [data]; absent means visible.
+  bool get hidden => data["hidden"] == true;
+
+  Future<void> setHidden(bool value) async {
+    await editData((data) {
+      if (value) {
+        data["hidden"] = true;
+      } else {
+        data.remove("hidden");
+      }
+    });
+    SourceVisibility.instance.notifyChanged();
+  }
+
+  /// Whether the source owning [key] is hidden. Unknown keys stay visible.
+  static bool isHidden(String? key) =>
+      key != null && (find(key)?.hidden ?? false);
 
   final String filePath;
 

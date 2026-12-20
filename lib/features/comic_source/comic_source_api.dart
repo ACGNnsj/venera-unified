@@ -8,6 +8,7 @@ export 'models.dart';
 export 'normalization.dart';
 export 'parser.dart';
 export 'source.dart';
+export 'source_visibility.dart';
 export 'source_translation.dart';
 export 'tags_translation.dart';
 export 'types.dart';

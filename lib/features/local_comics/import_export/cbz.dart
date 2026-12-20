@@ -17,6 +17,7 @@ import '../local_storage_guard.dart';
 import 'comic_import_output.dart';
 import 'comic_export_service.dart';
 import 'comic_archive_compressor.dart';
+import 'export_chapters.dart';
 
 /// Comic Book Archive. Currently supports CBZ, ZIP and 7Z formats.
 abstract class CBZ {
@@ -316,7 +317,12 @@ abstract class CBZ {
     } else {
       var allImages = <String>[];
       final chapterPageCounts = <MapEntry<String, int>>[];
-      for (var c in comic.downloadedChapters) {
+      final chapterIds = availableExportChapters(
+        comic,
+        baseDir: comic.baseDir,
+        format: 'CBZ',
+      );
+      for (var c in chapterIds) {
         var chapterName = comic.chapters![c];
         var images = await LocalManager().getImages(
           comic.id,

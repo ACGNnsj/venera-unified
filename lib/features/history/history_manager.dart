@@ -83,7 +83,7 @@ class HistoryManager with ChangeNotifier {
 
   HistoryRepository get _repository => HistoryRepository(_db);
 
-  int get length => _repository.count();
+  int get length => _repository.count(excludeTypes: _hiddenTypes);
 
   late final _historyCache = HistoryCache(
     identities: ({String? id}) => _repository.identities(id: id),
@@ -593,14 +593,25 @@ class HistoryManager with ChangeNotifier {
     }
   });
 
-  List<History> getAll() => _repository.getAll();
+  /// Type values of user-hidden sources. Read from the registry directly so
+  /// an uninstalled source can never throw during filtering.
+  static Set<int> get _hiddenTypes => ComicSource.all()
+      .where((source) => source.hidden)
+      .map((source) => source.intKey)
+      .toSet();
+
+  List<History> getAll() => _repository.getAll(excludeTypes: _hiddenTypes);
   List<History> readRange(int offset, int limit) =>
-      _repository.readRange(offset, limit);
-  List<History> getRecent() => _repository.getRecent();
-  int count() => _repository.count();
-  int getTotalReadDurationMs() => _repository.getTotalReadDurationMs();
-  int countWithReadDuration() => _repository.countWithReadDuration();
-  List<History> getAllByReadDuration() => _repository.getAllByReadDuration();
+      _repository.readRange(offset, limit, excludeTypes: _hiddenTypes);
+  List<History> getRecent() =>
+      _repository.getRecent(excludeTypes: _hiddenTypes);
+  int count() => _repository.count(excludeTypes: _hiddenTypes);
+  int getTotalReadDurationMs() =>
+      _repository.getTotalReadDurationMs(excludeTypes: _hiddenTypes);
+  int countWithReadDuration() =>
+      _repository.countWithReadDuration(excludeTypes: _hiddenTypes);
+  List<History> getAllByReadDuration() =>
+      _repository.getAllByReadDuration(excludeTypes: _hiddenTypes);
 
   void close() {
     ++_generation;

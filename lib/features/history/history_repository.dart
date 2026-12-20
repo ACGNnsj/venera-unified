@@ -53,65 +53,73 @@ class HistoryRepository {
     }
   }
 
-  List<History> getAll() {
+  String _excludeTypesClause(Set<int> types) => types.isEmpty
+      ? ''
+      : ' where type not in (${List.filled(types.length, '?').join(', ')})';
+
+  List<History> getAll({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select * from $_table
+      select * from $_table${_excludeTypesClause(excludeTypes)}
       order by time DESC;
-    """);
+    """, excludeTypes.toList());
     return res.map((element) => historyFromRow(element)).toList();
   }
 
   /// Bounded window read in history-page order (newest first).
-  List<History> readRange(int offset, int limit) {
+  List<History> readRange(
+    int offset,
+    int limit, {
+    Set<int> excludeTypes = const {},
+  }) {
     var res = db.select(
       """
-      select * from $_table
+      select * from $_table${_excludeTypesClause(excludeTypes)}
       order by time DESC
       limit ? offset ?;
     """,
-      [limit, offset],
+      [...excludeTypes, limit, offset],
     );
     return res.map((element) => historyFromRow(element)).toList();
   }
 
   /// 获取最近阅读的漫画
-  List<History> getRecent() {
+  List<History> getRecent({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select * from $_table
+      select * from $_table${_excludeTypesClause(excludeTypes)}
       order by time DESC
       limit 20;
-    """);
+    """, excludeTypes.toList());
     return res.map((element) => historyFromRow(element)).toList();
   }
 
   /// 获取历史记录的数量
-  int count() {
+  int count({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select count(*) AS total from $_table;
-    """);
+      select count(*) AS total from $_table${_excludeTypesClause(excludeTypes)};
+    """, excludeTypes.toList());
     return res.first['total'] as int;
   }
 
-  int getTotalReadDurationMs() {
+  int getTotalReadDurationMs({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select coalesce(sum(read_duration_ms), 0) AS total from $_table;
-    """);
+      select coalesce(sum(read_duration_ms), 0) AS total from $_table${_excludeTypesClause(excludeTypes)};
+    """, excludeTypes.toList());
     return (res.first['total'] as num).round();
   }
 
-  int countWithReadDuration() {
+  int countWithReadDuration({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
-      select count(*) AS total from $_table where read_duration_ms > 0;
-    """);
+      select count(*) AS total from $_table where read_duration_ms > 0${excludeTypes.map((_) => ' and type != ?').join()};
+    """, excludeTypes.toList());
     return (res.first['total'] as num).round();
   }
 
-  List<History> getAllByReadDuration() {
+  List<History> getAllByReadDuration({Set<int> excludeTypes = const {}}) {
     var res = db.select("""
       select * from $_table
-      where read_duration_ms > 0
+      where read_duration_ms > 0${excludeTypes.map((_) => ' and type != ?').join()}
       order by read_duration_ms desc, time desc;
-    """);
+    """, excludeTypes.toList());
     return res.map(historyFromRow).toList();
   }
 

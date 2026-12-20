@@ -862,6 +862,8 @@
     "features/local_comics/archive_download_task.dart"
   ],
   "business_files": [
+    "features/local_comics/import_export/export_chapters.dart",
+    "features/comic_source/source_visibility.dart",
     "foundation/image_directory_save.dart",
     "features/search/search_tag_bar.dart",
     "features/search/search_tag_query.dart",

@@ -35,18 +35,21 @@ class _HistoryPageState extends State<HistoryPage> {
   @override
   void initState() {
     _manager.addListener(onUpdate);
+    SourceVisibility.instance.addListener(onUpdate);
     super.initState();
   }
 
   @override
   void dispose() {
     _manager.removeListener(onUpdate);
+    SourceVisibility.instance.removeListener(onUpdate);
     _cancelRefresh?.call();
     _searchController.dispose();
     super.dispose();
   }
 
   void onUpdate() {
+    if (!mounted || !_manager.isInitialized) return;
     setState(() {
       comics = _manager.getAll();
       if (multiSelectMode) {
