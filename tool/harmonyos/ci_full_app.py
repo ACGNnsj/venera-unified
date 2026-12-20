@@ -122,7 +122,7 @@ def build(flutter_sdk):
                         "venera_native": ROOT / "packages/venera_native"}
         run_logged(["cmake", "-S", ROOT / ".github/scripts/native_test_libraries", "-B", host, "-G", "Ninja",
                     "-DCMAKE_BUILD_TYPE=Release", *[f"-D{name.upper()}_ROOT={path}" for name, path in host_sources.items()]], "full-app-host-prepare")
-        run_logged(["cmake", "--build", host, "--parallel", "2"], "full-app-host-build")
+        run_logged(["cmake", "--build", host, "--parallel", "4"], "full-app-host-build")
         previous_path = os.environ.get("LD_LIBRARY_PATH", "")
         previous_required = os.environ.get("VENERA_REQUIRE_NATIVE_TEST_LIBRARIES")
         os.environ["LD_LIBRARY_PATH"] = str(host / "lib") + (":" + previous_path if previous_path else "")
