@@ -73,5 +73,21 @@ void main() {
         isNot(contains('"hidden"')),
       );
     }, skip: !Platform.isWindows);
+
+    test('hiding a source notifies cached views', () async {
+      await File('${root.path}/comic_source/hidden.js').writeAsString(_script);
+      await manager.init();
+      final source = manager.find('hidden')!;
+      var notifications = 0;
+      void listener() => notifications++;
+      SourceVisibility.instance.addListener(listener);
+      addTearDown(() => SourceVisibility.instance.removeListener(listener));
+
+      await source.setHidden(true);
+      expect(notifications, 1);
+
+      await source.setHidden(false);
+      expect(notifications, 2);
+    }, skip: !Platform.isWindows);
   });
 }

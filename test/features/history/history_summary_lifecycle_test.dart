@@ -7,6 +7,7 @@ import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/history/history_model.dart';
 import 'package:venera_unified/features/history/history_summary.dart';
 import 'package:venera_unified/features/history/history_page.dart';
+import 'package:venera_unified/features/comic_source/source_visibility.dart';
 import 'package:venera_unified/foundation/app.dart';
 
 class _History extends HistoryManager {
@@ -77,6 +78,15 @@ void main() {
     addTearDown(replacement.dispose);
     await tester.pumpWidget(const SizedBox());
     expect(history.observed, isFalse);
+  });
+
+  testWidgets('source visibility changes refresh the summary', (tester) async {
+    await tester.pumpWidget(app());
+    final before = history.queries;
+    SourceVisibility.instance.notifyChanged();
+    await tester.pump();
+    expect(history.queries, greaterThan(before));
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets(

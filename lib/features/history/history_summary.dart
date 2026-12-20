@@ -1,4 +1,5 @@
 import 'package:venera_unified/features/history/history_api.dart';
+import 'package:venera_unified/features/comic_source/source_visibility.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/summary_header.dart';
@@ -38,7 +39,11 @@ class _HistorySummaryState extends State<HistorySummary> {
   }
 
   void _bind() {
-    _changes = Listenable.merge([widget.manager, widget.favoriteChanges]);
+    _changes = Listenable.merge([
+      widget.manager,
+      widget.favoriteChanges,
+      SourceVisibility.instance,
+    ]);
     _changes.addListener(_changed);
     _refresh();
   }

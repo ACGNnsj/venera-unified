@@ -26,6 +26,7 @@ import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates_manager.dart';
+import 'package:venera_unified/features/comic_source/source_visibility.dart';
 
 class FollowUpdatesWidget extends StatefulWidget {
   const FollowUpdatesWidget({super.key});
@@ -42,6 +43,12 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
 
   void _progressChanged() {
     if (mounted) setState(() {});
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SourceVisibility.instance.addListener(updateCount);
   }
 
   @override
@@ -117,6 +124,7 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
 
   @override
   void dispose() {
+    SourceVisibility.instance.removeListener(updateCount);
     _history?.removeListener(_progressChanged);
     _runtime?.changes.removeListener(updateCount);
     super.dispose();
