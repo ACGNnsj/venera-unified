@@ -318,6 +318,8 @@ jobs:
             2>&1 | tee build/harmonyos/ci/logs/full-native-build.txt
 
       - name: Report native compiler cache statistics
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/harmonyos/build/harmonyos/ccache
         run: ccache --show-stats
 
       - name: Analyze test build and audit the real reader HAP
