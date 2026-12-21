@@ -10,9 +10,11 @@ List<ComicSource> enabledSearchSources() {
         appdata.settings,
       ).read(DiscoveryPreferences.searchSources) ??
       const <String>[];
+  final seen = <String>{};
   return [
     for (final key in enabled)
-      if (ComicSource.find(key) case final source?)
-        if (source.searchPageData != null) source,
+      if (seen.add(key))
+        if (ComicSource.find(key) case final source?)
+          if (source.searchPageData != null) source,
   ];
 }

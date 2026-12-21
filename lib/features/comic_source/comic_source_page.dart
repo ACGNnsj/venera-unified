@@ -88,7 +88,10 @@ class _Body extends StatefulWidget {
 /// Reorders only enabled search slots into the configured search order;
 /// disabled and non-search sources keep their installation positions.
 List<ComicSource> _orderedInstalledSources(List<ComicSource> installed) {
-  final ordered = enabledSearchSources().where(installed.contains).toList();
+  final ordered = enabledSearchSources()
+      .where(installed.contains)
+      .toSet()
+      .toList();
   final enabled = ordered.toSet();
   var index = 0;
   return [

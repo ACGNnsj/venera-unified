@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -58,31 +59,46 @@ def tracked(root, commit):
     return {name.decode("utf-8") for name in git(root, "ls-tree", "-r", "--name-only", "-z", commit).split(b"\0") if name}
 
 
+def expected_pin_fields(value, *, next_candidate, unified):
+    fields = {"schema", "first_release_build"}
+    if unified:
+        fields.add("source_mode")
+    else:
+        fields.update(("source_commit", "main_baseline"))
+    if next_candidate:
+        fields.add("release_enabled")
+    if unified:
+        fields.update(key for key in ("guide_delivery", "runtime_acceptance", "distribution") if key in value)
+    return fields
+
+
+def valid_pin_shape(value, *, next_candidate):
+    schemas = (2, 3) if next_candidate else (1,)
+    minimum_build = NEXT_BUILD if next_candidate else 244
+    if type(value["schema"]) is not int or value["schema"] not in schemas:
+        return False
+    if type(value["first_release_build"]) is not int or value["first_release_build"] < minimum_build:
+        return False
+    return not (next_candidate and type(value["release_enabled"]) is not bool)
+
+
+def valid_pin_values(value, *, unified):
+    allowed = {"guide_delivery": ("repository",), "runtime_acceptance": RUNTIME_ACCEPTANCE_POLICIES,
+               "distribution": DISTRIBUTION_MODES}
+    if any(key in value and value[key] not in choices for key, choices in allowed.items()):
+        return False
+    if unified:
+        return value["source_mode"] == "release_commit"
+    return all(isinstance(value[key], str) and SHA.fullmatch(value[key])
+               for key in ("source_commit", "main_baseline"))
+
+
 def load_pin(root, *, next_candidate=False):
     value = json.loads((root / (NEXT_PIN if next_candidate else PIN)).read_text(encoding="utf-8"))
     unified = next_candidate and value.get("schema") == 3
-    fields = ({"schema", "source_mode", "first_release_build"} if unified
-              else {"schema", "source_commit", "main_baseline", "first_release_build"})
-    if next_candidate:
-        fields.add("release_enabled")
-    if unified and "guide_delivery" in value:
-        fields.add("guide_delivery")
-    if unified and "runtime_acceptance" in value:
-        fields.add("runtime_acceptance")
-    if unified and "distribution" in value:
-        fields.add("distribution")
-    if (set(value) != fields
-            or type(value["schema"]) is not int
-            or value["schema"] not in ((2, 3) if next_candidate else (1,))
-            or (unified and value["source_mode"] != "release_commit")
-            or ("guide_delivery" in value and value["guide_delivery"] != "repository")
-            or ("runtime_acceptance" in value and value["runtime_acceptance"] not in RUNTIME_ACCEPTANCE_POLICIES)
-            or ("distribution" in value and value["distribution"] not in DISTRIBUTION_MODES)
-            or (not unified and any(not isinstance(value[key], str) or not SHA.fullmatch(value[key])
-                                    for key in ("source_commit", "main_baseline")))
-            or type(value["first_release_build"]) is not int
-            or value["first_release_build"] < (NEXT_BUILD if next_candidate else 244)
-            or (next_candidate and type(value["release_enabled"]) is not bool)):
+    if (set(value) != expected_pin_fields(value, next_candidate=next_candidate, unified=unified)
+            or not valid_pin_shape(value, next_candidate=next_candidate)
+            or not valid_pin_values(value, unified=unified)):
         raise ValueError("Invalid immutable HarmonyOS release pin")
     return value
 
@@ -433,11 +449,16 @@ def check_remote_release(release, expected, assets, *, published):
 
 
 def gh(*args):
-    completed = subprocess.run(["gh", *args], timeout=120, capture_output=True)
+    executable = shutil.which("gh")
+    if executable is None:
+        raise FileNotFoundError("gh CLI is not installed")
+    command = [executable, *args]
+    # Fixed argv list, never a shell: callers pass pinned repository metadata only.
+    completed = subprocess.run(command, timeout=120, capture_output=True, check=False)  # nosec B603  # NOSONAR
     if completed.returncode:
         if completed.stderr:
             print(completed.stderr.decode("utf-8", errors="replace"), end="", file=sys.stderr)
-        raise subprocess.CalledProcessError(completed.returncode, ["gh", *args],
+        raise subprocess.CalledProcessError(completed.returncode, command,
                                             output=completed.stdout, stderr=completed.stderr)
     return completed.stdout.decode("utf-8")
 
