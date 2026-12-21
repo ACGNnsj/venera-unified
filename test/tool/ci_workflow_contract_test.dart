@@ -465,4 +465,160 @@ void main() {
       );
     },
   );
+
+  test(
+    'Apple and iOS Rhttp checks are path routed and share a pinned cache',
+    () {
+      final apple = workflow('apple');
+      final triggers = apple['on'] as YamlMap;
+      for (final event in ['pull_request', 'push']) {
+        final paths = ((triggers[event] as YamlMap)['paths'] as YamlList)
+            .cast<String>();
+        expect(
+          paths,
+          containsAll([
+            'apple/**',
+            'packages/rhttp/rust/**',
+            'rust-toolchain.toml',
+            '.github/scripts/prepare_rust_toolchain.py',
+            '.github/workflows/apple.yml',
+          ]),
+        );
+        expect(paths, isNot(contains('docs/**')));
+      }
+      final jobs = apple['jobs'] as YamlMap;
+      final changes = jobs['changes'] as YamlMap;
+      expect(changes['outputs'], {
+        'apple': r'${{ steps.filter.outputs.apple }}',
+        'rhttp': r'${{ steps.filter.outputs.rhttp }}',
+      });
+      final filter = steps(
+        changes,
+      ).singleWhere((step) => step['id'] == 'filter');
+      expect(filter['run'], contains('packages/rhttp/rust/'));
+      expect(filter['run'], contains(r'\.github/workflows/apple\.yml$'));
+      final swift = jobs['apple-directory-access'] as YamlMap;
+      expect(needs(swift), {'changes'});
+      expect(swift['if'], contains("needs.changes.outputs.apple == 'true'"));
+      final rhttp = jobs['rhttp-ios'] as YamlMap;
+      expect(needs(rhttp), {'changes'});
+      expect(rhttp['if'], contains("needs.changes.outputs.rhttp == 'true'"));
+      final cache = steps(rhttp).singleWhere(
+        (step) =>
+            step['uses'] is String &&
+            (step['uses'] as String).startsWith('Swatinem/rust-cache@'),
+      );
+      expect(
+        (cache['uses'] as String).split('@').last,
+        matches(RegExp(r'^[0-9a-f]{40}$')),
+      );
+      expect(cache['with']['workspaces'], 'packages/rhttp/rust');
+      expect(
+        cache['with']['save-if'],
+        contains("github.ref == 'refs/heads/main'"),
+      );
+    },
+  );
+
+  test('Android Rhttp cross builds are gated by relevant paths and cached', () {
+    final jobs = workflow('analyze')['jobs'] as YamlMap;
+    final changes = jobs['changes'] as YamlMap;
+    expect(changes['outputs'], {
+      'rhttp_android': r'${{ steps.filter.outputs.rhttp_android }}',
+    });
+    final filter = steps(changes).singleWhere((step) => step['id'] == 'filter');
+    final script = filter['run'] as String;
+    expect(script, contains('refs/heads/main'));
+    expect(script, contains('packages/rhttp/rust/'));
+    expect(script, contains('rust-toolchain\\.toml'));
+    expect(script, contains('prepare_rust_toolchain\\.py'));
+    final rhttp = jobs['rhttp-android'] as YamlMap;
+    expect(needs(rhttp), {'changes'});
+    expect(
+      rhttp['if'],
+      contains("needs.changes.outputs.rhttp_android == 'true'"),
+    );
+    final cache = steps(rhttp).singleWhere(
+      (step) =>
+          step['uses'] is String &&
+          (step['uses'] as String).startsWith('Swatinem/rust-cache@'),
+    );
+    expect(
+      (cache['uses'] as String).split('@').last,
+      matches(RegExp(r'^[0-9a-f]{40}$')),
+    );
+    expect(cache['with']['workspaces'], 'packages/rhttp/rust');
+    expect(cache['with']['key'], contains('matrix.target'));
+    expect(
+      cache['with']['save-if'],
+      contains("github.ref == 'refs/heads/main'"),
+    );
+  });
+
+  test('Rust audit uses a prebuilt pinned tool and follows every lockfile', () {
+    final jobs = workflow('dependency_review')['jobs'] as YamlMap;
+    final changes = jobs['changes'] as YamlMap;
+    expect(changes['outputs'], {'rust': r'${{ steps.filter.outputs.rust }}'});
+    final filter = steps(changes).singleWhere((step) => step['id'] == 'filter');
+    final script = filter['run'] as String;
+    expect(script, contains('Cargo\\.toml|Cargo\\.lock'));
+    expect(script, contains('rust-toolchain\\.toml'));
+    final audit = jobs['rust_audit'] as YamlMap;
+    expect(needs(audit), {'changes'});
+    expect(audit['if'], contains("needs.changes.outputs.rust == 'true'"));
+    final install = steps(audit).singleWhere(
+      (step) =>
+          step['uses'] is String &&
+          (step['uses'] as String).startsWith('taiki-e/install-action@'),
+    );
+    expect(
+      (install['uses'] as String).split('@').last,
+      matches(RegExp(r'^[0-9a-f]{40}$')),
+    );
+    expect(install['with']['tool'], 'cargo-audit@0.22.2');
+    final commands = runs(audit).join('\n');
+    expect(commands, isNot(contains('cargo install')));
+    expect(commands, contains('packages/rhttp/rust/Cargo.lock'));
+    expect(commands, contains('native/*/Cargo.lock'));
+    expect(commands, contains('--deny unsound'));
+    expect(
+      steps(audit).any(
+        (step) =>
+            step['with']?['name'] == 'rust-dependency-audit' &&
+            step['with']?['path'] == 'build/security/rust-audit.log',
+      ),
+      isTrue,
+    );
+  });
+
+  test('PR platform builds reuse pinned rhttp caches per matrix target', () {
+    final jobs = workflow('pr_build')['jobs'] as YamlMap;
+    final expectedKeys = {
+      'android': r'android-${{ matrix.flavor }}',
+      'windows': 'windows-pr',
+      'desktop': r'${{ matrix.target }}',
+    };
+    for (final entry in expectedKeys.entries) {
+      final job = jobs[entry.key] as YamlMap;
+      final caches = steps(job)
+          .where(
+            (step) =>
+                step['uses'] is String &&
+                (step['uses'] as String).startsWith('Swatinem/rust-cache@'),
+          )
+          .toList();
+      expect(caches, hasLength(1), reason: entry.key);
+      final cache = caches.single;
+      expect(
+        (cache['uses'] as String).split('@').last,
+        matches(RegExp(r'^[0-9a-f]{40}$')),
+      );
+      expect(cache['with']['workspaces'], 'packages/rhttp/rust');
+      expect(cache['with']['key'], entry.value);
+      expect(
+        steps(job).indexOf(cache),
+        lessThan(commandIndex(job, 'flutter build')),
+      );
+    }
+  });
 }
