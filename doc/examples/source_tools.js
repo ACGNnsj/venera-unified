@@ -86,7 +86,7 @@ class SourceToolsDemo extends ComicSource {
                     callback: async () => {
                         const { data } = await this.runSpeedTest();
                         const content = data.list.items.map(row => `${row.label}  ${row.value}`).join("\n");
-                        UI.showDialog(this.translate("Speed results"), content, []);
+                        await UI.showDialog(this.translate("Speed results"), content, []);
                     },
                 },
             };
