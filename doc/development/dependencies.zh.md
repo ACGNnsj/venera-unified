@@ -64,9 +64,11 @@ Dependabot 每周检查 `/packages/rhttp/rust`。Rust 桥接 crate 的升级需�
 
 ```sh
 cargo install cargo-audit --version 0.22.2 --locked --no-default-features
+status=0
 for lock in packages/rhttp/rust/Cargo.lock native/*/Cargo.lock; do
-  cargo audit --file "$lock" --deny unsound
+  cargo audit --file "$lock" --deny unsound || status=1
 done
+exit "$status"
 ```
 
 更新锁文件后须重新构建 Rhttp 原生库，再运行取消回调和 Flutter 网络回归，避免测试加载旧 DLL。工具链变更同时更新 `rust-toolchain.toml` 和 `.github/scripts/prepare_rust_toolchain.py`，并验证各平台构建。

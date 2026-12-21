@@ -50,7 +50,12 @@ jobs:
             echo "rhttp=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" --)"
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null ||
+            ! changed_files="$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" -- 2>/dev/null)"; then
+            echo "apple=true" >> "$GITHUB_OUTPUT"
+            echo "rhttp=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           if printf '%s\n' "$changed_files" | grep -Eq '^(apple/|\.github/workflows/apple\.yml$)'; then
             echo "apple=true" >> "$GITHUB_OUTPUT"
           else

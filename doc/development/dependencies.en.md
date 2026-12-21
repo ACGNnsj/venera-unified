@@ -70,9 +70,11 @@ Run the same check locally:
 
 ```sh
 cargo install cargo-audit --version 0.22.2 --locked --no-default-features
+status=0
 for lock in packages/rhttp/rust/Cargo.lock native/*/Cargo.lock; do
-  cargo audit --file "$lock" --deny unsound
+  cargo audit --file "$lock" --deny unsound || status=1
 done
+exit "$status"
 ```
 
 After updating the lockfile, rebuild the native Rhttp library before running
