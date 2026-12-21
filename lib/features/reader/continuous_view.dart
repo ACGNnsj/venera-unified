@@ -88,6 +88,7 @@ class ReaderContinuousView extends StatefulWidget {
 class ContinuousModeState extends State<ReaderContinuousView>
     implements
         ReaderImageViewController,
+        ReaderScrollNavigationViewport,
         AutoReadingViewport,
         AutoReadingImageViewport {
   late var _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
@@ -114,6 +115,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
   StreamSubscription<PhotoViewControllerValue>? _photoPositionSubscription;
   bool _positionUpdateScheduled = false;
   ContinuousScrollController? _scrollController;
+  late bool _reserveResumeSpace;
   bool _disposed = false;
   Timer? _initialCacheTimer;
   Timer? _scrollActivityTimer;
@@ -435,6 +437,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   @override
   void initState() {
+    _reserveResumeSpace = currentPage > 1;
     _scrollController = ContinuousScrollController(
       itemPositionsListener.itemPositions,
       canAnchor: _canAnchorFlowImage,
@@ -477,6 +480,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       unawaited(_waterfall.dispose());
       _waterfall = _createWaterfall();
       _scrollController?.resetLayoutAnchor();
+      _reserveResumeSpace = currentPage > 1;
       _isRestoringPrependedSegmentPosition = false;
       _isNavigatingWaterfallLocation = false;
       _releaseWaterfallLoading?.call();
@@ -641,6 +645,11 @@ class ContinuousModeState extends State<ReaderContinuousView>
     final scrolling =
         _scrollController?.hasClients == true &&
         _scrollController!.position.isScrollingNotifier.value;
+    if (_reserveResumeSpace &&
+        (scrolling ||
+            (current != null && visible.every((image) => !image.loading)))) {
+      setState(() => _reserveResumeSpace = false);
+    }
     // A loading placeholder must not rewrite the requested page from
     // temporary dimensions: while the scroll position is still settling
     // (initial layout, jumps) or before the target page's real size is
@@ -1064,6 +1073,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
     if (!crossChapter || !imageRef.isFirstInSegment) {
       return const SizedBox();
     }
+    if (!data.showChapterDividers) return const SizedBox(height: 8);
     // The first loaded segment is not stable: prefetch can prepend an earlier
     // chapter. Always reserve its title before any image finishes decoding.
     return Padding(
@@ -1182,6 +1192,8 @@ class ContinuousModeState extends State<ReaderContinuousView>
         onInit: (state) => imageStates.add(state),
         onDispose: (state) => imageStates.remove(state),
         onSizeKnown: _schedulePositionUpdate,
+        // A cached or failed image can keep the placeholder's exact size.
+        onLoadSettled: _reserveResumeSpace ? _schedulePositionUpdate : null,
       ),
     );
 
@@ -1196,9 +1208,19 @@ class ContinuousModeState extends State<ReaderContinuousView>
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    Widget widget = ScrollablePositionedList.builder(
+  Widget _buildFlowList(BuildContext context, BoxConstraints viewport) {
+    // Keep the saved page's leading edge reachable while the short placeholders
+    // at the end of a chapter are being replaced by images of known size.
+    final padding = !_reserveResumeSpace
+        ? null
+        : switch ((data.vertical, data.reverse)) {
+            (true, false) => EdgeInsets.only(bottom: viewport.maxHeight),
+            (true, true) => EdgeInsets.only(top: viewport.maxHeight),
+            (false, false) => EdgeInsets.only(right: viewport.maxWidth),
+            (false, true) => EdgeInsets.only(left: viewport.maxWidth),
+          };
+    return ScrollablePositionedList.builder(
+      padding: padding,
       initialScrollIndex: currentPage,
       itemScrollController: itemScrollController,
       itemPositionsListener: itemPositionsListener,
@@ -1222,13 +1244,16 @@ class ContinuousModeState extends State<ReaderContinuousView>
         );
       },
     );
+  }
 
-    widget = ScrollConfiguration(
+  @override
+  Widget build(BuildContext context) {
+    Widget widget = ScrollConfiguration(
       behavior: const MaterialScrollBehavior().copyWith(
         scrollbars: false,
         dragDevices: _kTouchLikeDeviceTypes,
       ),
-      child: widget,
+      child: LayoutBuilder(builder: _buildFlowList),
     );
 
     widget = NotificationListener<SizeChangedLayoutNotification>(
@@ -1512,6 +1537,94 @@ class ContinuousModeState extends State<ReaderContinuousView>
     var index = _waterfallIndexOfChapterPage(currentChapter, page) ?? page;
     itemScrollController.jumpTo(index: index);
     _futurePosition = null;
+  }
+
+  @override
+  bool get scrollsByPage => data.vertical;
+
+  @override
+  bool scrollPage(bool forward, {required bool animated}) {
+    if (_disposed || !mounted || navigation.isDisposed || !scrollsByPage) {
+      return false;
+    }
+    final scroll = _scrollController;
+    // A temporarily unavailable viewport is not the end of a chapter. Consume
+    // the turn so volume input cannot fall through to chapter navigation.
+    if (scroll == null ||
+        scroll.positions.length != 1 ||
+        navigation.content.isLoading ||
+        _isRestoringPrependedSegmentPosition ||
+        _isNavigatingWaterfallLocation ||
+        isLongPressing ||
+        fingers > 1) {
+      return true;
+    }
+    final position = scroll.position;
+    if (!position.hasPixels ||
+        !position.hasContentDimensions ||
+        position.viewportDimension <= 0) {
+      return true;
+    }
+    final scale = (photoViewController.scale ?? 1.0).clamp(1.0, 2.5);
+    final distance = position.viewportDimension * 0.85;
+    final target = (position.pixels + (forward ? distance : -distance) / scale)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    _smoothGeneration++;
+    _futurePosition = null;
+    if ((target - position.pixels).abs() <= 0.5) {
+      if (imageStates.whereType<ComicImageState>().any(
+        (image) =>
+            image.visibleInReader &&
+            image.autoReadingImageState == AutoReadingImageState.loading,
+      )) {
+        return true;
+      }
+      // Zoom clips the list's top/bottom even at a scroll boundary. Reveal that
+      // remaining part before acknowledging the end to volume navigation.
+      final pan = photoViewController.position;
+      final overflow = position.viewportDimension * (scale - 1) / 2;
+      final remaining = overflow + (forward ? pan.dy : -pan.dy);
+      if (remaining > 0.5) {
+        final shift = math.min(distance, remaining);
+        photoViewController.updateMultiple(
+          position: pan.translate(0, forward ? -shift : shift),
+        );
+        return true;
+      }
+      if (forward &&
+          crossChapter &&
+          _waterfallFlow.lastChapter! < data.maxChapter &&
+          _waterfall.afterError == null) {
+        unawaited(_ensureWaterfallImagesAfter(_flowImageCount));
+        return true;
+      }
+      return false;
+    }
+    if (!animated || MediaQuery.disableAnimationsOf(context)) {
+      scroll.jumpTo(target);
+    } else {
+      final chapter = currentChapter;
+      unawaited(
+        position
+            .animateTo(
+              target,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+            )
+            .then<void>(
+              (_) {},
+              onError: (Object error, StackTrace stack) {
+                if (!_disposed &&
+                    mounted &&
+                    identical(scroll, _scrollController) &&
+                    scroll.positions.contains(position)) {
+                  widget.onNavigationError(chapter, error, stack);
+                }
+              },
+            ),
+      );
+    }
+    return true;
   }
 
   @override

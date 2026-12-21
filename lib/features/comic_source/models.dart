@@ -1,5 +1,6 @@
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/comment_body.dart';
+import 'package:venera_unified/foundation/comment_interaction.dart';
 import 'package:venera_unified/foundation/history_contract.dart';
 
 import 'json_coercion.dart';
@@ -37,6 +38,7 @@ class Comment {
   final String userName;
   final String? avatar;
   final CommentBody body;
+  final List<CommentAction> actions;
   final String? time;
   final int? replyCount;
   final String? id;
@@ -53,6 +55,7 @@ class Comment {
     : userName = coerceString(json["userName"]),
       avatar = coerceNullableString(json["avatar"]),
       body = _commentBody(json["content"]),
+      actions = CommentAction.listFromSource(json['actions']),
       time = parseTime(json["time"]),
       replyCount = coerceInt(json["replyCount"]),
       id = coerceNullableString(json["id"]),

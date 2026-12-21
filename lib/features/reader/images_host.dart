@@ -256,6 +256,7 @@ class ReaderImagesHost extends StatelessWidget {
           sideMargin: preferences.readerSideMargin,
           cropWhiteBorders: preferences.cropWhiteBorders,
           borderCrop: preferences.borderCrop,
+          showChapterDividers: preferences.showChapterDividers,
           pageMargin: marginFraction,
           showImageDimensions: preferences.showImageDimensions,
           doubleTapCollect:

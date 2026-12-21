@@ -178,7 +178,10 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage> {
                     top: 0,
                     bottom: 0,
                     width: sidebarWidth,
-                    child: _buildSidebar(),
+                    child: ExcludeFocus(
+                      excluding: !split,
+                      child: _buildSidebar(),
+                    ),
                   ),
                   // 右栏常驻组合：0 宽稳态下占位仍在树上（不可见），
                   // 选中后下一帧内容页即存在，无阈值空窗。

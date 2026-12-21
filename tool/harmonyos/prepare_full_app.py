@@ -471,7 +471,8 @@ def prepare_project(args):
     records = verify_dependencies()
     # integration_test is copied too: unit tests under test/ import shared
     # fixtures from it, and the analyze gate resolves those imports.
-    for name in ("lib", "assets", "test", "integration_test"):
+    # Host integration tests read the same canonical examples as source authors.
+    for name in ("lib", "assets", "test", "integration_test", "doc/examples"):
         destination = require_within(project / name, project)
         if destination.exists():
             shutil.rmtree(destination)

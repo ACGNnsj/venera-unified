@@ -47,6 +47,8 @@ class _App {
     ('CyrilPeng_venera-next', 'VeneraNext'),
     ('CyrilPeng_venera-next', 'venera'),
     ('com.github.wgh136', 'venera'),
+    // This fork's own previous Windows identity (windows/runner/Runner.rc).
+    ('io.github.venera.unified', 'Venera Unified'),
   ];
 
   Future<void> init() async {
@@ -75,21 +77,12 @@ class _App {
     cachePath = results[1] as String;
     dataPath = results[2] as String;
     if (isWindows) {
-      final migrations = await Future.wait([
-        _initBranch(() async {
-          await _migrateLegacyWindowsPath(cachePath);
-          return true;
-        }),
-        _initBranch(() async {
-          await _migrateLegacyWindowsPath(dataPath);
-          return true;
-        }),
-      ]);
-      for (final result in migrations) {
-        if (result is _InitBranchFailure) {
-          Error.throwWithStackTrace(result.error, result.stackTrace);
-        }
-      }
+      final paths = await _prepareWindowsStoragePaths(
+        dataPath: dataPath,
+        cachePath: cachePath,
+      );
+      dataPath = paths.dataPath;
+      cachePath = paths.cachePath;
     }
     if (isAndroid) {
       externalStoragePath = (await getExternalStorageDirectory())!.path;
@@ -164,6 +157,41 @@ class _App {
     return _migrateLegacyWindowsPath(currentPath);
   }
 
+  @visibleForTesting
+  Future<({String dataPath, String cachePath})>
+  prepareWindowsStoragePathsForTesting({
+    required String dataPath,
+    required String cachePath,
+  }) => _prepareWindowsStoragePaths(dataPath: dataPath, cachePath: cachePath);
+
+  Future<({String dataPath, String cachePath})> _prepareWindowsStoragePaths({
+    required String dataPath,
+    required String cachePath,
+  }) async {
+    // PathProviderWindows appends the EXE's CompanyName and ProductName to
+    // RoamingAppData/LocalAppData. Display metadata must not move stored data.
+    String stablePath(String providerPath) {
+      final normalized = p.normalize(providerPath);
+      // The writability probe may have selected <exe>/userdata/<name>; that
+      // directory was proven writable, so never rewrite it to a sibling
+      // path the user may not be able to create.
+      if (p.basename(p.dirname(normalized)) == 'userdata') {
+        return normalized;
+      }
+      return p.join(
+        p.dirname(p.dirname(normalized)),
+        _windowsCompanyDirectory,
+        _windowsProductDirectory,
+      );
+    }
+
+    final data = stablePath(dataPath);
+    final cache = stablePath(cachePath);
+    await _migrateLegacyWindowsPath(data);
+    await _migrateLegacyWindowsPath(cache);
+    return (dataPath: data, cachePath: cache);
+  }
+
   Future<void> _migrateLegacyWindowsPath(String currentPath) async {
     final normalizedCurrentPath = p.normalize(currentPath);
     final appDirectoryName = p.basename(normalizedCurrentPath);
@@ -186,7 +214,21 @@ class _App {
       if (!await legacyDirectory.exists()) {
         continue;
       }
+      // A durable per-source marker stops later startups from resurrecting
+      // files the user deliberately deleted from the migrated directory.
+      // It is written only after the copy succeeds, so an interrupted
+      // migration is retried on the next startup.
+      final marker = File(
+        p.join(
+          currentDirectory.path,
+          '.migration-complete-'
+          '${company.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}-'
+          '${product.replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')}',
+        ),
+      );
+      if (await marker.exists()) continue;
       await _copyMissingDirectoryContents(legacyDirectory, currentDirectory);
+      await marker.create(recursive: true);
     }
   }
 
