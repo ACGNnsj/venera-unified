@@ -637,6 +637,18 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     return _buildBottom();
   }
 
+  Future<void> _showKeyboardShortcuts() async {
+    final release = widget.acquireSidebarPause();
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => const ReaderShortcutsDialog(),
+      );
+    } finally {
+      release();
+    }
+  }
+
   Widget _buildBottom() {
     // Use maxPage for display (excluding chapter comments page)
     final progress = widget.progress;
@@ -662,6 +674,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final brightnessEnabled =
         _brightnessPreview.enabled ??
         _brightnessSettings.readerBrightnessEnabled;
+    final showShortcuts =
+        widget.onFullscreen != null && !TvNavigation.enabledOf(context);
     final actionInputs = (
       work,
       Theme.of(context),
@@ -671,6 +685,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       _favorites.collecting,
       _favorites.canCollect,
       widget.onFullscreen != null,
+      showShortcuts,
       widget.onRotate != null,
       widget.orientation,
       brightnessEnabled,
@@ -685,6 +700,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
         imageCollecting: _favorites.collecting,
         onCollect: _favorites.canCollect ? addImageFavorite : null,
         onRetryImageStatus: _favorites.retry,
+        onKeyboardShortcuts: showShortcuts ? _showKeyboardShortcuts : null,
         onFullscreen: widget.onFullscreen == null
             ? null
             : () {

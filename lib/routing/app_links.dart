@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:venera_unified/foundation/event_subscription.dart';
+import 'package:venera_unified/foundation/application_update_completion.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:app_links/app_links.dart';
 import 'package:venera_unified/routing/app_link_uri.dart';
@@ -48,6 +49,12 @@ Future<bool> _dismissReader({bool Function()? isActive}) async {
       return false;
     }
     previous = route;
+    if (route.settings.name == applicationUpdateCompletionRouteName) {
+      // An incoming comic link temporarily retires the notice; it is not an
+      // explicit acknowledgment. The notice can return on the main page.
+      rootNavigator.removeRoute(route, false);
+      continue;
+    }
     final readerExit = ReaderExitGuard.requestRouteExit(route);
     if (readerExit != null) {
       await readerExit;

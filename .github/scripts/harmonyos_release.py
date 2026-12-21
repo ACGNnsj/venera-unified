@@ -10,6 +10,8 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import sys
+import time
 import zipfile
 
 
@@ -431,12 +433,43 @@ def check_remote_release(release, expected, assets, *, published):
 
 
 def gh(*args):
-    return subprocess.check_output(["gh", *args], timeout=120).decode("utf-8")
+    completed = subprocess.run(["gh", *args], timeout=120, capture_output=True)
+    if completed.returncode:
+        if completed.stderr:
+            print(completed.stderr.decode("utf-8", errors="replace"), end="", file=sys.stderr)
+        raise subprocess.CalledProcessError(completed.returncode, ["gh", *args],
+                                            output=completed.stdout, stderr=completed.stderr)
+    return completed.stdout.decode("utf-8")
+
+
+def wait_for_release(lookup, description):
+    """Retry only reads: a successful draft creation may not be visible immediately."""
+    for delay in (1, 2, 4, None):
+        try:
+            result = lookup()
+            if result is not None:
+                return result
+        except subprocess.CalledProcessError as error:
+            payload = (error.output or b"") + (error.stderr or b"")
+            try:
+                response = json.loads(payload or b"{}")
+            except ValueError:
+                response = {}
+            status = response.get("status") if isinstance(response, dict) else None
+            if str(status) not in {"404", "408", "500", "502", "503", "504"}:
+                raise
+        except subprocess.TimeoutExpired:
+            pass
+        if delay is None:
+            raise ValueError(f"Release {description} still unavailable after 4 reads")
+        print(f"Release {description} unavailable; retrying read in {delay}s.", flush=True)
+        time.sleep(delay)
 
 
 def read_remote_release(tag, *, published, allow_missing=False):
     if published:
-        remote = json.loads(gh("api", f"repos/{REPOSITORY}/releases/tags/{tag}"))
+        remote = wait_for_release(
+            lambda: json.loads(gh("api", f"repos/{REPOSITORY}/releases/tags/{tag}")), tag)
         if not isinstance(remote, dict):
             raise ValueError("Invalid published release response")
         return remote
@@ -455,7 +488,8 @@ def read_remote_release(tag, *, published, allow_missing=False):
     identifier = matches[0].get("id")
     if type(identifier) is not int or identifier <= 0 or matches[0].get("draft") is not True:
         raise ValueError("Expected a draft with a valid release ID")
-    remote = json.loads(gh("api", f"repos/{REPOSITORY}/releases/{identifier}"))
+    remote = wait_for_release(
+        lambda: json.loads(gh("api", f"repos/{REPOSITORY}/releases/{identifier}")), f"ID {identifier}")
     if (not isinstance(remote, dict) or type(remote.get("id")) is not int
             or remote.get("id") != identifier or remote.get("tag_name") != tag
             or remote.get("draft") is not True):
@@ -529,10 +563,14 @@ def prepare_draft(expected, files, notes):
         if "-" in expected["version"]:
             arguments.append("--prerelease")
         gh(*arguments)
-        remote = read_remote_release(expected["tag"], published=False)
+        remote = wait_for_release(
+            lambda: read_remote_release(expected["tag"], published=False, allow_missing=True),
+            expected["tag"])
     if (remote.get("tag_name") != expected["tag"] or remote.get("draft") is not True
             or remote.get("prerelease") is not ("-" in expected["version"])):
         raise ValueError("Wrong release draft identity/channel")
+    if not bundles_harmonyos(expected) and remote.get("target_commitish") != expected["release_commit"]:
+        raise ValueError("Release draft source commit differs")
     check_draft_files(remote, expected, records)
     print("Verified every draft package against the original build; existing packages were preserved")
 

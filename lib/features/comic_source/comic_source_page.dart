@@ -18,7 +18,9 @@ import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/scroll.dart';
+import 'package:venera_unified/features/comic_source/search_sources.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
 import 'package:venera_unified/features/comic_source/source.dart';
@@ -83,6 +85,18 @@ class _Body extends StatefulWidget {
   State<_Body> createState() => _BodyState();
 }
 
+/// Reorders only enabled search slots into the configured search order;
+/// disabled and non-search sources keep their installation positions.
+List<ComicSource> _orderedInstalledSources(List<ComicSource> installed) {
+  final ordered = enabledSearchSources().where(installed.contains).toList();
+  final enabled = ordered.toSet();
+  var index = 0;
+  return [
+    for (final source in installed)
+      enabled.contains(source) ? ordered[index++] : source,
+  ];
+}
+
 AppBar _sourceAppbar(BuildContext context, String title) => AppBar(
   leading: const BackButton(),
   title: Text(
@@ -123,6 +137,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    appdata.settings.addListener(updateUI);
     if (!widget.manager.isClosing) widget.manager.addListener(updateUI);
   }
 
@@ -142,6 +157,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
   @override
   void dispose() {
     _cancelActions();
+    appdata.settings.removeListener(updateUI);
     widget.manager.removeListener(updateUI);
     tabs.dispose();
     super.dispose();
@@ -151,7 +167,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final sources = widget.manager.isClosing
         ? <ComicSource>[]
-        : widget.manager.all();
+        : _orderedInstalledSources(widget.manager.all());
     return Column(
       children: [
         _sourceAppbar(context, 'Comic Source'.tl),

@@ -1054,6 +1054,41 @@ void main() {
     }
   }
 
+  testWidgets(
+    'a failed refresh keeps the grid but a new folder never inherits it',
+    (tester) async {
+      final fixture = await _prepare(tester, 500, observeQueries: true);
+      await tester.runAsync(
+        () => fixture.manager.addComics(
+          'A',
+          List.generate(500, (i) => _comic('a-$i', 'Other $i')),
+        ),
+      );
+      await tester.pumpWidget(fixture.host());
+      await _settle(tester);
+      final queries = fixture.queries!..holdReads = true;
+      fixture.manager.notifyListeners();
+      await tester.pump();
+      queries.pending.single.completeError(StateError('read failed'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retry'), findsOneWidget);
+      expect(find.byType(ComicTile), findsWidgets);
+      await tester.tap(find.text('Retry'));
+      await tester.pump();
+      await tester.pumpWidget(fixture.host(folder: 'A'));
+      expect(find.byType(ComicTile), findsNothing);
+      queries.pending[1].complete(fixture.manager.getFolderComics('B'));
+      await tester.pump();
+      expect(find.byType(ComicTile), findsNothing);
+      queries.pending[2].complete(fixture.manager.getFolderComics('A'));
+      await _settle(tester);
+      expect(
+        tester.widget<ComicTile>(find.byType(ComicTile).first).comic.id,
+        startsWith('a-'),
+      );
+    },
+  );
+
   testWidgets('switching folders replaces the active search results', (
     tester,
   ) async {

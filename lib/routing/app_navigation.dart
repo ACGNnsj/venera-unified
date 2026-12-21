@@ -14,7 +14,7 @@ class _PendingNavigation {
   final void Function(Object error, StackTrace stack)? onError;
 }
 
-class _AppNavigation {
+class _AppNavigation extends ChangeNotifier {
   final rootNavigatorKey = GlobalKey<NavigatorState>();
 
   GlobalKey<NavigatorState>? _mainNavigatorKey;
@@ -24,6 +24,7 @@ class _AppNavigation {
   set mainNavigatorKey(GlobalKey<NavigatorState>? value) {
     _mainNavigatorKey = value;
     _schedulePendingFlush();
+    notifyListeners();
   }
 
   int _authLockCount = 0;
@@ -37,6 +38,8 @@ class _AppNavigation {
 
   _PendingNavigation? _pendingNavigation;
 
+  bool get hasPendingNavigation => _pendingNavigation != null;
+
   bool _flushScheduled = false;
 
   bool _postFrameFlushScheduled = false;
@@ -45,12 +48,14 @@ class _AppNavigation {
   /// returned idempotent callback is invoked.
   VoidCallback acquireAuthLock() {
     _authLockCount++;
+    notifyListeners();
     var released = false;
     return () {
       if (released) return;
       released = true;
       _authLockCount--;
       _schedulePendingFlush();
+      notifyListeners();
     };
   }
 
@@ -69,10 +74,12 @@ class _AppNavigation {
       onError: onError,
     );
     _schedulePendingFlush();
+    notifyListeners();
   }
 
   void clearPendingNavigation() {
     _pendingNavigation = null;
+    notifyListeners();
   }
 
   void _schedulePendingFlush() {
@@ -106,27 +113,27 @@ class _AppNavigation {
       return;
     }
     _pendingNavigation = null;
+    notifyListeners();
     if (pending.isActive?.call() == false) return;
     _runPendingNavigation(pending);
   }
 
   void _runPendingNavigation(_PendingNavigation pending) {
     unawaited(
-      Future<void>.sync(pending.action).catchError((
-        Object error,
-        StackTrace stack,
-      ) {
-        final onError = pending.onError;
-        if (onError != null) {
-          try {
-            onError(error, stack);
-          } catch (reportError, reportStack) {
-            Zone.current.handleUncaughtError(reportError, reportStack);
-          }
-        } else {
-          Zone.current.handleUncaughtError(error, stack);
-        }
-      }),
+      Future<void>.sync(pending.action)
+          .catchError((Object error, StackTrace stack) {
+            final onError = pending.onError;
+            if (onError != null) {
+              try {
+                onError(error, stack);
+              } catch (reportError, reportStack) {
+                Zone.current.handleUncaughtError(reportError, reportStack);
+              }
+            } else {
+              Zone.current.handleUncaughtError(error, stack);
+            }
+          })
+          .whenComplete(notifyListeners),
     );
   }
 

@@ -24,7 +24,9 @@ import 'home_page.dart';
 import 'tasks/tasks_page.dart';
 
 class MainPage extends StatefulWidget {
-  const MainPage({super.key});
+  const MainPage({this.additionalObservers = const [], super.key});
+
+  final List<NavigatorObserver> additionalObservers;
 
   @override
   State<MainPage> createState() => _MainPageState();
@@ -79,6 +81,7 @@ class _MainPageState extends State<MainPage> {
       child: NaviPane(
         initialPage: index,
         observer: _observer,
+        additionalObservers: widget.additionalObservers,
         navigatorKey: _navigatorKey!,
         paneItems: [
           PaneItemEntry(

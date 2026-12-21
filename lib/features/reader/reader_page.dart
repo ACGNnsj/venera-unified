@@ -1649,6 +1649,7 @@ class ReaderState extends State<Reader>
         ),
       ),
       pauseAutoReading: (paused) {
+        if (paused) imageViewController?.cancelKeyboardInput();
         _screenAwakePaused = paused;
         autoReading.pause('lifecycle', paused);
         _updateScreenAwake();

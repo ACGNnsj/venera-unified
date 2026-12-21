@@ -1335,6 +1335,27 @@ class HarmonyRuntimeAcceptanceTests(unittest.TestCase):
             lookup.assert_not_called()
             github.assert_not_called()
 
+    def test_wait_for_release_retries_only_transient_read_failures(self):
+        def failure(status):
+            return subprocess.CalledProcessError(
+                1, ['gh'], output=b'', stderr=json.dumps({'status': status}).encode())
+
+        transient = {'id': 7}
+        with patch.object(release.time, 'sleep', return_value=None):
+            lookup = unittest.mock.Mock(side_effect=[failure('404'), failure('503'), transient])
+            self.assertIs(release.wait_for_release(lookup, 'v1.2.3'), transient)
+            self.assertEqual(lookup.call_count, 3)
+            timeouts = unittest.mock.Mock(side_effect=[subprocess.TimeoutExpired('gh', 120), transient])
+            self.assertIs(release.wait_for_release(timeouts, 'v1.2.3'), transient)
+            denied = unittest.mock.Mock(side_effect=failure('401'))
+            with self.assertRaises(subprocess.CalledProcessError):
+                release.wait_for_release(denied, 'v1.2.3')
+            denied.assert_called_once()
+            missing = unittest.mock.Mock(return_value=None)
+            with self.assertRaisesRegex(ValueError, 'still unavailable'):
+                release.wait_for_release(missing, 'v1.2.3')
+            self.assertEqual(missing.call_count, 4)
+
 
 if __name__ == '__main__':
     unittest.main()

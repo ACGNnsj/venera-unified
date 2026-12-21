@@ -52,6 +52,7 @@ class NaviPane extends StatefulWidget {
     required this.paneActions,
     required this.pageBuilder,
     this.initialPage = 0,
+    this.additionalObservers = const [],
     this.onPageChanged,
     required this.observer,
     required this.navigatorKey,
@@ -69,6 +70,8 @@ class NaviPane extends StatefulWidget {
   final int initialPage;
 
   final NaviObserver observer;
+
+  final List<NavigatorObserver> additionalObservers;
 
   final GlobalKey<NavigatorState> navigatorKey;
 
@@ -363,7 +366,7 @@ class NaviPaneState extends State<NaviPane>
             return false;
           },
           child: Navigator(
-            observers: [widget.observer],
+            observers: [widget.observer, ...widget.additionalObservers],
             key: widget.navigatorKey,
             onGenerateRoute: (settings) => AppPageRoute(
               preventRebuild: false,
