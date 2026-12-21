@@ -75,21 +75,12 @@ class _App {
     cachePath = results[1] as String;
     dataPath = results[2] as String;
     if (isWindows) {
-      final migrations = await Future.wait([
-        _initBranch(() async {
-          await _migrateLegacyWindowsPath(cachePath);
-          return true;
-        }),
-        _initBranch(() async {
-          await _migrateLegacyWindowsPath(dataPath);
-          return true;
-        }),
-      ]);
-      for (final result in migrations) {
-        if (result is _InitBranchFailure) {
-          Error.throwWithStackTrace(result.error, result.stackTrace);
-        }
-      }
+      final paths = await _prepareWindowsStoragePaths(
+        dataPath: dataPath,
+        cachePath: cachePath,
+      );
+      dataPath = paths.dataPath;
+      cachePath = paths.cachePath;
     }
     if (isAndroid) {
       externalStoragePath = (await getExternalStorageDirectory())!.path;
@@ -162,6 +153,31 @@ class _App {
   @visibleForTesting
   Future<void> migrateLegacyWindowsPathForTesting(String currentPath) {
     return _migrateLegacyWindowsPath(currentPath);
+  }
+
+  @visibleForTesting
+  Future<({String dataPath, String cachePath})>
+  prepareWindowsStoragePathsForTesting({
+    required String dataPath,
+    required String cachePath,
+  }) => _prepareWindowsStoragePaths(dataPath: dataPath, cachePath: cachePath);
+
+  Future<({String dataPath, String cachePath})> _prepareWindowsStoragePaths({
+    required String dataPath,
+    required String cachePath,
+  }) async {
+    // PathProviderWindows appends the EXE's CompanyName and ProductName to
+    // RoamingAppData/LocalAppData. Display metadata must not move stored data.
+    String stablePath(String providerPath) => p.join(
+      p.dirname(p.dirname(p.normalize(providerPath))),
+      _windowsCompanyDirectory,
+      _windowsProductDirectory,
+    );
+    final data = stablePath(dataPath);
+    final cache = stablePath(cachePath);
+    await _migrateLegacyWindowsPath(data);
+    await _migrateLegacyWindowsPath(cache);
+    return (dataPath: data, cachePath: cache);
   }
 
   Future<void> _migrateLegacyWindowsPath(String currentPath) async {

@@ -1203,4 +1203,41 @@ void main() {
       },
     );
   }
+
+  testWidgets('large folder keeps its scroll position during cover writes', (
+    tester,
+  ) async {
+    final fixture = await _prepare(tester, 1200, observeQueries: true);
+    await tester.pumpWidget(fixture.host());
+    await _settle(tester);
+    final position = tester
+        .state<ScrollableState>(
+          find
+              .byWidgetPredicate(
+                (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+              )
+              .first,
+        )
+        .position;
+    position.jumpTo(3200);
+    await tester.pumpAndSettle();
+    final offset = position.pixels;
+    expect(offset, greaterThan(2000));
+    final queries = fixture.queries!..holdReads = true;
+    // Two cover writes: the first starts a read, the second marks it dirty.
+    fixture.manager.notifyListeners();
+    fixture.manager.notifyListeners();
+    await tester.pump();
+    await tester.pump();
+    expect(position.pixels, offset);
+    expect(find.byType(ComicTile), findsWidgets);
+    expect(queries.pending, hasLength(1));
+    queries.pending.single.complete(const <FavoriteItem>[]); // Superseded.
+    await tester.pump();
+    expect(queries.pending, hasLength(2));
+    expect(position.pixels, offset);
+    queries.pending.last.complete(fixture.manager.getFolderComics('B'));
+    await _settle(tester);
+    expect(position.pixels, offset);
+  });
 }

@@ -1,4 +1,6 @@
 import 'source_failure_presentation.dart';
+import 'source_tool_page.dart';
+import 'package:venera_unified/components/tv_navigation.dart';
 import 'source_visibility.dart';
 import 'dart:async';
 import 'package:venera_unified/components/settings_save_state.dart';
@@ -933,6 +935,22 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
             setting: item,
             source: target,
             manager: widget.manager,
+          );
+        } else if (type == 'tool') {
+          final needsLogin =
+              item.value['requiresLogin'] == true && !target.isLogged;
+          yield TvFocusOutline(
+            key: ValueKey(key),
+            child: ListTile(
+              title: Text((item.value['title'] as String).ts(target.key)),
+              subtitle: needsLogin ? Text('Log in to use this tool'.tl) : null,
+              trailing: const Icon(Icons.chevron_right),
+              onTap: needsLogin
+                  ? null
+                  : () => unawaited(
+                      openSourceTool(context, widget.manager, target, key),
+                    ),
+            ),
           );
         }
       } catch (e, s) {

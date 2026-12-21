@@ -21,8 +21,10 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import '../support/ui_regression_capture.dart';
 
 class _PaneHarness {
-  _PaneHarness(EdgeInsets padding) : insets = ValueNotifier(padding);
+  _PaneHarness(EdgeInsets padding, {this.pageBuilder})
+    : insets = ValueNotifier(padding);
 
+  final Widget Function(int)? pageBuilder;
   final navigation = GlobalKey<NavigatorState>();
   final observer = NaviObserver();
   final boundary = GlobalKey();
@@ -110,12 +112,14 @@ class _PaneHarness {
             },
           ),
         ],
-        pageBuilder: (_) => Builder(
-          builder: (context) {
-            contentMedia = MediaQuery.of(context);
-            return Scaffold(body: Center(child: Text('Favorites'.tl)));
-          },
-        ),
+        pageBuilder:
+            pageBuilder ??
+            (_) => Builder(
+              builder: (context) {
+                contentMedia = MediaQuery.of(context);
+                return Scaffold(body: Center(child: Text('Favorites'.tl)));
+              },
+            ),
       ),
     ),
   );
@@ -384,6 +388,43 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.select);
     await tester.pumpAndSettle();
     expect(harness.settings, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('TV remote crosses between the rail and the main content', (
+    tester,
+  ) async {
+    FocusNode? contentNode;
+    final harness = _PaneHarness(
+      EdgeInsets.zero,
+      pageBuilder: (_) => Scaffold(
+        body: Center(
+          child: Focus(
+            child: Builder(
+              builder: (context) {
+                contentNode = Focus.of(context);
+                return const SizedBox(width: 40, height: 40);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    await harness.mount(tester, const Size(1280, 720), tv: true);
+    final homeControl = find.descendant(
+      of: _action(Icons.home_outlined, visible: false),
+      matching: find.byType(AnimatedContainer),
+    );
+    Focus.of(tester.element(homeControl)).requestFocus();
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(homeControl)).hasPrimaryFocus, isFalse);
+    expect(contentNode?.hasFocus, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+    await tester.pumpAndSettle();
+    expect(Focus.of(tester.element(homeControl)).hasPrimaryFocus, isTrue);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

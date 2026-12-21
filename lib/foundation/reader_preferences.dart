@@ -210,6 +210,10 @@ abstract final class ReaderPreferences {
     'showImageDimensions',
     false,
   );
+  static const showChapterDividers = BoolPreference(
+    'showChapterDividers',
+    true,
+  );
   static const showSingleImageOnFirstPage = BoolPreference(
     'showSingleImageOnFirstPage',
     false,
@@ -312,6 +316,7 @@ abstract final class ReaderPreferences {
     enableClockAndBatteryInfoInReader,
     showPageNumberInReader,
     showImageDimensions,
+    showChapterDividers,
     showSingleImageOnFirstPage,
     enableDoubleTapToZoom,
     showSystemStatusBar,

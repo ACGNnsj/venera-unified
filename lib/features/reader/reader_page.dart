@@ -456,7 +456,7 @@ class ReaderState extends State<Reader>
     bool current() => targetCurrent() && (route?.isCurrent ?? true);
     void turn(bool forward) {
       if (current() && viewport != null && !content.isLoading) {
-        toPage(imagePage + (forward ? 1 : -1));
+        controller.turnPage(forward);
       }
     }
 
@@ -592,6 +592,8 @@ class ReaderState extends State<Reader>
     final send = source.sendChapterCommentFunc,
         like = source.likeCommentFunc,
         vote = source.voteCommentFunc;
+    final capabilities = source.commentCapabilities;
+    final accountRevision = source.accountRevision;
     final sources = ComicSourceManager.current;
     final comicTitle = widget.name;
     bool current() =>
@@ -607,6 +609,7 @@ class ReaderState extends State<Reader>
         widget.name == comicTitle &&
         identical(widget.chapters, chapters) &&
         identical(ComicSource.find(sourceKey), source) &&
+        source.accountRevision == accountRevision &&
         (sources == null || identical(ComicSourceManager.current, sources)) &&
         listEquals(chapters.ids.toList(growable: false), ids) &&
         listEquals(chapters.titles.toList(growable: false), titles);
@@ -619,6 +622,7 @@ class ReaderState extends State<Reader>
         ep,
         widget.name,
         titles[ep - 1],
+        accountRevision,
       ),
       sourceKey: sourceKey,
       comicTitle: widget.name,
@@ -631,6 +635,20 @@ class ReaderState extends State<Reader>
       send: send == null
           ? null
           : (text, reply) => send(comic, chapterId, text, reply),
+      spoiler: capabilities?.spoiler,
+      sendWithOptions: capabilities?.sendChapter == null
+          ? null
+          : (text, reply, options) => capabilities!.sendChapter!(
+              comic,
+              chapterId,
+              text,
+              reply,
+              options,
+            ),
+      act: capabilities?.actChapter == null
+          ? null
+          : (id, action) =>
+                capabilities!.actChapter!(comic, chapterId, id, action),
       like: like == null
           ? null
           : (id, liked) => like(comic, chapterId, id, liked),
@@ -1012,8 +1030,18 @@ class ReaderState extends State<Reader>
   bool get isPageAnimating => controller.state.isAnimating;
   bool toPage(int page, {bool animated = true}) =>
       controller.toPage(page, animated: animated);
-  bool toNextPage() => toPage(_targetPage + 1);
-  bool toPrevPage() => toPage(_targetPage - 1);
+  bool toNextPage() => _turnPage(true);
+  bool toPrevPage() => _turnPage(false);
+
+  /// Continuous vertical reading scrolls by a viewport; other modes chain from
+  /// the in-flight target so rapid volume-key presses advance.
+  bool _turnPage(bool forward) {
+    final view = controller.viewport();
+    if (view is ReaderScrollNavigationViewport && view.scrollsByPage) {
+      return controller.turnPage(forward);
+    }
+    return toPage(_targetPage + (forward ? 1 : -1));
+  }
 
   /// Consecutive turns chain from the in-flight target, not the settled page,
   /// so rapid volume-key presses advance instead of re-requesting one step.
