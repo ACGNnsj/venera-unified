@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -27,6 +28,148 @@ def elf():
     value[:6] = b'\x7fELF\x02\x01'
     struct.pack_into('<HH', value, 16, 3, 183)
     return bytes(value)
+
+
+class PinnedGitDependencyTests(unittest.TestCase):
+    def setUp(self):
+        directory = ROOT / 'build'
+        directory.mkdir(exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(prefix='harmony-pinned-git-', dir=directory)
+        self.root = Path(self.temporary.name).resolve()
+        self.addCleanup(self.clean_directory)
+        self.source = self.root / 'source'
+        self.source.mkdir()
+        self.git('init', '--quiet')
+        self.git('config', 'core.autocrlf', 'false')
+        for revision in range(3):
+            (self.source / 'asset.txt').write_text(f'version {revision}\n', encoding='utf-8')
+            self.git('add', 'asset.txt')
+            self.git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+                     'commit', '--quiet', '-m', f'fixture {revision}')
+            if revision == 1:
+                self.revision = self.git('rev-parse', 'HEAD')
+                self.git('tag', 'pinned')
+        self.base = self.root / 'prepared'
+        self.base.mkdir()
+        self.dependencies = self.base / 'full-deps'
+        self.spec = {'repository': self.source.as_uri(), 'ref': 'pinned', 'revision': self.revision}
+        self.enterContext(patch.object(prepare_full_app, 'BASE', self.base))
+        self.enterContext(patch.object(prepare_full_app, 'DEPS', self.dependencies))
+        self.enterContext(patch.object(prepare_full_app.time, 'sleep'))
+
+    def clean_directory(self):
+        if not self.root.is_relative_to((ROOT / 'build').resolve()):
+            raise ValueError('Fixture cleanup escaped the workspace build directory')
+        self.temporary.cleanup()
+
+    def git(self, *args, repository=None):
+        executable = shutil.which('git')
+        if executable is None:
+            raise FileNotFoundError('git CLI is not installed')
+        return subprocess.check_output(  # nosec B603  # nosemgrep  # NOSONAR
+            [executable, '-C', str(repository or self.source), *args],
+            text=True, stderr=subprocess.PIPE).strip()
+
+    def test_exports_only_the_pinned_commit_with_complete_objects(self):
+        destination = prepare_full_app.export_git('sample', self.spec)
+        repository = self.base / 'full-repositories/sample'
+        self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+        self.assertEqual(self.git('rev-parse', 'HEAD', repository=repository), self.revision)
+        self.assertEqual(self.git('rev-list', '--count', 'HEAD', repository=repository), '1')
+        self.assertEqual(self.git('rev-parse', '--is-shallow-repository', repository=repository), 'true')
+        configuration = self.git('config', '--local', '--list', repository=repository)
+        self.assertNotIn('promisor', configuration)
+        self.assertNotIn('partialclonefilter', configuration)
+
+    def test_verified_checkout_can_be_exported_again_without_network(self):
+        prepare_full_app.export_git('sample', self.spec)
+        original = prepare_full_app.command
+        with patch.object(prepare_full_app, 'command', wraps=original) as commands:
+            destination = prepare_full_app.export_git('sample', self.spec)
+        self.assertFalse(any('fetch' in call.args[0] for call in commands.call_args_list))
+        self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+
+    def test_fetch_retries_without_replacing_the_pinned_revision(self):
+        original = prepare_full_app.command
+        attempts = 0
+
+        def intermittent(args, **kwargs):
+            nonlocal attempts
+            if 'fetch' in args:
+                attempts += 1
+                if attempts < 3:
+                    raise subprocess.CalledProcessError(128, args)
+            return original(args, **kwargs)
+
+        with patch.object(prepare_full_app, 'command', side_effect=intermittent):
+            destination = prepare_full_app.export_git('sample', self.spec)
+        self.assertEqual(attempts, 3)
+        self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+
+    def test_exhausted_fetch_stops_and_a_later_run_can_resume_the_owned_checkout(self):
+        original = prepare_full_app.command
+        attempts = 0
+
+        def unavailable(args, **kwargs):
+            nonlocal attempts
+            if 'fetch' in args:
+                attempts += 1
+                raise subprocess.CalledProcessError(128, args)
+            return original(args, **kwargs)
+
+        with patch.object(prepare_full_app, 'command', side_effect=unavailable), \
+                self.assertRaises(subprocess.CalledProcessError):
+            prepare_full_app.export_git('sample', self.spec)
+        self.assertEqual(attempts, 3)
+        self.assertFalse((self.dependencies / 'sample').exists())
+        destination = prepare_full_app.export_git('sample', self.spec)
+        self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+
+    def test_changed_origin_or_revision_is_rejected(self):
+        prepare_full_app.export_git('sample', self.spec)
+        with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample revision'):
+            prepare_full_app.export_git('sample', self.spec | {'revision': self.git('rev-parse', 'HEAD')})
+        repository = self.base / 'full-repositories/sample'
+        self.git('remote', 'set-url', 'origin', (self.root / 'other').as_uri(), repository=repository)
+        with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample repository'):
+            prepare_full_app.export_git('sample', self.spec)
+
+    def test_mismatched_fetched_commit_is_not_checked_out_and_can_resume(self):
+        wrong = self.spec | {'revision': self.git('rev-parse', 'HEAD')}
+        with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample revision'):
+            prepare_full_app.export_git('sample', wrong)
+        repository = self.base / 'full-repositories/sample'
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git('rev-parse', '--verify', 'HEAD', repository=repository)
+        self.assertFalse((self.dependencies / 'sample').exists())
+        destination = prepare_full_app.export_git('sample', self.spec)
+        self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+
+    def test_configured_insteadof_mirror_is_used_without_weakening_stored_origin_check(self):
+        mirror = self.root / 'mirror'
+        shutil.copytree(self.source, mirror)
+        config = self.root / 'gitconfig'
+        config.write_text(f'[url "{mirror.as_uri()}"]\n\tinsteadOf = {self.source.as_uri()}\n', encoding='utf-8')
+        environment = {'GIT_CONFIG_GLOBAL': str(config), 'GIT_CONFIG_NOSYSTEM': '1'}
+        with patch.dict(prepare_full_app.os.environ, environment):
+            destination = prepare_full_app.export_git('sample', self.spec)
+            self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+            repository = self.base / 'full-repositories/sample'
+            self.assertEqual(self.git('remote', 'get-url', 'origin', repository=repository), mirror.as_uri())
+            self.assertEqual(self.git('config', '--local', '--get', 'remote.origin.url', repository=repository),
+                             self.spec['repository'])
+            self.git('remote', 'set-url', 'origin', (self.root / 'other').as_uri(), repository=repository)
+            with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample repository'):
+                prepare_full_app.export_git('sample', self.spec)
+
+    def test_unknown_directory_is_preserved_and_rejected(self):
+        repository = self.base / 'full-repositories/sample'
+        repository.mkdir(parents=True)
+        marker = repository / 'unrelated.txt'
+        marker.write_text('keep', encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, 'Refusing an unknown dependency checkout'):
+            prepare_full_app.export_git('sample', self.spec)
+        self.assertEqual(marker.read_text(encoding='utf-8'), 'keep')
 
 
 class FullAppTests(unittest.TestCase):
