@@ -85,7 +85,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
           restore-keys: |
             pub-${{ runner.os }}-
 
@@ -237,7 +237,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.pub-cache
-          key: pub-${{ runner.os }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
           restore-keys: |
             pub-${{ runner.os }}-
 
@@ -379,18 +379,25 @@ jobs:
           path: harmonyos/build/harmonyos
 
       - name: Record the packaging outcome without claiming device acceptance
+        env:
+          BLANK_RESULT: ${{ needs.blank-hap.result }}
+          HAP_RESULT: ${{ needs.unsigned-hap.result }}
         run: |
           python3 - <<'PY'
           import json, os
           from pathlib import Path
+          job_outcome = {'blank': os.environ['BLANK_RESULT'], 'hap': os.environ['HAP_RESULT']}
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('## HarmonyOS beta build\n\n')
-              for label, name in (('SDK', 'ci/sdk'), ('blank', 'ci/blank-build'),
-                                  ('core native', 'native/native-build'),
-                                  ('reader native', 'full-native/extra-native-build'),
-                                  ('reader HAP', 'ci/full-app-build')):
+              for label, name, group in (('SDK', 'ci/sdk', 'hap'), ('blank', 'ci/blank-build', 'blank'),
+                                  ('core native', 'native/native-build', 'hap'),
+                                  ('reader native', 'full-native/extra-native-build', 'hap'),
+                                  ('reader HAP', 'ci/full-app-build', 'hap')):
                   path = Path(f'build/harmonyos/{name}.json')
-                  status = json.loads(path.read_text())['status'] if path.exists() else 'not completed'
+                  if path.exists():
+                      status = json.loads(path.read_text())['status']
+                  else:
+                      status = 'failed' if job_outcome[group] == 'failure' else 'not completed'
                   summary.write(f'- {label}: `{status}`\n')
               summary.write('\nUnsigned ARM64 phone/tablet beta only. No signing, device installation, '
                             'certificate renewal or feature acceptance is claimed. This job does not publish a release.\n')
