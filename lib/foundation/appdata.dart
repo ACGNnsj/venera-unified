@@ -27,6 +27,10 @@ class Appdata with Init {
 
   Future<void>? _writeQueue;
 
+  /// A failed write kept its memory state; the next successful write must
+  /// still emit the sync request the failed attempt skipped.
+  bool _syncRequestPending = false;
+
   FutureOr<void> Function()? _syncDataRequestHandler;
 
   void registerSyncDataRequestHandler(FutureOr<void> Function()? handler) {
@@ -145,17 +149,30 @@ class Appdata with Init {
       }
       // Persistence can partially commit. Keep the applied memory state and
       // report the real failure rather than restoring an unrelated snapshot.
+      var attemptedWrite = false;
       try {
         if (persist &&
             (persistIfUnchanged || settingsChanged || historyChanged)) {
+          attemptedWrite = true;
           await _writeAppData(path, contents);
         }
+      } catch (_) {
+        if (sync && (settingsChanged || historyChanged)) {
+          _syncRequestPending = true;
+        }
+        rethrow;
       } finally {
         if (settingsChanged || draft._notificationPending) {
           settings.notifyListeners();
         }
       }
-      _requestSync(sync && (settingsChanged || historyChanged));
+      final requestSync =
+          sync &&
+          (settingsChanged ||
+              historyChanged ||
+              (attemptedWrite && _syncRequestPending));
+      if (requestSync) _syncRequestPending = false;
+      _requestSync(requestSync);
       return result;
     });
   });

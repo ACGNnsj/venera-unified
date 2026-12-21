@@ -48,6 +48,7 @@ class SliverGridComics extends StatefulWidget {
     this.keywordScope = ComicKeywordScope.discovery,
     this.useFavoriteDisplaySettings = false,
     this.showHiddenCount = true,
+    this.enableContextMenu = true,
   });
 
   final List<Comic> comics;
@@ -75,6 +76,10 @@ class SliverGridComics extends StatefulWidget {
 
   final bool useFavoriteDisplaySettings;
   final bool showHiddenCount;
+
+  /// Whether tiles may open their context menu at all. When false, neither
+  /// the built-in entries nor [menuBuilder] entries are shown.
+  final bool enableContextMenu;
 
   @override
   State<SliverGridComics> createState() => _SliverGridComicsState();
@@ -248,6 +253,7 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       badgeBuilder: widget.badgeBuilder,
       itemWrapper: widget.itemWrapper,
       menuBuilder: widget.menuBuilder,
+      enableContextMenu: widget.enableContextMenu,
       onTap: widget.onTap,
       onLongPressed: widget.onLongPressed,
       onBlocked: update,
@@ -280,6 +286,7 @@ class _SliverGridComics extends StatelessWidget {
     this.badgeBuilder,
     this.itemWrapper,
     this.menuBuilder,
+    this.enableContextMenu = true,
     this.onTap,
     this.onLongPressed,
     this.onBlocked,
@@ -303,6 +310,8 @@ class _SliverGridComics extends StatelessWidget {
   final Widget Function(Comic comic, Widget child)? itemWrapper;
 
   final List<MenuEntry> Function(Comic)? menuBuilder;
+
+  final bool enableContextMenu;
 
   final void Function(Comic, int heroID)? onTap;
 
@@ -328,7 +337,7 @@ class _SliverGridComics extends StatelessWidget {
         Widget comic = ComicTile(
           comic: comics[index],
           enableLongPressed: !showSelectionIndicator,
-          enableContextMenu: !showSelectionIndicator,
+          enableContextMenu: enableContextMenu && !showSelectionIndicator,
           badge: badge,
           menuOptions: menuBuilder?.call(comics[index]),
           onTap: onTap != null

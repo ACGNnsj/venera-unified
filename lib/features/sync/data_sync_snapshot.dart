@@ -109,6 +109,18 @@ class SyncSnapshot {
   }
 }
 
+/// The snapshot was confirmed remotely, but closing the WebDAV client
+/// failed afterwards. Carries the confirmed snapshot so callers can
+/// preserve the baseline instead of reporting a spurious conflict later.
+class SnapshotCleanupFailure implements Exception {
+  SnapshotCleanupFailure(this.snapshot, this.cause, this.stackTrace);
+  final SyncSnapshot snapshot;
+  final Object cause;
+  final StackTrace stackTrace;
+  @override
+  String toString() => 'Snapshot cleanup failed: $cause';
+}
+
 int? _version(String name) {
   final parts = _numbered.firstMatch(name);
   return parts == null ? null : int.tryParse(parts[2]!);
@@ -239,142 +251,156 @@ class V117WebDavDataSyncTransfer implements DataSyncTransfer {
     void Function()? checkLocal,
     void Function(SyncPhase)? onPhase,
     void Function(void Function())? publishImported,
-  }) => _withClient(connection, scope, (client) async {
-    final automatic = intent == SnapshotIntent.automatic;
-    final force = intent == SnapshotIntent.restore;
-    var upload = intent == SnapshotIntent.upload;
-    final fields = splitAppDataFields(exclusions).toSet().toList()..sort();
-    final endpoint = sha256
-        .convert(
-          utf8.encode(
-            jsonEncode([
-              connection.url,
-              connection.user,
-              connection.password,
-              fields,
-            ]),
-          ),
-        )
-        .toString();
-    final baseline = SyncSnapshot.read(previous, endpoint);
-    final remote = _SnapshotDirectory(client, scope);
-    final listing = await remote.list();
-    final latest = listing.latest;
-    final version = listing.version;
-    final current = _participant.version;
-    scope.check();
-    if (automatic) {
-      if (baseline == null) throw SyncConflict.unconfirmed;
-      if (latest == null) throw SyncConflict.missing;
-      if (listing.ambiguous) throw SyncConflict.ambiguous;
-      if (version == null ||
-          version < baseline.version ||
-          current != baseline.version ||
-          (version == baseline.version && latest != baseline.name)) {
-        throw SyncConflict.changed;
-      }
-    } else if (!upload) {
-      if (latest == null) throw const DataSyncArchiveNotFound();
-      if (listing.ambiguous) throw SyncConflict.ambiguous;
-      if (!force && version != null && version <= current) return null;
-    }
-
-    // The flag schedules work; only the actual synchronized content establishes
-    // a local edit. This also catches a write with a lost pending notification.
-    final before = upload ? null : await _participant.fingerprint();
-    final directory = await Directory(
-      _participant.cachePath,
-    ).createTemp('data-sync-');
-    final archive = File('${directory.path}/snapshot.venera');
-    void checkImport() {
+  }) {
+    SyncSnapshot? confirmed;
+    return _withClient(connection, scope, (client) async {
+      final automatic = intent == SnapshotIntent.automatic;
+      final force = intent == SnapshotIntent.restore;
+      var upload = intent == SnapshotIntent.upload;
+      final fields = splitAppDataFields(exclusions).toSet().toList()..sort();
+      final endpoint = sha256
+          .convert(
+            utf8.encode(
+              jsonEncode([
+                connection.url,
+                connection.user,
+                connection.password,
+                fields,
+              ]),
+            ),
+          )
+          .toString();
+      final baseline = SyncSnapshot.read(previous, endpoint);
+      final remote = _SnapshotDirectory(client, scope);
+      final listing = await remote.list();
+      final latest = listing.latest;
+      final version = listing.version;
+      final current = _participant.version;
       scope.check();
-      checkLocal?.call();
-    }
-
-    try {
       if (automatic) {
-        final localChanged = baseline!.local != before;
-        if (latest != baseline.name && localChanged) throw SyncConflict.changed;
-        if (latest == baseline.name) {
-          // Legacy names can be reused even when version and size match.
-          if (localChanged || !_managed.hasMatch(latest!)) {
-            if (await remote.read(latest!, archive) != baseline.digest) {
-              throw SyncConflict.changed;
-            }
-            await archive.delete();
-          }
-          if (!localChanged) {
-            checkImport();
-            onPhase?.call(SyncPhase.current);
-            return baseline;
-          }
+        if (baseline == null) throw SyncConflict.unconfirmed;
+        if (latest == null) throw SyncConflict.missing;
+        if (listing.ambiguous) throw SyncConflict.ambiguous;
+        if (version == null ||
+            version < baseline.version ||
+            current != baseline.version ||
+            (version == baseline.version && latest != baseline.name)) {
+          throw SyncConflict.changed;
         }
-        upload = localChanged;
-      }
-      if (upload) {
-        onPhase?.call(SyncPhase.uploading);
-        final next = max(current, version ?? 0) + 1;
-        if (next <= 0) throw SyncConflict.changed;
-        final local = await _participant.exportSnapshot(
-          archive,
-          next,
-          excludeFields || exclusions.isNotEmpty,
-        );
-        scope.check();
-        final bytes = await archive.readAsBytes();
-        final hash = sha256.convert(bytes).toString();
-        final day =
-            _now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
-        final id = const Uuid().v4().replaceAll('-', '');
-        final name = '$day-$next-$id-$hash.venera';
-        listing.requireUnchanged(await remote.list());
-        scope.check();
-        await client.write(name, bytes, cancelToken: scope.cancelToken);
-        scope.check();
-        final verified = await remote.read(
-          name,
-          File('${directory.path}/verify.venera'),
-        );
-        if (verified != hash) throw SyncConflict.verification;
-        listing.requireUnchanged(await remote.list(), addition: name);
-        scope.check();
-        await _participant.confirmSnapshot(next, _now().millisecondsSinceEpoch);
-        await remote.prune(connection, listing);
-        return SyncSnapshot(endpoint, name, hash, local, next);
+      } else if (!upload) {
+        if (latest == null) throw const DataSyncArchiveNotFound();
+        if (listing.ambiguous) throw SyncConflict.ambiguous;
+        if (!force && version != null && version <= current) return null;
       }
 
-      checkImport();
-      onPhase?.call(SyncPhase.downloading);
-      final hash = await remote.read(latest!, archive);
-      listing.requireUnchanged(await remote.list());
-      checkImport();
-      final local = await _participant.importSnapshot(
-        archive,
-        expectedVersion: _managed.hasMatch(latest) ? version : null,
-        force: force,
-        before: before!,
-        checkActive: checkImport,
-        publishImported: publishImported,
-      );
-      if (local == null) {
-        if (automatic) throw SyncConflict.changed;
-        return null;
+      // The flag schedules work; only the actual synchronized content establishes
+      // a local edit. This also catches a write with a lost pending notification.
+      final before = upload ? null : await _participant.fingerprint();
+      final directory = await Directory(
+        _participant.cachePath,
+      ).createTemp('data-sync-');
+      final archive = File('${directory.path}/snapshot.venera');
+      void checkImport() {
+        scope.check();
+        checkLocal?.call();
       }
-      if (publishImported == null) {
-        _participant.notifyImported();
-      } else {
-        publishImported(_participant.notifyImported);
+
+      try {
+        if (automatic) {
+          final localChanged = baseline!.local != before;
+          if (latest != baseline.name && localChanged) {
+            throw SyncConflict.changed;
+          }
+          if (latest == baseline.name) {
+            // Legacy names can be reused even when version and size match.
+            if (localChanged || !_managed.hasMatch(latest!)) {
+              if (await remote.read(latest!, archive) != baseline.digest) {
+                throw SyncConflict.changed;
+              }
+              await archive.delete();
+            }
+            if (!localChanged) {
+              checkImport();
+              onPhase?.call(SyncPhase.current);
+              return baseline;
+            }
+          }
+          upload = localChanged;
+        }
+        if (upload) {
+          onPhase?.call(SyncPhase.uploading);
+          final next = max(current, version ?? 0) + 1;
+          if (next <= 0) throw SyncConflict.changed;
+          final local = await _participant.exportSnapshot(
+            archive,
+            next,
+            excludeFields || exclusions.isNotEmpty,
+          );
+          scope.check();
+          final bytes = await archive.readAsBytes();
+          final hash = sha256.convert(bytes).toString();
+          final day =
+              _now().millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+          final id = const Uuid().v4().replaceAll('-', '');
+          final name = '$day-$next-$id-$hash.venera';
+          listing.requireUnchanged(await remote.list());
+          scope.check();
+          await client.write(name, bytes, cancelToken: scope.cancelToken);
+          scope.check();
+          final verified = await remote.read(
+            name,
+            File('${directory.path}/verify.venera'),
+          );
+          if (verified != hash) throw SyncConflict.verification;
+          listing.requireUnchanged(await remote.list(), addition: name);
+          scope.check();
+          await _participant.confirmSnapshot(
+            next,
+            _now().millisecondsSinceEpoch,
+          );
+          await remote.prune(connection, listing);
+          return confirmed = SyncSnapshot(endpoint, name, hash, local, next);
+        }
+
+        checkImport();
+        onPhase?.call(SyncPhase.downloading);
+        final hash = await remote.read(latest!, archive);
+        listing.requireUnchanged(await remote.list());
+        checkImport();
+        final local = await _participant.importSnapshot(
+          archive,
+          expectedVersion: _managed.hasMatch(latest) ? version : null,
+          force: force,
+          before: before!,
+          checkActive: checkImport,
+          publishImported: publishImported,
+        );
+        if (local == null) {
+          if (automatic) throw SyncConflict.changed;
+          return null;
+        }
+        if (publishImported == null) {
+          _participant.notifyImported();
+        } else {
+          publishImported(_participant.notifyImported);
+        }
+        final applied = _participant.version;
+        await _participant.confirmSnapshot(
+          applied,
+          _now().millisecondsSinceEpoch,
+        );
+        return confirmed = SyncSnapshot(endpoint, latest, hash, local, applied);
+      } finally {
+        await _deleteV117Temporary(directory);
       }
-      final applied = _participant.version;
-      await _participant.confirmSnapshot(
-        applied,
-        _now().millisecondsSinceEpoch,
-      );
-      return SyncSnapshot(endpoint, latest, hash, local, applied);
-    } finally {
-      await _deleteV117Temporary(directory);
-    }
-  });
+    }).onError((Object error, StackTrace stack) {
+      final snapshot = confirmed;
+      if (snapshot != null && error is WebDavClientCleanupFailure) {
+        throw SnapshotCleanupFailure(snapshot, error, stack);
+      }
+      Error.throwWithStackTrace(error, stack);
+    });
+  }
 }
 
 Future<void> _deleteV117Temporary(Directory directory) async {

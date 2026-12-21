@@ -87,7 +87,20 @@ class _ToolSession {
   Future<void> close() async {
     _closed = true;
     cancel();
-    await _settled;
+    final settled = _settled;
+    if (settled == null) return;
+    // Bound the wait: a JS promise that never settles must not block
+    // window finalization forever. The request deadline is 45s, so a
+    // short grace past it covers every legitimate settle.
+    final grace = Completer<void>();
+    final timer = Timer(const Duration(seconds: 50), () {
+      if (!grace.isCompleted) grace.complete();
+    });
+    try {
+      await Future.any<void>([settled, grace.future]);
+    } finally {
+      timer.cancel();
+    }
   }
 
   Future<T> run<T>(BuildContext context, Future<T> Function() invoke) {
@@ -106,7 +119,7 @@ class _ToolSession {
         })
         .whenComplete(() {
           request.dispose();
-          _request = null;
+          if (identical(_request, request)) _request = null;
         });
     _settled = work.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return work;

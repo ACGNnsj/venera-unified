@@ -47,6 +47,8 @@ class _App {
     ('CyrilPeng_venera-next', 'VeneraNext'),
     ('CyrilPeng_venera-next', 'venera'),
     ('com.github.wgh136', 'venera'),
+    // This fork's own previous Windows identity (windows/runner/Runner.rc).
+    ('io.github.venera.unified', 'Venera Unified'),
   ];
 
   Future<void> init() async {
@@ -168,11 +170,19 @@ class _App {
   }) async {
     // PathProviderWindows appends the EXE's CompanyName and ProductName to
     // RoamingAppData/LocalAppData. Display metadata must not move stored data.
-    String stablePath(String providerPath) => p.join(
-      p.dirname(p.dirname(p.normalize(providerPath))),
-      _windowsCompanyDirectory,
-      _windowsProductDirectory,
-    );
+    String stablePath(String providerPath) {
+      final normalized = p.normalize(providerPath);
+      // The writability probe may have selected <exe>/userdata/<name>; that
+      // directory was proven writable, so never rewrite it to a sibling
+      // path the user may not be able to create.
+      if (p.split(normalized).contains('userdata')) return normalized;
+      return p.join(
+        p.dirname(p.dirname(normalized)),
+        _windowsCompanyDirectory,
+        _windowsProductDirectory,
+      );
+    }
+
     final data = stablePath(dataPath);
     final cache = stablePath(cachePath);
     await _migrateLegacyWindowsPath(data);

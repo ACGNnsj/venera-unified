@@ -45,7 +45,9 @@ void main() {
       settings['comicSpecificSettings'] = <String, dynamic>{};
       settings['deviceSpecificSettings'] = <String, dynamic>{};
       settings['autoReaderMode'] = false;
-      settings['readerMode'] = 'continuousTopToBottom';
+      // Chaining from the in-flight target is the page-based turn path;
+      // continuous modes now scroll by viewport (see reader_scroll_paging_test).
+      settings['readerMode'] = 'galleryLeftToRight';
       settings['enablePageAnimation'] = true;
       settings['enableClockAndBatteryInfoInReader'] = false;
       settings['showPageNumberInReader'] = false;

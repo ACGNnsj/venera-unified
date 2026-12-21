@@ -162,6 +162,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
   List<FavoriteItem>? _gridVisibleInput;
   Map<Comic, bool>? _gridSelection;
   String? _gridFolder;
+  bool? _gridCanUse;
   Widget? _comicGrid;
   late var _keywordFilter = KeywordFilter.fromSettings(appdata.settings);
   late bool _filterPersonalLists = comicKeywordFilteringEnabled(
@@ -271,10 +272,12 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
     if (!identical(input, _gridInput) ||
         !identical(visible, _gridVisibleInput) ||
         _gridFolder != widget.folder ||
+        _gridCanUse != _canUseGrid ||
         !mapEquals(selectedComics, _gridSelection)) {
       _gridInput = input;
       _gridVisibleInput = visible;
       _gridFolder = widget.folder;
+      _gridCanUse = _canUseGrid;
       _gridSelection = Map<Comic, bool>.unmodifiable(selectedComics);
       _comicGrid = null;
     }
@@ -358,9 +361,11 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
     final generation = ++_queryGeneration;
     final folder = widget.folder;
     bool acceptResult() {
-      if (!_canReadObservedFolder ||
-          generation != _queryGeneration ||
-          widget.folder != folder) {
+      if (generation != _queryGeneration) return false;
+      if (!_canReadObservedFolder || widget.folder != folder) {
+        // This read is still the latest; dropping it must not leave the
+        // loading flag set for a later reopen of the same owner.
+        isLoading = false;
         return false;
       }
       isLoading = false;
@@ -1590,6 +1595,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
             keywordScope: ComicKeywordScope.personal,
             showHiddenCount: true,
             selections: _gridSelection,
+            enableContextMenu: _canUseGrid,
             useFavoriteDisplaySettings: true,
             menuBuilder: (c) {
               if (!_canUseGrid) return [];

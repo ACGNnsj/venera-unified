@@ -113,52 +113,55 @@ class SourceToolMonth extends StatelessWidget {
     final isToday = day == calendar.today.day;
     final status = calendar.days[day];
     final done = status == SourceToolDay.checkedIn;
-    return Semantics(
-      label: _dayLabel(localizations, day),
-      excludeSemantics: true,
-      child: Container(
-        margin: const EdgeInsets.all(2),
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        decoration: BoxDecoration(
-          color: done ? colors.primaryContainer : null,
-          border: isToday ? Border.all(color: colors.primary) : null,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Column(
-          children: [
-            Text(
-              localizations.formatDecimal(day),
-              style: TextStyle(
-                fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                color: done
-                    ? colors.onPrimaryContainer
-                    : colors.onSurfaceVariant,
+    return _readTarget(
+      context,
+      Semantics(
+        label: _dayLabel(localizations, day),
+        excludeSemantics: true,
+        child: Container(
+          margin: const EdgeInsets.all(2),
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          decoration: BoxDecoration(
+            color: done ? colors.primaryContainer : null,
+            border: isToday ? Border.all(color: colors.primary) : null,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            children: [
+              Text(
+                localizations.formatDecimal(day),
+                style: TextStyle(
+                  fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
+                  color: done
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant,
+                ),
               ),
-            ),
-            SizedBox(
-              height: 16,
-              child: switch (status) {
-                SourceToolDay.checkedIn => Icon(
-                  Icons.check,
-                  size: 16,
-                  color: colors.onPrimaryContainer,
-                ),
-                SourceToolDay.missed => Icon(
-                  Icons.horizontal_rule,
-                  size: 16,
-                  color: colors.onSurfaceVariant,
-                ),
-                null =>
-                  day <= calendar.today.day
-                      ? Icon(
-                          Icons.more_horiz,
-                          size: 16,
-                          color: colors.onSurfaceVariant,
-                        )
-                      : null,
-              },
-            ),
-          ],
+              SizedBox(
+                height: 16,
+                child: switch (status) {
+                  SourceToolDay.checkedIn => Icon(
+                    Icons.check,
+                    size: 16,
+                    color: colors.onPrimaryContainer,
+                  ),
+                  SourceToolDay.missed => Icon(
+                    Icons.horizontal_rule,
+                    size: 16,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  null =>
+                    day <= calendar.today.day
+                        ? Icon(
+                            Icons.more_horiz,
+                            size: 16,
+                            color: colors.onSurfaceVariant,
+                          )
+                        : null,
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -201,7 +201,10 @@ class DataSyncController with ChangeNotifier {
     // Import notifications describe the downloaded snapshot, not local edits.
     if (_disposed || _publishingImported) return;
     _changeGeneration++;
-    if (_phase == SyncPhase.current) _phase = null;
+    if (_phase == SyncPhase.current) {
+      _phase = null;
+      notifyListeners();
+    }
     if (!hasConfiguration) return;
     if (!_tryOwnership()) return;
     if (!hasPendingChanges) {
@@ -1421,6 +1424,7 @@ class DataSyncController with ChangeNotifier {
             _phase = phase;
             _isUploading = phase == SyncPhase.uploading;
             _isDownloading = phase == SyncPhase.downloading;
+            _publishKeepAlive();
             if (!_disposed) notifyListeners();
           },
         );
@@ -1444,6 +1448,19 @@ class DataSyncController with ChangeNotifier {
     } catch (error, stack) {
       _phase = null;
       _captureTransferFailure(error);
+      if (error is SnapshotCleanupFailure) {
+        // The upload was verified and confirmed before client cleanup
+        // failed; keep that baseline so the next check does not conflict.
+        _syncPreferences.snapshot = error.snapshot.toJson();
+        _lastCommitState = DataSyncCommitState.applied;
+        if (hasConfiguration && !_configuring && !_disposed) {
+          try {
+            await Future<void>.sync(_persistState);
+          } catch (_) {
+            // The in-memory baseline is kept; persistence retries next sync.
+          }
+        }
+      }
       if (error is SyncConflict) _conflict = error;
       Log.error(_taskLogTag(task), error, stack);
       final result = Res<bool>.fromException(error, stack);
@@ -1728,14 +1745,18 @@ class DataSyncController with ChangeNotifier {
       uploading: _isUploading,
       downloading: _isDownloading,
       syncingImages: false,
-      waiting: false,
+      waiting: _phase == SyncPhase.checking && _activeTaskType != null,
     );
     if (active) {
       BackgroundKeepAlive.instance.update(
         BackgroundKeepAlive.tagSync,
         formatTaskStatus(
           title: 'Sync Data'.tl,
-          detail: _isUploading ? 'Upload'.tl : 'Download'.tl,
+          detail: _isUploading
+              ? 'Upload'.tl
+              : _isDownloading
+              ? 'Download'.tl
+              : '',
         ),
       );
     } else {
