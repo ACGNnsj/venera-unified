@@ -553,7 +553,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
 
   void onChanged() {
     widget.state.sourceKey = searchTarget;
-    widget.state.options = options;
+    widget.state.options = List.of(options);
   }
 
   @override
@@ -593,6 +593,7 @@ class _SearchSettingsDialogState extends State<_SearchSettingsDialog> {
           FilledButton(
             child: Text("Confirm".tl),
             onPressed: () {
+              onChanged();
               context.pop();
             },
           ),

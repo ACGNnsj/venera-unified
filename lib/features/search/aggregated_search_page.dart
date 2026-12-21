@@ -42,8 +42,9 @@ class CrossSourceSearchButton extends StatelessWidget {
         return TextButton.icon(
           icon: const Icon(Icons.travel_explore, size: 18),
           label: Text('Search across sources'.tl),
-          onPressed: () =>
-              context.to(() => AggregatedSearchPage(keyword: keyword)),
+          onPressed: () => context.to(
+            () => AggregatedSearchPage(keyword: keyword, literal: true),
+          ),
         );
       },
     );
@@ -51,9 +52,16 @@ class CrossSourceSearchButton extends StatelessWidget {
 }
 
 class AggregatedSearchPage extends StatefulWidget {
-  const AggregatedSearchPage({super.key, required this.keyword});
+  const AggregatedSearchPage({
+    super.key,
+    required this.keyword,
+    this.literal = false,
+  });
 
   final String keyword;
+
+  /// Whether [keyword] is a comic title that must not be parsed as query syntax.
+  final bool literal;
 
   @override
   State<AggregatedSearchPage> createState() => _AggregatedSearchPageState();
@@ -68,18 +76,21 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
   late final SearchBarController controller;
 
   var _keyword = "";
+  late bool _literal;
 
   @override
   void initState() {
     super.initState();
     _keyword = widget.keyword.trim();
+    _literal = widget.literal;
     controller = SearchBarController(
       currentText: _keyword,
       onSearch: (text) {
         final query = text.trim();
-        if (query.isEmpty || query == _keyword) return;
+        if (query.isEmpty || (query == _keyword && !_literal)) return;
         setState(() {
           _keyword = query;
+          _literal = false;
           controller.currentText = query;
         });
       },
@@ -106,7 +117,7 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
               );
             }
             return SliverList.builder(
-              key: ValueKey(_keyword),
+              key: ValueKey((_keyword, _literal)),
               itemCount: sources.length,
               findChildIndexCallback: (key) {
                 if (key is! ObjectKey) return null;
@@ -119,6 +130,7 @@ class _AggregatedSearchPageState extends State<AggregatedSearchPage> {
                 key: ObjectKey(sources[index]),
                 source: sources[index],
                 keyword: _keyword,
+                literal: _literal,
               ),
             );
           },
@@ -132,12 +144,14 @@ class _SliverSearchResult extends StatefulWidget {
   const _SliverSearchResult({
     required this.source,
     required this.keyword,
+    required this.literal,
     super.key,
   });
 
   final ComicSource source;
 
   final String keyword;
+  final bool literal;
 
   @override
   State<_SliverSearchResult> createState() => _SliverSearchResultState();
@@ -159,7 +173,9 @@ class _SliverSearchResultState extends State<_SliverSearchResult>
 
   Future<void> load() async {
     final data = widget.source.searchPageData!;
-    final query = SearchQuery.parse(widget.keyword);
+    final query = widget.literal
+        ? SearchQuery.literal(widget.keyword)
+        : SearchQuery.parse(widget.keyword);
     var options = (data.searchOptions ?? const <SearchOptions>[])
         .map((e) => e.defaultValue)
         .toList();

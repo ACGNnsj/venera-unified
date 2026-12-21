@@ -463,6 +463,24 @@ def gh(*args):
     return completed.stdout.decode("utf-8")
 
 
+TRANSIENT_READ_STATUSES = frozenset({"404", "408", "500", "502", "503", "504"})
+HTTP_STATUS_DIAGNOSTIC = re.compile(r"\bHTTP (\d{3})\b")
+
+
+def transient_read_failure(error):
+    """Classify a failed gh read from its JSON stdout or plain-text stderr."""
+    try:
+        response = json.loads(error.output or b"{}")
+    except ValueError:
+        response = None
+    status = response.get("status") if isinstance(response, dict) else None
+    if status is None:
+        diagnostic = (error.stderr or b"").decode("utf-8", errors="replace")
+        match = HTTP_STATUS_DIAGNOSTIC.search(diagnostic)
+        status = match.group(1) if match else None
+    return str(status) in TRANSIENT_READ_STATUSES
+
+
 def wait_for_release(lookup, description):
     """Retry only reads: a successful draft creation may not be visible immediately."""
     for delay in (1, 2, 4, None):
@@ -471,13 +489,7 @@ def wait_for_release(lookup, description):
             if result is not None:
                 return result
         except subprocess.CalledProcessError as error:
-            payload = (error.output or b"") + (error.stderr or b"")
-            try:
-                response = json.loads(payload or b"{}")
-            except ValueError:
-                response = {}
-            status = response.get("status") if isinstance(response, dict) else None
-            if str(status) not in {"404", "408", "500", "502", "503", "504"}:
+            if not transient_read_failure(error):
                 raise
         except subprocess.TimeoutExpired:
             pass

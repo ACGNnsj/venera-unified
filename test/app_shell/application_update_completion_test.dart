@@ -458,6 +458,71 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  testNoticeWidgets(
+    'an incoming comic link waits for an admitted dismissal before any replacement notice',
+    (tester) async {
+      final release = Completer<void>();
+      var writes = 0;
+      completion = ApplicationUpdateCompletion(
+        currentVersion: '1.20.0',
+        hadExistingData: true,
+        storedState: stored,
+        writeState: (state) async {
+          writes++;
+          if (writes > 1) await release.future;
+          stored = Map.of(state);
+        },
+      );
+      final app = await mount(tester);
+      app.prompt.start();
+      await settle(tester);
+      expect(find.byType(ApplicationUpdateCompletionDialog), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('update-completed-close')));
+      await tester.pump();
+      await tester.pump();
+      expect(writes, 2);
+      expect(stored['pending'], '1.20.0');
+      final root = appNavigation.rootNavigatorKey.currentState!;
+      Route<dynamic>? notice;
+      root.popUntil((route) {
+        notice = route;
+        return true;
+      });
+      expect(notice!.settings.name, applicationUpdateCompletionRouteName);
+      root.removeRoute(notice!, false);
+      unawaited(
+        app.mainKey.currentState!.push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('Incoming comic')),
+          ),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('Incoming comic'), findsOneWidget);
+      expect(
+        find.byType(ApplicationUpdateCompletionDialog, skipOffstage: false),
+        findsNothing,
+      );
+      pendingReleases.add(() {
+        if (!release.isCompleted) release.complete();
+      });
+      app.mainKey.currentState!.pop();
+      await settle(tester);
+      expect(
+        find.byType(ApplicationUpdateCompletionDialog, skipOffstage: false),
+        findsNothing,
+      );
+      release.complete();
+      await tester.pumpAndSettle();
+      await settle(tester);
+      expect(stored, {'version': '1.20.0', 'pending': null});
+      expect(
+        find.byType(ApplicationUpdateCompletionDialog, skipOffstage: false),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _MainShell extends StatefulWidget {

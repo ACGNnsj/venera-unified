@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'log.dart';
 import 'release_version.dart';
 
 const applicationUpdateCompletionRouteName = '/application-update-completed';
@@ -37,6 +38,7 @@ class ApplicationUpdateCompletion {
   bool _closed = false;
   Future<void>? _initializing;
   Future<void>? _acknowledging;
+  Future<void>? _closing;
 
   bool get hasPendingAcknowledgment =>
       version != null && _record?.pending == version;
@@ -93,7 +95,26 @@ class ApplicationUpdateCompletion {
 
   Future<void> closeAndWait() {
     _closed = true;
-    return Future.wait<void>([?_initializing, ?_acknowledging]).then((_) {});
+    return _closing ??= _close();
+  }
+
+  Future<void> _close() async {
+    try {
+      await Future.wait<void>([?_initializing, ?_acknowledging]);
+    } catch (error, stack) {
+      Log.error('Finish upgrade state write', error, stack);
+    }
+    if (!_needsSave) return;
+    // A baseline or notice that storage rejected earlier is retried once during
+    // orderly shutdown; the next launch must not mistake it for an old install.
+    final record = _record;
+    if (record == null) return;
+    try {
+      await Future<void>.sync(() => _writeState(record.toJson()));
+      _needsSave = false;
+    } catch (error, stack) {
+      Log.error('Retry upgrade state on close', error, stack);
+    }
   }
 }
 

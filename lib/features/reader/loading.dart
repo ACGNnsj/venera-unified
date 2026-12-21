@@ -127,16 +127,14 @@ class _ReaderWithLoadingState
   }
 
   @override
-  Future<Res<ReaderProps>> loadData(RequestScope scope) async {
+  Future<Res<ReaderProps>> loadData(RequestScope scope) {
+    // LoadingState retries with the same scope after a short delay; keep it
+    // reachable so Back during that delay cancels the pending retry.
     _entryScope = scope;
-    try {
-      return await _entryLoader.load(
-        id: widget.id,
-        sourceKey: widget.sourceKey,
-        scope: scope,
-      );
-    } finally {
-      if (identical(_entryScope, scope)) _entryScope = null;
-    }
+    return _entryLoader.load(
+      id: widget.id,
+      sourceKey: widget.sourceKey,
+      scope: scope,
+    );
   }
 }

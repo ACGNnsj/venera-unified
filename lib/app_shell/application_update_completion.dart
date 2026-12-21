@@ -45,6 +45,7 @@ class ApplicationUpdateCompletionPrompt with WidgetsBindingObserver {
   Future<void>? _work;
   Future<void>? _removing;
   Future<void>? _closing;
+  Future<void>? _dismissing;
   WindowFrameController? _window;
 
   void start() {
@@ -61,6 +62,7 @@ class ApplicationUpdateCompletionPrompt with WidgetsBindingObserver {
     final lifecycle = WidgetsBinding.instance.lifecycleState;
     return !_closed &&
         _isActive() &&
+        _dismissing == null &&
         (lifecycle == null || lifecycle == AppLifecycleState.resumed) &&
         appNavigation.isReadyForNavigation &&
         !appNavigation.hasPendingNavigation &&
@@ -178,7 +180,7 @@ class ApplicationUpdateCompletionPrompt with WidgetsBindingObserver {
         pageBuilder: (context, animation, secondary) => SafeArea(
           child: ApplicationUpdateCompletionDialog(
             version: completion.version!,
-            onDismiss: completion.acknowledge,
+            onDismiss: _dismiss,
             onViewChangelog: () => _openPage(
               changelogBuilder ??
                   (_) => ChangelogPage(initialVersion: completion.version),
@@ -215,6 +217,18 @@ class ApplicationUpdateCompletionPrompt with WidgetsBindingObserver {
       return;
     }
     unawaited(navigator.push<void>(AppPageRoute<void>(builder: builder)));
+  }
+
+  Future<void> _dismiss() {
+    final pending = _dismissing;
+    if (pending != null) return pending;
+    late final Future<void> dismissed;
+    dismissed = completion.acknowledge().whenComplete(() {
+      if (identical(_dismissing, dismissed)) _dismissing = null;
+      if (!_closed) _schedule();
+    });
+    _dismissing = dismissed;
+    return dismissed;
   }
 
   Future<void> _removeDialog() {

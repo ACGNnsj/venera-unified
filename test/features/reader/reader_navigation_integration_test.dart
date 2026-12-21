@@ -233,6 +233,63 @@ void main() {
     });
   }
 
+  testWidgets(
+    'leaving during a metadata retry delay cancels the pending retry',
+    (tester) async {
+      final fixture = await ReaderIntegrationFixture.create(tester);
+      final history = HistoryManager();
+      await tester.runAsync(history.init);
+      final manager = ComicSourceManager();
+      var calls = 0;
+      final firstAttempt = Completer<void>();
+      final source = _ReaderMetadataSource((_) async {
+        calls++;
+        if (!firstAttempt.isCompleted) firstAttempt.complete();
+        return const Res<ComicDetails>.error('temporary metadata failure');
+      });
+      configureComicSourceRegistry(
+        all: manager.all,
+        find: (key) => key == 'replacement' ? source : manager.find(key),
+        fromIntKey: (key) => key == 42 ? source : manager.fromIntKey(key),
+        isEmpty: () => false,
+      );
+      try {
+        await fixture.mount(
+          tester,
+          pushed: true,
+          firstFrameOnly: true,
+          withWindow: false,
+          entryBuilder: () => ReaderSessionScope(
+            onClosed: () => fixture.notifications++,
+            child: const ReaderWithLoading(
+              id: 'book',
+              sourceKey: 'replacement',
+            ),
+          ),
+        );
+        await pumpReaderUntil(tester, () => firstAttempt.isCompleted);
+        await tester.pump(const Duration(milliseconds: 50));
+        await tester.tap(find.byKey(const ValueKey('reader-preparation-back')));
+        await tester.pump(const Duration(milliseconds: 250));
+        expect(calls, 1);
+        await tester.pumpAndSettle();
+        expect(find.byType(ReaderWithLoading), findsNothing);
+        expect(find.text('Library home'), findsOneWidget);
+        expect(fixture.notifications, 0);
+        expect(tester.takeException(), isNull);
+      } finally {
+        history.close();
+        await fixture.dispose(tester);
+        configureComicSourceRegistry(
+          all: manager.all,
+          find: manager.find,
+          fromIntKey: manager.fromIntKey,
+          isEmpty: () => manager.isEmpty,
+        );
+      }
+    },
+  );
+
   testWidgets('short reader error keeps its exit and scrolls at large text', (
     tester,
   ) async {

@@ -285,4 +285,22 @@ void main() {
       expect(received, 'sister');
     });
   });
+
+  group('SearchQuery.literal', () {
+    test('keeps comic titles out of query syntax', () {
+      for (final title in [
+        'Book -Side',
+        'tag:action story',
+        '"quoted" title',
+        '-leading dash',
+        'author:someone & more',
+      ]) {
+        final query = SearchQuery.literal('  $title  ');
+        expect(query.cleanKeyword, title);
+        expect(query.plainKeyword, title);
+        expect(query.hasFilters, isFalse);
+        expect(query.firstTagFilter, isNull);
+      }
+    });
+  });
 }

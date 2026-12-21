@@ -195,4 +195,65 @@ void main() {
       expect(completion.hasPendingAcknowledgment, isFalse);
     },
   );
+
+  test(
+    'orderly close retries a fresh-install baseline that failed to persist',
+    () async {
+      Map<String, Object?>? stored;
+      var attempts = 0;
+      final completion = ApplicationUpdateCompletion(
+        currentVersion: '1.20.0+300',
+        hadExistingData: false,
+        storedState: null,
+        writeState: (state) async {
+          if (++attempts == 1) throw StateError('disk unavailable');
+          stored = Map.of(state);
+        },
+      );
+      await expectLater(completion.initialize(), throwsStateError);
+      expect(stored, isNull);
+      await completion.closeAndWait();
+      expect(attempts, 2);
+      expect(stored, {'version': '1.20.0', 'pending': null});
+      final nextLaunch = ApplicationUpdateCompletion(
+        currentVersion: '1.20.0+300',
+        hadExistingData: true,
+        storedState: stored,
+        writeState: (_) async => fail('A persisted baseline needs no write'),
+      );
+      expect(nextLaunch.hasPendingAcknowledgment, isFalse);
+    },
+  );
+
+  test(
+    'orderly close retries an unpersisted upgrade notice without failing shutdown',
+    () async {
+      final stored = {'version': '1.19.0', 'pending': null};
+      var attempts = 0;
+      Map<String, Object?>? written;
+      final completion = ApplicationUpdateCompletion(
+        currentVersion: '1.20.0',
+        hadExistingData: true,
+        storedState: stored,
+        writeState: (state) async {
+          if (++attempts == 1) throw StateError('disk unavailable');
+          written = Map.of(state);
+        },
+      );
+      await expectLater(completion.initialize(), throwsStateError);
+      await completion.closeAndWait();
+      expect(attempts, 2);
+      expect(written, {'version': '1.20.0', 'pending': '1.20.0'});
+      final stillBlocked = ApplicationUpdateCompletion(
+        currentVersion: '1.21.0',
+        hadExistingData: true,
+        storedState: written,
+        writeState: (_) async => throw StateError('disk unavailable'),
+      );
+      await expectLater(stillBlocked.initialize(), throwsStateError);
+      await stillBlocked.closeAndWait();
+      await stillBlocked.closeAndWait();
+      expect(stillBlocked.hasPendingAcknowledgment, isTrue);
+    },
+  );
 }
