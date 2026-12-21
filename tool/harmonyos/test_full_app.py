@@ -145,6 +145,23 @@ class PinnedGitDependencyTests(unittest.TestCase):
         destination = prepare_full_app.export_git('sample', self.spec)
         self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
 
+    def test_configured_insteadof_mirror_is_used_without_weakening_stored_origin_check(self):
+        mirror = self.root / 'mirror'
+        shutil.copytree(self.source, mirror)
+        config = self.root / 'gitconfig'
+        config.write_text(f'[url "{mirror.as_uri()}"]\n\tinsteadOf = {self.source.as_uri()}\n', encoding='utf-8')
+        environment = {'GIT_CONFIG_GLOBAL': str(config), 'GIT_CONFIG_NOSYSTEM': '1'}
+        with patch.dict(prepare_full_app.os.environ, environment):
+            destination = prepare_full_app.export_git('sample', self.spec)
+            self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
+            repository = self.base / 'full-repositories/sample'
+            self.assertEqual(self.git('remote', 'get-url', 'origin', repository=repository), mirror.as_uri())
+            self.assertEqual(self.git('config', '--local', '--get', 'remote.origin.url', repository=repository),
+                             self.spec['repository'])
+            self.git('remote', 'set-url', 'origin', (self.root / 'other').as_uri(), repository=repository)
+            with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample repository'):
+                prepare_full_app.export_git('sample', self.spec)
+
     def test_unknown_directory_is_preserved_and_rejected(self):
         repository = self.base / 'full-repositories/sample'
         repository.mkdir(parents=True)

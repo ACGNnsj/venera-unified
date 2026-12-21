@@ -249,7 +249,7 @@ def export_git(name, spec):
         command(["git", "-C", repository, "remote", "add", "origin", spec["repository"]])
         if os.name == "nt":
             command(["git", "-C", repository, "config", "--local", "core.longpaths", "true"])
-    origin = _git_output(repository, "remote", "get-url", "origin")
+    origin = _git_output(repository, "config", "--local", "--get", "remote.origin.url")
     if origin != spec["repository"]:
         raise ValueError(f"Unexpected pinned {name} repository")
     try:

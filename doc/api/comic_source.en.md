@@ -404,7 +404,7 @@ Import the [check-in and route speed demo](../examples/source_tools.js) to try b
 
 | Setting | Use |
 | --- | --- |
-| `title` | Required label in source settings and title of the page. Up to 120 characters. |
+| `title` | Required label in source settings and title of the page. Up to 120 UTF-16 code units. |
 | `requiresLogin` | Optional. Set to `true` to enable the entry only while logged in. |
 | `load()` | Required. Returns the display data below or a Promise when the page opens or refreshes. Keep this read-only. |
 | `onAction(id)` | Required if the tool provides buttons. Called once with the displayed action ID when pressed. Return `{message?, data?}` or a Promise. Return a complete `data` object to replace the page content or omit it to make the app call `load()` separately. |

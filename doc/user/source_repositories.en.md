@@ -31,9 +31,9 @@ After choosing **Install source**, you can immediately install another source, s
 
 ## Search and source order
 
-Open **Manage and sort → Search** from Comic Source or the search page. Long-press a handle to drag it, or tap it to move a source up or down. The search page, source picker in results, and aggregated search share this order. The installed list follows it for enabled search sources, leaving hidden sources and those without search in place. Hiding a search source does not uninstall it.
+Open **Search Sources** from the settings icon beside **Search in** on the search page, or from **Explore** in Settings. Long-press and drag a source to reorder it. The search page, source picker in results, and aggregated search share this order. The installed list follows it for enabled search sources, leaving hidden sources and those without search in place. Hiding a search source does not uninstall it.
 
-When another search source is available, tap **Search across sources** next to the source name on a comic's details page. The title is used to search enabled sources. Edit the query to try another name, or select a source heading to see all its results. Opening a result from another source does not transfer favorites or reading progress.
+When another search source is available, tap **Search across sources** next to the source name on a comic's details page. The title is searched literally in enabled sources. Edit the query to try another name, or select a source heading to open that source's search results page; that page interprets filter syntax such as `tag:` in the query, so titles containing that syntax can return different results from the literal aggregated search. Opening a result from another source does not transfer favorites or reading progress.
 
 ## Origins and updates
 
