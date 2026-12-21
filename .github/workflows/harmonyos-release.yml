@@ -287,6 +287,17 @@ jobs:
           mkdir "$RUNNER_TEMP/sqlite"
           tar -xzf "$RUNNER_TEMP/sqlite.tar.gz" -C "$RUNNER_TEMP/sqlite" --strip-components=1
 
+      - name: Cache Rust and ONNX Runtime native build outputs
+        uses: actions/cache@v6
+        with:
+          path: |
+            harmonyos/build/harmonyos/cargo
+            harmonyos/build/harmonyos/onnxruntime-build
+            harmonyos/build/harmonyos/onnxruntime-source
+          key: harmonyos-native-${{ runner.os }}-${{ hashFiles('harmonyos/packages/rhttp/rust/Cargo.lock', 'harmonyos/packages/rhttp/rust/Cargo.toml', 'harmonyos/packages/rhttp/rust/src/**', 'harmonyos/packages/rhttp/rust/core/**', 'harmonyos/tool/harmonyos/toolchain.json', 'harmonyos/tool/harmonyos/native_build.py', 'harmonyos/tool/harmonyos/full_native_build.py', 'harmonyos/tool/harmonyos/ci_sdk.py', 'harmonyos/tool/harmonyos/onnxruntime_ohos.patch', 'harmonyos/assets/ONNXRUNTIME_LICENSE.txt', 'harmonyos/assets/ONNXRUNTIME_THIRD_PARTY_NOTICES.txt') }}
+          restore-keys: |
+            harmonyos-native-${{ runner.os }}-
+
       - name: Rebuild and audit core native libraries with API 26
         run: |
           mkdir -p build/harmonyos/ci/logs
