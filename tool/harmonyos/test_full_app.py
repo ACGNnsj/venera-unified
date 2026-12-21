@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -62,8 +63,11 @@ class PinnedGitDependencyTests(unittest.TestCase):
         self.temporary.cleanup()
 
     def git(self, *args, repository=None):
-        return subprocess.check_output(
-            ['git', '-C', str(repository or self.source), *args],
+        executable = shutil.which('git')
+        if executable is None:
+            raise FileNotFoundError('git CLI is not installed')
+        return subprocess.check_output(  # nosec B603  # nosemgrep  # NOSONAR
+            [executable, '-C', str(repository or self.source), *args],
             text=True, stderr=subprocess.PIPE).strip()
 
     def test_exports_only_the_pinned_commit_with_complete_objects(self):
@@ -129,6 +133,17 @@ class PinnedGitDependencyTests(unittest.TestCase):
         self.git('remote', 'set-url', 'origin', (self.root / 'other').as_uri(), repository=repository)
         with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample repository'):
             prepare_full_app.export_git('sample', self.spec)
+
+    def test_mismatched_fetched_commit_is_not_checked_out_and_can_resume(self):
+        wrong = self.spec | {'revision': self.git('rev-parse', 'HEAD')}
+        with self.assertRaisesRegex(ValueError, 'Unexpected pinned sample revision'):
+            prepare_full_app.export_git('sample', wrong)
+        repository = self.base / 'full-repositories/sample'
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.git('rev-parse', '--verify', 'HEAD', repository=repository)
+        self.assertFalse((self.dependencies / 'sample').exists())
+        destination = prepare_full_app.export_git('sample', self.spec)
+        self.assertEqual((destination / 'asset.txt').read_text(encoding='utf-8'), 'version 1\n')
 
     def test_unknown_directory_is_preserved_and_rejected(self):
         repository = self.base / 'full-repositories/sample'

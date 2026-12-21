@@ -230,6 +230,14 @@ def extract_checked(archive, destination):
         package.extractall(destination, filter="data")
 
 
+def _git_output(repository, *args, stderr=None):
+    executable = shutil.which("git")
+    if executable is None:
+        raise FileNotFoundError("git CLI is not installed")
+    return subprocess.check_output(  # nosec B603  # nosemgrep  # NOSONAR
+        [executable, "-C", str(repository), *args], text=True, stderr=stderr).strip()
+
+
 def export_git(name, spec):
     repository = require_within(BASE / "full-repositories" / name, BASE)
     if not (repository / ".git").exists():
@@ -241,14 +249,11 @@ def export_git(name, spec):
         command(["git", "-C", repository, "remote", "add", "origin", spec["repository"]])
         if os.name == "nt":
             command(["git", "-C", repository, "config", "--local", "core.longpaths", "true"])
-    origin = subprocess.check_output(
-        ["git", "-C", repository, "remote", "get-url", "origin"], text=True).strip()
+    origin = _git_output(repository, "remote", "get-url", "origin")
     if origin != spec["repository"]:
         raise ValueError(f"Unexpected pinned {name} repository")
     try:
-        head = subprocess.check_output(
-            ["git", "-C", repository, "rev-parse", "--verify", "HEAD"],
-            text=True, stderr=subprocess.DEVNULL).strip()
+        head = _git_output(repository, "rev-parse", "--verify", "HEAD", stderr=subprocess.DEVNULL)
     except subprocess.CalledProcessError:
         for attempt in range(3):
             try:
@@ -261,9 +266,11 @@ def export_git(name, spec):
                     raise
                 print(f"Retrying pinned {name} dependency fetch ({attempt + 2}/3)", flush=True)
                 time.sleep(2 ** attempt)
+        fetched = _git_output(repository, "rev-parse", "FETCH_HEAD")
+        if fetched != spec["revision"]:
+            raise ValueError(f"Unexpected pinned {name} revision")
         command(["git", "-C", repository, "checkout", "--detach", "FETCH_HEAD"])
-        head = subprocess.check_output(
-            ["git", "-C", repository, "rev-parse", "HEAD"], text=True).strip()
+        head = fetched
     if head != spec["revision"]:
         raise ValueError(f"Unexpected pinned {name} revision")
     command(["git", "-C", repository, "diff", "--exit-code", "HEAD"])
