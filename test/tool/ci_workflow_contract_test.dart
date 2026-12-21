@@ -496,6 +496,7 @@ void main() {
         changes,
       ).singleWhere((step) => step['id'] == 'filter');
       expect(filter['run'], contains('git cat-file -e'));
+      expect(filter['run'], contains('::warning::'));
       expect(filter['run'], contains('--no-renames'));
       expect(filter['run'], contains('core.quotePath=false'));
       expect(filter['run'], contains('packages/rhttp/rust/'));
@@ -539,6 +540,7 @@ void main() {
     expect(filter['env']['FORCE_FULL'], r'${{ inputs.force_full }}');
     expect(script, contains('refs/heads/main'));
     expect(script, contains('git cat-file -e'));
+    expect(script, contains('::warning::'));
     expect(script, contains('--no-renames'));
     expect(script, contains('core.quotePath=false'));
     expect(script, contains('packages/rhttp/rust/'));
@@ -579,6 +581,7 @@ void main() {
     final filter = steps(changes).singleWhere((step) => step['id'] == 'filter');
     final script = filter['run'] as String;
     expect(script, contains('git cat-file -e'));
+    expect(script, contains('::warning::'));
     expect(script, contains('--no-renames'));
     expect(script, contains('core.quotePath=false'));
     expect(script, contains('Cargo\\.toml|Cargo\\.lock'));
@@ -618,6 +621,8 @@ void main() {
     ).singleWhere((step) => step['id'] == 'changed');
     expect(classifier['run'], contains('--no-renames'));
     expect(classifier['run'], contains('core.quotePath=false'));
+    expect(classifier['run'], contains('git cat-file -e'));
+    expect(classifier['run'], contains('::warning::'));
     expect(classifier['run'], contains('echo "platform=true"'));
 
     final expectedTargets = {
