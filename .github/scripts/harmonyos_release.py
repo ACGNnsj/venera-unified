@@ -454,7 +454,7 @@ def gh(*args):
         raise FileNotFoundError("gh CLI is not installed")
     command = [executable, *args]
     # Fixed argv list, never a shell: callers pass pinned repository metadata only.
-    completed = subprocess.run(command, timeout=120, capture_output=True, check=False)  # nosec B603  # NOSONAR
+    completed = subprocess.run(command, timeout=120, capture_output=True, check=False)  # nosec B603  # nosemgrep  # NOSONAR
     if completed.returncode:
         if completed.stderr:
             print(completed.stderr.decode("utf-8", errors="replace"), end="", file=sys.stderr)
