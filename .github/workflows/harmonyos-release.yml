@@ -218,7 +218,7 @@ jobs:
             -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 update -qq
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=20 \
             -o Acquire::https::Timeout=20 install -y --no-install-recommends \
-            libgtk-3-0 libgtk-3-dev libx11-dev libxi-dev libglu1-mesa ninja-build cmake pkg-config libsqlite3-dev g++
+            libgtk-3-0 libgtk-3-dev libx11-dev libxi-dev libglu1-mesa ninja-build cmake pkg-config libsqlite3-dev g++ ccache
 
       - name: Resolve the pinned Flutter OH SDK revision
         id: flutter_oh
@@ -287,13 +287,12 @@ jobs:
           mkdir "$RUNNER_TEMP/sqlite"
           tar -xzf "$RUNNER_TEMP/sqlite.tar.gz" -C "$RUNNER_TEMP/sqlite" --strip-components=1
 
-      - name: Cache Rust and ONNX Runtime native build outputs
+      - name: Cache Rust target and ccache compiler outputs
         uses: actions/cache@v6
         with:
           path: |
             harmonyos/build/harmonyos/cargo
-            harmonyos/build/harmonyos/onnxruntime-build
-            harmonyos/build/harmonyos/onnxruntime-source
+            harmonyos/build/harmonyos/ccache
           key: harmonyos-native-${{ runner.os }}-${{ hashFiles('harmonyos/packages/rhttp/rust/Cargo.lock', 'harmonyos/packages/rhttp/rust/Cargo.toml', 'harmonyos/packages/rhttp/rust/src/**', 'harmonyos/packages/rhttp/rust/core/**', 'harmonyos/tool/harmonyos/toolchain.json', 'harmonyos/tool/harmonyos/native_build.py', 'harmonyos/tool/harmonyos/full_native_build.py', 'harmonyos/tool/harmonyos/ci_sdk.py', 'harmonyos/tool/harmonyos/onnxruntime_ohos.patch', 'harmonyos/assets/ONNXRUNTIME_LICENSE.txt', 'harmonyos/assets/ONNXRUNTIME_THIRD_PARTY_NOTICES.txt') }}
           restore-keys: |
             harmonyos-native-${{ runner.os }}-
@@ -309,10 +308,17 @@ jobs:
             2>&1 | tee build/harmonyos/ci/logs/native-build.txt
 
       - name: Prepare locked dependency overlays and reader native libraries
+        env:
+          CCACHE_DIR: ${{ github.workspace }}/harmonyos/build/harmonyos/ccache
+          CCACHE_COMPILERCHECK: content
+          CCACHE_MAXSIZE: 2G
         run: |
           python3 tool/harmonyos/prepare_full_app.py deps --qjs-source "$RUNNER_TEMP/flutter-qjs"
           python3 tool/harmonyos/full_native_build.py --sdk-native "$HARMONY_NATIVE_SDK" \
             2>&1 | tee build/harmonyos/ci/logs/full-native-build.txt
+
+      - name: Report native compiler cache statistics
+        run: ccache --show-stats
 
       - name: Analyze test build and audit the real reader HAP
         run: python3 tool/harmonyos/ci_full_app.py --flutter-sdk "$FLUTTER_OH_SDK"
