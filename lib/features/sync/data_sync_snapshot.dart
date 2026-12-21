@@ -109,16 +109,17 @@ class SyncSnapshot {
   }
 }
 
-/// The snapshot was confirmed remotely, but closing the WebDAV client
-/// failed afterwards. Carries the confirmed snapshot so callers can
-/// preserve the baseline instead of reporting a spurious conflict later.
-class SnapshotCleanupFailure implements Exception {
-  SnapshotCleanupFailure(this.snapshot, this.cause, this.stackTrace);
+/// The snapshot was verified remotely, but a step after verification
+/// (confirming the local version, pruning, or closing the WebDAV client)
+/// failed. Carries the snapshot so callers can preserve the baseline
+/// instead of reporting a spurious conflict on the next check.
+class SnapshotPreservationFailure implements Exception {
+  SnapshotPreservationFailure(this.snapshot, this.cause, this.stackTrace);
   final SyncSnapshot snapshot;
   final Object cause;
   final StackTrace stackTrace;
   @override
-  String toString() => 'Snapshot cleanup failed: $cause';
+  String toString() => 'Snapshot preservation failed: $cause';
 }
 
 int? _version(String name) {
@@ -354,12 +355,14 @@ class V117WebDavDataSyncTransfer implements DataSyncTransfer {
           if (verified != hash) throw SyncConflict.verification;
           listing.requireUnchanged(await remote.list(), addition: name);
           scope.check();
+          final snapshot = SyncSnapshot(endpoint, name, hash, local, next);
+          confirmed = snapshot;
           await _participant.confirmSnapshot(
             next,
             _now().millisecondsSinceEpoch,
           );
           await remote.prune(connection, listing);
-          return confirmed = SyncSnapshot(endpoint, name, hash, local, next);
+          return snapshot;
         }
 
         checkImport();
@@ -385,18 +388,20 @@ class V117WebDavDataSyncTransfer implements DataSyncTransfer {
           publishImported(_participant.notifyImported);
         }
         final applied = _participant.version;
+        final snapshot = SyncSnapshot(endpoint, latest, hash, local, applied);
+        confirmed = snapshot;
         await _participant.confirmSnapshot(
           applied,
           _now().millisecondsSinceEpoch,
         );
-        return confirmed = SyncSnapshot(endpoint, latest, hash, local, applied);
+        return snapshot;
       } finally {
         await _deleteV117Temporary(directory);
       }
     }).onError((Object error, StackTrace stack) {
       final snapshot = confirmed;
-      if (snapshot != null && error is WebDavClientCleanupFailure) {
-        throw SnapshotCleanupFailure(snapshot, error, stack);
+      if (snapshot != null) {
+        throw SnapshotPreservationFailure(snapshot, error, stack);
       }
       Error.throwWithStackTrace(error, stack);
     });

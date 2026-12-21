@@ -1448,7 +1448,7 @@ class DataSyncController with ChangeNotifier {
     } catch (error, stack) {
       _phase = null;
       _captureTransferFailure(error);
-      if (error is SnapshotCleanupFailure) {
+      if (error is SnapshotPreservationFailure) {
         // The upload was verified and confirmed before client cleanup
         // failed; keep that baseline so the next check does not conflict.
         _syncPreferences.snapshot = error.snapshot.toJson();
