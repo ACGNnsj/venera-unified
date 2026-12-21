@@ -38,6 +38,7 @@ class ApplicationUpdatePrompt {
     RequestScope? parent,
     bool Function()? isActive,
     this.onUpdatePressed,
+    this.shouldShowAutomatically,
   }) : _isActive = isActive,
        _context = context,
        _navigator = Navigator.of(context, rootNavigator: true),
@@ -52,6 +53,10 @@ class ApplicationUpdatePrompt {
   final WindowFrameController? _window;
   final RequestScope _scope;
   final bool Function()? _isActive;
+
+  /// A completed upgrade gets this startup's attention. The network check
+  /// still runs, and manual checks retain their normal presentation policy.
+  final bool Function()? shouldShowAutomatically;
 
   /// Overrides the update dialog's Update action (e.g. the Android in-app
   /// update flow). The page context is passed because the dialog's own
@@ -120,8 +125,12 @@ class ApplicationUpdatePrompt {
         }
         return;
       }
+      // A completed upgrade gets this startup's attention. The network check
+      // still runs, and manual checks retain their normal presentation policy.
+      if (silent && shouldShowAutomatically?.call() == false) return;
       if (delay > Duration.zero) await _scope.wait(delay);
       if (!context.mounted || !_active) return;
+      if (silent && shouldShowAutomatically?.call() == false) return;
       final dialog = DialogRoute<void>(
         context: context,
         builder: (context) => AlertDialog(

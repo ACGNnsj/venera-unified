@@ -80,10 +80,13 @@ def build_ort(native, output):
     build = output.parent / "onnxruntime-build"
     run(["git", "-C", source, "apply", "--check", patch])
     run(["git", "-C", source, "apply", patch])
+    launcher = shutil.which("ccache")
+    compiler_cache = ([f"-DCMAKE_{language}_COMPILER_LAUNCHER={launcher}" for language in ("C", "CXX", "ASM")]
+                      if launcher else [])
     try:
         run(["cmake", "-S", source / "cmake", "-B", build, "-G", "Ninja",
              f"-DCMAKE_TOOLCHAIN_FILE={native / 'build/cmake/ohos.toolchain.cmake'}",
-             "-DOHOS_ARCH=arm64-v8a", "-DCMAKE_BUILD_TYPE=Release",
+             "-DOHOS_ARCH=arm64-v8a", "-DCMAKE_BUILD_TYPE=Release", *compiler_cache,
              *[f"-DCMAKE_{language}_FLAGS=-Wno-unused-command-line-argument" for language in ("C", "CXX", "ASM")],
              "-Donnxruntime_BUILD_SHARED_LIB=ON", "-Donnxruntime_BUILD_UNIT_TESTS=OFF",
              "-Donnxruntime_ENABLE_CPUINFO=OFF", "-Donnxruntime_DISABLE_RTTI=ON"])

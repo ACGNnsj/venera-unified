@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/loading.dart';
 import 'images.dart';
@@ -11,6 +13,7 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/tv_reader_policy.dart';
 import 'package:venera_unified/foundation/wide_page_split.dart';
 import 'image_read.dart';
+import 'preparation_frame.dart';
 
 import 'gallery_view.dart';
 import 'gallery_data.dart';
@@ -93,14 +96,24 @@ class ReaderImagesHost extends StatelessWidget {
         }
         reader.updateShell();
       },
+      loadingBuilder: (context) => ReaderPreparationFrame(
+        title: reader.widget.name,
+        onBack: () => unawaited(reader.requestExit()),
+      ),
       errorBuilder: (context, error, retry) => GestureDetector(
         onTap: () {
           if (current() && shell.mounted && chapters.canInteract()) {
             shell.openOrClose();
           }
         },
-        child: SizedBox.expand(
-          child: NetworkError(message: error.tl, retry: retry),
+        child: ReaderPreparationFrame(
+          title: reader.widget.name,
+          onBack: () => unawaited(reader.requestExit()),
+          child: NetworkError(
+            message: error.tl,
+            retry: retry,
+            withAppbar: false,
+          ),
         ),
       ),
       contentBuilder: (context, content) =>

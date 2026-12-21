@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'platform_effects_controller.dart';
 import 'image_favorite_controller.dart';
@@ -26,6 +27,7 @@ List<Widget> buildReaderBottomActions(
   VoidCallback? onRetryImageStatus,
   bool imageCollecting = false,
   VoidCallback? onFullscreen,
+  VoidCallback? onKeyboardShortcuts,
   required ReaderOrientation orientation,
   VoidCallback? onRotate,
   required bool brightnessEnabled,
@@ -96,6 +98,12 @@ List<Widget> buildReaderBottomActions(
           onPressed: onFullscreen,
         ),
       ),
+    if (onKeyboardShortcuts != null)
+      IconButton(
+        tooltip: 'Keyboard shortcuts'.tl,
+        icon: const Icon(Icons.keyboard_outlined),
+        onPressed: onKeyboardShortcuts,
+      ),
     if (onRotate != null)
       Tooltip(
         message: "Screen Rotation".tl,
@@ -158,4 +166,48 @@ List<Widget> buildReaderBottomActions(
       child: IconButton(icon: const Icon(Icons.share), onPressed: onShare),
     ),
   ];
+}
+
+/// Shows the reader's current (rebindable) keyboard shortcuts.
+class ReaderShortcutsDialog extends StatelessWidget {
+  const ReaderShortcutsDialog({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      scrollable: true,
+      title: Text('Keyboard shortcuts'.tl),
+      content: SizedBox(
+        width: 400,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final action in ShortcutAction.values)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.spaceBetween,
+                  spacing: 16,
+                  overflowSpacing: 4,
+                  children: [
+                    Text(action.title.tl),
+                    Text(
+                      AppShortcuts.bindingOf(action)?.label ?? 'Not set'.tl,
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('Close'.tl),
+        ),
+      ],
+    );
+  }
 }

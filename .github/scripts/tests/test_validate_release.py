@@ -151,16 +151,16 @@ class ValidateReleaseTests(unittest.TestCase):
                 finally:
                     target.write_bytes(original)
 
-    def test_independent_beta_notes_link_to_the_separate_build_workflow(self):
+    def test_independent_beta_policy_does_not_extend_release_notes(self):
         policy = self.root / '.github/harmonyos-next.json'
         policy.parent.mkdir()
         policy.write_text('{"guide_delivery": "repository", "distribution": "independent_beta"}', encoding='utf-8')
         target = self.root / 'notes.md'
         self.invoke('--write-notes', str(target), ref='refs/tags/v1.2.3', ref_type='tag')
         notes = target.read_text(encoding='utf-8')
-        self.assertIn('ACGNnsj/venera-unified/actions/workflows/harmonyos-release.yml', notes)
-        self.assertIn('不包含 HAP', notes)
-        self.assertIn('设备验收仍待完成', notes)
+        self.assertNotIn('harmonyos-release.yml', notes)
+        self.assertNotIn('不包含 HAP', notes)
+        self.assertNotIn('设备验收仍待完成', notes)
 
     def test_dated_changelog_heading_is_accepted_without_loosening_tag_identity(self):
         (self.root / 'CHANGELOG.md').write_text(

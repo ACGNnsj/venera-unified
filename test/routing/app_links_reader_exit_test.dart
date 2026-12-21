@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/comic_source/source.dart';
 import 'package:venera_unified/features/reader/exit_guard.dart';
+import 'package:venera_unified/foundation/application_update_completion.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/routing/app_links.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
@@ -128,6 +129,55 @@ void main() {
     expect(find.text('Reader'), findsNothing);
     expect(find.text('Linked Comic'), findsOneWidget);
   });
+
+  testWidgets(
+    'an incoming comic link retires an upgrade notice without invoking explicit dismissal',
+    (tester) async {
+      final main = GlobalKey<NavigatorState>();
+      appNavigation.mainNavigatorKey = main;
+      sources.add(
+        _LinkSource('source', LinkHandler(['match.test'], (_) => '42')),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          navigatorKey: appNavigation.rootNavigatorKey,
+          home: Navigator(
+            key: main,
+            onGenerateRoute: (_) =>
+                MaterialPageRoute(builder: (_) => const Text('Home')),
+          ),
+        ),
+      );
+      var acknowledged = false;
+      final notice = RawDialogRoute<bool>(
+        settings: const RouteSettings(
+          name: applicationUpdateCompletionRouteName,
+        ),
+        barrierDismissible: false,
+        pageBuilder: (_, _, _) => PopScope<bool>(
+          canPop: false,
+          onPopInvokedWithResult: (_, _) => acknowledged = true,
+          child: const Dialog(child: Text('Upgrade notice')),
+        ),
+      );
+      final noticeResult = appNavigation.rootNavigatorKey.currentState!.push(
+        notice,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Upgrade notice'), findsOneWidget);
+      final handled = handleAppLink(
+        Uri.parse('https://match.test/42'),
+        comicPageBuilder: (_, _) => const Text('Linked Comic'),
+      );
+      await tester.pumpAndSettle();
+      expect(await handled, isTrue);
+      expect(await noticeResult, isFalse);
+      expect(acknowledged, isFalse);
+      expect(find.text('Linked Comic'), findsOneWidget);
+      expect(find.text('Upgrade notice'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _LinkSource extends ComicSourceFixture {

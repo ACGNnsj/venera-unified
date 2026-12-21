@@ -27,6 +27,7 @@ import 'package:venera_unified/features/comic_details/actions.dart';
 import 'package:venera_unified/features/comic_details/chapters.dart';
 import 'package:venera_unified/features/comic_details/comments_preview.dart';
 import 'package:venera_unified/features/comic_details/cover_viewer.dart';
+import 'package:venera_unified/features/comic_details/last_reading.dart';
 import 'package:venera_unified/features/comic_details/thumbnails.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
@@ -41,6 +42,8 @@ import 'package:venera_unified/foundation/image_provider/reader_image.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/features/reader/reader.dart';
+import 'package:venera_unified/features/search/search.dart'
+    show CrossSourceSearchButton;
 import 'package:venera_unified/foundation/image_provider/read_image.dart';
 import 'package:venera_unified/foundation/image_save_work.dart';
 import 'package:venera_unified/foundation/appdata.dart';
@@ -724,9 +727,17 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                     comic.subTitle!.displayText,
                     style: ts.s14,
                   ).paddingVertical(4),
-                Text(
-                  (ComicSource.find(comic.sourceKey)?.name) ?? '',
-                  style: ts.s12,
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  children: [
+                    if (ComicSource.find(comic.sourceKey) case final source?)
+                      Text(source.name, style: ts.s12),
+                    CrossSourceSearchButton(
+                      title: comic.title,
+                      sourceKey: comic.sourceKey,
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -851,38 +862,12 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             _StatusPill(
               icon: Icons.history,
               iconColor: context.useTextColor(Colors.teal),
-              text: _buildLastReadingText(),
+              text: comicLastReadingText(history!, comic.chapters),
             ).toAlign(Alignment.centerLeft),
           const Divider(),
         ],
       ).paddingTop(16),
     );
-  }
-
-  String _buildLastReadingText() {
-    final currentHistory = history!;
-    final page = currentHistory.page <= 0 ? 1 : currentHistory.page;
-    final chapters = comic.chapters;
-    if (chapters == null || chapters.length == 0) {
-      return "${"Last Reading".tl}: P$page";
-    }
-
-    // Resolve by chapter identity first: a catalog reorder moves the number.
-    final chapter = currentHistory.resolveChapter(chapters);
-    if (chapter == null) {
-      return "${"Last Reading".tl}: ${"Chapter unavailable".tl} - P$page";
-    }
-    final position = chapters.positionAt(chapter);
-    final groupName = position.group == null
-        ? null
-        : chapters.groups.elementAt(position.group! - 1);
-    final parts = [
-      "Chapter @ep".tlParams({"ep": "$chapter/${chapters.length}"}),
-      ?groupName?.displayText,
-      chapters.titles.elementAt(chapter - 1).displayText,
-      "P$page",
-    ];
-    return "${"Last Reading".tl}: ${parts.join(" - ")}";
   }
 
   Widget buildDescription() {

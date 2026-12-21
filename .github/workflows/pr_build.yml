@@ -125,7 +125,7 @@ jobs:
       - name: 安装 unzip 供 flutter-action 解压 Flutter
         shell: pwsh
         run: |
-          choco install unzip --no-progress -y
+          choco install unzip --version=6.0.0.20250209 --no-progress -y
       - uses: subosito/flutter-action@v2
         with:
           channel: stable

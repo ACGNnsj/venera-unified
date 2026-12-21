@@ -86,6 +86,13 @@ class SearchQuery {
     );
   }
 
+  /// Treats [input] as literal search text with no query syntax. Used when a
+  /// comic title is forwarded as a keyword; manually typed queries keep syntax.
+  factory SearchQuery.literal(String input) {
+    final keyword = input.trim();
+    return SearchQuery._(cleanKeyword: keyword, plainKeyword: keyword);
+  }
+
   const SearchQuery._({
     required this.cleanKeyword,
     required this.plainKeyword,

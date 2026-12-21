@@ -8,8 +8,11 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
+import sys
+import time
 import zipfile
 
 
@@ -56,31 +59,46 @@ def tracked(root, commit):
     return {name.decode("utf-8") for name in git(root, "ls-tree", "-r", "--name-only", "-z", commit).split(b"\0") if name}
 
 
+def expected_pin_fields(value, *, next_candidate, unified):
+    fields = {"schema", "first_release_build"}
+    if unified:
+        fields.add("source_mode")
+    else:
+        fields.update(("source_commit", "main_baseline"))
+    if next_candidate:
+        fields.add("release_enabled")
+    if unified:
+        fields.update(key for key in ("guide_delivery", "runtime_acceptance", "distribution") if key in value)
+    return fields
+
+
+def valid_pin_shape(value, *, next_candidate):
+    schemas = (2, 3) if next_candidate else (1,)
+    minimum_build = NEXT_BUILD if next_candidate else 244
+    if type(value["schema"]) is not int or value["schema"] not in schemas:
+        return False
+    if type(value["first_release_build"]) is not int or value["first_release_build"] < minimum_build:
+        return False
+    return not (next_candidate and type(value["release_enabled"]) is not bool)
+
+
+def valid_pin_values(value, *, unified):
+    allowed = {"guide_delivery": ("repository",), "runtime_acceptance": RUNTIME_ACCEPTANCE_POLICIES,
+               "distribution": DISTRIBUTION_MODES}
+    if any(key in value and value[key] not in choices for key, choices in allowed.items()):
+        return False
+    if unified:
+        return value["source_mode"] == "release_commit"
+    return all(isinstance(value[key], str) and SHA.fullmatch(value[key])
+               for key in ("source_commit", "main_baseline"))
+
+
 def load_pin(root, *, next_candidate=False):
     value = json.loads((root / (NEXT_PIN if next_candidate else PIN)).read_text(encoding="utf-8"))
     unified = next_candidate and value.get("schema") == 3
-    fields = ({"schema", "source_mode", "first_release_build"} if unified
-              else {"schema", "source_commit", "main_baseline", "first_release_build"})
-    if next_candidate:
-        fields.add("release_enabled")
-    if unified and "guide_delivery" in value:
-        fields.add("guide_delivery")
-    if unified and "runtime_acceptance" in value:
-        fields.add("runtime_acceptance")
-    if unified and "distribution" in value:
-        fields.add("distribution")
-    if (set(value) != fields
-            or type(value["schema"]) is not int
-            or value["schema"] not in ((2, 3) if next_candidate else (1,))
-            or (unified and value["source_mode"] != "release_commit")
-            or ("guide_delivery" in value and value["guide_delivery"] != "repository")
-            or ("runtime_acceptance" in value and value["runtime_acceptance"] not in RUNTIME_ACCEPTANCE_POLICIES)
-            or ("distribution" in value and value["distribution"] not in DISTRIBUTION_MODES)
-            or (not unified and any(not isinstance(value[key], str) or not SHA.fullmatch(value[key])
-                                    for key in ("source_commit", "main_baseline")))
-            or type(value["first_release_build"]) is not int
-            or value["first_release_build"] < (NEXT_BUILD if next_candidate else 244)
-            or (next_candidate and type(value["release_enabled"]) is not bool)):
+    if (set(value) != expected_pin_fields(value, next_candidate=next_candidate, unified=unified)
+            or not valid_pin_shape(value, next_candidate=next_candidate)
+            or not valid_pin_values(value, unified=unified)):
         raise ValueError("Invalid immutable HarmonyOS release pin")
     return value
 
@@ -431,12 +449,60 @@ def check_remote_release(release, expected, assets, *, published):
 
 
 def gh(*args):
-    return subprocess.check_output(["gh", *args], timeout=120).decode("utf-8")
+    executable = shutil.which("gh")
+    if executable is None:
+        raise FileNotFoundError("gh CLI is not installed")
+    command = [executable, *args]
+    # Fixed argv list, never a shell: callers pass pinned repository metadata only.
+    completed = subprocess.run(command, timeout=120, capture_output=True, check=False)  # nosec B603  # nosemgrep  # NOSONAR
+    if completed.returncode:
+        if completed.stderr:
+            print(completed.stderr.decode("utf-8", errors="replace"), end="", file=sys.stderr)
+        raise subprocess.CalledProcessError(completed.returncode, command,
+                                            output=completed.stdout, stderr=completed.stderr)
+    return completed.stdout.decode("utf-8")
+
+
+TRANSIENT_READ_STATUSES = frozenset({"404", "408", "500", "502", "503", "504"})
+HTTP_STATUS_DIAGNOSTIC = re.compile(r"\bHTTP (\d{3})\b")
+
+
+def transient_read_failure(error):
+    """Classify a failed gh read from its JSON stdout or plain-text stderr."""
+    try:
+        response = json.loads(error.output or b"{}")
+    except ValueError:
+        response = None
+    status = response.get("status") if isinstance(response, dict) else None
+    if status is None:
+        diagnostic = (error.stderr or b"").decode("utf-8", errors="replace")
+        match = HTTP_STATUS_DIAGNOSTIC.search(diagnostic)
+        status = match.group(1) if match else None
+    return str(status) in TRANSIENT_READ_STATUSES
+
+
+def wait_for_release(lookup, description):
+    """Retry only reads: a successful draft creation may not be visible immediately."""
+    for delay in (1, 2, 4, None):
+        try:
+            result = lookup()
+            if result is not None:
+                return result
+        except subprocess.CalledProcessError as error:
+            if not transient_read_failure(error):
+                raise
+        except subprocess.TimeoutExpired:
+            pass
+        if delay is None:
+            raise ValueError(f"Release {description} still unavailable after 4 reads")
+        print(f"Release {description} unavailable; retrying read in {delay}s.", flush=True)
+        time.sleep(delay)
 
 
 def read_remote_release(tag, *, published, allow_missing=False):
     if published:
-        remote = json.loads(gh("api", f"repos/{REPOSITORY}/releases/tags/{tag}"))
+        remote = wait_for_release(
+            lambda: json.loads(gh("api", f"repos/{REPOSITORY}/releases/tags/{tag}")), tag)
         if not isinstance(remote, dict):
             raise ValueError("Invalid published release response")
         return remote
@@ -455,7 +521,8 @@ def read_remote_release(tag, *, published, allow_missing=False):
     identifier = matches[0].get("id")
     if type(identifier) is not int or identifier <= 0 or matches[0].get("draft") is not True:
         raise ValueError("Expected a draft with a valid release ID")
-    remote = json.loads(gh("api", f"repos/{REPOSITORY}/releases/{identifier}"))
+    remote = wait_for_release(
+        lambda: json.loads(gh("api", f"repos/{REPOSITORY}/releases/{identifier}")), f"ID {identifier}")
     if (not isinstance(remote, dict) or type(remote.get("id")) is not int
             or remote.get("id") != identifier or remote.get("tag_name") != tag
             or remote.get("draft") is not True):
@@ -529,10 +596,14 @@ def prepare_draft(expected, files, notes):
         if "-" in expected["version"]:
             arguments.append("--prerelease")
         gh(*arguments)
-        remote = read_remote_release(expected["tag"], published=False)
+        remote = wait_for_release(
+            lambda: read_remote_release(expected["tag"], published=False, allow_missing=True),
+            expected["tag"])
     if (remote.get("tag_name") != expected["tag"] or remote.get("draft") is not True
             or remote.get("prerelease") is not ("-" in expected["version"])):
         raise ValueError("Wrong release draft identity/channel")
+    if not bundles_harmonyos(expected) and remote.get("target_commitish") != expected["release_commit"]:
+        raise ValueError("Release draft source commit differs")
     check_draft_files(remote, expected, records)
     print("Verified every draft package against the original build; existing packages were preserved")
 

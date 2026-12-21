@@ -30,6 +30,7 @@ import 'package:venera_unified/network/cookie_jar.dart';
 import 'package:venera_unified/features/sync/legacy_auto_sync_migration.dart';
 
 import 'core_bootstrap.dart';
+import 'application_update_completion.dart';
 import 'cache_settings.dart';
 import 'core_infrastructure.dart';
 import 'webdav_library.dart';
@@ -115,6 +116,7 @@ CoreBootstrap createCoreBootstrap({
         await SourceTransactionJournal.recover(App.dataPath);
         await const SourceDataStorage().recover(App.dataPath);
         await appdata.init();
+        await initializeApplicationUpdateBaseline();
       } finally {
         recoveryCleanup.close();
         cleanup.remove(recoveryCleanup);
