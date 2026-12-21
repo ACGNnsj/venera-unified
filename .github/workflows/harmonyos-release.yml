@@ -13,6 +13,128 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  blank-hap:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      PYTHONUNBUFFERED: '1'
+      HARMONYOS_PREVIEW_NEXT: ${{ github.ref_type != 'tag' }}
+      RUSTUP_TOOLCHAIN: '1.92.0'
+      PUB_HOSTED_URL: https://pub.dev
+      FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+      FLUTTER_OHOS_STORAGE_BASE_URL: https://flutter-ohos.obs.cn-south-1.myhuaweicloud.com
+      FLUTTER_GIT_URL: https://gitcode.com/CPF-Flutter/flutter_flutter.git
+    defaults:
+      run:
+        shell: bash
+        working-directory: harmonyos
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          path: release
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select the exact mainline commit or frozen legacy source
+        id: pin
+        working-directory: release
+        run: |
+          options=()
+          if [ "$HARMONYOS_PREVIEW_NEXT" = true ]; then options+=(--preview-next); fi
+          python3 .github/scripts/harmonyos_release.py config "${options[@]}" --github-output "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ steps.pin.outputs.source_commit }}
+          path: harmonyos
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.4'
+
+      - name: Install checksum-pinned HarmonyOS CLI
+        run: |
+          python3 tool/harmonyos/ci_sdk.py \
+            --destination "$RUNNER_TEMP/harmony-sdk" \
+            --downloads "$RUNNER_TEMP/harmony-downloads" \
+            --report build/harmonyos/ci/sdk.json
+
+      - name: Resolve the pinned Flutter OH SDK revision
+        id: flutter_oh
+        run: |
+          revision="$(python3 -c 'import json; print(json.load(open("tool/harmonyos/toolchain.json"))["flutter"]["revision"])')"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the independent Flutter OH SDK
+        id: flutter-oh-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/flutter-oh
+          key: flutter-oh-${{ runner.os }}-${{ steps.flutter_oh.outputs.revision }}
+
+      - name: Cache pub packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      - name: Install the independent pinned Flutter OH SDK
+        if: steps.flutter-oh-cache.outputs.cache-hit != 'true'
+        run: |
+          sdk="$RUNNER_TEMP/flutter-oh"
+          tag="$(python3 -c 'import json; print(json.load(open("tool/harmonyos/toolchain.json"))["flutter"]["tag"])')"
+          revision="${{ steps.flutter_oh.outputs.revision }}"
+          git clone --filter=blob:none --sparse --depth 1 --branch "$tag" "$FLUTTER_GIT_URL" "$sdk"
+          git -C "$sdk" sparse-checkout set bin packages dev examples
+          test "$(git -C "$sdk" rev-parse HEAD)" = "$revision"
+          for attempt in 1 2 3; do
+            if "$sdk/bin/flutter" precache --ohos --linux; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            if [ "$attempt" -eq 2 ]; then
+              echo "FLUTTER_STORAGE_BASE_URL=https://storage.googleapis.com" >> "$GITHUB_ENV"
+              export FLUTTER_STORAGE_BASE_URL=https://storage.googleapis.com
+            fi
+            sleep 15
+          done
+
+      - name: Select and verify the Flutter OH SDK
+        run: |
+          sdk="$RUNNER_TEMP/flutter-oh"
+          echo "FLUTTER_OH_SDK=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
+          "$sdk/bin/flutter" --version
+          ohpm --version
+          hvigorw --version
+
+      - name: Verify a blank unsigned ARM64 build
+        run: python3 tool/harmonyos/ci_build.py blank --flutter-sdk "$FLUTTER_OH_SDK"
+
+      - name: Upload blank build evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: harmonyos-blank
+          path: |
+            harmonyos/build/harmonyos/ci/blank-build.json
+            harmonyos/build/harmonyos/ci/logs/blank-*.txt
+          if-no-files-found: warn
+          retention-days: 7
+
   unsigned-hap:
     runs-on: ubuntu-24.04
     timeout-minutes: 100
@@ -98,16 +220,36 @@ jobs:
             -o Acquire::https::Timeout=20 install -y --no-install-recommends \
             libgtk-3-0 libgtk-3-dev libx11-dev libxi-dev libglu1-mesa ninja-build cmake pkg-config libsqlite3-dev g++
 
+      - name: Resolve the pinned Flutter OH SDK revision
+        id: flutter_oh
+        run: |
+          revision="$(python3 -c 'import json; print(json.load(open("tool/harmonyos/toolchain.json"))["flutter"]["revision"])')"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the independent Flutter OH SDK
+        id: flutter-oh-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/flutter-oh
+          key: flutter-oh-${{ runner.os }}-${{ steps.flutter_oh.outputs.revision }}
+
+      - name: Cache pub packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('harmonyos/pubspec.lock', 'harmonyos/tool/harmonyos/app/pubspec.lock.template', 'harmonyos/tool/harmonyos/probe/pubspec.lock.template') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
       - name: Install the independent pinned Flutter OH SDK
+        if: steps.flutter-oh-cache.outputs.cache-hit != 'true'
         run: |
           sdk="$RUNNER_TEMP/flutter-oh"
           tag="$(python3 -c 'import json; print(json.load(open("tool/harmonyos/toolchain.json"))["flutter"]["tag"])')"
-          revision="$(python3 -c 'import json; print(json.load(open("tool/harmonyos/toolchain.json"))["flutter"]["revision"])')"
+          revision="${{ steps.flutter_oh.outputs.revision }}"
           git clone --filter=blob:none --sparse --depth 1 --branch "$tag" "$FLUTTER_GIT_URL" "$sdk"
           git -C "$sdk" sparse-checkout set bin packages dev examples
           test "$(git -C "$sdk" rev-parse HEAD)" = "$revision"
-          echo "FLUTTER_OH_SDK=$sdk" >> "$GITHUB_ENV"
-          echo "$sdk/bin" >> "$GITHUB_PATH"
           for attempt in 1 2 3; do
             if "$sdk/bin/flutter" precache --ohos --linux; then
               break
@@ -121,12 +263,15 @@ jobs:
             fi
             sleep 15
           done
+
+      - name: Select and verify the Flutter OH SDK
+        run: |
+          sdk="$RUNNER_TEMP/flutter-oh"
+          echo "FLUTTER_OH_SDK=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/bin" >> "$GITHUB_PATH"
           "$sdk/bin/flutter" --version
           ohpm --version
           hvigorw --version
-
-      - name: Verify a blank unsigned ARM64 build
-        run: python3 tool/harmonyos/ci_build.py blank --flutter-sdk "$FLUTTER_OH_SDK"
 
       - name: Prepare pinned Rust QuickJS and SQLite sources
         run: |
@@ -144,6 +289,7 @@ jobs:
 
       - name: Rebuild and audit core native libraries with API 26
         run: |
+          mkdir -p build/harmonyos/ci/logs
           python3 tool/harmonyos/native_build.py \
             --sdk-native "$HARMONY_NATIVE_SDK" --sdk-profile harmony-ci \
             --sdk-receipt build/harmonyos/ci/sdk.json \
@@ -191,25 +337,6 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Record the packaging outcome without claiming device acceptance
-        if: always()
-        run: |
-          python3 - <<'PY'
-          import json, os
-          from pathlib import Path
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
-              summary.write('## HarmonyOS beta build\n\n')
-              for label, name in (('SDK', 'ci/sdk'), ('blank', 'ci/blank-build'),
-                                  ('core native', 'native/native-build'),
-                                  ('reader native', 'full-native/extra-native-build'),
-                                  ('reader HAP', 'ci/full-app-build')):
-                  path = Path(f'build/harmonyos/{name}.json')
-                  status = json.loads(path.read_text())['status'] if path.exists() else 'not completed'
-                  summary.write(f'- {label}: `{status}`\n')
-              summary.write('\nUnsigned ARM64 phone/tablet beta only. No signing, device installation, '
-                            'certificate renewal or feature acceptance is claimed. This job does not publish a release.\n')
-          PY
-
       - name: Upload logs and build provenance without SDK or signing material
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -222,3 +349,56 @@ jobs:
             harmonyos/build/harmonyos/full-native/extra-native-build.json
           if-no-files-found: warn
           retention-days: 14
+
+  report:
+    needs: [blank-hap, unsigned-hap]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+        working-directory: harmonyos
+    steps:
+      - name: Prepare evidence directory
+        working-directory: .
+        run: mkdir -p harmonyos/build/harmonyos
+
+      - name: Download blank build evidence
+        if: needs.blank-hap.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: harmonyos-blank
+          path: harmonyos/build/harmonyos/ci
+
+      - name: Download build evidence
+        if: needs.unsigned-hap.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: harmonyos-release-evidence
+          path: harmonyos/build/harmonyos
+
+      - name: Record the packaging outcome without claiming device acceptance
+        env:
+          BLANK_RESULT: ${{ needs.blank-hap.result }}
+          HAP_RESULT: ${{ needs.unsigned-hap.result }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          job_outcome = {'blank': os.environ['BLANK_RESULT'], 'hap': os.environ['HAP_RESULT']}
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              summary.write('## HarmonyOS beta build\n\n')
+              for label, name, group in (('SDK', 'ci/sdk', 'hap'), ('blank', 'ci/blank-build', 'blank'),
+                                  ('core native', 'native/native-build', 'hap'),
+                                  ('reader native', 'full-native/extra-native-build', 'hap'),
+                                  ('reader HAP', 'ci/full-app-build', 'hap')):
+                  path = Path(f'build/harmonyos/{name}.json')
+                  if path.exists():
+                      status = json.loads(path.read_text())['status']
+                  else:
+                      status = 'failed' if job_outcome[group] == 'failure' else 'not completed'
+                  summary.write(f'- {label}: `{status}`\n')
+              summary.write('\nUnsigned ARM64 phone/tablet beta only. No signing, device installation, '
+                            'certificate renewal or feature acceptance is claimed. This job does not publish a release.\n')
+          PY

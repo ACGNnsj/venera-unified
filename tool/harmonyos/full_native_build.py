@@ -87,7 +87,7 @@ def build_ort(native, output):
              *[f"-DCMAKE_{language}_FLAGS=-Wno-unused-command-line-argument" for language in ("C", "CXX", "ASM")],
              "-Donnxruntime_BUILD_SHARED_LIB=ON", "-Donnxruntime_BUILD_UNIT_TESTS=OFF",
              "-Donnxruntime_ENABLE_CPUINFO=OFF", "-Donnxruntime_DISABLE_RTTI=ON"])
-        run(["cmake", "--build", build, "--target", "onnxruntime", "--parallel", "2"])
+        run(["cmake", "--build", build, "--target", "onnxruntime", "--parallel", "4"])
         shutil.copy2(build / "libonnxruntime.so.1.28.0", output / "libonnxruntime.so")
     finally:
         run(["git", "-C", source, "apply", "--reverse", patch])
