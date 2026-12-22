@@ -202,6 +202,12 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
+          restore-keys: |
+            pub-${{ runner.os }}-${{ github.job }}-
       - run: python3 .github/scripts/release_version.py --check
       - run: python3 .github/scripts/check_structure_imports.py
       - run: python3 .github/scripts/check_architecture_dependencies.py
@@ -259,6 +265,12 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
+          restore-keys: |
+            pub-${{ runner.os }}-${{ github.job }}-
       - name: 安装 cnativeapi Linux 构建依赖
         run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get --enforce-lockfile
@@ -326,6 +338,12 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
+          restore-keys: |
+            pub-${{ runner.os }}-${{ github.job }}-
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
@@ -354,7 +372,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [shard-1, shard-2, shard-3]
+        partition: [shard-1, shard-2, shard-3, shard-4]
     env:
       VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/test-native/lib
@@ -366,6 +384,12 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
+          restore-keys: |
+            pub-${{ runner.os }}-${{ github.job }}-
       - name: 安装 cnativeapi Linux 构建依赖
         run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get --enforce-lockfile
@@ -409,6 +433,12 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
+      - uses: actions/cache@v6
+        with:
+          path: ~/.pub-cache
+          key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
+          restore-keys: |
+            pub-${{ runner.os }}-${{ github.job }}-
       - name: 安装 cnativeapi Linux 构建依赖
         run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get --enforce-lockfile

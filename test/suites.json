@@ -494,7 +494,7 @@
   ],
   "default_execution": {
     "fast_suite": "fast",
-    "shards": 3,
+    "shards": 4,
     "default_weight_ms": 2000,
     "weights_ms": {
       "test/features/comic_source/source_data_crash_test.dart": 8681,
