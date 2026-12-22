@@ -534,6 +534,7 @@ void main() {
     final push = (analyze['on'] as YamlMap)['push'] as YamlMap;
     final pathsIgnore = push['paths-ignore'] as YamlList;
     expect(pathsIgnore, isNot(contains('docs/**')));
+    expect(pathsIgnore, isNot(contains('doc/**')));
     expect(pathsIgnore, contains('**/*.md'));
     expect(pathsIgnore, contains('.scratch/**'));
     final changes = jobs['changes'] as YamlMap;
