@@ -186,7 +186,7 @@ jobs:
           if (Test-Path $gitUnzip) {
             $shimDir = Join-Path $env:RUNNER_TEMP 'unzip-shim'
             New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
-            Set-Content -Path (Join-Path $shimDir 'unzip.cmd') -Value "@\"$gitUnzip\" %*" -Encoding ascii
+            Set-Content -Path (Join-Path $shimDir 'unzip.cmd') -Value ('@"{0}" %*' -f $gitUnzip) -Encoding ascii
             $shimDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
             Write-Host "unzip: shim -> $gitUnzip (skip choco)"
           } elseif (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {

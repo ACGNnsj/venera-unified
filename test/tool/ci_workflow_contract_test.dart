@@ -338,6 +338,14 @@ void main() {
         isTrue,
       );
       final windows = jobs['windows'] as YamlMap;
+      final unzip = steps(windows).singleWhere(
+        (step) =>
+            step['run'] is String &&
+            (step['run'] as String).contains(r'$gitUnzip'),
+      );
+      final unzipScript = unzip['run'] as String;
+      expect(unzipScript, contains(r'''('@"{0}" %*' -f $gitUnzip)'''));
+      expect(unzipScript, isNot(contains(r'\"')));
       final ownership = commandStep(
         windows,
         'cmake -S packages/share_plus/windows/tests',
