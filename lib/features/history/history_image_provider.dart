@@ -5,7 +5,7 @@ import 'dart:async' show Future, Stream, StreamController;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
-import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/network/image_stream.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
@@ -37,11 +37,11 @@ class HistoryImageProvider extends BaseImageProvider<HistoryImageProvider> {
     var url = history.cover;
     // A local cover is relative to the comic directory and may sit inside a
     // chapter folder (`ch1/01.jpg`), so the type decides, not the slash.
-    if (type == ComicType.local || !url.contains('/')) {
-      var localComic = LocalManager().find(id, type);
-      if (localComic != null) {
-        final bytes = await localComic.coverFile.readAsBytes();
-        checkStop();
+    final localReader = configuredLocalImageReader;
+    if (localReader != null &&
+        (type == ComicType.local || !url.contains('/'))) {
+      final bytes = await localReader.readHistoryCover(id, type, checkStop);
+      if (bytes != null) {
         return bytes;
       }
       var comicSource =

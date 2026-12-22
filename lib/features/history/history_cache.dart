@@ -1,4 +1,4 @@
-import 'history_model.dart';
+import 'package:venera_unified/foundation/history_model.dart';
 
 /// Read-through identity guard plus the ten most recently written records.
 /// The repository determines which typed identities actually remain in storage.

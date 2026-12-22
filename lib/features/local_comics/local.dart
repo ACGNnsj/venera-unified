@@ -41,7 +41,7 @@ import 'package:venera_unified/foundation/file_interaction.dart';
 
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:venera_unified/features/history/history_api.dart';
+import 'package:venera_unified/foundation/history_model.dart';
 
 import 'package:venera_unified/foundation/saf_directories.dart'
     as saf_dirs

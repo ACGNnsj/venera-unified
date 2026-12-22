@@ -1,6 +1,6 @@
 import 'history_cache.dart';
-import 'history_repository.dart';
-import 'history_model.dart';
+import 'package:venera_unified/foundation/history_repository.dart';
+import 'package:venera_unified/foundation/history_model.dart';
 import 'history_retention_change.dart';
 import 'dart:async';
 import 'dart:isolate';
