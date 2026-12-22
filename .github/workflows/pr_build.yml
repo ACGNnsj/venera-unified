@@ -86,8 +86,6 @@ jobs:
         flavor: [mobile, tv]
     runs-on: ubuntu-22.04
     timeout-minutes: 35
-    env:
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -98,7 +96,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
@@ -165,7 +163,6 @@ jobs:
       GIT_CONFIG_COUNT: '1'
       GIT_CONFIG_KEY_0: core.longpaths
       GIT_CONFIG_VALUE_0: 'true'
-      PUB_CACHE: ${{ runner.temp }}\pub-cache
     steps:
       - name: 排除 Defender 实时扫描（探针）
         shell: pwsh
@@ -176,7 +173,7 @@ jobs:
             exit 0
           }
           try {
-            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, $env:PUB_CACHE, "$env:USERPROFILE\.cargo", $env:RUNNER_TOOL_CACHE -ErrorAction Stop
+            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, "$env:LOCALAPPDATA\Pub\Cache", "$env:USERPROFILE\.cargo", $env:RUNNER_TOOL_CACHE -ErrorAction Stop
             Write-Host "Defender exclusions applied"
           } catch {
             Write-Host "::warning::Add-MpPreference failed: $_"
@@ -200,7 +197,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/AppData/Local/Pub/Cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
@@ -305,8 +302,6 @@ jobs:
             bundle_root: build/ios/iphonesimulator
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.timeout_minutes }}
-    env:
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -317,7 +312,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-

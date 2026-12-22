@@ -192,8 +192,6 @@ jobs:
   analyze:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    env:
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     steps:
       - uses: actions/checkout@v7
         with:
@@ -206,7 +204,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
@@ -259,7 +257,6 @@ jobs:
     timeout-minutes: 10
     env:
       VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -270,7 +267,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
@@ -333,7 +330,6 @@ jobs:
     timeout-minutes: 35
     env:
       VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -344,7 +340,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
@@ -379,7 +375,6 @@ jobs:
         partition: [shard-1, shard-2, shard-3, shard-4]
     env:
       VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/test-native/lib
     steps:
       - uses: actions/checkout@v7
@@ -391,7 +386,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
@@ -429,7 +424,6 @@ jobs:
     timeout-minutes: 10
     env:
       VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
-      PUB_CACHE: ${{ runner.temp }}/pub-cache
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/test-native/lib
     steps:
       - uses: actions/checkout@v7
@@ -441,7 +435,7 @@ jobs:
           cache: true
       - uses: actions/cache@v6
         with:
-          path: ${{ env.PUB_CACHE }}
+          path: ~/.pub-cache
           key: pub-${{ runner.os }}-${{ github.job }}-${{ hashFiles('pubspec.lock', 'pubspec.yaml', '.github/scripts/patch_sqlite3_hook.py') }}
           restore-keys: |
             pub-${{ runner.os }}-${{ github.job }}-
