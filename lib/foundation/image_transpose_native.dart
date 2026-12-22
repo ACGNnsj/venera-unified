@@ -22,8 +22,7 @@ abstract final class ImageTransposeNative {
     final override = Platform.environment['TRANSPOSE_NATIVE_LIB'];
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
-      if (Platform.isWindows)
-        'native/target/release/venera_transpose.dll',
+      if (Platform.isWindows) 'native/target/release/venera_transpose.dll',
       if (Platform.isAndroid) 'libvenera_transpose.so',
       if (Platform.isLinux) 'libvenera_transpose.so',
       if (Platform.isMacOS) 'libvenera_transpose.dylib',

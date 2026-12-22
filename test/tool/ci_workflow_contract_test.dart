@@ -696,4 +696,29 @@ void main() {
     expect(registryOnly['with']['workspaces'], 'packages/rhttp/rust');
     expect(registryOnly['with']['cache-targets'], 'false');
   });
+
+  test('Flatpak vendor handles workspace and legacy tag layouts', () {
+    final vendor = workflow('flatpak-vendor');
+    final vendorJob = (vendor['jobs'] as YamlMap)['vendor'] as YamlMap;
+    final commands = runs(vendorJob).join('\n');
+    final branch = RegExp(
+      r'if \[ -f "\$APP_DIR/native/Cargo\.toml" \]; then(.*?)else(.*?)fi',
+      dotAll: true,
+    ).firstMatch(commands);
+    expect(branch, isNotNull, reason: 'vendor must branch on the tag layout');
+    expect(
+      branch!.group(1),
+      contains(
+        r'( cd "$APP_DIR/native" && cargo vendor --no-delete --versioned-dirs "$VENDOR_DIR" )',
+      ),
+    );
+    final legacy = branch.group(2)!;
+    expect(legacy, contains(r'for manifest in "$APP_DIR"/native/*/Cargo.toml'));
+    expect(
+      legacy,
+      contains(
+        r'( cd "$crate_dir" && cargo vendor --no-delete --versioned-dirs "$VENDOR_DIR" )',
+      ),
+    );
+  });
 }

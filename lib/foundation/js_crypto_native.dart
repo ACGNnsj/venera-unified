@@ -25,8 +25,7 @@ abstract final class JsCryptoNative {
     final override = Platform.environment['JS_CRYPTO_NATIVE_LIB'];
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
-      if (Platform.isWindows)
-        'native/target/release/venera_js_crypto.dll',
+      if (Platform.isWindows) 'native/target/release/venera_js_crypto.dll',
       if (Platform.isAndroid) 'libvenera_js_crypto.so',
       if (Platform.isLinux) 'libvenera_js_crypto.so',
       if (Platform.isMacOS) 'libvenera_js_crypto.dylib',
