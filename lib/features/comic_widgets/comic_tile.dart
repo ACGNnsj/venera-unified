@@ -293,7 +293,7 @@ ImageProvider? _findImageProvider(Comic comic) {
     // collection's source to pick up that member's auth headers.
     return CachedImageProvider(
       cover,
-      sourceKey: comic.sourceKey,
+      sourceKey: collection?.sourceKey ?? comic.sourceKey,
       cid: comic.id,
     );
   }
