@@ -39,7 +39,6 @@ import 'package:venera_unified/features/favorites/folder_rename_dialog.dart';
 import 'package:venera_unified/features/favorites/favorite_confirmation_dialog.dart';
 import 'package:venera_unified/features/favorites/favorite_transfer_dialog.dart';
 import 'package:venera_unified/features/favorites/favorite_metadata_dialog.dart';
-import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
@@ -68,6 +67,7 @@ class LocalFavoritesPage extends StatefulWidget {
     required this.onFolderSelected,
     required this.updateFolderList,
     this.importFolder = importNetworkFolder,
+    this.downloadToLocal,
     super.key,
   });
 
@@ -83,6 +83,10 @@ class LocalFavoritesPage extends StatefulWidget {
     String remoteFolder,
   )
   importFolder;
+
+  /// Downloads a favorite into the local library. Supplied by the app shell
+  /// composition; null hides the download actions.
+  final bool Function(FavoriteItem)? downloadToLocal;
 
   @override
   State<LocalFavoritesPage> createState() => _LocalFavoritesPageState();
@@ -774,26 +778,8 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
     });
   }
 
-  bool downloadComic(FavoriteItem c) {
-    final library = LocalManager();
-    var source = c.type.comicSource;
-    if (source != null) {
-      bool isDownloaded = library.isDownloaded(c.id, (c).type);
-      if (isDownloaded) {
-        return false;
-      }
-      library.addTask(
-        ImagesDownloadTask(
-          storage: library,
-          source: source,
-          comicId: c.id,
-          comicTitle: c.title,
-        ),
-      );
-      return true;
-    }
-    return false;
-  }
+  bool downloadComic(FavoriteItem c) =>
+      widget.downloadToLocal?.call(c) ?? false;
 
   void downloadSelected() {
     int count = 0;
@@ -1665,14 +1651,15 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                     });
                   },
                 ),
-                MenuEntry(
-                  icon: Icons.download,
-                  text: "Download".tl,
-                  onClick: () {
-                    downloadComic(c as FavoriteItem);
-                    context.showMessage(message: "Download started".tl);
-                  },
-                ),
+                if (widget.downloadToLocal != null)
+                  MenuEntry(
+                    icon: Icons.download,
+                    text: "Download".tl,
+                    onClick: () {
+                      downloadComic(c as FavoriteItem);
+                      context.showMessage(message: "Download started".tl);
+                    },
+                  ),
                 MenuEntry(
                   icon: Icons.library_add,
                   text: "Add to collection".tl,

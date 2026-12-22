@@ -30,6 +30,7 @@ import 'dart:io';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/foundation/favorites_store_contract.dart';
 
 typedef FollowUpdatesChangeListener = void Function();
 
@@ -47,7 +48,7 @@ void _notifyFollowUpdatesChanged() {
   );
 }
 
-class LocalFavoritesManager with ChangeNotifier {
+class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
   factory LocalFavoritesManager() => _cache ??= LocalFavoritesManager._create();
 
   LocalFavoritesManager._create();
@@ -105,6 +106,7 @@ class LocalFavoritesManager with ChangeNotifier {
   Future<void> addTagTo(String folder, String id, String tag) =>
       _mutate(() => _addTagTo(folder, id, tag));
 
+  @override
   Future<String> createFolder(
     String name, [
     bool renameWhenInvalidName = false,
@@ -172,6 +174,7 @@ class LocalFavoritesManager with ChangeNotifier {
   /// Borrow this connection's path while holding its mutation queue. The
   /// callback commits an addition in a coordinated SQLite transaction and
   /// returns its exact identity; caches and notifications are published here.
+  @override
   Future<void> addComicWithStorage(
     String folder,
     List<String> tags,
@@ -293,6 +296,7 @@ class LocalFavoritesManager with ChangeNotifier {
     return _mutate(() => _editTags(id, folder, captured));
   }
 
+  @override
   int get connectionGeneration => _connectionGeneration;
 
   void _checkSourceGeneration(int generation) {
@@ -479,6 +483,7 @@ class LocalFavoritesManager with ChangeNotifier {
 
   late String _dbPath;
 
+  @override
   String get databasePath {
     if (_database == null || _isClosed) {
       throw StateError('Favorites database is closed');
@@ -745,12 +750,14 @@ class LocalFavoritesManager with ChangeNotifier {
 
   String? get readLaterFolder => _readLater.folder;
 
+  @override
   bool isInReadLater(String id, ComicType type) =>
       _readLater.contains(id, type);
 
   List<FavoriteItem> getReadLaterComics({int? limit}) =>
       _readLater.comics(limit: limit);
 
+  @override
   Future<void> setReadLater(
     FavoriteItem comic, {
     required bool included,
@@ -935,6 +942,7 @@ class LocalFavoritesManager with ChangeNotifier {
 
   int count(String folderName) => _repository.count(folderName);
 
+  @override
   List<String> get folderNames => _repository.folderNames();
 
   FavoriteFolderTree get folderTree => _repository.folderTree();
@@ -1021,6 +1029,7 @@ class LocalFavoritesManager with ChangeNotifier {
   List<FavoriteItemWithFolderInfo> allComics() =>
       _repository.allComics(folderNames);
 
+  @override
   bool existsFolder(String name) {
     return folderNames.contains(name);
   }
@@ -1378,6 +1387,7 @@ class LocalFavoritesManager with ChangeNotifier {
   }
 
   /// Publish deletions committed by a coordinated database transaction.
+  @override
   void refreshDeletedFavorites(Map<String, List<(String, int)>> removed) =>
       _applyDeletedComics(removed);
 

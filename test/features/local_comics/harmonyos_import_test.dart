@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/foundation/favorites_store_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
@@ -927,26 +928,29 @@ void main() {
             key: capture,
             child: FavoritesScope(
               manager: favorites,
-              child: MaterialApp(
-                navigatorKey: appNavigation.rootNavigatorKey,
-                theme: ThemeData(
-                  brightness: layout.$3,
-                  fontFamily:
-                      Platform.environment.containsKey(
-                        'HARMONYOS_IMPORT_TEST_FONT',
-                      )
-                      ? 'HarmonyImportPreview'
-                      : null,
-                ),
-                builder: (context, child) => MediaQuery(
-                  data: MediaQuery.of(context).copyWith(
-                    textScaler: TextScaler.linear(layout.$2),
-                    disableAnimations: true,
+              child: FavoritesStoreScope(
+                store: favorites,
+                child: MaterialApp(
+                  navigatorKey: appNavigation.rootNavigatorKey,
+                  theme: ThemeData(
+                    brightness: layout.$3,
+                    fontFamily:
+                        Platform.environment.containsKey(
+                          'HARMONYOS_IMPORT_TEST_FONT',
+                        )
+                        ? 'HarmonyImportPreview'
+                        : null,
                   ),
-                  child: child!,
-                ),
-                home: const Scaffold(
-                  body: CustomScrollView(slivers: [LocalComicsSummary()]),
+                  builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: TextScaler.linear(layout.$2),
+                      disableAnimations: true,
+                    ),
+                    child: child!,
+                  ),
+                  home: const Scaffold(
+                    body: CustomScrollView(slivers: [LocalComicsSummary()]),
+                  ),
                 ),
               ),
             ),

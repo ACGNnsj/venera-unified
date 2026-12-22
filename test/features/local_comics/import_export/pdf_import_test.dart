@@ -174,7 +174,15 @@ void main() {
           );
           try {
             await firstPageReady.future;
-            expect(await const ImportComic().localDownloads(), isFalse);
+            expect(
+              await ImportComic(
+                service: const ComicImportService(
+                  localManager: LocalManager.new,
+                  favoritesManager: LocalFavoritesManager.new,
+                ),
+              ).localDownloads(),
+              isFalse,
+            );
             expect(manager.count, 0);
           } finally {
             renderGate.complete();

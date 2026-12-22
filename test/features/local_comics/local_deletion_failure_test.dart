@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/app_runtime/local_related_data.dart';
 import 'package:venera_unified/features/local_comics/local_related_data.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
@@ -32,6 +33,12 @@ void main() {
     await local.init();
     await favorites.init();
     await history.init();
+    configureLocalComicRelatedData(
+      createManagedLocalComicRelatedData(
+        favorites: favorites,
+        history: history,
+      ),
+    );
     comic = LocalComic(
       id: 'book',
       title: 'Book',
@@ -145,7 +152,7 @@ void main() {
       });
       await started.future;
       final database = sqlite3.open('${root.path}/local.db');
-      final related = LocalComicRelatedData.managed(
+      final related = createManagedLocalComicRelatedData(
         favorites: favorites,
         history: history,
       );

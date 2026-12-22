@@ -123,9 +123,12 @@ void main() {
         // No presentation owner means no implicit decision, and must not need
         // a favorites connection merely to leave this legacy directory pending.
         final scanned = await tester.runAsync(
-          () => const ImportComic().localDownloads().timeout(
-            const Duration(seconds: 10),
-          ),
+          () => ImportComic(
+            service: const ComicImportService(
+              localManager: LocalManager.new,
+              favoritesManager: LocalFavoritesManager.new,
+            ),
+          ).localDownloads().timeout(const Duration(seconds: 10)),
         );
         expect(scanned, isTrue);
         expect(manager.findByName('Recovered'), isNull);

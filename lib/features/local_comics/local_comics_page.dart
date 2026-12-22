@@ -23,7 +23,8 @@ import 'package:venera_unified/features/local_comics/downloading_page.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
-import 'package:venera_unified/features/favorites/favorites.dart';
+import 'package:venera_unified/foundation/favorite_item.dart';
+import 'package:venera_unified/foundation/favorites_store_scope.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_export.dart';
 import 'package:venera_unified/routing/comic_archive_navigation.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
@@ -186,7 +187,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           text: "Add to favorites".tl,
           onClick: () {
             if (!currentSelection()) return;
-            addFavorite(context, selection, isCurrent: currentSelection);
+            addComicsToFavorites(
+              context,
+              selection,
+              isCurrent: currentSelection,
+            );
           },
         ),
         if (selectedComics.length == 1)
@@ -461,14 +466,13 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                 MenuEntry(
                   icon: Icons.watch_later_outlined,
                   text:
-                      LocalFavoritesManager().isInReadLater(
-                        c.id,
-                        (c as LocalComic).comicType,
-                      )
+                      FavoritesStoreScope.read(
+                        context,
+                      ).isInReadLater(c.id, (c as LocalComic).comicType)
                       ? 'Remove from read later'.tl
                       : 'Read later'.tl,
                   onClick: () async {
-                    final manager = LocalFavoritesManager();
+                    final manager = FavoritesStoreScope.read(context);
                     final included = manager.isInReadLater(c.id, c.comicType);
                     try {
                       await manager.setReadLater(

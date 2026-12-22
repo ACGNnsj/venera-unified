@@ -8,7 +8,10 @@ import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/features/favorites/create_favorite_folder_dialog.dart';
+import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_comic.dart';
+import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_presentation.dart';
 import 'package:venera_unified/features/local_comics/import_export/pdf_import_batch.dart';
 import 'package:venera_unified/features/local_comics/import_export/pdf_import_tasks.dart';
@@ -585,7 +588,14 @@ void main() {
               return selected.future;
             },
           );
-      final result = task.run((owner) => const ImportComic().ehViewer(owner));
+      final result = task.run(
+        (owner) => ImportComic(
+          service: const ComicImportService(
+            localManager: LocalManager.new,
+            favoritesManager: LocalFavoritesManager.new,
+          ),
+        ).ehViewer(owner),
+      );
       final expected = expectLater(result, throwsA(isA<SelectionCancelled>()));
       await _until(tester, () => dialogs == 1);
       host.close(tester);
