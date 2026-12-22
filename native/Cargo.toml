@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = [
+    "anime4k",
+    "image_transpose",
+    "inpaint",
+    "jpg_encode",
+    "js_crypto",
+    "ocr_preprocess",
+    "white_border",
+    "zip_stream",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+# Workspace 模式下必须在根配置定义 release profile；
+# 同时满足全部单库体积门禁（<=0.3MB / <=1.5MB）。
+[profile.release]
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
+codegen-units = 1

@@ -30,6 +30,77 @@ class AndroidNativeStagingTest(unittest.TestCase):
         self.workflow = (ROOT / ".github/workflows/build.yml").read_text(encoding="utf-8")
         self.job = find_android_job(self.workflow)
 
+    def test_cargo_build_uses_native_workspace_manifest_and_package(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            crate = root / "native/image_transpose"
+            crate.mkdir(parents=True)
+            (crate / "Cargo.toml").write_text(
+                '[package]\nname = "venera_transpose"\nversion.workspace = true\n',
+                encoding="utf-8",
+            )
+            calls = []
+
+            with patch.object(MODULE, "ROOT", root), patch.object(
+                MODULE, "WORKSPACE_MANIFEST", root / "native/Cargo.toml"
+            ), patch.object(MODULE, "run", side_effect=calls.append):
+                MODULE.cargo_build("native/image_transpose", "aarch64-linux-android")
+
+            self.assertEqual(
+                calls,
+                [
+                    [
+                        "cargo",
+                        "build",
+                        "--locked",
+                        "--release",
+                        "--manifest-path",
+                        str(root / "native/Cargo.toml"),
+                        "-p",
+                        "venera_transpose",
+                        "--target",
+                        "aarch64-linux-android",
+                    ]
+                ],
+            )
+
+    def test_artifact_resolves_under_native_workspace_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "native/image_transpose").mkdir(parents=True)
+            (root / "native/image_transpose/Cargo.toml").write_text(
+                '[package]\nname = "venera_transpose"\nversion.workspace = true\n',
+                encoding="utf-8",
+            )
+            expected = (
+                root
+                / "native/target/aarch64-linux-android/release/libvenera_transpose.so"
+            )
+            expected.parent.mkdir(parents=True)
+            expected.write_text("so", encoding="utf-8")
+
+            with patch.object(MODULE, "ROOT", root):
+                resolved = MODULE.artifact(
+                    "native/image_transpose", "aarch64-linux-android", ".so"
+                )
+            self.assertEqual(resolved, expected)
+
+    def test_artifact_resolves_host_build_under_native_workspace_target(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "native/jpg_encode").mkdir(parents=True)
+            (root / "native/jpg_encode/Cargo.toml").write_text(
+                '[package]\nname = "venera_jpg_encode"\nversion.workspace = true\n',
+                encoding="utf-8",
+            )
+            expected = root / "native/target/release/venera_jpg_encode.dll"
+            expected.parent.mkdir(parents=True)
+            expected.write_text("dll", encoding="utf-8")
+
+            with patch.object(MODULE, "ROOT", root):
+                resolved = MODULE.artifact("native/jpg_encode", None, ".dll")
+            self.assertEqual(resolved, expected)
+
     def test_android_stages_every_soname_the_dart_loaders_open(self):
         referenced = set()
         for path in (ROOT / "lib").rglob("*.dart"):

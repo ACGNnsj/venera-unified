@@ -40,6 +40,16 @@ updates:
       - dependency-name: libc
         versions: ["0.2.190"]
 
+  - package-ecosystem: cargo
+    directory: /native
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      native-rust-dependencies:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

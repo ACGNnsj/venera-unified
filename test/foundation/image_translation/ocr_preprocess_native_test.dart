@@ -9,7 +9,7 @@ import 'package:venera_unified/foundation/image_translation/ocr_worker.dart';
 
 // Pixel-equality + timing double assertion for the Rust ocr_preprocess
 // migration. Skips when the dev library is not built
-// (CI without native/ocr_preprocess/target); the Dart pure functions in
+// (CI without a native workspace build); the Dart pure functions in
 // ocr_worker.dart remain the fallback. ORT inference is not on this path.
 int _seed = 0x51ab3d77;
 int _nextRand(int bound) {

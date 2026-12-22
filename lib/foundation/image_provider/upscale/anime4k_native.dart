@@ -24,8 +24,7 @@ abstract final class Anime4KNative {
     final override = Platform.environment['ANIME4K_NATIVE_LIB'];
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
-      if (Platform.isWindows)
-        'native/anime4k/target/release/venera_anime4k.dll',
+      if (Platform.isWindows) 'native/target/release/venera_anime4k.dll',
       if (Platform.isAndroid) 'libvenera_anime4k.so',
       if (Platform.isLinux) 'libvenera_anime4k.so',
       if (Platform.isMacOS) 'libvenera_anime4k.dylib',

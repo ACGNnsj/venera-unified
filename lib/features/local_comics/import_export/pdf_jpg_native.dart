@@ -22,8 +22,7 @@ abstract final class JpgEncodeNative {
     final override = Platform.environment['JPG_ENCODE_NATIVE_LIB'];
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
-      if (Platform.isWindows)
-        'native/jpg_encode/target/release/venera_jpg_encode.dll',
+      if (Platform.isWindows) 'native/target/release/venera_jpg_encode.dll',
       if (Platform.isAndroid) 'libvenera_jpg_encode.so',
       if (Platform.isLinux) 'libvenera_jpg_encode.so',
       if (Platform.isMacOS) 'libvenera_jpg_encode.dylib',

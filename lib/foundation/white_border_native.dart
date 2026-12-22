@@ -22,8 +22,7 @@ abstract final class WhiteBorderNative {
     final override = Platform.environment['WHITE_BORDER_NATIVE_LIB'];
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
-      if (Platform.isWindows)
-        'native/white_border/target/release/venera_white_border.dll',
+      if (Platform.isWindows) 'native/target/release/venera_white_border.dll',
       if (Platform.isAndroid) 'libvenera_white_border.so',
       if (Platform.isLinux) 'libvenera_white_border.so',
       if (Platform.isMacOS) 'libvenera_white_border.dylib',
@@ -82,7 +81,8 @@ abstract final class WhiteBorderNative {
     int,
     Pointer<Int32>,
     Pointer<Int32>,
-  )? _insetsFn;
+  )?
+  _insetsFn;
 
   /// Mirrors [horizontalWhiteBorderInsets]: scans a w*h RGBA buffer and
   /// returns the kept (left, right) insets, or null when the native library

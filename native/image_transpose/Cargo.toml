@@ -1,15 +1,7 @@
 [package]
 name = "venera_transpose"
-version = "0.1.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 
 [lib]
 crate-type = ["cdylib", "staticlib"]
-
-# Keep the per-ABI binary tiny (migration gate: <=0.3MB) and dependency-free.
-[profile.release]
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true
-codegen-units = 1

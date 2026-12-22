@@ -8,7 +8,7 @@ import 'package:venera_unified/foundation/image_translation/inpaint_native.dart'
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
 
 // Pixel-equality + timing double assertion for the Rust inpaint migration.
-// Skips when the dev library is not built (CI without native/inpaint/target);
+// Skips when the dev library is not built (CI without a native workspace build);
 // the Dart pure functions in inpaint.dart remain the fallback.
 int _seed = 0x9e3779b9;
 int _nextRand(int bound) {
