@@ -622,10 +622,6 @@ FEATURE_ENTRYPOINT_TARGETS = {
         "comic_source",
         "comic_source.dart",
     ),
-    _feature_path("comic_details", "action_button.dart"): _feature_path(
-        "comic_details",
-        "comic_details.dart",
-    ),
     _feature_path("comic_details", "comic_page.dart"): _feature_path(
         "comic_details",
         "comic_details.dart",

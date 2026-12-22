@@ -26,9 +26,10 @@ import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/features/comic_collection/add_to_collection_dialog.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
-import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
+    hide openComicPage;
 import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/features/favorites/favorite_actions.dart';
 import 'package:venera_unified/features/favorites/favorites_display.dart';
@@ -40,9 +41,6 @@ import 'package:venera_unified/features/favorites/favorite_confirmation_dialog.d
 import 'package:venera_unified/features/favorites/favorite_transfer_dialog.dart';
 import 'package:venera_unified/features/favorites/favorite_metadata_dialog.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
-import 'package:venera_unified/features/reader/reader.dart';
-import 'package:venera_unified/features/source_migration/source_migration_dialogs.dart';
-import 'package:venera_unified/features/source_migration/source_migration_page.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
@@ -1217,12 +1215,12 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                         final comics = await _observedManager
                             .getFolderComicsAsync(target.folder);
                         if (!context.mounted) return;
-                        showBatchSourceMigrationDialog(
+                        openBatchSourceMigrationDialog(
                           context,
                           folder: target.folder,
                           comics: comics,
                           onStarted: () =>
-                              SourceMigrationTasksPage.open(context),
+                              openSourceMigrationTasksPage(context),
                         );
                       },
                     ),
@@ -1365,13 +1363,13 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                             !isCurrentSelection()) {
                           return;
                         }
-                        showBatchSourceMigrationDialog(
+                        openBatchSourceMigrationDialog(
                           context,
                           folder: target.folder,
                           comics: selectedItems,
                           onStarted: () {
                             _cancel();
-                            SourceMigrationTasksPage.open(context);
+                            openSourceMigrationTasksPage(context);
                           },
                         );
                       },
@@ -1460,11 +1458,10 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                       text: "Read".tl,
                       onClick: () {
                         final c = selectedComics.keys.first as FavoriteItem;
-                        appNavigation.rootContext.to(
-                          () => ReaderWithLoading(
-                            id: c.id,
-                            sourceKey: c.sourceKey,
-                          ),
+                        openComicReader(
+                          appNavigation.rootContext,
+                          id: c.id,
+                          sourceKey: c.sourceKey,
                         );
                       },
                     ),
@@ -1474,9 +1471,15 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                       text: "Jump to Detail".tl,
                       onClick: () {
                         final c = selectedComics.keys.first as FavoriteItem;
-                        appNavigation.mainNavigatorKey?.currentContext?.to(
-                          () => ComicPage(id: c.id, sourceKey: c.sourceKey),
-                        );
+                        final openContext =
+                            appNavigation.mainNavigatorKey?.currentContext;
+                        if (openContext != null) {
+                          openComicPage(
+                            openContext,
+                            id: c.id,
+                            sourceKey: c.sourceKey,
+                          );
+                        }
                       },
                     ),
                   if (selectedComics.length == 1)
@@ -1485,7 +1488,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                       text: "Migrate Source".tl,
                       onClick: () {
                         final c = selectedComics.keys.first as FavoriteItem;
-                        showSourceMigrationDialog(context, c);
+                        openSourceMigrationDialog(context, c);
                       },
                     ),
                 ],
@@ -1686,10 +1689,15 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                     icon: Icons.menu_book_outlined,
                     text: "Read".tl,
                     onClick: () {
-                      appNavigation.mainNavigatorKey?.currentContext?.to(
-                        () =>
-                            ReaderWithLoading(id: c.id, sourceKey: c.sourceKey),
-                      );
+                      final openContext =
+                          appNavigation.mainNavigatorKey?.currentContext;
+                      if (openContext != null) {
+                        openComicReader(
+                          openContext,
+                          id: c.id,
+                          sourceKey: c.sourceKey,
+                        );
+                      }
                     },
                   ),
               ];
@@ -1710,19 +1718,28 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                     appdata.settings,
                   ).read(FavoritePreferences.onClickFavorite) ==
                   "viewDetail") {
-                appNavigation.mainNavigatorKey?.currentContext?.to(
-                  () => ComicPage(
+                final openContext =
+                    appNavigation.mainNavigatorKey?.currentContext;
+                if (openContext != null) {
+                  openComicPage(
+                    openContext,
                     id: c.id,
                     sourceKey: c.sourceKey,
                     cover: c.cover,
                     title: c.title,
                     heroID: heroID,
-                  ),
-                );
+                  );
+                }
               } else {
-                appNavigation.mainNavigatorKey?.currentContext?.to(
-                  () => ReaderWithLoading(id: c.id, sourceKey: c.sourceKey),
-                );
+                final openContext =
+                    appNavigation.mainNavigatorKey?.currentContext;
+                if (openContext != null) {
+                  openComicReader(
+                    openContext,
+                    id: c.id,
+                    sourceKey: c.sourceKey,
+                  );
+                }
               }
             },
             onLongPressed: (c, heroID) {

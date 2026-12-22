@@ -7,9 +7,10 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_collection/collection_source.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_edit_page.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
-import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
+    hide openComicPage;
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -206,14 +207,16 @@ class _ComicCollectionsPageState extends State<ComicCollectionsPage> {
   }
 
   void _open(ComicCollection collection) {
-    appNavigation.mainNavigatorKey?.currentContext?.to(
-      () => ComicPage(
+    final openContext = appNavigation.mainNavigatorKey?.currentContext;
+    if (openContext != null) {
+      openComicPage(
+        openContext,
         id: collection.id,
         sourceKey: collection.sourceKey,
         cover: collection.displayCover,
         title: collection.displayName,
-      ),
-    );
+      );
+    }
   }
 
   void _edit(ComicCollection collection) async {

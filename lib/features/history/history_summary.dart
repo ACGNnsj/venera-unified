@@ -3,8 +3,9 @@ import 'package:venera_unified/features/comic_source/source_visibility.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/summary_header.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
-import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
+import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
+    hide openComicPage;
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -128,14 +129,13 @@ class _HistorySummaryState extends State<HistorySummary> {
                         heroID: heroID,
                         gaplessPlayback: true,
                         onTap: () {
-                          context.to(
-                            () => ComicPage(
-                              id: comic.id,
-                              sourceKey: comic.sourceKey,
-                              cover: comic.cover,
-                              title: comic.title,
-                              heroID: heroID,
-                            ),
+                          openComicPage(
+                            context,
+                            id: comic.id,
+                            sourceKey: comic.sourceKey,
+                            cover: comic.cover,
+                            title: comic.title,
+                            heroID: heroID,
                           );
                         },
                       ).paddingHorizontal(8).paddingVertical(2);
