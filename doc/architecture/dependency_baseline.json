@@ -62,10 +62,6 @@
       "comic_widgets"
     ],
     [
-      "favorites",
-      "local_comics"
-    ],
-    [
       "follow_updates",
       "comic_details"
     ],
@@ -124,10 +120,6 @@
     [
       "local_comics",
       "comic_widgets"
-    ],
-    [
-      "local_comics",
-      "favorites"
     ],
     [
       "local_comics",
@@ -817,6 +809,7 @@
     "app_runtime/application_updates.dart",
     "app_runtime/background_sync.dart",
     "app_runtime/bootstrap_core.dart",
+    "app_runtime/local_related_data.dart",
     "app_runtime/cache_settings.dart",
     "app_runtime/core_bootstrap.dart",
     "app_runtime/core_infrastructure.dart",
@@ -1133,6 +1126,12 @@
     "foundation/category_descriptor.dart",
     "foundation/comic_descriptor.dart",
     "foundation/discovery_source_catalog.dart",
+    "foundation/favorite_folder.dart",
+    "foundation/favorite_item.dart",
+    "foundation/favorite_row.dart",
+    "foundation/favorites_repository.dart",
+    "foundation/favorites_store_contract.dart",
+    "foundation/favorites_store_scope.dart",
     "foundation/history_contract.dart",
     "foundation/history_store_scope.dart",
     "foundation/home_layout.dart",

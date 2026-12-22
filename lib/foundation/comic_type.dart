@@ -1,5 +1,7 @@
 typedef ComicTypeSourceKeyResolver = String? Function(int value);
 
+typedef ComicTypeNameResolver = String? Function(int value);
+
 class ComicType {
   final int value;
 
@@ -10,6 +12,17 @@ class ComicType {
   static void configureSourceKeyResolver(ComicTypeSourceKeyResolver? resolver) {
     _sourceKeyResolver = resolver;
   }
+
+  static ComicTypeNameResolver? _nameResolver;
+
+  static void configureNameResolver(ComicTypeNameResolver? resolver) {
+    _nameResolver = resolver;
+  }
+
+  /// Display name of the source identified by this type, or null when the
+  /// type is local or no source resolves it. Unlike [sourceKey], this never
+  /// throws: display code falls back to a placeholder name instead.
+  String? get sourceName => this == local ? null : _nameResolver?.call(value);
 
   @override
   bool operator ==(Object other) => other is ComicType && other.value == value;

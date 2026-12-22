@@ -6,6 +6,9 @@ void configureComicTypeSourceKeyResolver() {
   ComicType.configureSourceKeyResolver(
     (value) => ComicSource.fromIntKey(value)?.key,
   );
+  ComicType.configureNameResolver(
+    (value) => ComicSource.fromIntKey(value)?.name,
+  );
 }
 
 extension ComicTypeComicSource on ComicType {

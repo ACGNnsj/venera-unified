@@ -13,6 +13,7 @@ import 'package:venera_unified/features/comic_collection/comic_collection_store.
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/local_comics/local_related_data.dart';
 import 'package:venera_unified/features/local_comics/collection_download_hooks.dart';
 import 'package:venera_unified/features/sync/app_data_import_journal.dart';
 import 'package:venera_unified/features/sync/data_sync_ownership.dart';
@@ -30,6 +31,7 @@ import 'package:venera_unified/network/cookie_jar.dart';
 import 'package:venera_unified/features/sync/legacy_auto_sync_migration.dart';
 
 import 'core_bootstrap.dart';
+import 'local_related_data.dart';
 import 'application_update_completion.dart';
 import 'cache_settings.dart';
 import 'core_infrastructure.dart';
@@ -200,6 +202,16 @@ CoreBootstrap createCoreBootstrap({
       final history = HistoryManager();
       final favorites = LocalFavoritesManager();
       final local = LocalManager();
+      configureLocalComicRelatedData(
+        createManagedLocalComicRelatedData(
+          favorites: favorites,
+          history: history,
+        ),
+      );
+      cleanup.add((
+        name: 'local related data',
+        close: () async => configureLocalComicRelatedData(null),
+      ));
       final stores = <CoreStoreStartup>[
         (
           name: 'history',

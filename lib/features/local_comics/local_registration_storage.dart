@@ -1,6 +1,6 @@
 import 'package:sqlite3/sqlite3.dart';
-import 'package:venera_unified/features/favorites/favorites_api.dart';
-import 'package:venera_unified/features/favorites/favorites_repository.dart';
+import 'package:venera_unified/foundation/favorite_item.dart';
+import 'package:venera_unified/foundation/favorites_repository.dart';
 import 'package:venera_unified/foundation/persistence_failure.dart';
 
 import 'local_comic_model.dart';

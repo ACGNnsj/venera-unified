@@ -1,4 +1,3 @@
-import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,12 +8,12 @@ import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
+import 'package:venera_unified/foundation/favorites_store_scope.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
     hide openComicPage;
-import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/routing/comic_archive_navigation.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -215,11 +214,17 @@ class _ImportComicsWidgetState extends State<_ImportComicsWidget> {
 
   var height = 200.0;
 
-  var folders = LocalFavoritesManager().folderNames;
+  var folders = <String>[];
 
   String? selectedFolder;
 
   bool copyToLocalFolder = true;
+
+  @override
+  void initState() {
+    super.initState();
+    folders = FavoritesStoreScope.read(context).folderNames;
+  }
 
   @override
   void dispose() {
@@ -375,7 +380,7 @@ class _ImportComicsWidgetState extends State<_ImportComicsWidget> {
     setState(() {
       loading = true;
     });
-    final favorites = FavoritesScope.read(context);
+    final favorites = FavoritesStoreScope.read(context);
     var importer = ImportComic(
       service: ComicImportService(
         localManager: LocalManager.new,

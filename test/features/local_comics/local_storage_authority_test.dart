@@ -7,7 +7,10 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/features/local_comics/download_task.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
+import 'package:venera_unified/app_runtime/local_related_data.dart';
+import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/local_comics/local_related_data.dart';
 import 'package:venera_unified/features/local_comics/local_storage_guard.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -101,6 +104,12 @@ void main() {
       initializeSources: () async {},
     );
     await manager.init();
+    configureLocalComicRelatedData(
+      createManagedLocalComicRelatedData(
+        favorites: LocalFavoritesManager(),
+        history: HistoryManager(),
+      ),
+    );
     source = manager.path;
     final directory = Directory(p.join(source, 'Book'))..createSync();
     File(p.join(directory.path, '1.jpg')).writeAsStringSync('original page');

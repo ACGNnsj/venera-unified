@@ -11,6 +11,8 @@ import 'package:venera_unified/foundation/layout_policy.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
+import 'package:venera_unified/foundation/favorite_item.dart';
+
 import 'package:venera_unified/features/favorites/favorites_constants.dart';
 import 'package:venera_unified/features/favorites/local_favorites_page.dart';
 import 'package:venera_unified/features/favorites/network_favorites_page.dart';
@@ -19,7 +21,10 @@ import 'package:venera_unified/features/favorites/side_bar.dart';
 const _kLeftBarWidth = 256.0;
 
 class FavoritesPage extends StatefulWidget {
-  const FavoritesPage({super.key});
+  const FavoritesPage({super.key, this.downloadToLocal});
+
+  /// Forwarded to the local favorites page; see there.
+  final bool Function(FavoriteItem)? downloadToLocal;
 
   @override
   State<FavoritesPage> createState() => _FavoritesPageState();
@@ -310,6 +315,7 @@ class _FavoritesPageState extends SettingsSaveState<FavoritesPage> {
     }
     if (!isNetwork) {
       return LocalFavoritesPage(
+        downloadToLocal: widget.downloadToLocal,
         folder: folder,
         key: PageStorageKey("local_$folder"),
         showFolders: showFolderSelector,

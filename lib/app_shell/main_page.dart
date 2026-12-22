@@ -4,7 +4,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/features/discovery/discovery.dart';
+import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
+import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/features/search/search.dart';
 import 'package:venera_unified/features/settings/settings.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -22,6 +24,29 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import '../foundation/context.dart';
 import 'home_page.dart';
 import 'tasks/tasks_page.dart';
+
+/// Downloads a favorite into the local library; wired into the favorites
+/// pages at composition so the favorites feature stays decoupled from
+/// local_comics.
+bool _downloadFavoriteToLocal(FavoriteItem comic) {
+  final library = LocalManager();
+  var source = comic.type.comicSource;
+  if (source != null) {
+    if (library.isDownloaded(comic.id, comic.type)) {
+      return false;
+    }
+    library.addTask(
+      ImagesDownloadTask(
+        storage: library,
+        source: source,
+        comicId: comic.id,
+        comicTitle: comic.title,
+      ),
+    );
+    return true;
+  }
+  return false;
+}
 
 class MainPage extends StatefulWidget {
   const MainPage({this.additionalObservers = const [], super.key});
@@ -68,7 +93,10 @@ class _MainPageState extends State<MainPage> {
 
   final _pages = [
     const HomePage(),
-    const FavoritesPage(key: PageStorageKey('favorites')),
+    FavoritesPage(
+      key: const PageStorageKey('favorites'),
+      downloadToLocal: _downloadFavoriteToLocal,
+    ),
     const ExplorePage(key: PageStorageKey('explore')),
     const CategoriesPage(key: PageStorageKey('categories')),
   ];

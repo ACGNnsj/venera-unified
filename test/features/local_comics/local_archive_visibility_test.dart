@@ -13,7 +13,9 @@ import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/local_comics/import_export/cbz.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/local_comics/local_comics_page.dart';
+import 'package:venera_unified/foundation/favorites_store_scope.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -233,20 +235,23 @@ Future<void> _show(
   bool reduceMotion = false,
 }) async {
   await tester.pumpWidget(
-    MaterialApp(
-      navigatorKey: appNavigation.rootNavigatorKey,
-      theme: ThemeData(
-        platform: TargetPlatform.android,
-        brightness: brightness,
-      ),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(
-          textScaler: TextScaler.linear(textScale),
-          disableAnimations: reduceMotion,
+    FavoritesStoreScope(
+      store: LocalFavoritesManager.independent(),
+      child: MaterialApp(
+        navigatorKey: appNavigation.rootNavigatorKey,
+        theme: ThemeData(
+          platform: TargetPlatform.android,
+          brightness: brightness,
         ),
-        child: child!,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(textScale),
+            disableAnimations: reduceMotion,
+          ),
+          child: child!,
+        ),
+        home: const LocalComicsPage(),
       ),
-      home: const LocalComicsPage(),
     ),
   );
   await tester.pumpAndSettle();

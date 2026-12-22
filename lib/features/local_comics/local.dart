@@ -9,7 +9,7 @@ import 'local_related_data.dart';
 import 'local_deletion_journal.dart';
 import 'local_registration_storage.dart';
 
-import 'package:venera_unified/features/favorites/favorites_api.dart';
+import 'package:venera_unified/foundation/favorite_item.dart';
 import 'package:venera_unified/foundation/persistence_failure.dart';
 import 'package:venera_unified/foundation/sqlite_transaction.dart';
 
@@ -119,7 +119,7 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   final Future<void> Function()? _initializeSources;
   final LocalComicRelatedData? _providedRelatedData;
   late final _relatedData =
-      _providedRelatedData ?? LocalComicRelatedData.managed();
+      _providedRelatedData ?? configuredLocalComicRelatedData;
   Future<void>? _initialization;
   Database? _database;
   late File _libraryPathFile;

@@ -8,8 +8,8 @@ import 'package:path/path.dart' as path;
 import 'package:sqlite3/sqlite3.dart' as sql;
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_storage/comic_storage.dart';
-import 'package:venera_unified/features/favorites/favorites_api.dart';
-import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/foundation/favorite_item.dart';
+import 'package:venera_unified/foundation/favorites_store_contract.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -148,7 +148,7 @@ class ComicCopyRecoveryFolders {
   ComicCopyRecoveryFolders._(this._owner)
     : _generation = _owner.connectionGeneration,
       folders = List.unmodifiable(_owner.folderNames);
-  final LocalFavoritesManager _owner;
+  final FavoritesStore _owner;
   final int _generation;
   final List<String> folders;
 }
@@ -179,7 +179,7 @@ class ComicImportService {
   });
 
   final LocalManager Function() localManager;
-  final LocalFavoritesManager Function() favoritesManager;
+  final FavoritesStore Function() favoritesManager;
 
   Future<ComicImportResult> archives(
     Directory directory, {
@@ -296,7 +296,7 @@ class ComicImportService {
 class ComicImportOperation {
   ComicImportOperation._(this._manager, this._favoritesManager, this._recovery);
   final LocalManager _manager;
-  final LocalFavoritesManager Function() _favoritesManager;
+  final FavoritesStore Function() _favoritesManager;
   final bool _recovery;
   bool _active = true;
 

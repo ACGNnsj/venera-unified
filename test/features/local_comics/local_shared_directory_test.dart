@@ -1,7 +1,11 @@
 import 'dart:io';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/app_runtime/local_related_data.dart';
+import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/local_comics/local_related_data.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 
@@ -32,6 +36,12 @@ void main() {
     LocalManager(initializeSources: () async {});
     manager = LocalManager();
     await manager.init();
+    configureLocalComicRelatedData(
+      createManagedLocalComicRelatedData(
+        favorites: LocalFavoritesManager(),
+        history: HistoryManager(),
+      ),
+    );
   });
   tearDown(() async {
     await manager.pendingDownloadTaskWrites;

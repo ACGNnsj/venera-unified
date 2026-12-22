@@ -1,4 +1,3 @@
-import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
@@ -28,13 +27,10 @@ class ImportComic {
   final ImportComicPresentation presentation;
 
   const ImportComic({
+    required this.service,
     this.selectedFolder,
     this.copyToLocal = true,
     this.presentation = const ImportComicPresentation(),
-    this.service = const ComicImportService(
-      localManager: LocalManager.new,
-      favoritesManager: LocalFavoritesManager.new,
-    ),
   });
 
   Future<bool> cbz(SelectionOperation operation) async {
