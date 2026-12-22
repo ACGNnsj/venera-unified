@@ -9,7 +9,8 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
-import 'package:venera_unified/features/comic_source/comic_source.dart';
+import 'package:venera_unified/foundation/category_descriptor.dart';
+import 'package:venera_unified/foundation/discovery_source_catalog.dart';
 import 'package:venera_unified/routing/page_jump_target.dart';
 import 'package:venera_unified/routing/settings.dart';
 import 'package:venera_unified/foundation/extensions.dart';
@@ -37,7 +38,7 @@ class _CategoriesPageState extends State<CategoriesPage>
     var categories = GlobalPreferenceStore(
       appdata.settings,
     ).read(DiscoveryPreferences.categoryPages);
-    var allCategories = ComicSource.all()
+    var allCategories = discoverySources().sources
         .map((e) => e.categoryData?.key)
         .where((element) => element != null)
         .map((e) => e!)
@@ -59,7 +60,7 @@ class _CategoriesPageState extends State<CategoriesPage>
     var categories = GlobalPreferenceStore(
       appdata.settings,
     ).read(DiscoveryPreferences.categoryPages);
-    var allCategories = ComicSource.all()
+    var allCategories = discoverySources().sources
         .map((e) => e.categoryData?.key)
         .where((element) => element != null)
         .map((e) => e!)
@@ -86,10 +87,10 @@ class _CategoriesPageState extends State<CategoriesPage>
     var msg = "No Category Pages".tl;
     msg += '\n';
     VoidCallback onTap;
-    if (ComicSource.isEmpty) {
+    if (discoverySources().isEmpty) {
       msg += "Please add some sources".tl;
       onTap = () {
-        context.to(() => ComicSourcePage());
+        openComicSourcePage(context);
       };
     } else {
       msg += "Please check your settings".tl;

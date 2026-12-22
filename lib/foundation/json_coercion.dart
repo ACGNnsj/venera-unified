@@ -6,7 +6,7 @@
 /// 塞进字段时，那是一条无效结果，必须继续抛错让上层按失败处理、并释放引用。
 /// 所以这里的原则是——**只在字符串/数字/布尔之间互相归一，遇到其它对象一律抛**。
 ///
-/// 这些函数刻意不依赖任何其它模块，方便 `models.dart` 直接 import。
+/// 这些函数刻意不依赖任何其它模块，方便各模型文件直接 import。
 Never _rejectUnsupported(dynamic value) {
   throw ArgumentError.value(value, 'value', '书源返回了无法转换的值');
 }

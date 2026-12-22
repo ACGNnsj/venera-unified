@@ -11,9 +11,9 @@ import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 import 'package:venera_unified/foundation/init.dart';
 import 'package:venera_unified/foundation/js_engine.dart';
+import 'package:venera_unified/foundation/discovery_source_catalog.dart';
 import 'package:venera_unified/foundation/log.dart';
 
-import 'category.dart';
 import 'comic_type_bridge.dart';
 import 'favorites.dart';
 import 'image_loading.dart';
@@ -64,6 +64,18 @@ class ComicSourceManager with ChangeNotifier, Init {
       find: find,
       fromIntKey: fromIntKey,
       isEmpty: () => isEmpty,
+    );
+    configureDiscoverySourceCatalog(
+      () => [
+        for (final source in List<ComicSource>.from(_sources))
+          DiscoverySourceEntry(
+            name: source.name,
+            key: source.key,
+            categoryData: source.categoryData,
+            categoryComicsData: source.categoryComicsData,
+            explorePages: List.unmodifiable(source.explorePages),
+          ),
+      ],
     );
     configureComicTypeSourceKeyResolver();
     configureCategoryDataResolver(_findCategoryDataByKey);
@@ -211,6 +223,7 @@ class ComicSourceManager with ChangeNotifier, Init {
         fromIntKey: (_) => null,
         isEmpty: () => true,
       );
+      configureDiscoverySourceCatalog(null);
       configureCategoryDataResolver(null);
       configureFavoriteDataResolver(null);
       configureComicSourceImageDownloader(

@@ -13,7 +13,8 @@ import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
-import 'package:venera_unified/features/comic_source/comic_source.dart';
+import 'package:venera_unified/foundation/comic_descriptor.dart';
+import 'package:venera_unified/foundation/discovery_source_catalog.dart';
 import 'package:venera_unified/foundation/global_state.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/routing/page_jump_target.dart';
@@ -43,7 +44,7 @@ class _ExplorePageState extends State<ExplorePage>
     var explorePages = GlobalPreferenceStore(
       appdata.settings,
     ).read(DiscoveryPreferences.explorePages);
-    var all = ComicSource.all()
+    var all = discoverySources().sources
         .map((e) => e.explorePages)
         .expand((e) => e.map((e) => e.title))
         .toList();
@@ -75,7 +76,7 @@ class _ExplorePageState extends State<ExplorePage>
     pages = GlobalPreferenceStore(
       appdata.settings,
     ).read(DiscoveryPreferences.explorePages);
-    var all = ComicSource.all()
+    var all = discoverySources().sources
         .map((e) => e.explorePages)
         .expand((e) => e.map((e) => e.title))
         .toList();
@@ -116,10 +117,10 @@ class _ExplorePageState extends State<ExplorePage>
   );
 
   Tab buildTab(String i) {
-    var comicSource = ComicSource.all().firstWhere(
+    var comicSource = discoverySources().sources.firstWhere(
       (e) => e.explorePages.any((e) => e.title == i),
     );
-    return Tab(text: i.ts(comicSource.key), key: Key(i));
+    return Tab(text: translateForSource(comicSource.key, i), key: Key(i));
   }
 
   Widget buildBody(String i) =>
@@ -129,10 +130,10 @@ class _ExplorePageState extends State<ExplorePage>
     var msg = "No Explore Pages".tl;
     msg += '\n';
     VoidCallback onTap;
-    if (ComicSource.isEmpty) {
+    if (discoverySources().isEmpty) {
       msg += "Please add some sources".tl;
       onTap = () {
-        context.to(() => ComicSourcePage());
+        openComicSourcePage(context);
       };
     } else {
       msg += "Please check your settings".tl;
@@ -282,7 +283,7 @@ class SingleExplorePageState extends AutomaticGlobalState<SingleExplorePage>
   @override
   void initState() {
     super.initState();
-    for (var source in ComicSource.all()) {
+    for (var source in discoverySources().sources) {
       for (var d in source.explorePages) {
         if (d.title == widget.title) {
           data = d;

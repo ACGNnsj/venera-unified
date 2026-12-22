@@ -3,7 +3,10 @@ import 'package:venera_unified/foundation/comment_body.dart';
 import 'package:venera_unified/foundation/comment_interaction.dart';
 import 'package:venera_unified/foundation/history_contract.dart';
 
-import 'json_coercion.dart';
+import 'package:venera_unified/foundation/comic_descriptor.dart';
+import 'package:venera_unified/foundation/json_coercion.dart';
+
+export 'package:venera_unified/foundation/comic_descriptor.dart';
 
 bool _isScalar(dynamic value) =>
     value is String || value is num || value is bool;
@@ -62,83 +65,6 @@ class Comment {
       score = coerceInt(json["score"]),
       isLiked = coerceBool(json["isLiked"]),
       voteStatus = coerceInt(json["voteStatus"]);
-}
-
-class Comic {
-  final String title;
-
-  final String cover;
-
-  final String id;
-
-  final String? subtitle;
-
-  final List<String>? tags;
-
-  final String description;
-
-  final String sourceKey;
-
-  final int? maxPage;
-
-  final String? language;
-
-  final String? favoriteId;
-
-  /// 0-5
-  final double? stars;
-
-  const Comic(
-    this.title,
-    this.cover,
-    this.id,
-    this.subtitle,
-    this.tags,
-    this.description,
-    this.sourceKey,
-    this.maxPage,
-    this.language,
-  ) : favoriteId = null,
-      stars = null;
-
-  Map<String, dynamic> toJson() {
-    return {
-      "title": title,
-      "cover": cover,
-      "id": id,
-      "subTitle": subtitle,
-      "tags": tags,
-      "description": description,
-      "sourceKey": sourceKey,
-      "maxPage": maxPage,
-      "language": language,
-      "favoriteId": favoriteId,
-    };
-  }
-
-  Comic.fromJson(Map<String, dynamic> json, this.sourceKey)
-    : title = coerceString(json["title"]),
-      subtitle = coerceString(json["subtitle"] ?? json["subTitle"]),
-      cover = coerceString(json["cover"]),
-      id = coerceString(json["id"]),
-      tags = coerceStringList(json["tags"]),
-      description = coerceString(json["description"]),
-      maxPage = coerceInt(json["maxPage"]),
-      language = coerceNullableString(json["language"]),
-      favoriteId = coerceNullableString(json["favoriteId"]),
-      stars = coerceDouble(json["stars"]);
-
-  @override
-  bool operator ==(Object other) {
-    if (other is! Comic) return false;
-    return other.id == id && other.sourceKey == sourceKey;
-  }
-
-  @override
-  int get hashCode => id.hashCode ^ sourceKey.hashCode;
-
-  @override
-  toString() => "$sourceKey@$id";
 }
 
 class ComicID {
@@ -664,63 +590,5 @@ class ComicChapters {
     } else {
       return _chapters![key];
     }
-  }
-}
-
-class PageJumpTarget {
-  final String sourceKey;
-
-  final String page;
-
-  final Map<String, dynamic>? attributes;
-
-  const PageJumpTarget(this.sourceKey, this.page, this.attributes);
-
-  static PageJumpTarget parse(String sourceKey, dynamic value) {
-    if (value is Map) {
-      if (value['page'] != null) {
-        return PageJumpTarget(
-          sourceKey,
-          value["page"] ?? "search",
-          value["attributes"],
-        );
-      } else if (value["action"] != null) {
-        // old version `onClickTag`
-        var page = value["action"];
-        if (page == "search") {
-          return PageJumpTarget(sourceKey, "search", {
-            "text": value["keyword"],
-          });
-        } else if (page == "category") {
-          return PageJumpTarget(sourceKey, "category", {
-            "category": value["keyword"],
-            "param": value["param"],
-          });
-        } else {
-          return PageJumpTarget(sourceKey, page, null);
-        }
-      }
-    } else if (value is String) {
-      // old version string encoding. search: `search:keyword`, category: `category:keyword` or `category:keyword@param`
-      var segments = value.split(":");
-      var page = segments[0];
-      if (page == "search") {
-        return PageJumpTarget(sourceKey, "search", {"text": segments[1]});
-      } else if (page == "category") {
-        var c = segments[1];
-        if (c.contains('@')) {
-          var parts = c.split('@');
-          return PageJumpTarget(sourceKey, "category", {
-            "category": parts[0],
-            "param": parts[1],
-          });
-        } else {
-          return PageJumpTarget(sourceKey, "category", {"category": c});
-        }
-      } else {
-        return PageJumpTarget(sourceKey, page, null);
-      }
-    }
-    return PageJumpTarget(sourceKey, "Invalid Data", null);
   }
 }

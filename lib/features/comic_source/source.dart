@@ -11,6 +11,9 @@ import 'package:venera_unified/foundation/js_engine.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/res.dart';
 
+export 'package:venera_unified/foundation/category_descriptor.dart';
+export 'package:venera_unified/foundation/comic_descriptor.dart';
+
 import 'category.dart';
 import 'favorites.dart';
 import 'models.dart';
@@ -1075,60 +1078,6 @@ class LoadImageRequest {
   LoadImageRequest(this.url, this.headers);
 }
 
-class ExplorePageData {
-  final String title;
-
-  final ExplorePageType type;
-
-  final ComicListBuilder? loadPage;
-
-  final ComicListBuilderWithNext? loadNext;
-
-  final Future<Res<List<ExplorePagePart>>> Function()? loadMultiPart;
-
-  /// return a `List` contains `List<Comic>` or `ExplorePagePart`
-  final Future<Res<List<Object>>> Function(int index)? loadMixed;
-
-  final Listenable? changeListenable;
-
-  final Future<void> Function()? onRefresh;
-
-  ExplorePageData(
-    this.title,
-    this.type,
-    this.loadPage,
-    this.loadNext,
-    this.loadMultiPart,
-    this.loadMixed, {
-    this.changeListenable,
-    this.onRefresh,
-  });
-}
-
-class ExplorePagePart {
-  final String title;
-
-  final List<Comic> comics;
-
-  /// If this is not null, the [ExplorePagePart] will show a button to jump to new page.
-  ///
-  /// Value of this field should match the following format:
-  ///   - search:keyword
-  ///   - category:categoryName
-  ///
-  /// End with `@`+`param` if the category has a parameter.
-  final PageJumpTarget? viewMore;
-
-  const ExplorePagePart(this.title, this.comics, this.viewMore);
-}
-
-enum ExplorePageType {
-  multiPageComicList,
-  singlePageWithMultiPart,
-  mixed,
-  override,
-}
-
 typedef SearchFunction =
     Future<Res<List<Comic>>> Function(
       String keyword,
@@ -1186,75 +1135,6 @@ class SearchOptions {
   const SearchOptions(this.options, this.label, this.type, this.defaultVal);
 
   String get defaultValue => defaultVal ?? options.keys.firstOrNull ?? "";
-}
-
-typedef CategoryComicsLoader =
-    Future<Res<List<Comic>>> Function(
-      String category,
-      String? param,
-      List<String> options,
-      int page,
-    );
-
-typedef CategoryOptionsLoader =
-    Future<Res<List<CategoryComicsOptions>>> Function(
-      String category,
-      String? param,
-    );
-
-class CategoryComicsData {
-  /// options
-  final List<CategoryComicsOptions>? options;
-
-  final CategoryOptionsLoader? optionsLoader;
-
-  /// [category] is the one clicked by the user on the category page.
-  ///
-  /// if [BaseCategoryPart.categoryParams] is not null, [param] will be not null.
-  ///
-  /// [Res.subData] should be maxPage or null if there is no limit.
-  final CategoryComicsLoader load;
-
-  final RankingData? rankingData;
-
-  const CategoryComicsData({
-    this.options,
-    this.optionsLoader,
-    required this.load,
-    this.rankingData,
-  });
-}
-
-class RankingData {
-  final Map<String, String> options;
-
-  final Future<Res<List<Comic>>> Function(String option, int page)? load;
-
-  final Future<Res<List<Comic>>> Function(String option, String?)? loadWithNext;
-
-  const RankingData(this.options, this.load, this.loadWithNext);
-}
-
-class CategoryComicsOptions {
-  // The label will not be displayed if it is empty.
-  final String label;
-
-  /// Use a [LinkedHashMap] to describe an option list.
-  /// key is for loading comics, value is the name displayed on screen.
-  /// Default value will be the first of the Map.
-  final LinkedHashMap<String, String> options;
-
-  /// If [notShowWhen] contains category's name, the option will not be shown.
-  final List<String> notShowWhen;
-
-  final List<String>? showWhen;
-
-  const CategoryComicsOptions(
-    this.label,
-    this.options,
-    this.notShowWhen,
-    this.showWhen,
-  );
 }
 
 class LinkHandler {
