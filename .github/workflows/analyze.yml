@@ -354,7 +354,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [shard-1, shard-2, shard-3]
+        partition: [shard-1, shard-2, shard-3, shard-4]
     env:
       VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
       LD_LIBRARY_PATH: ${{ github.workspace }}/build/test-native/lib
