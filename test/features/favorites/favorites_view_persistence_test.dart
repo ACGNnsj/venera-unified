@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
+import 'package:venera_unified/foundation/history_store_scope.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -983,6 +984,9 @@ HistoryManager _historyForView() => _historyOwner ??= HistoryManager.create();
 Widget _libraryView(Widget child) {
   return FavoritesScope(
     manager: _favoritesForView(),
-    child: HistoryScope(manager: _historyForView(), child: child),
+    child: HistoryStoreScope(
+      store: _historyForView(),
+      child: HistoryScope(manager: _historyForView(), child: child),
+    ),
   );
 }

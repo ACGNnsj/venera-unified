@@ -3,6 +3,7 @@ import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
+import 'package:venera_unified/foundation/history_store_scope.dart';
 import 'package:venera_unified/app_runtime/data_sync.dart';
 import 'package:venera_unified/app_runtime/bootstrap_core.dart';
 import 'package:venera_unified/app_runtime/core_bootstrap.dart';
@@ -548,12 +549,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 );
               }
 
+              final historyManager = HistoryManager();
               widget = FavoritesScope(
                 manager: LocalFavoritesManager(),
-                child: HistoryScope(
-                  manager: HistoryManager(),
-                  imageFavorites: ImageFavoriteManager(),
-                  child: widget,
+                child: HistoryStoreScope(
+                  store: historyManager,
+                  child: HistoryScope(
+                    manager: historyManager,
+                    imageFavorites: ImageFavoriteManager(),
+                    child: widget,
+                  ),
                 ),
               );
               widget = ReaderPlatformEffectsScope(child: OverlayWidget(widget));

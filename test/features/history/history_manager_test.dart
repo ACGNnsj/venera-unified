@@ -344,7 +344,12 @@ void main() {
             manager.addHistory(_history('favorite')),
             manager.addHistory(_history('not-favorite')),
           ];
-          final clear = manager.clearUnfavoritedHistory(manager: favorites);
+          final clear = manager.clearUnfavoritedHistory(
+            favoritedIdentities: favorites
+                .getAllComics()
+                .map((item) => (item.id, item.type.value))
+                .toSet(),
+          );
           await favorites.deleteComicWithId(
             folder,
             'favorite',

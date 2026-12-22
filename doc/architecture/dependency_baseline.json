@@ -71,10 +71,6 @@
     ],
     [
       "favorites",
-      "history"
-    ],
-    [
-      "favorites",
       "local_comics"
     ],
     [
@@ -104,10 +100,6 @@
     [
       "history",
       "comic_widgets"
-    ],
-    [
-      "history",
-      "favorites"
     ],
     [
       "history",
@@ -1151,6 +1143,7 @@
     "foundation/gallery_layout.dart",
     "foundation/global_preference_store.dart",
     "foundation/history_contract.dart",
+    "foundation/history_store_scope.dart",
     "foundation/home_layout.dart",
     "foundation/home_tabs.dart",
     "foundation/image_processing.dart",
