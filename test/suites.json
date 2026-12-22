@@ -224,6 +224,7 @@
         "test/foundation/app_profile_test.dart",
         "test/foundation/application_update_completion_test.dart",
         "test/foundation/discovery_preferences_test.dart",
+        "test/foundation/discovery_source_catalog_test.dart",
         "test/foundation/event_subscription_test.dart",
         "test/foundation/favorite_preferences_test.dart",
         "test/foundation/file_selection_lifecycle_test.dart",

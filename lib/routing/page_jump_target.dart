@@ -6,6 +6,10 @@ import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/log.dart';
 
 /// Opens the explore page for the for [title].
+/// Translates [text] with the strings of the source identified by
+/// [sourceKey], falling back to [text] itself when unavailable.
+String translateForSource(String sourceKey, String text) => text.ts(sourceKey);
+
 void openSingleExplorePage(BuildContext context, String title) {
   context.to(() => SingleExplorePage(title));
 }

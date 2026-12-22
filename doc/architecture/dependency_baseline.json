@@ -51,10 +51,6 @@
     ],
     [
       "discovery",
-      "comic_source"
-    ],
-    [
-      "discovery",
       "comic_widgets"
     ],
     [
@@ -860,7 +856,6 @@
     "features/comic_source/favorites.dart",
     "features/comic_source/image_loading.dart",
     "features/comic_source/js_bridge.dart",
-    "features/comic_source/json_coercion.dart",
     "features/comic_source/models.dart",
     "features/comic_source/normalization.dart",
     "features/comic_source/parser.dart",
@@ -1135,6 +1130,9 @@
     "foundation/file_type.dart",
     "foundation/gallery_layout.dart",
     "foundation/global_preference_store.dart",
+    "foundation/category_descriptor.dart",
+    "foundation/comic_descriptor.dart",
+    "foundation/discovery_source_catalog.dart",
     "foundation/history_contract.dart",
     "foundation/history_store_scope.dart",
     "foundation/home_layout.dart",
@@ -1195,6 +1193,7 @@
     "foundation/js_crypto_native.dart",
     "foundation/js_engine.dart",
     "foundation/js_pool.dart",
+    "foundation/json_coercion.dart",
     "foundation/harmonyos.dart",
     "foundation/keyword_filter.dart",
     "foundation/keyword_rule.dart",

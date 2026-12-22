@@ -8,8 +8,6 @@ import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/res.dart';
 
-import 'category.dart';
-import 'models.dart';
 import 'source.dart';
 
 import 'source_parser_context.dart';

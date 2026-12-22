@@ -3,7 +3,8 @@ import "package:flutter/material.dart";
 import "package:venera_unified/components/appbar.dart";
 import "package:venera_unified/components/select.dart";
 import "package:venera_unified/features/comic_widgets/comic_widgets.dart";
-import "package:venera_unified/features/comic_source/comic_source.dart";
+import 'package:venera_unified/foundation/comic_descriptor.dart';
+import 'package:venera_unified/foundation/discovery_source_catalog.dart';
 import "package:venera_unified/foundation/context.dart";
 import "package:venera_unified/foundation/translations.dart";
 import "package:venera_unified/foundation/widget_utils.dart";
@@ -23,7 +24,7 @@ class _RankingPageState extends State<RankingPage> {
   late String optionValue;
 
   void findData() {
-    for (final source in ComicSource.all()) {
+    for (final source in discoverySources().sources) {
       if (source.categoryData?.key == widget.categoryKey) {
         data = source.categoryComicsData!;
         options = data.rankingData!.options;

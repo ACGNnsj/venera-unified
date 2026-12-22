@@ -4,12 +4,7 @@ import 'package:venera_unified/foundation/res.dart';
 
 import 'models.dart';
 
-/// build comic list, [Res.subData] should be maxPage or null if there is no limit.
-typedef ComicListBuilder = Future<Res<List<Comic>>> Function(int page);
-
-/// build comic list with next param, [Res.subData] should be next page param or null if there is no next page.
-typedef ComicListBuilderWithNext =
-    Future<Res<List<Comic>>> Function(String? next);
+export 'package:venera_unified/foundation/comic_descriptor.dart';
 
 typedef LoginFunction = Future<Res<bool>> Function(String, String);
 
