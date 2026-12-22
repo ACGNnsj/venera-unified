@@ -18,10 +18,14 @@ class HistorySummary extends StatefulWidget {
     super.key,
     required this.manager,
     required this.favoriteChanges,
+    this.favoritedIdentities,
   });
 
   final HistoryManager? manager;
   final Listenable? favoriteChanges;
+
+  /// Forwarded to [HistoryPage]; see there for the null semantics.
+  final Set<(String, int)> Function()? favoritedIdentities;
 
   @override
   State<HistorySummary> createState() => _HistorySummaryState();
@@ -109,7 +113,12 @@ class _HistorySummaryState extends State<HistorySummary> {
         child: ClickInkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () {
-            context.to(() => HistoryPage(manager: widget.manager));
+            context.to(
+              () => HistoryPage(
+                manager: widget.manager,
+                favoritedIdentities: widget.favoritedIdentities,
+              ),
+            );
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,

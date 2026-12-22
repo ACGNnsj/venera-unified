@@ -71,6 +71,9 @@ class _HomePageState extends State<HomePage> {
         key: const ValueKey('history'),
         manager: HistoryScope.read(context),
         favoriteChanges: FavoritesScope.read(context),
+        favoritedIdentities: () => FavoritesScope.read(
+          context,
+        ).getAllComics().map((item) => (item.id, item.type.value)).toSet(),
       ),
       'readLater' => const ReadLaterSummary(key: ValueKey('readLater')),
       'local' => const LocalComicsSummary(key: ValueKey('local')),

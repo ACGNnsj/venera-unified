@@ -1,5 +1,5 @@
-import 'package:venera_unified/features/history/history_scope.dart';
-import 'package:venera_unified/features/history/history_manager.dart';
+import 'package:venera_unified/foundation/history_contract.dart';
+import 'package:venera_unified/foundation/history_store_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
@@ -147,7 +147,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
 
   late String readFilterSelect;
 
-  HistoryManager? _history;
+  HistoryCompletionStore? _history;
   Set<(String, int)>? _completed;
   List<FavoriteItem>? _completionInput;
   int _readingGeneration = 0;
@@ -614,12 +614,12 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
         parent.secondaryAnimation?.addStatusListener(_onParentTransition);
       }
     }
-    final history =
-        context.dependOnInheritedWidgetOfExactType<HistoryScope>()?.manager ??
-        HistoryScope.read(context);
+    final history = context
+        .dependOnInheritedWidgetOfExactType<HistoryStoreScope>()
+        ?.store;
     if (!identical(history, _history)) {
       _history?.removeListener(_onHistoryChanged);
-      _history = history..addListener(_onHistoryChanged);
+      _history = history?..addListener(_onHistoryChanged);
       _invalidateCompletion();
       _invalidateDisplay();
     }

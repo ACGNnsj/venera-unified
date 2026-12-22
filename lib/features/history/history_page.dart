@@ -1,4 +1,3 @@
-import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'dart:async';
 import 'package:venera_unified/foundation/log.dart';
@@ -19,9 +18,15 @@ import 'package:venera_unified/features/history/history_grouping.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 class HistoryPage extends StatefulWidget {
-  const HistoryPage({super.key, this.manager});
+  const HistoryPage({super.key, this.manager, this.favoritedIdentities});
 
   final HistoryManager? manager;
+
+  /// Favorite identities to preserve when clearing unfavorited history,
+  /// captured by the caller (the home page reads them from the favorites
+  /// store). Null disables the Clear Unfavorited action entirely: an empty
+  /// snapshot would delete the whole history.
+  final Set<(String, int)> Function()? favoritedIdentities;
 
   @override
   State<HistoryPage> createState() => _HistoryPageState();
@@ -288,16 +293,18 @@ class _HistoryPageState extends State<HistoryPage> {
               title: 'Clear History'.tl,
               content: Text('Are you sure you want to clear your history?'.tl),
               actions: [
-                Button.outlined(
-                  onPressed: () {
-                    _manager.clearUnfavoritedHistory(
-                      manager: FavoritesScope.read(context),
-                    );
-                    context.pop();
-                  },
-                  child: Text('Clear Unfavorited'.tl),
-                ),
-                const SizedBox(width: 4),
+                if (widget.favoritedIdentities != null) ...[
+                  Button.outlined(
+                    onPressed: () {
+                      _manager.clearUnfavoritedHistory(
+                        favoritedIdentities: widget.favoritedIdentities!(),
+                      );
+                      context.pop();
+                    },
+                    child: Text('Clear Unfavorited'.tl),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Button.filled(
                   color: context.colorScheme.error,
                   onPressed: () {

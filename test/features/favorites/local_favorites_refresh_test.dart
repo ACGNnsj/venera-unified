@@ -15,6 +15,7 @@ import 'package:venera_unified/features/favorites/favorite_folder.dart';
 import 'package:venera_unified/features/favorites/local_favorites_page.dart';
 import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
+import 'package:venera_unified/foundation/history_store_scope.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/appdata.dart';
@@ -50,33 +51,36 @@ class _Fixture {
 
   Widget host({String folder = 'B'}) => FavoritesScope(
     manager: queries ?? manager,
-    child: HistoryScope(
-      manager: history,
-      child: MaterialApp(
-        navigatorKey: navigator,
-        theme: dark ? ThemeData.dark() : ThemeData.light(),
-        builder: (context, child) => Shortcuts(
-          shortcuts: {
-            LogicalKeySet(LogicalKeyboardKey.escape): VoidCallbackIntent(
-              appNavigation.pop,
+    child: HistoryStoreScope(
+      store: history,
+      child: HistoryScope(
+        manager: history,
+        child: MaterialApp(
+          navigatorKey: navigator,
+          theme: dark ? ThemeData.dark() : ThemeData.light(),
+          builder: (context, child) => Shortcuts(
+            shortcuts: {
+              LogicalKeySet(LogicalKeyboardKey.escape): VoidCallbackIntent(
+                appNavigation.pop,
+              ),
+            },
+            child: MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(textScale),
+                viewInsets: EdgeInsets.only(bottom: keyboardInset),
+                disableAnimations: true,
+              ),
+              child: child!,
             ),
-          },
-          child: MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: TextScaler.linear(textScale),
-              viewInsets: EdgeInsets.only(bottom: keyboardInset),
-              disableAnimations: true,
-            ),
-            child: child!,
           ),
+          home: nested
+              ? Navigator(
+                  key: nestedNavigator,
+                  onGenerateRoute: (_) =>
+                      MaterialPageRoute<void>(builder: (_) => _page(folder)),
+                )
+              : _page(folder),
         ),
-        home: nested
-            ? Navigator(
-                key: nestedNavigator,
-                onGenerateRoute: (_) =>
-                    MaterialPageRoute<void>(builder: (_) => _page(folder)),
-              )
-            : _page(folder),
       ),
     ),
   );

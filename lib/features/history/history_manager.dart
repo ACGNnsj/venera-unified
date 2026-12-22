@@ -13,7 +13,7 @@ import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
-import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/foundation/history_contract.dart';
 import 'image_favorites_repository.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/sqlite_connection.dart';
@@ -34,7 +34,7 @@ typedef HistoryDurationStorageWriter =
       int durationMs,
     );
 
-class HistoryManager with ChangeNotifier {
+class HistoryManager with ChangeNotifier implements HistoryCompletionStore {
   static HistoryManager? _cache;
 
   static HistoryManager? get cache => _cache;
@@ -90,8 +90,10 @@ class HistoryManager with ChangeNotifier {
     load: (id, type) => _repository.find(id, type),
   );
 
+  @override
   bool isInitialized = false;
   int _generation = 0;
+  @override
   int get connectionGeneration => _generation;
 
   _HistoryInitialization? _initialization;
@@ -523,16 +525,16 @@ class HistoryManager with ChangeNotifier {
   Future<void> _clearHistoryBefore(int cutoff) =>
       _delete((repository) => repository.clearBefore(cutoff));
 
-  Future<void> clearUnfavoritedHistory({LocalFavoritesManager? manager}) {
+  Future<void> clearUnfavoritedHistory({
+    required Set<(String, int)> favoritedIdentities,
+  }) {
     // The user's deletion decision uses the favorite identities at submission.
-    // Do not read a potentially closed/reopened favorites manager in an isolate.
-    final favorites = (manager ?? LocalFavoritesManager())
-        .getAllComics()
-        .map((item) => (item.id, item.type.value))
-        .toSet();
+    // The caller captures them; do not read a potentially closed/reopened
+    // favorites manager in an isolate.
     return _delete(
-      (repository) =>
-          repository.deleteWhere((id, type) => !favorites.contains((id, type))),
+      (repository) => repository.deleteWhere(
+        (id, type) => !favoritedIdentities.contains((id, type)),
+      ),
     );
   }
 
@@ -552,6 +554,7 @@ class HistoryManager with ChangeNotifier {
   /// Read completion after earlier writes, on an owned background connection.
   /// The access remains live until that connection closes; replacement drains
   /// it through the same queue as history writes. Reopening retires old results.
+  @override
   Future<Set<(String, int)>> completedAmongAsync(
     Iterable<(String, int)> identities,
   ) {
