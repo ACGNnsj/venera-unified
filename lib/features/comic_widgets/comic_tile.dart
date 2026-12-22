@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
@@ -16,7 +17,6 @@ import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
-import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
@@ -57,6 +57,11 @@ typedef ComicFavoriteDisplayStateResolver =
     ComicFavoriteDisplayState Function();
 typedef ComicKeywordRuleEditor =
     Future<void> Function(BuildContext context, KeywordRule rule);
+
+/// Resolves a collection's current cover facts for tile rendering, or null
+/// when the collection (or the backing store) is unavailable.
+typedef ComicCollectionCoverResolver =
+    ({String sourceKey, String cover, bool hasMembers})? Function(String id);
 
 class ComicTileState {
   const ComicTileState({
@@ -101,6 +106,8 @@ ComicWidgetListenerRegistrar? _addComicWidgetStateListener;
 ComicWidgetListenerRegistrar? _removeComicWidgetStateListener;
 ComicFavoriteDisplayStateResolver? _comicFavoriteDisplayStateResolver;
 ComicKeywordRuleEditor? _comicKeywordRuleEditor;
+ComicCollectionCoverResolver? _comicCollectionCoverResolver;
+Listenable? _comicCollectionChanges;
 
 void configureComicWidgets({
   ComicPageBuilder? comicPageBuilder,
@@ -113,6 +120,8 @@ void configureComicWidgets({
   ComicWidgetListenerRegistrar? removeStateListener,
   ComicFavoriteDisplayStateResolver? favoriteDisplayStateResolver,
   ComicKeywordRuleEditor? keywordRuleEditor,
+  ComicCollectionCoverResolver? collectionCoverResolver,
+  Listenable? collectionChanges,
 }) {
   _comicPageBuilder = comicPageBuilder;
   _addComicFavoriteHandler = addFavorite;
@@ -124,6 +133,8 @@ void configureComicWidgets({
   _removeComicWidgetStateListener = removeStateListener;
   _comicFavoriteDisplayStateResolver = favoriteDisplayStateResolver;
   _comicKeywordRuleEditor = keywordRuleEditor;
+  _comicCollectionCoverResolver = collectionCoverResolver;
+  _comicCollectionChanges = collectionChanges;
 }
 
 ComicKeywordRuleEditor? get comicKeywordRuleEditor => _comicKeywordRuleEditor;
@@ -244,13 +255,11 @@ final _warmingCollectionCovers = <String>{};
 
 /// Loads a collection's members once so their titles and covers land in the
 /// store, then rebuilds the tiles that are waiting on it.
-void _warmCollectionCover(String collectionId) {
+void _warmCollectionCover(String collectionId, String sourceKey) {
   if (!_warmingCollectionCovers.add(collectionId)) return;
   Future.microtask(() async {
     try {
-      final source = ComicSource.find(
-        ComicCollectionStore.find(collectionId)?.sourceKey ?? '',
-      );
+      final source = ComicSource.find(sourceKey);
       await source?.loadComicInfo?.call(collectionId);
     } catch (e) {
       Log.error('ComicCollection', 'Cover warm-up failed: $e');
@@ -268,15 +277,15 @@ ImageProvider? _findImageProvider(Comic comic) {
   // comic: a favourite or history row froze whatever the cover was when it was
   // recorded, which is empty when the collection was favourited before its
   // members had ever loaded. The store always holds the current one.
-  if (ComicCollectionStore.isCollectionSourceKey(comic.sourceKey)) {
-    final collection = ComicCollectionStore.find(comic.id);
-    final cover = collection?.displayCover ?? comic.cover;
+  if (isComicCollectionSourceKey(comic.sourceKey)) {
+    final collection = _comicCollectionCoverResolver?.call(comic.id);
+    final cover = collection?.cover ?? comic.cover;
     if (cover.isEmpty) {
       // Nothing cached yet, which happens when a collection is favourited
       // before it has ever been opened. Warming it fills the member caches (and
       // so the cover) for the next build.
-      if (collection != null && collection.members.isNotEmpty) {
-        _warmCollectionCover(collection.id);
+      if (collection != null && collection.hasMembers) {
+        _warmCollectionCover(comic.id, collection.sourceKey);
       }
       return null;
     }
@@ -409,8 +418,7 @@ class ComicTile extends StatelessWidget {
 
   final ComicTileDisplayMode? displayMode;
 
-  bool get _isCollection =>
-      ComicCollectionStore.isCollectionSourceKey(comic.sourceKey);
+  bool get _isCollection => isComicCollectionSourceKey(comic.sourceKey);
 
   /// Badge text for the tile. A collection gets its own label instead of a
   /// source name (its members may come from several sources), so it is
@@ -668,9 +676,9 @@ class ComicTile extends StatelessWidget {
   }) {
     // A collection's cover arrives asynchronously the first time its members
     // load, so this tile has to rebuild when the store fills it in.
-    if (_isCollection) {
+    if (_isCollection && _comicCollectionChanges != null) {
       return ListenableBuilder(
-        listenable: ComicCollectionStore.changes,
+        listenable: _comicCollectionChanges!,
         builder: (context, _) =>
             _buildImageInner(image: image, onError: onError),
       );
@@ -1611,9 +1619,11 @@ class SimpleComicTile extends StatelessWidget {
 
     // A collection's cover arrives asynchronously the first time its members
     // load, so this tile has to rebuild when the store fills it in.
-    Widget child = ComicCollectionStore.isCollectionSourceKey(comic.sourceKey)
+    Widget child =
+        isComicCollectionSourceKey(comic.sourceKey) &&
+            _comicCollectionChanges != null
         ? ListenableBuilder(
-            listenable: ComicCollectionStore.changes,
+            listenable: _comicCollectionChanges!,
             builder: (context, _) => buildCover(),
           )
         : buildCover();
@@ -1631,7 +1641,7 @@ class SimpleComicTile extends StatelessWidget {
 
     // Same marker as the list tiles, but top-right: the favourite and
     // read-later badges already own the top-left corner of this tile.
-    if (ComicCollectionStore.isCollectionSourceKey(comic.sourceKey)) {
+    if (isComicCollectionSourceKey(comic.sourceKey)) {
       child = Stack(
         children: [
           child,

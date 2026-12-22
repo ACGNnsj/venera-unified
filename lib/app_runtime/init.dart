@@ -10,6 +10,7 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/features/comic_collection/add_to_collection_dialog.dart';
+import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
@@ -54,6 +55,16 @@ Future<void> init(CoreBootstrap core) async {
       rule: rule,
     ),
     addToCollection: showAddToCollectionDialog,
+    collectionCoverResolver: (id) {
+      final collection = ComicCollectionStore.find(id);
+      if (collection == null) return null;
+      return (
+        sourceKey: collection.sourceKey,
+        cover: collection.displayCover,
+        hasMembers: collection.members.isNotEmpty,
+      );
+    },
+    collectionChanges: ComicCollectionStore.changes,
     tileStateResolver: _resolveComicTileState,
     tileImageProviderResolver: _resolveComicTileImageProvider,
     comicCoverReuseResolver: _resolveComicCoverReuse,
