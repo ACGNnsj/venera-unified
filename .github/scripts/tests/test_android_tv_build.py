@@ -367,12 +367,13 @@ class AndroidTvBuildTest(unittest.TestCase):
         passed = {
             "CHANGES_RESULT": "success", "ANDROID_RESULT": "success",
             "WINDOWS_RESULT": "success", "DESKTOP_RESULT": "success",
-            "PLATFORM_REQUIRED": "true", "DESKTOP_REQUIRED": "true",
+            "ANDROID_REQUIRED": "true", "WINDOWS_REQUIRED": "true",
+            "DESKTOP_REQUIRED": "true",
         }
         skipped = {
             "ANDROID_RESULT": "skipped", "WINDOWS_RESULT": "skipped",
-            "DESKTOP_RESULT": "skipped", "PLATFORM_REQUIRED": "false",
-            "DESKTOP_REQUIRED": "false",
+            "DESKTOP_RESULT": "skipped", "ANDROID_REQUIRED": "false",
+            "WINDOWS_REQUIRED": "false", "DESKTOP_REQUIRED": "false",
         }
         cases = [
             ("all required builds passed", {}, True),
@@ -380,6 +381,16 @@ class AndroidTvBuildTest(unittest.TestCase):
             ("desktop failed", {"DESKTOP_RESULT": "failure"}, False),
             ("desktop cancelled", {"DESKTOP_RESULT": "cancelled"}, False),
             ("required Android skipped", {"ANDROID_RESULT": "skipped"}, False),
+            ("required windows skipped", {"WINDOWS_RESULT": "skipped"}, False),
+            ("android only required", {
+                "WINDOWS_REQUIRED": "false", "WINDOWS_RESULT": "skipped",
+            }, True),
+            ("windows only required", {
+                "ANDROID_REQUIRED": "false", "ANDROID_RESULT": "skipped",
+            }, True),
+            ("unrequired windows failure", {
+                **skipped, "WINDOWS_RESULT": "failure",
+            }, False),
             ("documentation skips builds", skipped, True),
             ("mobile only", {"DESKTOP_REQUIRED": "false", "DESKTOP_RESULT": "skipped"}, True),
             ("change detection failed", {**skipped, "CHANGES_RESULT": "failure"}, False),

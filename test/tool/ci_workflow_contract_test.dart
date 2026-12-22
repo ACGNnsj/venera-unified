@@ -308,9 +308,18 @@ void main() {
         gate,
         'bash .github/scripts/pr_platform_gate.sh',
       );
+      expect(jobs['changes']['outputs'], {
+        'android': r'${{ steps.changed.outputs.android }}',
+        'windows': r'${{ steps.changed.outputs.windows }}',
+        'desktop': r'${{ steps.changed.outputs.desktop }}',
+      });
+      expect(jobs['android']['if'], contains("outputs.android == 'true'"));
+      expect(jobs['windows']['if'], contains("outputs.windows == 'true'"));
+      expect(jobs['desktop']['if'], contains("outputs.desktop == 'true'"));
       expect(gateStep['env'], {
         'CHANGES_RESULT': r'${{ needs.changes.result }}',
-        'PLATFORM_REQUIRED': r'${{ needs.changes.outputs.platform }}',
+        'ANDROID_REQUIRED': r'${{ needs.changes.outputs.android }}',
+        'WINDOWS_REQUIRED': r'${{ needs.changes.outputs.windows }}',
         'DESKTOP_REQUIRED': r'${{ needs.changes.outputs.desktop }}',
         'ANDROID_RESULT': r'${{ needs.android.result }}',
         'WINDOWS_RESULT': r'${{ needs.windows.result }}',
@@ -645,7 +654,12 @@ void main() {
     expect(classifier['run'], contains('core.quotePath=false'));
     expect(classifier['run'], contains('git cat-file -e'));
     expect(classifier['run'], contains('::warning::'));
-    expect(classifier['run'], contains('echo "platform=true"'));
+    expect(classifier['run'], contains('echo "android=true"'));
+    expect(classifier['run'], contains('echo "android=false"'));
+    expect(classifier['run'], contains('echo "windows=true"'));
+    expect(classifier['run'], contains('echo "windows=false"'));
+    expect(classifier['run'], contains('echo "desktop=true"'));
+    expect(classifier['run'], contains('echo "desktop=false"'));
 
     final expectedTargets = {
       'android': (

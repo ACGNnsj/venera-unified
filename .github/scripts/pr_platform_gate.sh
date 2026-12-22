@@ -2,7 +2,8 @@
 set -euo pipefail
 
 if [[ "$CHANGES_RESULT" != "success" || \
-      ("$PLATFORM_REQUIRED" == "true" && ("$ANDROID_RESULT" != "success" || "$WINDOWS_RESULT" != "success")) || \
+      ("$ANDROID_REQUIRED" == "true" && "$ANDROID_RESULT" != "success") || \
+      ("$WINDOWS_REQUIRED" == "true" && "$WINDOWS_RESULT" != "success") || \
       ("$DESKTOP_REQUIRED" == "true" && "$DESKTOP_RESULT" != "success") || \
       ("$ANDROID_RESULT" != "success" && "$ANDROID_RESULT" != "skipped") || \
       ("$WINDOWS_RESULT" != "success" && "$WINDOWS_RESULT" != "skipped") || \
