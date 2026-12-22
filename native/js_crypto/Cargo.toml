@@ -1,7 +1,7 @@
 [package]
 name = "venera_js_crypto"
-version = "0.1.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 
 [lib]
 crate-type = ["cdylib", "staticlib"]
@@ -14,11 +14,3 @@ hmac = "0.12"
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
-
-# Keep the per-ABI binary tiny and dependency-free.
-[profile.release]
-lto = true
-opt-level = 3
-panic = "abort"
-strip = true
-codegen-units = 1

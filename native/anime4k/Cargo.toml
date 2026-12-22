@@ -1,12 +1,7 @@
 [package]
 name = "venera_anime4k"
-version = "0.1.0"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 
 [lib]
 crate-type = ["cdylib", "staticlib"]
-
-[profile.release]
-lto = true
-panic = "abort"
-strip = true

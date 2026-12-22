@@ -25,7 +25,7 @@ abstract final class InpaintNative {
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
       if (Platform.isWindows)
-        'native/inpaint/target/release/venera_inpaint.dll',
+        'native/target/release/venera_inpaint.dll',
       if (Platform.isAndroid) 'libvenera_inpaint.so',
       if (Platform.isLinux) 'libvenera_inpaint.so',
       if (Platform.isMacOS) 'libvenera_inpaint.dylib',

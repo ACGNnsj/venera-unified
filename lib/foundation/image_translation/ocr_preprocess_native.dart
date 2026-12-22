@@ -28,7 +28,7 @@ abstract final class OcrPreprocessNative {
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
       if (Platform.isWindows)
-        'native/ocr_preprocess/target/release/venera_ocr_preprocess.dll',
+        'native/target/release/venera_ocr_preprocess.dll',
       if (Platform.isAndroid) 'libvenera_ocr_preprocess.so',
       if (Platform.isLinux) 'libvenera_ocr_preprocess.so',
       if (Platform.isMacOS) 'libvenera_ocr_preprocess.dylib',

@@ -91,7 +91,7 @@ jobs:
           mkdir -p build/security
           : > build/security/rust-audit.log
           status=0
-          for lock in packages/rhttp/rust/Cargo.lock native/*/Cargo.lock; do
+          for lock in packages/rhttp/rust/Cargo.lock native/Cargo.lock; do
             echo "==> $lock" | tee -a build/security/rust-audit.log
             if ! cargo audit --file "$lock" --deny unsound 2>&1 | tee -a build/security/rust-audit.log; then
               status=1

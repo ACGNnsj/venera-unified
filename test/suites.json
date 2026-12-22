@@ -487,7 +487,7 @@
         "native/zip_stream/src/**/*.rs"
       ],
       "kind": "native",
-      "entry": "cargo test --locked --manifest-path native/anime4k/Cargo.toml; cargo test --locked --manifest-path native/jpg_encode/Cargo.toml; cargo test --locked --manifest-path native/zip_stream/Cargo.toml",
+      "entry": "cargo test --locked --manifest-path native/Cargo.toml -p venera_anime4k; cargo test --locked --manifest-path native/Cargo.toml -p venera_jpg_encode; cargo test --locked --manifest-path native/Cargo.toml -p venera_zip_stream",
       "ci": ".github/workflows/build.yml / Build"
     }
   ],

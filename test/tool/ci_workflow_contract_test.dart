@@ -608,7 +608,8 @@ void main() {
     final commands = runs(audit).join('\n');
     expect(commands, isNot(contains('cargo install')));
     expect(commands, contains('packages/rhttp/rust/Cargo.lock'));
-    expect(commands, contains('native/*/Cargo.lock'));
+    expect(commands, contains('native/Cargo.lock'));
+    expect(commands, isNot(contains('native/*/Cargo.lock')));
     expect(commands, contains('--deny unsound'));
     expect(
       steps(audit).any(

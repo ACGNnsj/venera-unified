@@ -26,7 +26,7 @@ abstract final class ZipStreamNative {
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
       if (Platform.isWindows)
-        'native/zip_stream/target/release/venera_zip_stream.dll',
+        'native/target/release/venera_zip_stream.dll',
       if (Platform.isAndroid) 'libvenera_zip_stream.so',
       if (Platform.isLinux) 'libvenera_zip_stream.so',
       if (Platform.isMacOS) 'libvenera_zip_stream.dylib',

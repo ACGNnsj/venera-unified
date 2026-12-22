@@ -23,7 +23,7 @@ abstract final class ImageTransposeNative {
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
       if (Platform.isWindows)
-        'native/image_transpose/target/release/venera_transpose.dll',
+        'native/target/release/venera_transpose.dll',
       if (Platform.isAndroid) 'libvenera_transpose.so',
       if (Platform.isLinux) 'libvenera_transpose.so',
       if (Platform.isMacOS) 'libvenera_transpose.dylib',

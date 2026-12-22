@@ -7,9 +7,8 @@ import 'package:image/image.dart' as image;
 import 'package:venera_unified/features/local_comics/import_export/pdf_jpg_native.dart';
 
 // Quality + volume + timing triple assertion for the Rust JPG migration.
-// Skips when the dev library is not built (CI without
-// native/jpg_encode/target); the package:image path in pdf_import.dart
-// remains the fallback. JPEG is lossy, so 'pixel consistency' means the two
+// Skips when the dev library is not built (CI without a native workspace
+// build); the package:image path in pdf_import.dart remains the fallback. JPEG is lossy, so 'pixel consistency' means the two
 // codecs decode to near-identical rasters (PSNR gate), not byte equality.
 ({Uint8List pixels, int w, int h}) _page(int w, int h) {
   final pixels = Uint8List(w * h * 4);

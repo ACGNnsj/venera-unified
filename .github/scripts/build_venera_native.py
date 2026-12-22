@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+WORKSPACE_MANIFEST = ROOT / "native" / "Cargo.toml"
 CRATES = ("native/inpaint", "native/ocr_preprocess", "native/jpg_encode", "native/image_transpose", "native/anime4k")
 # Android's Dart loaders also open these (lib/foundation/*_native.dart), but
 # the host packagers ship only CRATES: iOS links just the archives listed in
@@ -41,7 +42,7 @@ def run(cmd):
 
 def cargo_build(crate, target=None):
     cmd = ["cargo", "build", "--locked", "--release",
-           "--manifest-path", str(ROOT / crate / "Cargo.toml")]
+           "--manifest-path", str(WORKSPACE_MANIFEST), "-p", lib_name(crate)]
     if target:
         cmd += ["--target", target]
     run(cmd)
@@ -63,9 +64,9 @@ def artifact(crate, target, ext):
     stem = name if ext == ".dll" else "lib" + name
     if ext == ".a":
         stem = "lib" + name
-    # Cross builds land in target/<triple>/release/, host builds in target/release/.
+    # Workspace builds land in native/target/<triple>/release/ or native/target/release/.
     sub = (target + "/release") if target else "release"
-    path = ROOT / crate / "target" / sub / (stem + ext)
+    path = ROOT / "native" / "target" / sub / (stem + ext)
     if not path.is_file() or path.stat().st_size == 0:
         raise RuntimeError("missing native artifact: " + str(path))
     return path

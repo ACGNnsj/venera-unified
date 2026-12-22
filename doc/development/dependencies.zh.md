@@ -58,14 +58,14 @@ English version: [dependencies.en.md](dependencies.en.md)
 
 `packages/rhttp` 保留本地取消回调补丁及 `flutter_rust_bridge =2.11.1`；Rust 传递依赖的来源、版本和安全公告记录在 [LOCAL_PATCHES.md](../../packages/rhttp/LOCAL_PATCHES.md)。项目与 CI 固定 Rust 1.92.0，满足当前安全修复依赖的最低编译器要求。
 
-Dependabot 每周检查 `/packages/rhttp/rust`。Rust 桥接 crate 的升级需要与 Dart 依赖和生成代码一起验证，因此不自动单独升级。`packages/rhttp/rust/Cargo.lock` 与 `native/*/Cargo.lock` 在依赖清单发生变更的 PR、主分支推送、手动触发及每周任务中，由[依赖安全工作流](../../.github/workflows/dependency_review.yml)扫描；已知漏洞和 `unsound` 内存安全告警都会使扫描失败，这项检查同时覆盖已存在于锁文件中的依赖。
+Dependabot 每周检查 `/packages/rhttp/rust` 与 `/native`。Rust 桥接 crate 的升级需要与 Dart 依赖和生成代码一起验证，因此不自动单独升级；`native/` 的 8 个 C-ABI 小库共享根目录 Workspace 的统一锁文件。`packages/rhttp/rust/Cargo.lock` 与 `native/Cargo.lock` 在依赖清单发生变更的 PR、主分支推送、手动触发及每周任务中，由[依赖安全工作流](../../.github/workflows/dependency_review.yml)扫描；已知漏洞和 `unsound` 内存安全告警都会使扫描失败，这项检查同时覆盖已存在于锁文件中的依赖。
 
 本地执行相同检查：
 
 ```sh
 cargo install cargo-audit --version 0.22.2 --locked --no-default-features
 status=0
-for lock in packages/rhttp/rust/Cargo.lock native/*/Cargo.lock; do
+for lock in packages/rhttp/rust/Cargo.lock native/Cargo.lock; do
   cargo audit --file "$lock" --deny unsound || status=1
 done
 exit "$status"

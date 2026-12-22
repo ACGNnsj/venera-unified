@@ -23,7 +23,7 @@ abstract final class WhiteBorderNative {
     final candidates = <String>[
       if (override != null && override.isNotEmpty) override,
       if (Platform.isWindows)
-        'native/white_border/target/release/venera_white_border.dll',
+        'native/target/release/venera_white_border.dll',
       if (Platform.isAndroid) 'libvenera_white_border.so',
       if (Platform.isLinux) 'libvenera_white_border.so',
       if (Platform.isMacOS) 'libvenera_white_border.dylib',
