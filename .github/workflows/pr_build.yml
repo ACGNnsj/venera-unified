@@ -29,7 +29,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          changed_files="$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" --)"
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null ||
+            ! changed_files="$(git -c core.quotePath=false diff --no-renames --name-only "$BASE_SHA" "$HEAD_SHA" -- 2>/dev/null)"; then
+            echo "::warning::无法计算变更文件，回退为全量平台构建"
+            echo "platform=true" >> "$GITHUB_OUTPUT"
+            echo "desktop=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           printf '%s\n' "$changed_files"
           if printf '%s\n' "$changed_files" | grep -Eq \
             '^(lib/|test/|packages/|assets/|android/|apple/|windows/|ios/|macos/|linux/|debian/|patch/|\.github/workflows/|\.github/scripts/|pubspec\.yaml$|pubspec\.lock$|rust-toolchain\.toml$|analysis_options\.yaml$)'; then
@@ -94,6 +100,11 @@ jobs:
             'keyAlias=androiddebugkey' \
             'storeFile=../debug.keystore' \
             > android/key.properties
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # Cargokit 通过 --target-dir 把 Gradle 插件产物放在应用 build/rhttp/build。
+          workspaces: packages/rhttp/rust -> ../../../build/rhttp/build
+          key: android-${{ matrix.flavor }}
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
@@ -132,6 +143,11 @@ jobs:
           flutter-version-file: pubspec.yaml
           architecture: x64
           cache: true
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # CMake 插件的 Cargokit 目标目录是 build/<platform>/<arch>/plugins/rhttp/cargokit_build。
+          workspaces: packages/rhttp/rust -> ../../../build/windows/x64/plugins/rhttp/cargokit_build
+          key: windows-pr
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python .github/scripts/patch_sqlite3_hook.py
@@ -268,6 +284,19 @@ jobs:
           echo "RUSTUP_REAL_BINARY=$RUNNER_TEMP/rustup" >> "$GITHUB_ENV"
           echo "RUSTUP_LOCK_FILE=$RUNNER_TEMP/venera-rustup.lock" >> "$GITHUB_ENV"
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ matrix.target == 'linux' }}
+        with:
+          # Linux 桌面 Cargokit 目标目录；macOS/iOS 的 Xcode TARGET_TEMP_DIR 不稳定，缓存只覆盖 cargo 注册表。
+          workspaces: packages/rhttp/rust -> ../../../build/linux/x64/debug/plugins/rhttp/cargokit_build
+          key: linux-desktop-pr
+      - name: 缓存 macOS 与 iOS 的 cargo 注册表
+        if: ${{ matrix.target != 'linux' }}
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/rhttp/rust
+          cache-targets: 'false'
+          key: ${{ matrix.target }}-registry-pr
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py

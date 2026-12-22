@@ -61,15 +61,20 @@ requirements.
 Dependabot checks `/packages/rhttp/rust` weekly. Rust bridge updates must be
 validated with the Dart dependency and generated code, so they are not upgraded
 independently. The [dependency security workflow](../../.github/workflows/dependency_review.yml)
-audits the complete Rust lockfile on pull requests, main pushes, manual dispatch
-and a weekly schedule. Known vulnerabilities and unsoundness warnings fail the
-audit, including those in dependencies already present in the lockfile.
+audits `packages/rhttp/rust/Cargo.lock` and every `native/*/Cargo.lock` on pull
+requests and main pushes that change dependency manifests, as well as manual
+dispatch and the weekly schedule. Known vulnerabilities and unsoundness warnings
+fail the audit, including those in dependencies already present in the lockfile.
 
 Run the same check locally:
 
 ```sh
 cargo install cargo-audit --version 0.22.2 --locked --no-default-features
-cargo audit --file packages/rhttp/rust/Cargo.lock --deny unsound
+status=0
+for lock in packages/rhttp/rust/Cargo.lock native/*/Cargo.lock; do
+  cargo audit --file "$lock" --deny unsound || status=1
+done
+exit "$status"
 ```
 
 After updating the lockfile, rebuild the native Rhttp library before running
