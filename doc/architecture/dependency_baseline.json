@@ -46,10 +46,6 @@
       "search"
     ],
     [
-      "comic_source",
-      "discovery"
-    ],
-    [
       "comic_widgets",
       "comic_source"
     ],
@@ -140,10 +136,6 @@
     [
       "local_comics",
       "history"
-    ],
-    [
-      "local_comics",
-      "sync"
     ],
     [
       "random",
@@ -784,6 +776,7 @@
     "routing/app_navigation.dart",
     "routing/clipboard_app_link.dart",
     "routing/cloudflare.dart",
+    "routing/comic_archive_navigation.dart",
     "routing/comic_collection_actions.dart",
     "routing/comic_navigation.dart",
     "routing/handle_text_share.dart",

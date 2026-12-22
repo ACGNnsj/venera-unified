@@ -4,9 +4,8 @@ import 'package:venera_unified/components/summary_header.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
-import 'package:venera_unified/features/discovery/discovery.dart';
+import 'package:venera_unified/routing/page_jump_target.dart';
 import 'comic_source_manager.dart';
-import 'comic_source_page.dart';
 import 'source_summary_snapshot.dart';
 
 /// Where tapping a source name should land.
@@ -74,7 +73,7 @@ class ComicSourceSummary extends StatelessWidget {
         child: ClickInkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: () {
-            context.to(() => const ComicSourcePage());
+            openComicSourcePage(context);
           },
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -95,9 +94,9 @@ class ComicSourceSummary extends StatelessWidget {
                       return ClickInkWell(
                         onTap: () {
                           if (target == ComicSourceJumpTarget.explore) {
-                            context.to(() => SingleExplorePage(titles.first));
+                            openSingleExplorePage(context, titles.first);
                           } else {
-                            context.to(() => const ComicSourcePage());
+                            openComicSourcePage(context);
                           }
                         },
                         borderRadius: const BorderRadius.all(

@@ -5,6 +5,16 @@ import 'package:venera_unified/features/search/search.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/log.dart';
 
+/// Opens the explore page for the for [title].
+void openSingleExplorePage(BuildContext context, String title) {
+  context.to(() => SingleExplorePage(title));
+}
+
+/// Opens the comic source management page.
+void openComicSourcePage(BuildContext context) {
+  context.to(() => const ComicSourcePage());
+}
+
 extension PageJumpTargetNavigation on PageJumpTarget {
   void jump(BuildContext context) {
     if (page == "search") {

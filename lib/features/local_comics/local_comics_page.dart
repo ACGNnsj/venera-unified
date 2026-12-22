@@ -25,7 +25,7 @@ import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_export.dart';
-import 'package:venera_unified/features/sync/sync.dart';
+import 'package:venera_unified/routing/comic_archive_navigation.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
@@ -650,18 +650,12 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   Future<bool> archiveComics(List<LocalComic> comics) async {
     if (comics.isEmpty) return false;
-    final config = BackupConfig.fromSettings();
-    if (!config.isValid) {
-      context.showMessage(message: "Invalid WebDAV archive configuration".tl);
-      return false;
-    }
-
-    final result = await showComicArchiveTransferDialog(
+    return archiveLocalComics(
       context,
+      comics,
       title: 'Archive to WebDAV'.tl,
-      batch: ComicBackupManager.instance.createBackupBatch(comics),
+      invalidConfigMessage: "Invalid WebDAV archive configuration".tl,
     );
-    return result.success > 0;
   }
 
   List<MenuEntry> exportActions(
