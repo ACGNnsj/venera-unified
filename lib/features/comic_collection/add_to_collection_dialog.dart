@@ -6,8 +6,7 @@ import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/features/comic_collection/collection_source.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
-import 'package:venera_unified/features/favorites/favorites_api.dart';
-import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -82,14 +81,14 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
   @override
   void initState() {
     super.initState();
-    folders = LocalFavoritesManager().folderNames;
+    folders = favoriteFolderNames();
     nameController.text = widget.comics.first.title;
     labelControllers = widget.comics
         .map((c) => TextEditingController(text: c.title))
         .toList();
     // Defaults to the folder the first comic is already in, so the collection
     // lands beside the comics it replaces rather than in an unrelated folder.
-    final existing = LocalFavoritesManager().find(
+    final existing = favoriteFoldersContaining(
       widget.comics.first.id,
       ComicType.fromKey(widget.comics.first.sourceKey),
     );
@@ -159,10 +158,10 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
   /// Removes the member comics from every local favorite folder holding them.
   Future<void> _unfavoriteMembers() async {
     for (final comic in widget.comics) {
-      final type = ComicType.fromKey(comic.sourceKey);
-      for (final folder in LocalFavoritesManager().find(comic.id, type)) {
-        await LocalFavoritesManager().deleteComicWithId(folder, comic.id, type);
-      }
+      await removeComicFromAllFavoriteFolders(
+        comic.id,
+        ComicType.fromKey(comic.sourceKey),
+      );
     }
   }
 
@@ -201,21 +200,17 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
       final folder = favoriteFolder;
       if (folder != null && folders.contains(folder)) {
         final fresh = ComicCollectionStore.find(collection.id) ?? collection;
-        await LocalFavoritesManager().addComic(
+        await addComicToFavoriteFolder(
           folder,
-          FavoriteItem(
-            id: fresh.id,
-            name: fresh.displayName,
-            // Stored raw, not resolved: a resolved local-file cover is an absolute
-            // path on THIS device, and favourites travel through sync. The tile
-            // re-reads the collection's cover anyway, so this is only a fallback.
-            coverPath: fresh.customCover.trim().isNotEmpty
-                ? fresh.customCover
-                : fresh.displayCover,
-            author: '',
-            type: ComicType.fromKey(fresh.sourceKey),
-            tags: const [],
-          ),
+          id: fresh.id,
+          name: fresh.displayName,
+          // Stored raw, not resolved: a resolved local-file cover is an absolute
+          // path on THIS device, and favourites travel through sync. The tile
+          // re-reads the collection's cover anyway, so this is only a fallback.
+          coverPath: fresh.customCover.trim().isNotEmpty
+              ? fresh.customCover
+              : fresh.displayCover,
+          type: ComicType.fromKey(fresh.sourceKey),
         );
       }
 

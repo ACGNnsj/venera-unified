@@ -11,14 +11,6 @@
     ],
     [
       "comic_collection",
-      "favorites"
-    ],
-    [
-      "comic_collection",
-      "history"
-    ],
-    [
-      "comic_collection",
       "local_comics"
     ],
     [
@@ -59,10 +51,6 @@
     ],
     [
       "comic_widgets",
-      "comic_collection"
-    ],
-    [
-      "comic_widgets",
       "comic_source"
     ],
     [
@@ -72,10 +60,6 @@
     [
       "discovery",
       "comic_widgets"
-    ],
-    [
-      "favorites",
-      "comic_collection"
     ],
     [
       "favorites",
@@ -112,10 +96,6 @@
     [
       "follow_updates",
       "history"
-    ],
-    [
-      "history",
-      "comic_collection"
     ],
     [
       "history",
@@ -812,6 +792,7 @@
     "routing/app_navigation.dart",
     "routing/clipboard_app_link.dart",
     "routing/cloudflare.dart",
+    "routing/comic_collection_actions.dart",
     "routing/comic_navigation.dart",
     "routing/handle_text_share.dart",
     "routing/local_reading.dart",

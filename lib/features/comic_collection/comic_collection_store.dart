@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 
 /// How a collection lays out the chapters of its members.
@@ -241,7 +242,7 @@ abstract class ComicCollectionStore {
     notifyChanged();
   }
 
-  static const sourceKeyPrefix = 'comic_collection_';
+  static const sourceKeyPrefix = comicCollectionSourceKeyPrefix;
 
   /// Directory (under the app's data path) holding covers picked from a file.
   static const coverDirName = 'collection_covers';
@@ -315,7 +316,7 @@ abstract class ComicCollectionStore {
   /// members may come from several sources), and to stop a collection from being
   /// added to another collection.
   static bool isCollectionSourceKey(String? key) =>
-      key != null && key.startsWith(sourceKeyPrefix);
+      isComicCollectionSourceKey(key);
 
   /// Always returns a fresh, mutable list: callers add, remove and reorder in
   /// place before writing back, so handing out a const literal for the

@@ -8,11 +8,10 @@ import 'package:venera_unified/features/comic_collection/collection_source.dart'
 import 'package:venera_unified/features/comic_collection/comic_collection_edit_page.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
+import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
     hide openComicPage;
-import 'package:venera_unified/features/favorites/favorites.dart';
-import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -35,14 +34,8 @@ import 'package:venera_unified/routing/app_navigation.dart';
 /// database, so the folder loop below already removes it.
 Future<void> deleteComicCollection(ComicCollection collection) async {
   final type = ComicType.fromKey(collection.sourceKey);
-  for (final folder in LocalFavoritesManager().find(collection.id, type)) {
-    await LocalFavoritesManager().deleteComicWithId(
-      folder,
-      collection.id,
-      type,
-    );
-  }
-  await HistoryManager().remove(collection.id, type);
+  await removeComicFromAllFavoriteFolders(collection.id, type);
+  await removeComicFromHistory(collection.id, type);
   // A cover picked from a file lives in our own data directory, so deleting the
   // collection has to take it along or it stays there for good.
   try {
@@ -302,8 +295,11 @@ class _ComicCollectionsPageState extends State<ComicCollectionsPage> {
     if (comics.isEmpty) return;
     try {
       for (final comic in comics) {
-        await LocalFavoritesManager().setReadLater(
-          _toFavoriteItem(comic),
+        await setComicReadLater(
+          id: comic.id,
+          name: comic.title,
+          coverPath: comic.cover,
+          type: ComicType.fromKey(comic.sourceKey),
           included: true,
           folderName: 'Read later'.tl,
         );
@@ -316,15 +312,6 @@ class _ComicCollectionsPageState extends State<ComicCollectionsPage> {
       if (mounted) context.showMessage(message: 'Error'.tl);
     }
   }
-
-  FavoriteItem _toFavoriteItem(Comic comic) => FavoriteItem(
-    id: comic.id,
-    name: comic.title,
-    coverPath: comic.cover,
-    author: '',
-    type: ComicType.fromKey(comic.sourceKey),
-    tags: const [],
-  );
 
   Comic _asComic(ComicCollection collection) => Comic(
     collection.displayName,
@@ -370,7 +357,7 @@ class _ComicCollectionsPageState extends State<ComicCollectionsPage> {
           break;
         case 'favorite':
           final comics = selectedCollections.map(_asComic).toList();
-          if (comics.isNotEmpty) addFavorite(context, comics);
+          if (comics.isNotEmpty) addComicsToFavorites(context, comics);
           break;
         case 'readLater':
           _addSelectedToReadLater();

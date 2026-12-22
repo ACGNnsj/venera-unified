@@ -24,8 +24,7 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
-import 'package:venera_unified/features/comic_collection/add_to_collection_dialog.dart';
-import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
+import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
@@ -44,6 +43,7 @@ import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -1427,8 +1427,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                   // Hidden when the selection contains a collection, since
                   // collections cannot nest.
                   if (!selection.any(
-                    (e) =>
-                        ComicCollectionStore.isCollectionSourceKey(e.sourceKey),
+                    (e) => isComicCollectionSourceKey(e.sourceKey),
                   ))
                     MenuEntry(
                       icon: Icons.library_add,

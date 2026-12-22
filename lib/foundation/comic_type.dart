@@ -38,3 +38,13 @@ class ComicType {
     }
   }
 }
+
+/// Prefix of every collection's synthetic source key. Collections are
+/// exposed to the rest of the app as a built-in source with this prefix, so
+/// the check lives here where any layer may use it without depending on the
+/// comic_collection feature.
+const comicCollectionSourceKeyPrefix = 'comic_collection_';
+
+/// Whether [key] identifies a comic collection rather than a real source.
+bool isComicCollectionSourceKey(String? key) =>
+    key != null && key.startsWith(comicCollectionSourceKeyPrefix);
