@@ -5,7 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/app_runtime/local_related_data.dart';
+import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
+import 'package:venera_unified/features/local_comics/local_related_data.dart';
 import 'package:venera_unified/features/local_comics/local_storage_guard.dart';
 
 import '../../support/sqlite_test_environment.dart';
@@ -28,6 +32,15 @@ LocalComic _localComic(String id, {List<String> downloaded = const []}) {
 }
 
 void main() {
+  setUpAll(() {
+    configureLocalComicRelatedData(
+      createManagedLocalComicRelatedData(
+        favorites: LocalFavoritesManager(),
+        history: HistoryManager(),
+      ),
+    );
+  });
+
   test('record writes require the active exclusive owner', () async {
     final root = Directory.systemTemp.createTempSync('local-writer-owner-');
     App.dataPath = root.path;

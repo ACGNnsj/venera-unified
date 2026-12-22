@@ -1405,11 +1405,12 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
                         );
                       },
                     ),
-                  MenuEntry(
-                    icon: Icons.download,
-                    text: "Download".tl,
-                    onClick: downloadSelected,
-                  ),
+                  if (widget.downloadToLocal != null)
+                    MenuEntry(
+                      icon: Icons.download,
+                      text: "Download".tl,
+                      onClick: downloadSelected,
+                    ),
                   // Hidden when the selection contains a collection, since
                   // collections cannot nest.
                   if (!selection.any(

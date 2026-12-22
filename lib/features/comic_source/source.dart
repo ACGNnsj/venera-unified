@@ -9,6 +9,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/js_engine.dart';
 import 'package:venera_unified/foundation/log.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/res.dart';
 
 export 'package:venera_unified/foundation/category_descriptor.dart';
@@ -56,6 +57,11 @@ void configureComicSourceRegistry({
   _comicSourceResolver = find;
   _comicSourceIntKeyResolver = fromIntKey;
   _comicSourceIsEmptyResolver = isEmpty;
+  // Keep the foundation type resolvers in step with this registry so display
+  // code (FavoriteItem description/sourceKey) resolves names and keys even in
+  // setups that configure the registry directly, without the bridge call.
+  ComicType.configureSourceKeyResolver((value) => fromIntKey(value)?.key);
+  ComicType.configureNameResolver((value) => fromIntKey(value)?.name);
 }
 
 void configureComicSourceDataSavedHandler(
