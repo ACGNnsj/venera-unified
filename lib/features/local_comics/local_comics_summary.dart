@@ -15,7 +15,7 @@ import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
     hide openComicPage;
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
-import 'package:venera_unified/features/sync/sync.dart';
+import 'package:venera_unified/routing/comic_archive_navigation.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
@@ -163,10 +163,10 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
                       },
                     ),
                   const Spacer(),
-                  if (BackupConfig.fromSettings().isValid)
+                  if (isComicArchiveConfigured())
                     Button.outlined(
                       onPressed: () {
-                        context.to(() => const ComicArchivePage());
+                        openComicArchivePage(context);
                       },
                       child: Text("Archive".tl),
                     ).paddingRight(8),
