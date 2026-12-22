@@ -308,7 +308,7 @@
       ],
       "kind": "native",
       "entry": "ctest with VENERA_NATIVE_BUILD_TESTS=ON",
-      "ci": ".github/workflows/analyze.yml / flutter-native"
+      "ci": ".github/workflows/analyze.yml / native-sanitizers"
     },
     {
       "id": "saf-descriptors",
@@ -317,7 +317,7 @@
       ],
       "kind": "native",
       "entry": "ctest with VENERA_SAF_BUILD_TESTS=ON",
-      "ci": ".github/workflows/analyze.yml / flutter-native"
+      "ci": ".github/workflows/analyze.yml / native-sanitizers"
     },
     {
       "id": "windows-startup",

@@ -15,7 +15,7 @@ from merge_dart_coverage import merge
 from test_execution import load_skip_policy, partition_default, validate_complete_arguments, validate_declared_arguments, validate_skips
 from test_suites import ROOT, application_tests, load_manifest, paths, select_suite
 
-REQUIRED_JOBS = ('flutter-fast', 'flutter-native', 'flutter-full', 'flutter-tv')
+REQUIRED_JOBS = ('flutter-fast', 'flutter-native', 'native-sanitizers', 'flutter-full', 'flutter-tv')
 EMPTY_FIELDS = ('missing_files', 'unexpected_files', 'duplicate_files', 'zero_case_files',
                 'protocol_errors', 'unfinished_tests', 'unknown_groups', 'errors')
 

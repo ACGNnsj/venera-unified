@@ -129,6 +129,13 @@ jobs:
             --target aarch64-linux-android \
             --target armv7-linux-androideabi \
             --target x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            native
+            packages/rhttp/rust -> ../../../build/rhttp/build
+          key: release-android-${{ matrix.flavor }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: 配置 Gradle 插件仓库
         run: |
           mkdir -p ~/.gradle/init.d
@@ -261,6 +268,11 @@ jobs:
           }
       - name: 准备 Rust 工具链
         run: python .github/scripts/prepare_rust_toolchain.py
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          key: release-windows-native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: 构建 Windows 安装包
         env:
           # 仓库变量为空时 build.py 回落到侧载默认身份；提交商店前在仓库
@@ -475,6 +487,12 @@ jobs:
           python3 .github/scripts/prepare_rust_toolchain.py \
             --target aarch64-apple-darwin \
             --target x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          key: release-macos-native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: 'false'
       - name: 串行化 Rustup 安装操作
         run: |
           mkdir -p "$HOME/.cargo/bin"
@@ -546,6 +564,12 @@ jobs:
             --target aarch64-apple-darwin \
             --target x86_64-apple-darwin \
             --target aarch64-apple-ios
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: native
+          key: release-ios-native
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-bin: 'false'
       - name: 串行化 Rustup 安装操作
         run: |
           mkdir -p "$HOME/.cargo/bin"
@@ -632,6 +656,13 @@ jobs:
           cache: true
       - name: 准备 Rust 工具链
         run: python3 .github/scripts/prepare_rust_toolchain.py
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            native
+            packages/rhttp/rust -> ../../../build/linux/x64/release/plugins/rhttp/cargokit_build
+          key: release-linux-x64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
@@ -688,6 +719,13 @@ jobs:
       # ARM runner 上 github.com 的 git 依赖克隆会偶发中断（Git error, exit 69），
       # 于是把 pub get 包成重试：失败就清掉 git 依赖的裸镜像再来一次。
       # 2026-11-09 起 webdav_client 已改为本地包，剩下的四个 git 依赖仍走这条路。
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            native
+            packages/rhttp/rust -> ../../../build/linux/arm64/release/plugins/rhttp/cargokit_build
+          key: release-linux-arm64
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: 拉取依赖
         run: |
           set -uo pipefail
