@@ -702,7 +702,12 @@ void main() {
     final vendorJob = (vendor['jobs'] as YamlMap)['vendor'] as YamlMap;
     final commands = runs(vendorJob).join('\n');
     final branch = RegExp(
-      r'if \[ -f "\$APP_DIR/native/Cargo\.toml" \]; then(.*?)else(.*?)fi',
+      r'^if \[ -f "\$APP_DIR/native/Cargo\.toml" \]; then$'
+      r'(.*?)'
+      r'^else$'
+      r'(.*?)'
+      r'^fi$',
+      multiLine: true,
       dotAll: true,
     ).firstMatch(commands);
     expect(branch, isNotNull, reason: 'vendor must branch on the tag layout');
@@ -712,6 +717,10 @@ void main() {
         r'( cd "$APP_DIR/native" && cargo vendor --no-delete --versioned-dirs "$VENDOR_DIR" )',
       ),
     );
+    expect(
+      branch.group(1),
+      contains(r'>> "$RUNNER_TEMP/plugin-vendor-config.txt"'),
+    );
     final legacy = branch.group(2)!;
     expect(legacy, contains(r'for manifest in "$APP_DIR"/native/*/Cargo.toml'));
     expect(
@@ -720,5 +729,6 @@ void main() {
         r'( cd "$crate_dir" && cargo vendor --no-delete --versioned-dirs "$VENDOR_DIR" )',
       ),
     );
+    expect(legacy, contains(r'>> "$RUNNER_TEMP/plugin-vendor-config.txt"'));
   });
 }
