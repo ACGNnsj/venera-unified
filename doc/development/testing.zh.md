@@ -64,7 +64,7 @@ python .github/scripts/run_flutter_tests.py --suite tv --output build/test-audit
 
 原生准备器从当前源码编译 QuickJS 插件、ZIP 与 Venera 原生库并执行其 ctest，再将实际解析的 `libsqlite3.so` 与当前 Rhttp 库放入同一 bundle。`build/test-native/lib` 下的 `libflutter_qjs_plugin.so`、`libzip_flutter.so`、`libvenera_native.so`、`libsqlite3.so`、`librhttp.so` 五个文件必须存在且能实际加载；`VENERA_REQUIRE_NATIVE_TEST_LIBRARIES=1` 时缺少依赖即失败（读取方见 `test/support/native_test_environment.dart`）。下载 CI bundle 后可执行 `python .github/scripts/prepare_linux_test_libraries.py --verify-only` 核对文件摘要并加载必需库。
 
-ASan／UBSan 与 SAF descriptor 回归仍在质量工作流的 `flutter-native` job 中实际编译执行（`packages/venera_native/src` 与 `packages/venera_saf/src`，分别以 `VENERA_NATIVE_BUILD_TESTS=ON`、`VENERA_SAF_BUILD_TESTS=ON` 配置），完整命令见[质量工作流](../../.github/workflows/analyze.yml)。Dart mock 不能替代句柄、ABI 和内存安全证据。原生代码或安全依赖变化需要重新构建并运行相关入口。
+ASan／UBSan 与 SAF descriptor 回归仍在质量工作流的 `native-sanitizers` job 中实际编译执行（`packages/venera_native/src` 与 `packages/venera_saf/src`，分别以 `VENERA_NATIVE_BUILD_TESTS=ON`、`VENERA_SAF_BUILD_TESTS=ON` 配置），完整命令见[质量工作流](../../.github/workflows/analyze.yml)。Dart mock 不能替代句柄、ABI 和内存安全证据。原生代码或安全依赖变化需要重新构建并运行相关入口。
 
 ## Windows 与其他平台
 
@@ -101,7 +101,7 @@ macOS 跳过策略（`source_review`）记录经源码审查的明确条件，�
 
 ## CI 汇总和证据
 
-质量工作流独立运行 fast、原生准备／sanitizers、三个 full 分片及 TV（`flutter-fast`、`flutter-native`、`flutter-full` 分片矩阵、`flutter-tv`）。每个 full 分片从同一次运行下载已验证的五库 bundle，保持文件级完整执行；matrix 的 `fail-fast: false` 保留其余分片的诊断。PR 与主线通过同一质量工作流复用上述保障（`main.yml` 与 `build.yml` 调用 `analyze.yml`）；关键慢测试继续执行。
+质量工作流独立运行 fast、原生准备／sanitizers、三个 full 分片及 TV（`flutter-fast`、`flutter-native`、`native-sanitizers`、`flutter-full` 分片矩阵、`flutter-tv`）。每个 full 分片从同一次运行下载已验证的五库 bundle，保持文件级完整执行；matrix 的 `fail-fast: false` 保留其余分片的诊断。PR 与主线通过同一质量工作流复用上述保障（`main.yml` 与 `build.yml` 调用 `analyze.yml`）；关键慢测试继续执行。
 
 稳定门禁名称仍为「Flutter 测试与覆盖率」。它在 `always()` 条件下验证所有必需 job 成功，再读取实际 machine 报告，核对来源 commit、清单归属、分片文件并集、用例 ID／数量／终态及跳过理由（聚合逻辑见 `aggregate_flutter_tests.py`）。每份请求的 LCOV 必须存在且摘要匹配。失败、取消、意外跳过、漏文件、过期 case 和错误编译身份都会阻止通过；TV 的实际报告单独收集，不混入普通覆盖率分母。
 

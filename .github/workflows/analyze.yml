@@ -102,7 +102,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: 安装 mold 链接器
-        run: sudo apt-get update -y && sudo apt-get install -y mold
+        run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends mold
       # 实测：冷缓存 203s→热缓存 16s，job 从 4m 降到 40s。
       # 只缓存本 crate 的 target，只在 main 回写，避免 PR 分支挤掉仓库 10GB 配额。
       - uses: Swatinem/rust-cache@v2
@@ -260,7 +260,7 @@ jobs:
           architecture: x64
           cache: true
       - name: 安装 cnativeapi Linux 构建依赖
-        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+        run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
@@ -278,33 +278,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  flutter-native:
-    name: Flutter 原生库与内存安全
-    needs: rhttp-native
+  native-sanitizers:
+    name: 原生 ABI 与 SAF 内存安全（ASan/UBSan）
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
-    env:
-      VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version-file: pubspec.yaml
-          architecture: x64
-          cache: true
-      - run: flutter pub get --enforce-lockfile
-      - name: 加固 sqlite3 原生库下载
-        run: python3 .github/scripts/patch_sqlite3_hook.py
-      - uses: actions/download-artifact@v8
-        with:
-          name: linux-rhttp-test-library
-          path: build/test-native/lib
-      - name: 准备 Linux 原生测试库
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y cmake ninja-build g++ pkg-config libsqlite3-dev
-          python3 .github/scripts/prepare_linux_test_libraries.py
+      - name: 安装 CMake/Ninja 构建工具
+        run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends cmake ninja-build g++
       - name: 验证原生编码与归档 ABI 的内存安全
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
@@ -329,6 +310,34 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
           cmake --build build/saf-sanitizers --parallel 2
           ctest --test-dir build/saf-sanitizers --output-on-failure
+
+  flutter-native:
+    name: Flutter 原生测试库准备
+    needs: rhttp-native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      VENERA_REQUIRE_NATIVE_TEST_LIBRARIES: '1'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          flutter-version-file: pubspec.yaml
+          architecture: x64
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: 加固 sqlite3 原生库下载
+        run: python3 .github/scripts/patch_sqlite3_hook.py
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-rhttp-test-library
+          path: build/test-native/lib
+      - name: 准备 Linux 原生测试库
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends cmake ninja-build g++ pkg-config libsqlite3-dev
+          python3 .github/scripts/prepare_linux_test_libraries.py
       - name: 保存已验证的共享测试库
         uses: actions/upload-artifact@v7
         with:
@@ -358,7 +367,7 @@ jobs:
           architecture: x64
           cache: true
       - name: 安装 cnativeapi Linux 构建依赖
-        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+        run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
@@ -401,7 +410,7 @@ jobs:
           architecture: x64
           cache: true
       - name: 安装 cnativeapi Linux 构建依赖
-        run: sudo apt-get update -y && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev
+        run: sudo apt-get update -y && sudo apt-get install -y --no-install-recommends libgtk-3-dev libx11-dev libxi-dev
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
@@ -427,7 +436,7 @@ jobs:
   flutter-tests:
     name: Flutter 测试与覆盖率
     if: ${{ always() }}
-    needs: [flutter-fast, flutter-native, flutter-full, flutter-tv]
+    needs: [flutter-fast, flutter-native, native-sanitizers, flutter-full, flutter-tv]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

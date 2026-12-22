@@ -88,7 +88,7 @@ class CompleteFlutterAggregationTest(unittest.TestCase):
         self.assertEqual((result['tv']['files'], result['tv']['cases']), (1, 1))
 
     def test_each_required_job_rejects_failure_cancellation_skip_or_missing_state(self):
-        expected = {name: {'result': 'success'} for name in ['flutter-fast', 'flutter-native', 'flutter-full', 'flutter-tv']}
+        expected = {name: {'result': 'success'} for name in ['flutter-fast', 'flutter-native', 'native-sanitizers', 'flutter-full', 'flutter-tv']}
         require_jobs(expected)
         for name in expected:
             for state in ['failure', 'cancelled', 'skipped', None]:
@@ -101,6 +101,13 @@ class CompleteFlutterAggregationTest(unittest.TestCase):
             require_jobs([])
         with self.assertRaises(ValueError):
             require_jobs({**expected, 'flutter-full': 'success'})
+
+    def test_extra_required_job_failure_cannot_pass_the_gate(self):
+        results = {name: {'result': 'success'} for name in
+                   ['flutter-fast', 'flutter-native', 'native-sanitizers', 'flutter-full', 'flutter-tv']}
+        results['native-sanitizers']['result'] = 'failure'
+        with self.assertRaises(ValueError):
+            require_jobs(results)
 
     def test_wrong_commit_manifest_platform_group_or_partial_execution_fails(self):
         changes = [{'source_commit': 'old-source'}, {'suite_manifest_sha256': 'old-manifest'},
@@ -155,7 +162,7 @@ class CompleteFlutterAggregationTest(unittest.TestCase):
 
     def test_tv_requires_actual_evidence_after_a_successful_job(self):
         require_jobs({name: {'result': 'success'} for name in
-                      ['flutter-fast', 'flutter-native', 'flutter-full', 'flutter-tv']})
+                      ['flutter-fast', 'flutter-native', 'native-sanitizers', 'flutter-full', 'flutter-tv']})
         (self.tv_folder / 'summary.json').unlink()
         with self.assertRaises(FileNotFoundError):
             self.aggregate()

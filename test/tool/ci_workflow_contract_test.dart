@@ -360,6 +360,7 @@ void main() {
     expect(needs(gate), {
       'flutter-fast',
       'flutter-native',
+      'native-sanitizers',
       'flutter-full',
       'flutter-tv',
     });
@@ -410,6 +411,20 @@ void main() {
       expect(needs(jobs['flutter-fast'] as YamlMap), isEmpty);
       final native = jobs['flutter-native'] as YamlMap;
       expect(needs(native), {'rhttp-native'});
+      final sanitizers = jobs['native-sanitizers'] as YamlMap;
+      expect(needs(sanitizers), isEmpty);
+      expect(
+        steps(sanitizers).any(
+          (step) =>
+              step['uses'] is String &&
+              (step['uses'] as String).startsWith('subosito/flutter-action@'),
+        ),
+        isFalse,
+      );
+      expect(
+        runs(native).join('\n'),
+        isNot(contains('-fsanitize=address,undefined')),
+      );
       for (final name in [
         'flutter-fast',
         'flutter-native',
@@ -435,7 +450,7 @@ void main() {
         '-DVENERA_NATIVE_BUILD_TESTS=ON',
         '-DVENERA_SAF_BUILD_TESTS=ON',
       ]) {
-        final step = commandStep(native, flag);
+        final step = commandStep(sanitizers, flag);
         expect(step['run'], contains('-fsanitize=address,undefined'));
         expect(step['run'], contains('ctest'));
         expect(step['env']['ASAN_OPTIONS'], contains('halt_on_error=1'));
@@ -730,5 +745,101 @@ void main() {
       ),
     );
     expect(legacy, contains(r'>> "$RUNNER_TEMP/plugin-vendor-config.txt"'));
+  });
+
+  test('release builds cache Rust workspaces after the pinned toolchain', () {
+    final jobs = workflow('build')['jobs'] as YamlMap;
+    const expected = <String, (String, Set<String>)>{
+      'Build_Android': (
+        r'release-android-${{ matrix.flavor }}',
+        {'native', 'packages/rhttp/rust -> ../../../build/rhttp/build'},
+      ),
+      'Build_Windows': (r'release-windows-native', {'native'}),
+      'Build_MacOS': (r'release-macos-native', {'native'}),
+      'Build_IOS': (r'release-ios-native', {'native'}),
+      'Build_Linux_x64': (
+        r'release-linux-x64',
+        {
+          'native',
+          'packages/rhttp/rust -> ../../../build/linux/x64/release/plugins/rhttp/cargokit_build',
+        },
+      ),
+      'Build_Linux_ARM64': (
+        r'release-linux-arm64',
+        {
+          'native',
+          'packages/rhttp/rust -> ../../../build/linux/arm64/release/plugins/rhttp/cargokit_build',
+        },
+      ),
+    };
+    for (final MapEntry(key: jobName, value: (key, workspaces))
+        in expected.entries) {
+      final job = jobs[jobName] as YamlMap;
+      final jobSteps = steps(job);
+      final caches = jobSteps
+          .where(
+            (step) =>
+                step['uses'] is String &&
+                (step['uses'] as String).startsWith('Swatinem/rust-cache@'),
+          )
+          .toList();
+      expect(caches, hasLength(1), reason: '$jobName must cache Rust once');
+      final cache = caches.single;
+      expect(
+        (cache['uses'] as String).split('@').last,
+        matches(RegExp(r'^[0-9a-f]{40}$')),
+      );
+      final withMap = cache['with'] as YamlMap;
+      final actualWorkspaces = (withMap['workspaces'] as String)
+          .split('\n')
+          .map((line) => line.trim())
+          .where((line) => line.isNotEmpty)
+          .toSet();
+      expect(actualWorkspaces, workspaces, reason: '$jobName workspaces');
+      expect(withMap['key'], key);
+      expect(withMap['save-if'], contains("github.ref == 'refs/heads/main'"));
+      expect(withMap['save-if'], isNot(contains('refs/tags')));
+      final cacheIndex = jobSteps.indexOf(cache);
+      expect(
+        cacheIndex,
+        greaterThan(commandIndex(job, 'prepare_rust_toolchain.py')),
+      );
+      for (final consumer in [
+        'build_venera_native.py',
+        'windows/build.py',
+        'debian/build.py',
+        'flutter build',
+      ]) {
+        final consumerIndex = jobSteps.indexWhere(
+          (step) =>
+              step['run'] is String &&
+              (step['run'] as String).contains(consumer),
+        );
+        if (consumerIndex >= 0) {
+          expect(
+            cacheIndex,
+            lessThan(consumerIndex),
+            reason: '$jobName cache must precede $consumer',
+          );
+        }
+      }
+      if (jobName == 'Build_MacOS' || jobName == 'Build_IOS') {
+        expect(withMap['cache-bin'], 'false');
+      }
+    }
+    for (final jobName in jobs.keys) {
+      if (expected.containsKey(jobName)) continue;
+      final other = jobs[jobName] as YamlMap;
+      if (!other.containsKey('steps')) continue;
+      expect(
+        steps(other).where(
+          (step) =>
+              step['uses'] is String &&
+              (step['uses'] as String).startsWith('Swatinem/rust-cache@'),
+        ),
+        isEmpty,
+        reason: '$jobName does not build Rust and must not cache it',
+      );
+    }
   });
 }
