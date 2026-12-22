@@ -3,7 +3,7 @@ import 'favorite_models.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/menu.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
+import 'package:venera_unified/components/comic_detail_action_button.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';

@@ -6,7 +6,7 @@ import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/features/comic_collection/collection_source.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -264,13 +264,12 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
   /// opened the comic page below this one whenever the editor itself sat on the
   /// root navigator, which looked like a dead tap (#185).
   void _openMember(CollectionMember member) {
-    context.to(
-      () => ComicPage(
-        id: member.comicId,
-        sourceKey: member.sourceKey,
-        cover: member.cachedCover,
-        title: member.label,
-      ),
+    openComicPage(
+      context,
+      id: member.comicId,
+      sourceKey: member.sourceKey,
+      cover: member.cachedCover,
+      title: member.label,
     );
   }
 
@@ -279,13 +278,12 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
   void _preview() {
     final c = collection;
     if (c == null) return;
-    context.to(
-      () => ComicPage(
-        id: c.id,
-        sourceKey: c.sourceKey,
-        cover: c.displayCover,
-        title: c.displayName,
-      ),
+    openComicPage(
+      context,
+      id: c.id,
+      sourceKey: c.sourceKey,
+      cover: c.displayCover,
+      title: c.displayName,
     );
   }
 

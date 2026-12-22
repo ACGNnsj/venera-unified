@@ -3,10 +3,6 @@
   "allowed_feature_edges": [
     [
       "comic_collection",
-      "comic_details"
-    ],
-    [
-      "comic_collection",
       "comic_source"
     ],
     [
@@ -83,10 +79,6 @@
     ],
     [
       "favorites",
-      "comic_details"
-    ],
-    [
-      "favorites",
       "comic_source"
     ],
     [
@@ -100,14 +92,6 @@
     [
       "favorites",
       "local_comics"
-    ],
-    [
-      "favorites",
-      "reader"
-    ],
-    [
-      "favorites",
-      "source_migration"
     ],
     [
       "follow_updates",
@@ -135,10 +119,6 @@
     ],
     [
       "history",
-      "comic_details"
-    ],
-    [
-      "history",
       "comic_source"
     ],
     [
@@ -171,10 +151,6 @@
     ],
     [
       "local_comics",
-      "comic_details"
-    ],
-    [
-      "local_comics",
       "comic_source"
     ],
     [
@@ -192,10 +168,6 @@
     [
       "local_comics",
       "history"
-    ],
-    [
-      "local_comics",
-      "reader"
     ],
     [
       "local_comics",
@@ -236,10 +208,6 @@
     [
       "reader",
       "local_comics"
-    ],
-    [
-      "search",
-      "comic_details"
     ],
     [
       "search",
@@ -604,6 +572,7 @@
     "components/async_confirm_dialog.dart",
     "components/button.dart",
     "components/code.dart",
+    "components/comic_detail_action_button.dart",
     "components/comment_actions.dart",
     "components/comment_composer.dart",
     "components/comment_link.dart",
@@ -645,7 +614,6 @@
     "features/comic_collection/collection_tab_menu.dart",
     "features/comic_collection/comic_collection_edit_page.dart",
     "features/comic_collection/comic_collections_page.dart",
-    "features/comic_details/action_button.dart",
     "features/comic_details/actions.dart",
     "features/comic_details/archive_download_dialog.dart",
     "features/comic_details/chapter_order.dart",
@@ -844,6 +812,7 @@
     "routing/app_navigation.dart",
     "routing/clipboard_app_link.dart",
     "routing/cloudflare.dart",
+    "routing/comic_navigation.dart",
     "routing/handle_text_share.dart",
     "routing/local_reading.dart",
     "routing/ohos_path_prompt.dart",

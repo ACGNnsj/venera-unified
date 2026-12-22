@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sliver_tools/sliver_tools.dart';
 import 'package:venera_unified/components/layout.dart';
 import 'package:venera_unified/components/rich_comment_content.dart';
-import 'package:venera_unified/features/comic_details/action_button.dart';
+import 'package:venera_unified/components/comic_detail_action_button.dart';
 import 'package:venera_unified/features/comic_details/comments_page.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/foundation/context.dart';

@@ -11,7 +11,8 @@ import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/scroll.dart';
-import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
+    hide openComicPage;
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/appdata.dart';
@@ -21,7 +22,7 @@ import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/local_comics/downloading_page.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/log.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_export.dart';
 import 'package:venera_unified/features/sync/sync.dart';
@@ -203,11 +204,10 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             text: "View Detail".tl,
             onClick: () {
               if (!currentSelection()) return;
-              context.to(
-                () => ComicPage(
-                  id: selection.single.id,
-                  sourceKey: selection.single.sourceKey,
-                ),
+              openComicPage(
+                context,
+                id: selection.single.id,
+                sourceKey: selection.single.sourceKey,
               );
             },
           ),
@@ -448,13 +448,12 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                       if (task?.isAwaitingMissingPages == true) {
                         manager.retryMissingPages(task!);
                       } else {
-                        context.to(
-                          () => ComicPage(
-                            id: c.id,
-                            sourceKey: c.sourceKey,
-                            cover: c.cover,
-                            title: c.title,
-                          ),
+                        openComicPage(
+                          context,
+                          id: c.id,
+                          sourceKey: c.sourceKey,
+                          cover: c.cover,
+                          title: c.title,
                         );
                       }
                     },
@@ -509,13 +508,12 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                   icon: Icons.open_in_new,
                   text: 'View source details'.tl,
                   onClick: () {
-                    context.to(
-                      () => ComicPage(
-                        id: c.id,
-                        sourceKey: c.sourceKey,
-                        cover: c.cover,
-                        title: c.title,
-                      ),
+                    openComicPage(
+                      context,
+                      id: c.id,
+                      sourceKey: c.sourceKey,
+                      cover: c.cover,
+                      title: c.title,
                     );
                   },
                 ),

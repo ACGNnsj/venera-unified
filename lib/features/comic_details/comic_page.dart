@@ -22,7 +22,7 @@ import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/comic_collection/collection_tab_menu.dart';
 import 'package:venera_unified/features/comic_collection/collection_source.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
-import 'package:venera_unified/features/comic_details/action_button.dart';
+import 'package:venera_unified/components/comic_detail_action_button.dart';
 import 'package:venera_unified/features/comic_details/actions.dart';
 import 'package:venera_unified/features/comic_details/chapters.dart';
 import 'package:venera_unified/features/comic_details/comments_preview.dart';

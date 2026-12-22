@@ -11,8 +11,9 @@ import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/log.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
-import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
+import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
+    hide openComicPage;
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/sync/sync.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -125,14 +126,13 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
                             openLocalComic(comic);
                             return;
                           }
-                          context.to(
-                            () => ComicPage(
-                              id: comic.id,
-                              sourceKey: comic.sourceKey,
-                              cover: comic.cover,
-                              title: comic.title,
-                              heroID: heroID,
-                            ),
+                          openComicPage(
+                            context,
+                            id: comic.id,
+                            sourceKey: comic.sourceKey,
+                            cover: comic.cover,
+                            title: comic.title,
+                            heroID: heroID,
                           );
                         },
                       ).paddingHorizontal(8).paddingVertical(2);

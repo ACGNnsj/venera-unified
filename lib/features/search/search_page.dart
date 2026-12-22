@@ -26,7 +26,7 @@ import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
-import 'package:venera_unified/features/comic_details/comic_details.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
 import 'aggregated_search_page.dart';
 import 'search_discovery_shortcuts.dart';
 import 'search_history_entry.dart';
@@ -578,7 +578,7 @@ class _SearchPageState extends State<SearchPage> {
           ),
           trailing: const Icon(Icons.arrow_right),
           onTap: () {
-            context.to(() => ComicPage(sourceKey: key, id: controller.text));
+            openComicPage(context, sourceKey: key, id: controller.text);
           },
         );
       }
