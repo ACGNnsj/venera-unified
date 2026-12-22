@@ -531,6 +531,11 @@ void main() {
     final full = (call['inputs'] as YamlMap)['force_full'] as YamlMap;
     expect(full['type'], 'boolean');
     expect(full['default'], isTrue);
+    final push = (analyze['on'] as YamlMap)['push'] as YamlMap;
+    final pathsIgnore = push['paths-ignore'] as YamlList;
+    expect(pathsIgnore, isNot(contains('docs/**')));
+    expect(pathsIgnore, contains('**/*.md'));
+    expect(pathsIgnore, contains('.scratch/**'));
     final changes = jobs['changes'] as YamlMap;
     expect(changes['outputs'], {
       'rhttp_android': r'${{ steps.filter.outputs.rhttp_android }}',
