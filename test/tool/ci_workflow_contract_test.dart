@@ -382,6 +382,18 @@ void main() {
       'flutter-tv',
     });
     expect(gate.containsKey('continue-on-error'), isFalse);
+    final analyze = jobs['analyze'] as YamlMap;
+    expect(
+      runs(analyze),
+      contains('python3 .github/scripts/check_file_size_ratchet.py'),
+    );
+    expect(
+      commandIndex(analyze, 'check_architecture_dependencies.py'),
+      lessThan(commandIndex(analyze, 'check_file_size_ratchet.py')),
+    );
+    final ratchet = commandStep(analyze, 'check_file_size_ratchet.py');
+    expect(ratchet.containsKey('continue-on-error'), isFalse);
+    expect(ratchet.containsKey('if'), isFalse);
     final aggregation = commandStep(gate, 'aggregate_flutter_tests.py');
     expect(aggregation['if'], contains('always()'));
     expect(aggregation['env']['REQUIRED_RESULTS'], r'${{ toJSON(needs) }}');
