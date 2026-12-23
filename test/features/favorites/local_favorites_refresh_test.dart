@@ -99,6 +99,7 @@ class _ObservedStore extends Fake implements LocalFavoritesManager {
   _ObservedStore(this.store);
   final LocalFavoritesManager store;
   int reads = 0;
+  int detached = 0;
   final metadataReads = <String, int>{};
   final pending = <Completer<List<FavoriteItem>>>[];
   bool holdReads = false;
@@ -112,6 +113,7 @@ class _ObservedStore extends Fake implements LocalFavoritesManager {
           (count) => count + 1,
           ifAbsent: () => 1,
         ),
+        onDetach: () => detached++,
       ),
   ];
 
@@ -168,7 +170,7 @@ class _ObservedStore extends Fake implements LocalFavoritesManager {
 }
 
 class _ObservedItem extends FavoriteItem {
-  _ObservedItem(FavoriteItem item, this.onRead)
+  _ObservedItem(FavoriteItem item, this.onRead, {this.onDetach})
     : super.withTime(
         id: item.id,
         name: item.name,
@@ -179,10 +181,17 @@ class _ObservedItem extends FavoriteItem {
         time: item.time,
       );
   final VoidCallback onRead;
+  final VoidCallback? onDetach;
   @override
   String get description {
     onRead();
     return super.description;
+  }
+
+  @override
+  FavoriteItem detached() {
+    onDetach?.call();
+    return super.detached();
   }
 }
 
@@ -575,6 +584,24 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'selection rebuilds keep detached snapshots lazy until an action opens',
+    (tester) async {
+      final fixture = await _prepare(tester, 2, observeQueries: true);
+      await tester.pumpWidget(fixture.host());
+      await _settle(tester);
+      await tester.longPress(_tile('seed-0'));
+      await tester.pumpAndSettle();
+      expect(find.text('Selected 1 comics'), findsOneWidget);
+      expect(fixture.queries!.detached, 0);
+
+      await tester.tap(find.byKey(const ValueKey('favorites-select-all')));
+      await tester.pumpAndSettle();
+      expect(find.text('Selected 2 comics'), findsOneWidget);
+      expect(fixture.queries!.detached, 0);
+    },
+  );
 
   testWidgets(
     'wide selection toolbar exposes common actions and Escape exits local modes',
