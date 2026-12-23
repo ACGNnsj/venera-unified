@@ -62,7 +62,10 @@ class Select extends StatelessWidget {
           builder: (dialogContext) => AlertDialog(
             contentPadding: const EdgeInsets.all(8),
             content: SizedBox(
-              width: 360,
+              width: math.min(
+                360.0,
+                MediaQuery.sizeOf(dialogContext).width - 96,
+              ),
               height: math.min(
                 480,
                 MediaQuery.sizeOf(dialogContext).height * 0.6,
@@ -133,6 +136,12 @@ class Select extends StatelessWidget {
                 var renderBox = context.findRenderObject() as RenderBox;
                 var offset = renderBox.localToGlobal(Offset.zero);
                 var size = renderBox.size;
+                final screenWidth = MediaQuery.sizeOf(context).width;
+                final menuMaxWidth = math.min(
+                  math.max(size.width, 320.0),
+                  screenWidth - 32,
+                );
+                final menuMinWidth = math.min(size.width, menuMaxWidth);
                 showMenu(
                   elevation: 3,
                   color: context.brightness == Brightness.light
@@ -141,14 +150,15 @@ class Select extends StatelessWidget {
                   context: context,
                   useRootNavigator: true,
                   constraints: BoxConstraints(
-                    minWidth: size.width,
-                    maxWidth: size.width,
+                    minWidth: menuMinWidth,
+                    maxWidth: menuMaxWidth,
                   ),
                   position: RelativeRect.fromLTRB(
                     offset.dx,
                     offset.dy + size.height + 2,
-                    offset.dx + size.height + 2,
-                    offset.dy,
+                    screenWidth - (offset.dx + size.width),
+                    MediaQuery.sizeOf(context).height -
+                        (offset.dy + size.height),
                   ),
                   items: values
                       .map(

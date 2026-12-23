@@ -51,8 +51,11 @@ class _ToastStack extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     var bottom = App.isMobile
-        ? MediaQuery.of(context).size.height * 0.25 +
-              MediaQuery.of(context).viewPadding.bottom
+        ? math.max(
+            MediaQuery.of(context).size.height * 0.25 +
+                MediaQuery.of(context).viewPadding.bottom,
+            MediaQuery.of(context).viewInsets.bottom + 24,
+          )
         : 24 + MediaQuery.of(context).viewInsets.bottom;
     return Positioned(
       bottom: bottom,
@@ -523,13 +526,15 @@ class ContentDialog extends StatelessWidget {
     // A tall body must scroll instead of pushing the actions past the
     // screen edge, and the keyboard must not cover them either.
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final available = context.height - keyboard;
+    final insets = MediaQuery.viewPaddingOf(context);
+    final available =
+        context.height - keyboard - insets.top - insets.bottom - 48;
     final maxHeight = available < 160.0 ? 160.0 : available;
     final sizedContent = IntrinsicWidth(
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 600,
-          minWidth: math.min(400, context.width - 16),
+          minWidth: math.min(320, context.width - 32),
           maxHeight: maxHeight,
         ),
         child: MediaQuery.removePadding(
@@ -541,10 +546,21 @@ class ContentDialog extends StatelessWidget {
             children: [
               Flexible(child: content),
               const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: actions,
-              ).paddingRight(12),
+              // OverflowBar wraps long action rows instead of overflowing,
+              // but it is not a Flex: callers that pass Flexible actions
+              // (for example the async confirm dialog's Wrap) require Row.
+              (actions.any((action) => action is Flexible)
+                      ? Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: actions,
+                        )
+                      : OverflowBar(
+                          alignment: MainAxisAlignment.end,
+                          spacing: 8,
+                          overflowSpacing: 8,
+                          children: actions,
+                        ))
+                  .paddingRight(12),
               const SizedBox(height: 16),
             ],
           ),
@@ -559,9 +575,10 @@ class ContentDialog extends StatelessWidget {
             : BorderSide.none,
       ),
       insetPadding: EdgeInsets.only(
-        left: context.width < 400 ? 4 : 16,
-        right: context.width < 400 ? 4 : 16,
-        bottom: MediaQuery.viewInsetsOf(context).bottom,
+        left: 16,
+        right: 16,
+        top: 24 + insets.top,
+        bottom: 24 + insets.bottom,
       ),
       elevation: 2,
       shadowColor: context.colorScheme.shadow,

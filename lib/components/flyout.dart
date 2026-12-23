@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:venera_unified/foundation/operation_failure.dart';
 import 'dart:ui' as ui;
 
@@ -118,14 +120,26 @@ class FlyoutState extends State<Flyout> {
         transitionDuration: fastAnimationDuration,
         reverseTransitionDuration: fastAnimationDuration,
         pageBuilder: (context, animation, secondaryAnimation) {
+          final media = MediaQuery.of(context);
           var left = rect.left;
           var top = rect.bottom;
 
-          if (left + minFlyoutWidth > MediaQuery.of(context).size.width) {
-            left = MediaQuery.of(context).size.width - minFlyoutWidth;
+          final rightLimit = media.size.width - media.padding.right;
+          final bottomLimit =
+              media.size.height -
+              media.padding.bottom -
+              media.viewInsets.bottom;
+          if (left + minFlyoutWidth > rightLimit) {
+            left = rightLimit - minFlyoutWidth;
           }
-          if (top + minFlyoutHeight > MediaQuery.of(context).size.height) {
-            top = MediaQuery.of(context).size.height - minFlyoutHeight;
+          if (left < media.padding.left) {
+            left = media.padding.left;
+          }
+          if (top + minFlyoutHeight > bottomLimit) {
+            top = bottomLimit - minFlyoutHeight;
+          }
+          if (top < media.padding.top) {
+            top = media.padding.top;
           }
 
           Widget transition(
@@ -202,6 +216,12 @@ class FlyoutContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final maxContentWidth = math.max(
+      0.0,
+      MediaQuery.sizeOf(context).width -
+          MediaQuery.paddingOf(context).horizontal -
+          32,
+    );
     return IntrinsicWidth(
       child: BlurEffect(
         borderRadius: BorderRadius.circular(8),
@@ -210,7 +230,13 @@ class FlyoutContent extends StatelessWidget {
           type: MaterialType.card,
           color: context.colorScheme.surface.toOpacity(0.82),
           child: Container(
-            constraints: const BoxConstraints(minWidth: minFlyoutWidth),
+            constraints: BoxConstraints(
+              minWidth: math.min(minFlyoutWidth, maxContentWidth),
+              maxWidth: math.max(
+                minFlyoutWidth,
+                math.min(400.0, maxContentWidth),
+              ),
+            ),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
