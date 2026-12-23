@@ -3,8 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/select.dart';
 import 'package:venera_unified/foundation/harmonyos.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 
 import '../support/ui_regression_capture.dart';
+
+void _ignoreTap(int _) {}
+
+Widget _buildMenuBody(BuildContext context, ValueChanged<String> _) =>
+    const SizedBox(key: ValueKey('custom-menu-body'), child: Text('Menu body'));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -194,4 +200,65 @@ void main() {
       );
     }
   }
+
+  testWidgets(
+    'custom menu uses dialog insets and follows a keyboard opening after it',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 34);
+      tester.view.viewInsets = FakeViewPadding.zero;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            fontFamily: uiRegressionFont,
+            dialogTheme: appDialogTheme(),
+          ),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(disableAnimations: true),
+            child: child!,
+          ),
+          home: const Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: 160,
+                child: Select(
+                  current: 'Folder',
+                  values: ['Folder'],
+                  onTap: _ignoreTap,
+                  menuBuilder: _buildMenuBody,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(Select));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      const menuKey = ValueKey('custom-menu-body');
+      var rect = tester.getRect(find.byKey(menuKey));
+      // 360 - 16*2 (mobile dialog inset) - 8*2 (content padding) = 312.
+      expect(rect.width, closeTo(312, 0.5));
+      // min(480, 640 * 0.6) fits inside the no-keyboard dialog.
+      expect(rect.height, closeTo(384, 0.5));
+
+      // The engine moves the gesture inset into viewInsets for the keyboard.
+      tester.view.padding = const FakeViewPadding(top: 24);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      rect = tester.getRect(find.byKey(menuKey));
+      expect(rect.width, closeTo(312, 0.5));
+      // 640 - 300 keyboard - 24 status bar - 24*2 dialog inset - 8*2
+      // content padding = 252dp available for the menu body.
+      expect(rect.height, closeTo(252, 0.5));
+      expect(rect.bottom, lessThanOrEqualTo(640 - 300 - 24 - 8 + 0.01));
+    },
+  );
 }

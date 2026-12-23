@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -59,27 +60,43 @@ class Select extends StatelessWidget {
           onDispose: () {
             if (!disposed.isCompleted) disposed.complete();
           },
-          builder: (dialogContext) => AlertDialog(
-            contentPadding: const EdgeInsets.all(8),
-            content: SizedBox(
-              width: math.min(
-                360.0,
-                MediaQuery.sizeOf(dialogContext).width - 96,
+          builder: (dialogContext) {
+            final media = dialogViewMetrics(dialogContext);
+            final inset = effectiveDialogInsetPadding(dialogContext);
+            const contentPadding = EdgeInsets.all(8);
+            final availableWidth = math.max(
+              0.0,
+              media.size.width -
+                  media.padding.horizontal -
+                  inset.horizontal -
+                  contentPadding.horizontal,
+            );
+            final availableHeight = math.max(
+              0.0,
+              dialogSafeHeight(media) -
+                  inset.vertical -
+                  contentPadding.vertical,
+            );
+            return AlertDialog(
+              contentPadding: contentPadding,
+              insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
+              content: SizedBox(
+                width: math.min(360.0, availableWidth),
+                height: math.min(
+                  480.0,
+                  math.min(media.size.height * 0.6, availableHeight),
+                ),
+                child: menuBuilder!(dialogContext, (value) {
+                  if (context.mounted &&
+                      owner.active &&
+                      route.isCurrent &&
+                      values.contains(value)) {
+                    navigator.pop(value);
+                  }
+                }),
               ),
-              height: math.min(
-                480,
-                MediaQuery.sizeOf(dialogContext).height * 0.6,
-              ),
-              child: menuBuilder!(dialogContext, (value) {
-                if (context.mounted &&
-                    owner.active &&
-                    route.isCurrent &&
-                    values.contains(value)) {
-                  navigator.pop(value);
-                }
-              }),
-            ),
-          ),
+            );
+          },
         );
         final release = owner.retainPresentation(() {
           try {

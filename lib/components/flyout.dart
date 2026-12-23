@@ -136,10 +136,8 @@ class FlyoutState extends State<Flyout> {
           var top = rect.bottom;
 
           final rightLimit = media.size.width - media.padding.right;
-          final bottomLimit =
-              media.size.height -
-              media.padding.bottom -
-              media.viewInsets.bottom;
+          final bottomInset = media.padding.bottom + media.viewInsets.bottom;
+          final bottomLimit = media.size.height - bottomInset;
           final reservedWidth = _flyoutContentMaxWidth(media);
           var rightAligned = false;
           if (left + reservedWidth > rightLimit) {
@@ -205,7 +203,7 @@ class FlyoutState extends State<Flyout> {
                       )
                     : 0,
                 top: top,
-                bottom: 0,
+                bottom: bottomInset,
                 child: transition(
                   context,
                   animation,
@@ -242,52 +240,99 @@ class FlyoutContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicWidth(
-      child: BlurEffect(
-        borderRadius: BorderRadius.circular(8),
-        child: Material(
+    final content = this.content;
+    final titleAndContent = <Widget>[
+      Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+      ),
+      ?content,
+    ];
+    final actionsRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
+      children: [const Spacer(), ...actions],
+    );
+    Widget buildPanel(Widget child) {
+      return IntrinsicWidth(
+        child: BlurEffect(
           borderRadius: BorderRadius.circular(8),
-          type: MaterialType.card,
-          color: context.colorScheme.surface.toOpacity(0.82),
-          child: Container(
-            constraints: BoxConstraints(
-              minWidth: math.min(
-                minFlyoutWidth,
-                _flyoutContentMaxWidth(MediaQuery.of(context)),
+          child: Material(
+            borderRadius: BorderRadius.circular(8),
+            type: MaterialType.card,
+            color: context.colorScheme.surface.toOpacity(0.82),
+            child: Container(
+              constraints: BoxConstraints(
+                minWidth: math.min(
+                  minFlyoutWidth,
+                  _flyoutContentMaxWidth(MediaQuery.of(context)),
+                ),
+                maxWidth: _flyoutContentMaxWidth(MediaQuery.of(context)),
               ),
-              maxWidth: _flyoutContentMaxWidth(MediaQuery.of(context)),
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: context.brightness == ui.Brightness.dark
+                    ? Border.all(color: context.colorScheme.outlineVariant)
+                    : null,
+              ),
+              child: child,
             ),
-            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: context.brightness == ui.Brightness.dark
-                  ? Border.all(color: context.colorScheme.outlineVariant)
-                  : null,
+          ).paddingAll(4),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final actionHeight = math.max(
+          48.0,
+          MediaQuery.textScalerOf(context).scale(20) + 16,
+        );
+        // The column is inset by the 16-dp container padding and 4-dp outer
+        // padding, so compare the action row plus gap against the full region.
+        final minimumChromeHeight = actionHeight + 12 + 24;
+        final needsWholePanelScroll =
+            constraints.hasBoundedHeight &&
+            constraints.maxHeight <= minimumChromeHeight;
+        if (needsWholePanelScroll) {
+          return SingleChildScrollView(
+            child: buildPanel(
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...titleAndContent,
+                  const SizedBox(height: 12),
+                  actionsRow,
+                ],
+              ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
+          );
+        }
+        return buildPanel(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Title and optional content share the flexible scroll area so
+              // short keyboard-free regions scroll the title instead of
+              // overflowing the anchored action row.
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: titleAndContent,
                   ),
                 ),
-                if (content != null)
-                  Flexible(child: SingleChildScrollView(child: content)),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [const Spacer(), ...actions],
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 12),
+              actionsRow,
+            ],
           ),
-        ).paddingAll(4),
-      ),
+        );
+      },
     );
   }
 }
