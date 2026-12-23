@@ -4,7 +4,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
   Widget _buildSelectionAppbar(
     BuildContext context, {
     required LocalFavoritesPage target,
-    required List<FavoriteItem> selectedItems,
+    required List<FavoriteItem> Function() selectedItems,
     required List<FavoriteItem> selection,
     required bool inlineSelectionActions,
     required bool canSelect,
@@ -61,7 +61,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
                     context: context,
                     manager: _observedManager,
                     source: target.folder,
-                    comics: selectedItems,
+                    comics: selectedItems(),
                     move: true,
                     isCurrent: isCurrentSelection,
                     onCommitted: _cancel,
@@ -81,7 +81,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
                     context: context,
                     manager: _observedManager,
                     source: target.folder,
-                    comics: selectedItems,
+                    comics: selectedItems(),
                     move: false,
                     isCurrent: isCurrentSelection,
                     onCommitted: _cancel,
@@ -100,7 +100,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
                   openBatchSourceMigrationDialog(
                     context,
                     folder: target.folder,
-                    comics: selectedItems,
+                    comics: selectedItems(),
                     onStarted: () {
                       _cancel();
                       openSourceMigrationTasksPage(context);
@@ -141,13 +141,13 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
                     folder: target.folder,
                     title: "Delete".tl,
                     content: "Delete @c comics?".tlParams({
-                      "c": selectedItems.length,
+                      "c": selectedItems().length,
                     }),
                     btnColor: context.colorScheme.error,
                     isCurrent: isCurrentSelection,
                     mutate: () => _observedManager.batchDeleteComics(
                       target.folder,
-                      selectedItems,
+                      selectedItems(),
                     ),
                     onCommitted: _cancel,
                   );
@@ -166,10 +166,10 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
                 icon: Icons.library_add,
                 text: "Add to collection".tl,
                 onClick: () {
-                  if (selectedItems.isEmpty) return;
+                  if (selectedItems().isEmpty) return;
                   showAddToCollectionDialog(
                     context,
-                    List<Comic>.of(selectedItems),
+                    List<Comic>.of(selectedItems()),
                   );
                 },
               ),

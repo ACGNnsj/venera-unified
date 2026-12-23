@@ -459,7 +459,7 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
           _buildSelectionAppbar(
             context,
             target: target,
-            selectedItems: selectedItems,
+            selectedItems: () => selectedItems,
             selection: selection,
             inlineSelectionActions: inlineSelectionActions,
             canSelect: canSelect,
