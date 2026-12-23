@@ -214,10 +214,19 @@ CoreBootstrap createCoreBootstrap({
         name: 'local related data',
         close: () async => configureLocalComicRelatedData(null),
       ));
-      configureComicArchivePort(createManagedComicArchivePort());
+      final previousArchivePort = configuredComicArchivePort;
+      final archivePort = createManagedComicArchivePort();
+      configureComicArchivePort(archivePort);
       cleanup.add((
         name: 'comic archive port',
-        close: () async => configureComicArchivePort(null),
+        close: () async {
+          // Restore only the port this core displaced. A rejected contender
+          // core that installed its own port and then failed must hand the
+          // live core's port back instead of wiping it globally.
+          if (identical(configuredComicArchivePort, archivePort)) {
+            configureComicArchivePort(previousArchivePort);
+          }
+        },
       ));
       final stores = <CoreStoreStartup>[
         (

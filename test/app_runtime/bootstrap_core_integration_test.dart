@@ -54,7 +54,8 @@ void main() {
       addTearDown(() => Log.isMuted = muted);
       Log.info('core test', 'before core startup');
       await core.start();
-      expect(configuredComicArchivePort, isNotNull);
+      final liveArchivePort = configuredComicArchivePort;
+      expect(liveArchivePort, isNotNull);
       Log.warning('core test', 'during core session');
       final contender = createCoreBootstrap(
         environment: () async {},
@@ -62,6 +63,7 @@ void main() {
       );
       await expectLater(contender.start(), throwsA(isA<SqliteException>()));
       await contender.close();
+      expect(configuredComicArchivePort, same(liveArchivePort));
       final engine = JsEngine();
       final sources = ComicSourceManager();
       final history = HistoryManager();
