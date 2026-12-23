@@ -308,6 +308,41 @@ void main() {
     expect(rect.right, lessThanOrEqualTo(360));
     expect(rect.bottom, lessThanOrEqualTo(640 - 300));
   });
+
+  testWidgets('Flyout with wide content stays inside narrow screen', (
+    tester,
+  ) async {
+    await _setSize(tester, const Size(360, 640));
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomRight,
+            child: Flyout(
+              enableTap: true,
+              flyoutBuilder: (_) => const FlyoutContent(
+                title: 'FlyoutTitle',
+                actions: [],
+                content: SizedBox(
+                  width: 400,
+                  height: 20,
+                  child: Text('wide flyout body'),
+                ),
+              ),
+              child: Container(width: 48, height: 48, color: Colors.blue),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(Flyout));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final rect = tester.getRect(find.byType(FlyoutContent));
+    expect(rect.right, lessThanOrEqualTo(360));
+    expect(rect.left, greaterThanOrEqualTo(0));
+  });
 }
 
 void _ignoreTap(int index) {}

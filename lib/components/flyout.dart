@@ -14,6 +14,17 @@ import 'gesture.dart';
 const minFlyoutWidth = 256.0;
 const minFlyoutHeight = 128.0;
 
+/// The widest a flyout can grow on this screen: FlyoutContent sizes to its
+/// content, so placement must reserve this width, not just the minimum,
+/// or wide content overflows the right screen edge.
+double _flyoutContentMaxWidth(MediaQueryData media) {
+  final available = math.max(
+    0.0,
+    media.size.width - media.padding.horizontal - 32,
+  );
+  return math.max(minFlyoutWidth, math.min(400.0, available));
+}
+
 class FlyoutController {
   Function? _show;
 
@@ -129,8 +140,9 @@ class FlyoutState extends State<Flyout> {
               media.size.height -
               media.padding.bottom -
               media.viewInsets.bottom;
-          if (left + minFlyoutWidth > rightLimit) {
-            left = rightLimit - minFlyoutWidth;
+          final reservedWidth = _flyoutContentMaxWidth(media);
+          if (left + reservedWidth > rightLimit) {
+            left = rightLimit - reservedWidth;
           }
           if (left < media.padding.left) {
             left = media.padding.left;
@@ -216,12 +228,6 @@ class FlyoutContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final maxContentWidth = math.max(
-      0.0,
-      MediaQuery.sizeOf(context).width -
-          MediaQuery.paddingOf(context).horizontal -
-          32,
-    );
     return IntrinsicWidth(
       child: BlurEffect(
         borderRadius: BorderRadius.circular(8),
@@ -231,11 +237,8 @@ class FlyoutContent extends StatelessWidget {
           color: context.colorScheme.surface.toOpacity(0.82),
           child: Container(
             constraints: BoxConstraints(
-              minWidth: math.min(minFlyoutWidth, maxContentWidth),
-              maxWidth: math.max(
-                minFlyoutWidth,
-                math.min(400.0, maxContentWidth),
-              ),
+              minWidth: minFlyoutWidth,
+              maxWidth: _flyoutContentMaxWidth(MediaQuery.of(context)),
             ),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
