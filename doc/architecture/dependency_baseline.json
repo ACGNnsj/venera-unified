@@ -222,10 +222,6 @@
       "history"
     ],
     [
-      "sync",
-      "local_comics"
-    ],
-    [
       "webdav_library",
       "comic_source"
     ],
@@ -802,6 +798,7 @@
     "app_runtime/background_sync.dart",
     "app_runtime/bootstrap_core.dart",
     "app_runtime/local_comic_image_reader.dart",
+    "app_runtime/comic_archive_port.dart",
     "app_runtime/local_related_data.dart",
     "app_runtime/cache_settings.dart",
     "app_runtime/core_bootstrap.dart",
@@ -1117,6 +1114,7 @@
     "foundation/file_type.dart",
     "foundation/gallery_layout.dart",
     "foundation/global_preference_store.dart",
+    "foundation/comic_archive_contract.dart",
     "foundation/category_descriptor.dart",
     "foundation/comic_descriptor.dart",
     "foundation/discovery_source_catalog.dart",

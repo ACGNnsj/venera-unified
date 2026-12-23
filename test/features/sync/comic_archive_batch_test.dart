@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/sync/comic_archive_batch.dart';
 import 'package:venera_unified/features/sync/comic_backup.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/persistence_failure.dart';
@@ -302,12 +303,8 @@ void main() {
   );
 
   ComicArchiveBatch restore({
-    Future<void> Function(LocalComic)? registrar,
-    Future<LocalComic> Function(
-      File, {
-      Future<void> Function(LocalComic)? registerComic,
-    })?
-    importer,
+    ComicArchiveRegister? registrar,
+    ComicArchiveImporter? importer,
   }) {
     final batch =
         ComicBackupManager(

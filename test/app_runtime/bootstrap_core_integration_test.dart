@@ -14,6 +14,7 @@ import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
@@ -53,6 +54,7 @@ void main() {
       addTearDown(() => Log.isMuted = muted);
       Log.info('core test', 'before core startup');
       await core.start();
+      expect(configuredComicArchivePort, isNotNull);
       Log.warning('core test', 'during core session');
       final contender = createCoreBootstrap(
         environment: () async {},
@@ -138,6 +140,7 @@ void main() {
         releasePersistence.complete();
       }
       expect(await closing, isTrue);
+      expect(configuredComicArchivePort, isNull);
       final diskLogs = await File('${root.path}/logs.txt').readAsString();
       expect(diskLogs, contains('before core startup'));
       expect(diskLogs, contains('during core session'));

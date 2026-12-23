@@ -6,8 +6,7 @@ import 'package:venera_unified/foundation/log_redaction.dart';
 import 'package:venera_unified/foundation/persistence_failure.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/foundation/appdata.dart';
-import 'package:venera_unified/features/local_comics/local.dart';
-import 'package:venera_unified/features/local_comics/import_export/cbz.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 import 'package:venera_unified/network/webdav.dart';
 import 'package:webdav_client/webdav_client.dart' hide File;
@@ -281,15 +280,9 @@ class ComicBackupManager {
   ComicBackupManager({
     ComicBackupWebDavOps? operations,
     BackupConfig Function() readConfig = BackupConfig.fromSettings,
-    Future<void> Function(LocalComic comic, String outputPath) exportComic =
-        CBZ.export,
-    Future<LocalComic> Function(
-          File file, {
-          Future<void> Function(LocalComic comic)? registerComic,
-        })
-        importComic =
-        CBZ.import,
-    Future<void> Function(LocalComic comic)? registerImportedComic,
+    ComicArchiveExporter? exportComic,
+    ComicArchiveImporter? importComic,
+    ComicArchiveRegister? registerImportedComic,
     DateTime Function() now = DateTime.now,
   }) : _readConfig = readConfig,
        _exportComic = exportComic,
@@ -302,13 +295,9 @@ class ComicBackupManager {
 
   final ComicBackupWebDavOps _operations;
   final BackupConfig Function() _readConfig;
-  final Future<void> Function(LocalComic comic, String outputPath) _exportComic;
-  final Future<LocalComic> Function(
-    File file, {
-    Future<void> Function(LocalComic comic)? registerComic,
-  })
-  _importComic;
-  final Future<void> Function(LocalComic comic)? _registerImportedComic;
+  final ComicArchiveExporter? _exportComic;
+  final ComicArchiveImporter? _importComic;
+  final ComicArchiveRegister? _registerImportedComic;
   final DateTime Function() _now;
   static const _listingLifetime = Duration(minutes: 2);
   static const _maximumCachedFiles = 10000;
@@ -427,7 +416,7 @@ class ComicBackupManager {
   }
 
   Future<BackupResult> backup(
-    List<LocalComic> comics, {
+    List<ArchiveComicMixin> comics, {
     void Function(int current, int total, String currentTitle)? onProgress,
     bool Function()? isCancelled,
   }) async {
@@ -440,8 +429,8 @@ class ComicBackupManager {
     }
   }
 
-  ComicArchiveBatch createBackupBatch(List<LocalComic> comics) {
-    final targets = List<LocalComic>.of(comics);
+  ComicArchiveBatch createBackupBatch(List<ArchiveComicMixin> comics) {
+    final targets = List<ArchiveComicMixin>.of(comics);
     final config = _readConfig();
     final cachePath = App.cachePath;
     final date = DateTime.now();
@@ -507,7 +496,14 @@ class ComicBackupManager {
             return ArchiveItemState.success;
           }
           final local = File(FilePath.join(workspace.path, item.fileName));
-          await _exportComic(targets[index], local.path);
+          final exportComic =
+              _exportComic ?? configuredComicArchivePort?.exportComic;
+          if (exportComic == null) {
+            throw const ArchiveTransferFailure(
+              'Comic archive is not configured',
+            );
+          }
+          await exportComic(targets[index], local.path);
           if (cancelled()) return ArchiveItemState.cancelled;
           uploadedDigests[index] = await sha256.bind(local.openRead()).first;
           if (cancelled()) return ArchiveItemState.cancelled;
@@ -548,7 +544,7 @@ class ComicBackupManager {
     final listingAccepted = listing == null || isListingCurrent(listing);
     final config = listing?._config ?? _readConfig();
     final cachePath = App.cachePath;
-    Future<void> Function(LocalComic)? register = _registerImportedComic;
+    ComicArchiveRegister? register = _registerImportedComic;
     return ComicArchiveBatch(
       items: [
         for (final file in targets)
@@ -570,7 +566,6 @@ class ComicBackupManager {
             'Invalid WebDAV archive configuration',
           );
         }
-        register ??= _localRegistrar();
         final backup = targets[index];
         final workspace = await Directory(
           cachePath,
@@ -586,12 +581,21 @@ class ComicBackupManager {
             local.path,
           );
           if (cancelled()) return ArchiveItemState.cancelled;
-          await _importComic(
+          final importComic =
+              _importComic ?? configuredComicArchivePort?.importComic;
+          final resolvedRegister =
+              register ?? configuredComicArchivePort?.registerImportedComic;
+          if (importComic == null || resolvedRegister == null) {
+            throw const ArchiveTransferFailure(
+              'Comic archive is not configured',
+            );
+          }
+          await importComic(
             local,
             registerComic: (comic) async {
               commit = PersistenceCommitState.unknown;
               try {
-                await register!(comic);
+                await resolvedRegister(comic);
                 commit = PersistenceCommitState.committed;
               } on PersistenceFailure catch (error) {
                 commit = error.commitState;
@@ -629,11 +633,6 @@ class ComicBackupManager {
     return text;
   }
 
-  static Future<void> Function(LocalComic) _localRegistrar() {
-    final manager = LocalManager();
-    return (comic) => manager.add(comic, manager.findValidId(comic.comicType));
-  }
-
   Future<Res<bool>> deleteBackup(
     BackupFile file, {
     ComicArchiveListing? listing,
@@ -658,7 +657,7 @@ class ComicBackupManager {
     }
   }
 
-  static String backupFileName(LocalComic comic, {DateTime? date}) {
+  static String backupFileName(ArchiveComicMixin comic, {DateTime? date}) {
     final name = sanitizeFileName(
       comic.title,
       maxLength: maxSanitizedFileNameLength,

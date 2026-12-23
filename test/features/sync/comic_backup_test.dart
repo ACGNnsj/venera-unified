@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -146,6 +147,69 @@ void main() {
 
   group('ComicBackupManager.backup', () {
     test(
+      'backup uses the configured archive port without an exporter',
+      () async {
+        appdata.settings['backupWebdav'] = [
+          'https://example.com/dav',
+          'u',
+          'p',
+        ];
+        final previousPort = configuredComicArchivePort;
+        addTearDown(() => configureComicArchivePort(previousPort));
+        final exportedTitles = <String>[];
+        configureComicArchivePort((
+          exportComic: (comic, path) async {
+            exportedTitles.add(comic.title);
+            await File(path).writeAsString('archive');
+          },
+          importComic: (file, {registerComic}) async => _comic('Imported'),
+          registerImportedComic: (_) async {},
+        ));
+        final fakeOps = _FakeBackupOps();
+        final manager = ComicBackupManager(operations: fakeOps);
+
+        final result = await manager.backup([_comic('Solo')]);
+
+        expect(result.success, 1);
+        expect(exportedTitles, ['Solo']);
+        expect(fakeOps.uploadedRemotePaths, hasLength(1));
+      },
+    );
+
+    test(
+      'an injected exporter wins over the configured archive port',
+      () async {
+        appdata.settings['backupWebdav'] = [
+          'https://example.com/dav',
+          'u',
+          'p',
+        ];
+        final previousPort = configuredComicArchivePort;
+        addTearDown(() => configureComicArchivePort(previousPort));
+        final exportedBy = <String>[];
+        configureComicArchivePort((
+          exportComic: (comic, path) async {
+            exportedBy.add('port');
+            await File(path).writeAsString('archive');
+          },
+          importComic: (file, {registerComic}) async => _comic('Imported'),
+          registerImportedComic: (_) async {},
+        ));
+        final manager = ComicBackupManager(
+          operations: _FakeBackupOps(),
+          exportComic: (comic, path) async {
+            exportedBy.add('injected');
+            await File(path).writeAsString('archive');
+          },
+        );
+
+        final result = await manager.backup([_comic('Solo')]);
+
+        expect(result.success, 1);
+        expect(exportedBy, ['injected']);
+      },
+    );
+    test(
       'concurrent owners keep their original transport and configuration',
       () async {
         BackupConfig config(String path) => BackupConfig(
@@ -265,7 +329,7 @@ void main() {
     test('downloads and imports selected backups', () async {
       appdata.settings['backupWebdav'] = ['https://example.com/dav', 'u', 'p'];
       final importedPaths = <String>[];
-      final registeredComics = <LocalComic>[];
+      final registeredComics = <ArchiveComicMixin>[];
       final fakeOps = _FakeBackupOps();
       final manager = ComicBackupManager(
         operations: fakeOps,
@@ -291,6 +355,82 @@ void main() {
       expect(registeredComics.single.title, 'Imported');
       expect(File(importedPaths.single).existsSync(), isFalse);
     });
+
+    test(
+      'backup without an archive port fails at the export step and uploads nothing',
+      () async {
+        appdata.settings['backupWebdav'] = [
+          'https://example.com/dav',
+          'u',
+          'p',
+        ];
+        final previousPort = configuredComicArchivePort;
+        addTearDown(() => configureComicArchivePort(previousPort));
+        configureComicArchivePort(null);
+        final fakeOps = _FakeBackupOps();
+        final manager = ComicBackupManager(operations: fakeOps);
+        final result = await manager.backup([_comic('Solo')]);
+
+        expect(result.success, 0);
+        expect(result.failed, 1);
+        expect(result.errors.single, contains('not configured'));
+        expect(fakeOps.uploadedRemotePaths, isEmpty);
+      },
+    );
+
+    test('restore without an importer fails at the import step', () async {
+      appdata.settings['backupWebdav'] = ['https://example.com/dav', 'u', 'p'];
+      final previousPort = configuredComicArchivePort;
+      addTearDown(() => configureComicArchivePort(previousPort));
+      configureComicArchivePort(null);
+      final fakeOps = _FakeBackupOps();
+      final manager = ComicBackupManager(
+        operations: fakeOps,
+        registerImportedComic: (_) async {},
+      );
+
+      final result = await manager.restore([
+        BackupFile(name: 'A.cbz', size: 1, modified: DateTime(2024)),
+      ]);
+
+      expect(result.success, 0);
+      expect(result.failed, 1);
+      expect(result.errors.single, contains('not configured'));
+      expect(result.items.single.canRetry, isTrue);
+      expect(fakeOps.downloadedRemotePaths, hasLength(1));
+    });
+
+    test(
+      'restore without a registrar fails at the import step and never imports',
+      () async {
+        appdata.settings['backupWebdav'] = [
+          'https://example.com/dav',
+          'u',
+          'p',
+        ];
+        final previousPort = configuredComicArchivePort;
+        addTearDown(() => configureComicArchivePort(previousPort));
+        configureComicArchivePort(null);
+        var imported = false;
+        final manager = ComicBackupManager(
+          operations: _FakeBackupOps(),
+          importComic: (file, {registerComic}) async {
+            imported = true;
+            return _comic('Imported');
+          },
+        );
+
+        final result = await manager.restore([
+          BackupFile(name: 'A.cbz', size: 1, modified: DateTime(2024)),
+        ]);
+
+        expect(result.success, 0);
+        expect(result.failed, 1);
+        expect(result.errors.single, contains('not configured'));
+        expect(result.items.single.canRetry, isTrue);
+        expect(imported, isFalse);
+      },
+    );
 
     test('deletes a backup file through WebDAV', () async {
       appdata.settings['backupWebdav'] = ['https://example.com/dav', 'u', 'p'];
