@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/features/sync/comic_archive_batch.dart';
 import 'package:venera_unified/features/sync/comic_backup.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 Future<BackupResult> showComicArchiveTransferDialog(
@@ -14,6 +15,8 @@ Future<BackupResult> showComicArchiveTransferDialog(
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
+      // The dialog reserves the raw window padding in its own insets.
+      useSafeArea: false,
       builder: (_) => ComicArchiveTransferDialog(title: title, batch: batch),
     );
     return BackupResult.fromBatch(batch);
@@ -69,13 +72,13 @@ class _TransferDialogState extends State<ComicArchiveTransferDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final media = dialogViewMetrics(context);
     return PopScope(
       canPop: !batch.running,
       child: Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: 600,
-          height: MediaQuery.sizeOf(context).height * .85,
+        insetPadding: dialogSafeInsetPadding(media, base: 12),
+        child: ConstrainedBox(
+          constraints: dialogBounds(media, 600, 0.85),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -88,6 +91,8 @@ class _TransferDialogState extends State<ComicArchiveTransferDialog> {
               ),
               Expanded(
                 child: ListView.builder(
+                  // The outer dialog inset already reserves system padding.
+                  padding: EdgeInsets.zero,
                   itemCount: batch.items.length + 1,
                   itemBuilder: (context, row) {
                     if (row == 0) {

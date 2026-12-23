@@ -75,6 +75,11 @@ void main() {
     await tester.pumpWidget(host(result: (value) => requested = value));
     await tester.tap(find.text('Open diagnostics'));
     await tester.pumpAndSettle();
+    expect(
+      tester.widget<AlertDialog>(find.byType(AlertDialog)).insetPadding,
+      isNull,
+      reason: 'desktop keeps the inherited AlertDialog inset',
+    );
     expect(diagnostics.isRecording, isFalse);
     expect(diagnostics.hasCapture, isFalse);
     expect(find.text('Copy report'), findsNothing);

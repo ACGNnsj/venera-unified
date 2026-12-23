@@ -209,8 +209,8 @@ class _CollectionLayoutDialogState extends State<_CollectionLayoutDialog> {
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
     title: Text('Choose collection layout'.tl),
-    content: SizedBox(
-      width: 440,
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

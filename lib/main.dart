@@ -46,7 +46,7 @@ import 'package:venera_unified/app_shell/startup_failure.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'components/gesture.dart';
-import 'components/system_bar_insets.dart';
+import 'foundation/system_bar_insets.dart';
 import 'components/tv_navigation.dart';
 import 'components/js_ui.dart';
 import 'components/message.dart';
@@ -56,6 +56,7 @@ import 'foundation/app_profile.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'foundation/app_language.dart';
 import 'foundation/app_locale.dart';
+import 'foundation/dialog_layout.dart';
 import 'foundation/appdata.dart';
 import 'foundation/text_scale.dart';
 import 'foundation/context.dart';
@@ -444,6 +445,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         ),
       ),
       listTileTheme: ListTileThemeData(),
+      dialogTheme: appDialogTheme(),
       focusColor: AppProfile.current.isTv
           ? primary.withValues(alpha: 0.25)
           : null,

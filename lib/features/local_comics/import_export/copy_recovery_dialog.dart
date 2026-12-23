@@ -78,8 +78,8 @@ class _ComicCopyRecoveryDialogState extends State<ComicCopyRecoveryDialog> {
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
     title: Text('Recover comic'.tl),
-    content: SizedBox(
-      width: 440,
+    content: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

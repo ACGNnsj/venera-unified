@@ -35,17 +35,24 @@ Future<void> showToolbox(BuildContext context) {
             ),
             Align(
               alignment: Alignment.bottomCenter,
-              child: SizedBox(
-                height: MediaQuery.sizeOf(sheetContext).height * 0.5,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 600,
+                  maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.6,
+                ),
                 child: Material(
                   color: Theme.of(sheetContext).colorScheme.surface,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(20),
                   ),
                   clipBehavior: Clip.antiAlias,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: const _ToolboxSheet(),
+                  // The sheet hugs its content instead of a fixed half
+                  // screen, and clear of the bottom gesture area.
+                  child: const SafeArea(
+                    top: false,
+                    left: false,
+                    right: false,
+                    child: _ToolboxSheet(),
                   ),
                 ),
               ),

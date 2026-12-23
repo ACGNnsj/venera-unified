@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/pin_pad.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/auth_storage.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 /// 设置 / 更换应用内 PIN 的对话框。
@@ -82,6 +84,8 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text(_title),
       content: PinPad(error: _error, onSubmitted: _handle),
       actions: [

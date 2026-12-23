@@ -293,8 +293,8 @@ class _RepositoryEditorState extends SettingsSaveState<_RepositoryEditor> {
       title: Text(
         (widget.repository == null ? 'Add repository' : 'Edit repository').tl,
       ),
-      content: SizedBox(
-        width: 440,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

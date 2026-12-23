@@ -6,7 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/navigation_bar.dart';
-import 'package:venera_unified/components/system_bar_insets.dart';
+import 'package:venera_unified/foundation/system_bar_insets.dart';
 import 'package:venera_unified/components/tv_navigation.dart';
 import 'package:venera_unified/features/settings/settings_page.dart';
 import 'package:venera_unified/foundation/app_language.dart';

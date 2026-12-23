@@ -258,12 +258,12 @@ class _ReaderBorderCropDialogState extends State<_ReaderBorderCropDialog> {
         ],
       ),
     );
+    // The dialog route's SafeArea already reserves cutout insets.
     return Dialog(
       insetPadding: const EdgeInsets.all(12),
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 720,
-        height: 680,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 680),
         child: Column(
           children: [
             Padding(

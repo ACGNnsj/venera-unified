@@ -13,6 +13,7 @@ import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/opencc.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/reader/reader.dart'
@@ -93,18 +94,34 @@ class _ComicChaptersViewState extends SettingsSaveState<ComicChaptersView> {
     );
     final selected = await showDialog<int>(
       context: context,
-      builder: (context) => Dialog(
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: 600,
-          height: MediaQuery.sizeOf(context).height * 0.8,
-          child: ReaderChaptersView(
-            data: data,
-            onSelect: (value) => Navigator.of(context).pop(value),
-            onClose: () => Navigator.of(context).pop(),
+      // The dialog reserves the raw window padding in its own insets.
+      useSafeArea: false,
+      builder: (context) {
+        final media = dialogViewMetrics(context);
+        return Dialog(
+          clipBehavior: Clip.antiAlias,
+          insetPadding: dialogSafeInsetPadding(media),
+          // The outer inset already reserved every system padding edge;
+          // ReaderChaptersView's own SafeArea must not reserve them again.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeLeft: true,
+            removeTop: true,
+            removeRight: true,
+            removeBottom: true,
+            child: ConstrainedBox(
+              constraints: dialogBounds(media, 600, 0.8),
+              child: SizedBox.expand(
+                child: ReaderChaptersView(
+                  data: data,
+                  onSelect: (value) => Navigator.of(context).pop(value),
+                  onClose: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (mounted &&
         selected != null &&

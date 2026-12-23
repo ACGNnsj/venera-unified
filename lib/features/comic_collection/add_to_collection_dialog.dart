@@ -10,6 +10,7 @@ import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -42,6 +43,8 @@ void showAddToCollectionDialog(BuildContext context, List<Comic> comics) {
   showDialog(
     context: context,
     useRootNavigator: true,
+    // The dialog reserves the raw window padding in its own insets.
+    useSafeArea: false,
     builder: (context) => _AddToCollectionDialog(comics: eligible),
   );
 }
@@ -239,13 +242,13 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final media = dialogViewMetrics(context);
     return Dialog(
-      insetPadding: const EdgeInsets.all(16),
+      insetPadding: dialogSafeInsetPadding(media),
       backgroundColor: context.colorScheme.surface,
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 480,
-        height: math.min(context.height * 0.8, 640),
+      child: ConstrainedBox(
+        constraints: dialogBounds(media, 480, 0.8, cap: 640),
         child: Column(
           children: [
             MediaQuery.removePadding(
@@ -309,6 +312,8 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
     FocusScope.of(context).unfocus();
     final id = await showDialog<String>(
       context: context,
+      // The dialog reserves the raw window padding in its own insets.
+      useSafeArea: false,
       builder: (context) =>
           _CollectionPickerDialog(selectedId: targetId, comics: widget.comics),
     );
@@ -530,14 +535,14 @@ class _CollectionPickerDialogState extends State<_CollectionPickerDialog> {
                 member.cachedTitle.toLowerCase().contains(query),
           );
     }).toList();
+    final media = dialogViewMetrics(context);
 
     return Dialog(
-      insetPadding: const EdgeInsets.all(16),
+      insetPadding: dialogSafeInsetPadding(media),
       backgroundColor: context.colorScheme.surface,
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        width: 520,
-        height: math.min(context.height * 0.8, 640),
+      child: ConstrainedBox(
+        constraints: dialogBounds(media, 520, 0.8, cap: 640),
         child: Column(
           children: [
             MediaQuery.removePadding(

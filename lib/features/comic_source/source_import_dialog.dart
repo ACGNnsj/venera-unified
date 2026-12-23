@@ -320,8 +320,8 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
       AlertDialog(
         scrollable: true,
         title: Text('Add source'.tl),
-        content: SizedBox(
-          width: 600,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxHeight: MediaQuery.sizeOf(context).height * 0.65,

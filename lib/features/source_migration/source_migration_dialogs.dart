@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/button.dart';
@@ -8,6 +6,7 @@ import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -122,7 +121,10 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
 
   showDialog(
     context: context,
+    // The dialog reserves the raw window padding in its own insets.
+    useSafeArea: false,
     builder: (context) {
+      final media = dialogViewMetrics(context);
       return StatefulBuilder(
         builder: (context, setState) {
           return Dialog(
@@ -132,199 +134,204 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
                   ? BorderSide(color: context.colorScheme.outlineVariant)
                   : BorderSide.none,
             ),
-            insetPadding: context.width < 400
-                ? const EdgeInsets.symmetric(horizontal: 4)
-                : const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              width: math.min(640, math.max(300, context.width - 64)),
-              height: math.min(680, math.max(420, context.height - 96)),
-              child: Column(
-                children: [
-                  Appbar(
-                    leading: IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: context.pop,
+            insetPadding: dialogSafeInsetPadding(media),
+            // The outer inset already reserved the top system padding; the
+            // Appbar must not add it to its own height again.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: ConstrainedBox(
+                constraints: dialogBounds(media, 640, 1),
+                child: Column(
+                  children: [
+                    Appbar(
+                      leading: IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: context.pop,
+                      ),
+                      title: Text('Migrate Source'.tl),
+                      backgroundColor: Colors.transparent,
                     ),
-                    title: Text('Migrate Source'.tl),
-                    backgroundColor: Colors.transparent,
-                  ),
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      children: [
-                        Text(
-                          comic.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: ts.s16,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Search and migrate'.tl,
-                          style: ts.s14.copyWith(fontWeight: FontWeight.bold),
-                        ),
-                        const SizedBox(height: 12),
-                        _SourceSelector(
-                          sources: searchableSources,
-                          selectedSourceKeys: selectedSourceKeys,
-                          onChanged: (next) {
-                            setState(() {
-                              selectedSourceKeys
-                                ..clear()
-                                ..addAll(next);
-                              resultGroups = <_MigrationSearchGroup>[];
-                              selectedComic = null;
-                            });
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          controller: searchController,
-                          decoration: InputDecoration(
-                            labelText: 'Search by title'.tl,
-                            border: const OutlineInputBorder(),
-                            suffixIcon: IconButton(
-                              icon: const Icon(Icons.search),
-                              onPressed: isSearching
-                                  ? null
-                                  : () => runSearch(setState, context),
-                            ),
-                          ),
-                          onSubmitted: (_) => runSearch(setState, context),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: CheckboxListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                value: migrateHistory,
-                                title: Text('Migrate reading progress'.tl),
-                                onChanged: (value) {
-                                  setState(() {
-                                    migrateHistory = value ?? true;
-                                  });
-                                },
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: CheckboxListTile(
-                                dense: true,
-                                contentPadding: EdgeInsets.zero,
-                                value: replaceFavorite,
-                                title: Text('Replace favorite'.tl),
-                                onChanged: (value) {
-                                  setState(() {
-                                    replaceFavorite = value ?? true;
-                                  });
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        Button.filled(
-                          isLoading: isSearching,
-                          onPressed: () => runSearch(setState, context),
-                          child: Text('Search'.tl),
-                        ),
-                        const SizedBox(height: 12),
-                        if (isSearching)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 12),
-                            child: LinearProgressIndicator(),
-                          ),
-                        if (resultGroups.isEmpty)
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
                           Text(
-                            'Search Results'.tl,
-                            style: TextStyle(
-                              color: context.colorScheme.onSurfaceVariant,
+                            comic.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: ts.s16,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'Search and migrate'.tl,
+                            style: ts.s14.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 12),
+                          _SourceSelector(
+                            sources: searchableSources,
+                            selectedSourceKeys: selectedSourceKeys,
+                            onChanged: (next) {
+                              setState(() {
+                                selectedSourceKeys
+                                  ..clear()
+                                  ..addAll(next);
+                                resultGroups = <_MigrationSearchGroup>[];
+                                selectedComic = null;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: searchController,
+                            decoration: InputDecoration(
+                              labelText: 'Search by title'.tl,
+                              border: const OutlineInputBorder(),
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.search),
+                                onPressed: isSearching
+                                    ? null
+                                    : () => runSearch(setState, context),
+                              ),
                             ),
-                          )
-                        else
-                          for (final group in resultGroups)
-                            _MigrationSearchGroupTile(
-                              group: group,
-                              selectedComic: selectedComic,
-                              onSelected: (result) {
-                                setState(() {
-                                  selectedComic = result;
-                                });
-                              },
-                              onToggleShowAll: () {
-                                setState(() {
-                                  group.showAll = !group.showAll;
-                                });
-                              },
-                              onExpansionChanged: (expanded) {
-                                setState(() {
-                                  group.isExpanded = expanded;
-                                });
-                              },
+                            onSubmitted: (_) => runSearch(setState, context),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: CheckboxListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  value: migrateHistory,
+                                  title: Text('Migrate reading progress'.tl),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      migrateHistory = value ?? true;
+                                    });
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: CheckboxListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  value: replaceFavorite,
+                                  title: Text('Replace favorite'.tl),
+                                  onChanged: (value) {
+                                    setState(() {
+                                      replaceFavorite = value ?? true;
+                                    });
+                                  },
+                                ),
+                              ),
+                            ],
+                          ),
+                          Button.filled(
+                            isLoading: isSearching,
+                            onPressed: () => runSearch(setState, context),
+                            child: Text('Search'.tl),
+                          ),
+                          const SizedBox(height: 12),
+                          if (isSearching)
+                            const Padding(
+                              padding: EdgeInsets.only(bottom: 12),
+                              child: LinearProgressIndicator(),
                             ),
-                      ],
+                          if (resultGroups.isEmpty)
+                            Text(
+                              'Search Results'.tl,
+                              style: TextStyle(
+                                color: context.colorScheme.onSurfaceVariant,
+                              ),
+                            )
+                          else
+                            for (final group in resultGroups)
+                              _MigrationSearchGroupTile(
+                                group: group,
+                                selectedComic: selectedComic,
+                                onSelected: (result) {
+                                  setState(() {
+                                    selectedComic = result;
+                                  });
+                                },
+                                onToggleShowAll: () {
+                                  setState(() {
+                                    group.showAll = !group.showAll;
+                                  });
+                                },
+                                onExpansionChanged: (expanded) {
+                                  setState(() {
+                                    group.isExpanded = expanded;
+                                  });
+                                },
+                              ),
+                        ],
+                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Button.text(
-                          onPressed: () {
-                            if (!isMigrating) {
-                              context.pop();
-                            }
-                          },
-                          child: Text('Cancel'.tl),
-                        ),
-                        const SizedBox(width: 8),
-                        Button.filled(
-                          isLoading: isMigrating,
-                          onPressed: () async {
-                            if (selectedComic == null) {
-                              context.showMessage(message: 'Invalid input'.tl);
-                              return;
-                            }
-                            setState(() {
-                              isMigrating = true;
-                            });
-                            try {
-                              await SourceMigrationTaskManager.instance
-                                  .migrateSingle(
-                                    source: comic,
-                                    target: favoriteItemFromComic(
-                                      selectedComic!,
-                                    ),
-                                    migrateHistory: migrateHistory,
-                                    replaceFavorite: replaceFavorite,
-                                  );
-                              if (context.mounted) {
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Button.text(
+                            onPressed: () {
+                              if (!isMigrating) {
                                 context.pop();
                               }
-                              if (callerContext.mounted) {
-                                callerContext.showMessage(
-                                  message: 'Migration completed'.tl,
+                            },
+                            child: Text('Cancel'.tl),
+                          ),
+                          const SizedBox(width: 8),
+                          Button.filled(
+                            isLoading: isMigrating,
+                            onPressed: () async {
+                              if (selectedComic == null) {
+                                context.showMessage(
+                                  message: 'Invalid input'.tl,
                                 );
-                              }
-                            } catch (e) {
-                              if (callerContext.mounted) {
-                                callerContext.showMessage(
-                                  message: e.toString(),
-                                );
+                                return;
                               }
                               setState(() {
-                                isMigrating = false;
+                                isMigrating = true;
                               });
-                            }
-                          },
-                          child: Text('Migrate'.tl),
-                        ),
-                      ],
+                              try {
+                                await SourceMigrationTaskManager.instance
+                                    .migrateSingle(
+                                      source: comic,
+                                      target: favoriteItemFromComic(
+                                        selectedComic!,
+                                      ),
+                                      migrateHistory: migrateHistory,
+                                      replaceFavorite: replaceFavorite,
+                                    );
+                                if (context.mounted) {
+                                  context.pop();
+                                }
+                                if (callerContext.mounted) {
+                                  callerContext.showMessage(
+                                    message: 'Migration completed'.tl,
+                                  );
+                                }
+                              } catch (e) {
+                                if (callerContext.mounted) {
+                                  callerContext.showMessage(
+                                    message: e.toString(),
+                                  );
+                                }
+                                setState(() {
+                                  isMigrating = false;
+                                });
+                              }
+                            },
+                            child: Text('Migrate'.tl),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
