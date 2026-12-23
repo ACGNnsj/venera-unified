@@ -335,6 +335,43 @@ void main() {
     expect(rect.bottom, lessThanOrEqualTo(640 - 300));
   });
 
+  testWidgets(
+    'Flyout keeps scrolling content above bottom safe area and keyboard',
+    (tester) async {
+      await _setSize(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topRight,
+              child: Flyout(
+                enableTap: true,
+                flyoutBuilder: (_) => const FlyoutContent(
+                  title: 'FlyoutTitle',
+                  actions: [],
+                  content: SizedBox(
+                    height: 800,
+                    child: Text('long flyout body'),
+                  ),
+                ),
+                child: Container(width: 48, height: 48, color: Colors.blue),
+              ),
+            ),
+          ),
+          viewInsets: const EdgeInsets.only(bottom: 300),
+          padding: const EdgeInsets.only(top: 24, bottom: 34),
+        ),
+      );
+      await tester.tap(find.byType(Flyout));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final rect = tester.getRect(find.byType(FlyoutContent));
+      expect(rect.top, greaterThanOrEqualTo(24));
+      expect(rect.bottom, lessThanOrEqualTo(640 - 300 - 34 + 0.01));
+    },
+  );
+
   testWidgets('Flyout with wide content stays inside narrow screen', (
     tester,
   ) async {

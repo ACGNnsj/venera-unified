@@ -136,10 +136,8 @@ class FlyoutState extends State<Flyout> {
           var top = rect.bottom;
 
           final rightLimit = media.size.width - media.padding.right;
-          final bottomLimit =
-              media.size.height -
-              media.padding.bottom -
-              media.viewInsets.bottom;
+          final bottomInset = media.padding.bottom + media.viewInsets.bottom;
+          final bottomLimit = media.size.height - bottomInset;
           final reservedWidth = _flyoutContentMaxWidth(media);
           var rightAligned = false;
           if (left + reservedWidth > rightLimit) {
@@ -205,7 +203,7 @@ class FlyoutState extends State<Flyout> {
                       )
                     : 0,
                 top: top,
-                bottom: 0,
+                bottom: bottomInset,
                 child: transition(
                   context,
                   animation,
