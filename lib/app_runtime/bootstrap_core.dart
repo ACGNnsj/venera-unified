@@ -21,6 +21,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/cache_maintenance_service.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/foundation/comic_cover.dart';
 import 'package:venera_unified/foundation/js_engine.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -31,6 +32,7 @@ import 'package:venera_unified/network/cookie_jar.dart';
 import 'package:venera_unified/features/sync/legacy_auto_sync_migration.dart';
 
 import 'core_bootstrap.dart';
+import 'comic_archive_port.dart';
 import 'local_related_data.dart';
 import 'application_update_completion.dart';
 import 'cache_settings.dart';
@@ -211,6 +213,20 @@ CoreBootstrap createCoreBootstrap({
       cleanup.add((
         name: 'local related data',
         close: () async => configureLocalComicRelatedData(null),
+      ));
+      final previousArchivePort = configuredComicArchivePort;
+      final archivePort = createManagedComicArchivePort();
+      configureComicArchivePort(archivePort);
+      cleanup.add((
+        name: 'comic archive port',
+        close: () async {
+          // Restore only the port this core displaced. A rejected contender
+          // core that installed its own port and then failed must hand the
+          // live core's port back instead of wiping it globally.
+          if (identical(configuredComicArchivePort, archivePort)) {
+            configureComicArchivePort(previousArchivePort);
+          }
+        },
       ));
       final stores = <CoreStoreStartup>[
         (

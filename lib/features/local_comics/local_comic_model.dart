@@ -1,11 +1,12 @@
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/history_contract.dart';
 import 'incomplete_chapter.dart';
 
 export 'incomplete_chapter.dart';
 
-class LocalComic with HistoryMixin implements Comic {
+class LocalComic with HistoryMixin, ArchiveComicMixin implements Comic {
   @override
   final String id;
 
@@ -32,6 +33,7 @@ class LocalComic with HistoryMixin implements Comic {
   @override
   final String cover;
 
+  @override
   final ComicType comicType;
 
   final List<String> downloadedChapters;

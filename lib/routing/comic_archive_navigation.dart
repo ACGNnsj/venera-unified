@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/foundation/comic_archive_contract.dart';
 import 'package:venera_unified/features/sync/sync.dart';
 import 'package:venera_unified/foundation/context.dart';
 
@@ -15,7 +15,7 @@ void openComicArchivePage(BuildContext context) {
 
 Future<bool> archiveLocalComics(
   BuildContext context,
-  List<LocalComic> comics, {
+  List<ArchiveComicMixin> comics, {
   required String title,
   required String invalidConfigMessage,
 }) async {

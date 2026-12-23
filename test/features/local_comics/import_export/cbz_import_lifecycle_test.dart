@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:archive/archive_io.dart' as archive;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/app_runtime/comic_archive_port.dart';
 import 'package:venera_unified/features/local_comics/import_export/cbz.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_import_service.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_comic.dart';
@@ -180,10 +181,16 @@ void main() {
       final backup = ComicBackupManager(
         operations: _ArchiveDownloadOps(book('Restored')),
         readConfig: _backupConfig,
+        importComic: (file, {registerComic}) => CBZ.import(
+          file,
+          registerComic: registerComic == null
+              ? null
+              : (comic) => registerComic(comic),
+        ),
         registerImportedComic: (comic) async {
           registering.complete();
           await gate.future;
-          await manager.add(comic, comic.id);
+          await manager.add(comic as LocalComic, comic.id);
         },
       );
       final restoring = backup.restore([
@@ -249,6 +256,34 @@ void main() {
     },
   );
 
+  test('managed comic archive port round-trips a local comic', () async {
+    final port = createManagedComicArchivePort();
+    final imported = await port.importComic(
+      book('PortBook'),
+      registerComic: port.registerImportedComic,
+    );
+    expect(imported.title, 'PortBook');
+    final saved = manager.findByName(imported.title);
+    expect(saved, isNotNull);
+
+    final exported = File('${root.path}/port-export.cbz');
+    await port.exportComic(saved!, exported.path);
+    expect(await exported.length(), greaterThan(0));
+    final secondRoot = Directory('${root.path}/second')..createSync();
+    App.dataPath = secondRoot.path;
+    App.cachePath = secondRoot.path;
+    LocalManager.current?.dispose();
+    LocalManager(initializeSources: () async {});
+    final secondManager = LocalManager();
+    await secondManager.init();
+    final exportedComic = await port.importComic(
+      exported,
+      registerComic: port.registerImportedComic,
+    );
+    expect(exportedComic.title, 'PortBook');
+    expect(secondManager.findByName('PortBook'), isNotNull);
+  });
+
   test(
     'backup restore reports a failed acknowledgement without deleting saved pages',
     () async {
@@ -257,9 +292,15 @@ void main() {
       final backup = ComicBackupManager(
         operations: _ArchiveDownloadOps(book('Restored')),
         readConfig: _backupConfig,
+        importComic: (file, {registerComic}) => CBZ.import(
+          file,
+          registerComic: registerComic == null
+              ? null
+              : (comic) => registerComic(comic),
+        ),
         registerImportedComic: (comic) async {
           registrations++;
-          await manager.add(comic, comic.id);
+          await manager.add(comic as LocalComic, comic.id);
           throw error;
         },
       );
