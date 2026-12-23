@@ -22,7 +22,7 @@ double _flyoutContentMaxWidth(MediaQueryData media) {
     0.0,
     media.size.width - media.padding.horizontal - 32,
   );
-  return math.max(minFlyoutWidth, math.min(400.0, available));
+  return math.min(400.0, available);
 }
 
 class FlyoutController {
@@ -141,10 +141,17 @@ class FlyoutState extends State<Flyout> {
               media.padding.bottom -
               media.viewInsets.bottom;
           final reservedWidth = _flyoutContentMaxWidth(media);
+          var rightAligned = false;
           if (left + reservedWidth > rightLimit) {
-            left = rightLimit - reservedWidth;
+            if (rect.right - reservedWidth >= media.padding.left) {
+              // Anchor the flyout's right edge to the trigger so short
+              // content does not leave a gap next to the screen edge.
+              rightAligned = true;
+            } else {
+              left = rightLimit - reservedWidth;
+            }
           }
-          if (left < media.padding.left) {
+          if (!rightAligned && left < media.padding.left) {
             left = media.padding.left;
           }
           if (top + minFlyoutHeight > bottomLimit) {
@@ -190,8 +197,13 @@ class FlyoutState extends State<Flyout> {
                 ),
               ),
               Positioned(
-                left: left,
-                right: 0,
+                left: rightAligned ? null : left,
+                right: rightAligned
+                    ? math.max(
+                        media.size.width - rect.right,
+                        media.padding.right,
+                      )
+                    : 0,
                 top: top,
                 bottom: 0,
                 child: transition(
@@ -199,7 +211,9 @@ class FlyoutState extends State<Flyout> {
                   animation,
                   secondaryAnimation,
                   Align(
-                    alignment: Alignment.topLeft,
+                    alignment: rightAligned
+                        ? Alignment.topRight
+                        : Alignment.topLeft,
                     child: widget.flyoutBuilder(context),
                   ),
                 ),
@@ -237,7 +251,10 @@ class FlyoutContent extends StatelessWidget {
           color: context.colorScheme.surface.toOpacity(0.82),
           child: Container(
             constraints: BoxConstraints(
-              minWidth: minFlyoutWidth,
+              minWidth: math.min(
+                minFlyoutWidth,
+                _flyoutContentMaxWidth(MediaQuery.of(context)),
+              ),
               maxWidth: _flyoutContentMaxWidth(MediaQuery.of(context)),
             ),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),

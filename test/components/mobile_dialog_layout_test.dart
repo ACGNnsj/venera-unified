@@ -192,22 +192,37 @@ void main() {
     await _setSize(tester, const Size(900, 800));
     await tester.pumpWidget(
       _app(
-        const PopUpWidgetScaffold(
-          title: 'Settings',
-          body: Align(
-            alignment: Alignment.bottomCenter,
-            child: Text('bottom-marker'),
+        Scaffold(
+          body: Builder(
+            builder: (context) => Center(
+              child: ElevatedButton(
+                onPressed: () => showPopUpWidget<void>(
+                  context,
+                  const PopUpWidgetScaffold(
+                    title: 'Settings',
+                    body: Align(
+                      alignment: Alignment.bottomCenter,
+                      child: Text('bottom-marker'),
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
           ),
         ),
         viewInsets: const EdgeInsets.only(bottom: 300),
       ),
     );
-    await tester.pump();
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
 
+    // The centered popup bottom is at 40 + 720 = 760. Only the keyboard
+    // overlap beyond the popup's bottom 5% gap (40dp) needs a spacer, so
+    // the marker lands at 760 - 260 = 500. Reserving the full keyboard
+    // height would put it at 460 instead.
     final rect = tester.getRect(find.text('bottom-marker'));
-    // Popup occupies the centered 90% of the height, leaving a 5% gap;
-    // only the keyboard overlap beyond that gap needs a spacer.
-    expect(rect.bottom, lessThanOrEqualTo(800 - (300 - 0.05 * 800)));
+    expect(rect.bottom, closeTo(500, 2));
   });
 
   testWidgets('PopUpWidget stays fullscreen on landscape phones', (
@@ -342,6 +357,42 @@ void main() {
     final rect = tester.getRect(find.byType(FlyoutContent));
     expect(rect.right, lessThanOrEqualTo(360));
     expect(rect.left, greaterThanOrEqualTo(0));
+  });
+
+  testWidgets('Flyout fits a window narrower than its minimum width', (
+    tester,
+  ) async {
+    await _setSize(tester, const Size(280, 640));
+    await tester.pumpWidget(
+      _app(
+        Scaffold(
+          body: Align(
+            alignment: Alignment.bottomRight,
+            child: Flyout(
+              enableTap: true,
+              flyoutBuilder: (_) => const FlyoutContent(
+                title: 'FlyoutTitle',
+                actions: [],
+                content: SizedBox(
+                  width: 400,
+                  height: 20,
+                  child: Text('wide flyout body'),
+                ),
+              ),
+              child: Container(width: 48, height: 48, color: Colors.blue),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byType(Flyout));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final rect = tester.getRect(find.byType(FlyoutContent));
+    expect(rect.right, lessThanOrEqualTo(280));
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.width, lessThanOrEqualTo(280));
   });
 }
 

@@ -92,6 +92,16 @@ class PopUpWidget<T> extends PopupRoute<T> {
         child: Center(child: body),
       );
     }
+    final horizontalPadding = MediaQuery.paddingOf(context);
+    if (horizontalPadding.left > 0 || horizontalPadding.right > 0) {
+      return Padding(
+        padding: EdgeInsets.only(
+          left: horizontalPadding.left,
+          right: horizontalPadding.right,
+        ),
+        child: body,
+      );
+    }
     return body;
   }
 
