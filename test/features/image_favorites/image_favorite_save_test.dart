@@ -7,9 +7,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 import 'package:path/path.dart' as p;
+import 'package:venera_unified/app_runtime/local_comic_image_reader.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/features/comic_details/cover_viewer.dart';
 import 'package:venera_unified/features/history/image_favorites_models.dart';
+import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/features/image_favorites/image_favorites_photo_view.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -43,12 +45,14 @@ void main() {
     App.cachePath = cache.path;
     previousLogMuted = Log.isMuted;
     Log.isMuted = true;
+    configureLocalImageReader(createManagedLocalImageReader());
     messenger.setMockMethodCallHandler(
       const MethodChannel('window_manager'),
       (_) async => false,
     );
   });
   tearDown(() {
+    configureLocalImageReader(null);
     LocalManager.current?.dispose();
     messenger.setMockMethodCallHandler(_selector, null);
     messenger.setMockMethodCallHandler(

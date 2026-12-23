@@ -1,5 +1,5 @@
 import 'package:sqlite3/sqlite3.dart';
-import 'package:venera_unified/features/history/history_api.dart';
+import 'package:venera_unified/foundation/history_model.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/local_comics/local_comic_model.dart';
 import 'package:venera_unified/features/local_comics/local_deletion_storage.dart';

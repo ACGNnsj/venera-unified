@@ -15,6 +15,7 @@ import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/history/history.dart';
+import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/features/settings/settings.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
@@ -26,11 +27,13 @@ import 'package:venera_unified/foundation/keyword_settings_store.dart';
 import 'package:venera_unified/foundation/secure_window.dart';
 
 import 'core_bootstrap.dart';
+import 'local_comic_image_reader.dart';
 
 /// Interactive startup uses the caller-owned, idempotent core bootstrap.
 Future<void> init(CoreBootstrap core) async {
   await core.start();
   await applySecureWindow();
+  configureLocalImageReader(createManagedLocalImageReader());
   configureComicWidgets(
     comicPageBuilder:
         ({

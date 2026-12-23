@@ -6,6 +6,7 @@ import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_widgets/comic_tile.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/history/history_model.dart';
+import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/features/history/history_page.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 
@@ -90,11 +91,13 @@ void main() {
     final errorHandler = FlutterError.onError;
     try {
       await runtime.init(core);
+      expect(configuredLocalImageReader, isNotNull);
     } finally {
       FlutterError.onError = errorHandler;
     }
     addTearDown(() async {
       expect(source.requests, 0);
+      configureLocalImageReader(null);
       configureComicWidgets();
       configureComicSourceRegistry(
         all: () => [],

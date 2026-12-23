@@ -14,7 +14,9 @@ import 'package:venera_unified/features/comic_source/source_images_parser.dart';
 import 'package:venera_unified/features/comic_source/source_parser_context.dart';
 import 'package:venera_unified/features/history/image_favorites_models.dart';
 import 'package:venera_unified/features/history/image_favorites_cache.dart';
+import 'package:venera_unified/app_runtime/local_comic_image_reader.dart';
 import 'package:venera_unified/features/history/image_favorites_provider.dart';
+import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -136,10 +138,12 @@ void main() {
     LocalManager(initializeSources: () async {});
     manager = LocalManager();
     await manager.init();
+    configureLocalImageReader(createManagedLocalImageReader());
     source((_, _) async => const Res(['new-image']));
   });
   tearDown(() {
     ComicSourceManager().remove(_key);
+    configureLocalImageReader(null);
     LocalManager.current?.dispose();
     Log.isMuted = previousLogMuted;
     App.dataPath = previousDataPath;
@@ -205,6 +209,23 @@ void main() {
       expect(last.networkKeys, isEmpty);
     },
   );
+
+  test('unregistered local reader keeps the cache fallback', () async {
+    await add();
+    configureLocalImageReader(null);
+    final provider = _Provider(_image(imageKey: 'cached-image'));
+    await provider.writeToCache(Uint8List.fromList([5]));
+    expect(await read(provider), [5]);
+    expect(provider.networkKeys, isEmpty);
+  });
+
+  test('unregistered local reader falls back to the online source', () async {
+    await add();
+    configureLocalImageReader(null);
+    final provider = _Provider(_image());
+    expect(await read(provider), [9]);
+    expect(provider.networkKeys, ['known-image']);
+  });
 
   test('chapterless local images and raw file paths remain readable', () async {
     await add(chapters: null, local: true);

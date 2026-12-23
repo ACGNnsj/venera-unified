@@ -4,8 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
-import 'package:venera_unified/foundation/comic_type.dart';
-import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/network/image_stream.dart';
@@ -155,55 +154,16 @@ class ImageFavoritesProvider extends BaseImageProvider<ImageFavoritesProvider> {
   }
 
   Future<Uint8List?> getImageFromLocal({void Function()? checkStop}) async {
-    checkStop?.call();
-    _checkPage();
-    final manager = LocalManager();
-    final type = ComicType.fromKey(sourceKey);
-    final localComic = manager.find(cid, type);
-    if (localComic == null) {
-      return null;
-    }
-    Object chapter = imageFavorite.ep;
-    if (localComic.chapters case final chapters?) {
-      // Only imported records without an ID use their one-based ordinal.
-      // A missing known ID must never select another chapter after a reorder.
-      final chapterId = eid.isNotEmpty
-          ? (chapters.ids.contains(eid) ? eid : null)
-          : (imageFavorite.ep > 0
-                ? chapters.ids.elementAtOrNull(imageFavorite.ep - 1)
-                : null);
-      if (chapterId == null ||
-          (type != ComicType.local &&
-              !localComic.downloadedChapters.contains(chapterId))) {
-        return null;
-      }
-      chapter = chapterId;
-    }
-    try {
-      final images = await manager.getImages(cid, type, chapter);
-      checkStop?.call();
-      if (page > images.length) return null;
-      final path = images[page - 1];
-      final data = await File(
-        path.startsWith('file://') ? path.substring(7) : path,
-      ).readAsBytes();
-      checkStop?.call();
-      return data;
-    } on FileSystemException catch (error) {
-      if (checkStop != null &&
-          !BaseImageProvider.canRetryAfterFailure(checkStop)) {
-        rethrow;
-      }
-      // Missing downloaded storage may recover online. Permission and other
-      // read failures keep their original diagnostics instead of being hidden.
-      if (type != ComicType.local &&
-          (error is PathNotFoundException ||
-              error.osError?.errorCode == 2 ||
-              (Platform.isWindows && error.osError?.errorCode == 3))) {
-        return null;
-      }
-      rethrow;
-    }
+    final reader = configuredLocalImageReader;
+    if (reader == null) return null;
+    return reader.readFavoriteImage(
+      sourceKey: sourceKey,
+      cid: cid,
+      eid: eid,
+      ep: imageFavorite.ep,
+      page: page,
+      checkStop: checkStop,
+    );
   }
 
   Future<Uint8List> getImageFromNetwork(

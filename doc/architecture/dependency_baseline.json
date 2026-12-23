@@ -90,10 +90,6 @@
       "comic_widgets"
     ],
     [
-      "history",
-      "local_comics"
-    ],
-    [
       "image_favorites",
       "comic_details"
     ],
@@ -120,10 +116,6 @@
     [
       "local_comics",
       "comic_widgets"
-    ],
-    [
-      "local_comics",
-      "history"
     ],
     [
       "random",
@@ -809,6 +801,7 @@
     "app_runtime/application_updates.dart",
     "app_runtime/background_sync.dart",
     "app_runtime/bootstrap_core.dart",
+    "app_runtime/local_comic_image_reader.dart",
     "app_runtime/local_related_data.dart",
     "app_runtime/cache_settings.dart",
     "app_runtime/core_bootstrap.dart",
@@ -919,6 +912,7 @@
     "features/history/history_repository.dart",
     "features/history/history_retention_change.dart",
     "features/history/history_row.dart",
+    "features/history/local_image_reader.dart",
     "features/history/image_favorite_actions.dart",
     "features/history/image_favorites.dart",
     "features/history/image_favorites_cache.dart",
@@ -1133,6 +1127,9 @@
     "foundation/favorites_store_contract.dart",
     "foundation/favorites_store_scope.dart",
     "foundation/history_contract.dart",
+    "foundation/history_model.dart",
+    "foundation/history_repository.dart",
+    "foundation/history_row.dart",
     "foundation/history_store_scope.dart",
     "foundation/home_layout.dart",
     "foundation/home_tabs.dart",
@@ -1199,6 +1196,7 @@
     "foundation/keyword_settings_store.dart",
     "foundation/launcher_icon.dart",
     "foundation/layout_policy.dart",
+    "foundation/local_comic_image.dart",
     "foundation/log.dart",
     "foundation/log_file_writer.dart",
     "foundation/log_redaction.dart",
