@@ -6,7 +6,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-
 SPEC = importlib.util.spec_from_file_location(
     "file_size_ratchet",
     Path(__file__).resolve().parents[1] / "check_file_size_ratchet.py",
@@ -85,9 +84,8 @@ class FileSizeRatchetTest(unittest.TestCase):
     def test_limit_without_init_is_rejected(self):
         with patch.object(
             sys, "argv", ["check_file_size_ratchet.py", "--limit", "500"]
-        ):
-            with self.assertRaises(SystemExit) as caught:
-                MODULE.main()
+        ), self.assertRaises(SystemExit) as caught:
+            MODULE.main()
         self.assertEqual(caught.exception.code, 2)
 
     def test_tighten_lowers_shrunk_entries_and_exits_zero(self):

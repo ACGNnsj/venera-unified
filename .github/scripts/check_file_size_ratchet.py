@@ -17,9 +17,7 @@ def is_checked_dart_file(path: Path) -> bool:
     name = path.name
     if not name.endswith(".dart"):
         return False
-    if name.startswith("generated_") or name.endswith(IGNORED_SUFFIXES):
-        return False
-    return True
+    return not (name.startswith("generated_") or name.endswith(IGNORED_SUFFIXES))
 
 
 def count_lines(path: Path) -> int:
@@ -90,6 +88,77 @@ def write_baseline(path: Path, limit: int, overrides: dict[str, int]) -> None:
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
+def _load_baseline(path: Path) -> dict | None:
+    try:
+        baseline = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+        print(f"ERROR: cannot read baseline {path}: {error}", file=sys.stderr)
+        return None
+    overrides = baseline.get("overrides", {}) if isinstance(baseline, dict) else None
+    if (
+        not isinstance(baseline, dict)
+        or not isinstance(overrides, dict)
+        or not all(isinstance(value, int) for value in overrides.values())
+        or not isinstance(baseline.get("default_max_lines", DEFAULT_MAX_LINES), int)
+    ):
+        print(f"ERROR: invalid baseline shape in {path}", file=sys.stderr)
+        return None
+    return baseline
+
+
+def _raised_entries(
+    old_overrides: dict, overrides: dict[str, int]
+) -> list[tuple[str, int, int]]:
+    if not isinstance(old_overrides, dict):
+        return []
+    return [
+        (rel, old_overrides[rel], overrides[rel])
+        for rel in sorted(set(old_overrides) & set(overrides))
+        if isinstance(old_overrides[rel], int)
+        and overrides[rel] > old_overrides[rel]
+    ]
+
+
+def _run_init(path: Path, actual: dict[str, int], limit: int) -> int:
+    overrides = {rel: n for rel, n in actual.items() if n > limit}
+    raised = []
+    if path.is_file():
+        old_baseline = _load_baseline(path)
+        if old_baseline is None:
+            return 1
+        raised = _raised_entries(old_baseline.get("overrides", {}), overrides)
+    write_baseline(path, limit, overrides)
+    print(f"Wrote {len(overrides)} overrides to {path}")
+    for rel, old_max, lines in raised:
+        print(
+            f"WARNING: --init raised baseline for {rel}: {old_max} -> {lines}",
+            file=sys.stderr,
+        )
+    return 1 if raised else 0
+
+
+def _run_tighten(path: Path, actual: dict[str, int], baseline: dict) -> int:
+    limit = int(baseline.get("default_max_lines", DEFAULT_MAX_LINES))
+    old_overrides: dict[str, int] = baseline.get("overrides", {})
+    new_overrides: dict[str, int] = {}
+    grew = []
+    for rel, old_max in old_overrides.items():
+        if rel in actual and actual[rel] > limit:
+            new_overrides[rel] = min(old_max, actual[rel])
+            if actual[rel] > old_max:
+                grew.append((rel, old_max, actual[rel]))
+    write_baseline(path, limit, new_overrides)
+    print(f"Tightened baseline ({len(old_overrides)} -> {len(new_overrides)} entries).")
+    for rel, old_max, lines in grew:
+        print(
+            f"WARNING: {rel} grew beyond baseline ({lines} > {old_max}); "
+            f"limit kept at {old_max} and validation will fail until the "
+            f"file shrinks or the baseline is deliberately regenerated",
+            file=sys.stderr,
+        )
+    return 1 if grew else 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     group = parser.add_mutually_exclusive_group()
@@ -115,87 +184,15 @@ def main() -> int:
         return 1
 
     if args.init:
-        overrides = {rel: n for rel, n in actual.items() if n > args.limit}
-        raised = []
-        if BASELINE_PATH.is_file():
-            try:
-                old_baseline = json.loads(
-                    BASELINE_PATH.read_text(encoding="utf-8")
-                )
-            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-                print(
-                    f"ERROR: cannot read baseline {BASELINE_PATH}: {error}",
-                    file=sys.stderr,
-                )
-                return 1
-            old_overrides = (
-                old_baseline.get("overrides", {})
-                if isinstance(old_baseline, dict)
-                else {}
-            )
-            if isinstance(old_overrides, dict):
-                raised = [
-                    (rel, old_overrides[rel], overrides[rel])
-                    for rel in sorted(set(old_overrides) & set(overrides))
-                    if isinstance(old_overrides[rel], int)
-                    and overrides[rel] > old_overrides[rel]
-                ]
-        write_baseline(BASELINE_PATH, args.limit, overrides)
-        print(f"Wrote {len(overrides)} overrides to {BASELINE_PATH}")
-        for rel, old_max, lines in raised:
-            print(
-                f"WARNING: --init raised baseline for {rel}: {old_max} -> {lines}",
-                file=sys.stderr,
-            )
-        return 1 if raised else 0
-
+        return _run_init(BASELINE_PATH, actual, args.limit)
     if not BASELINE_PATH.is_file():
         print(f"Missing baseline file: {BASELINE_PATH}", file=sys.stderr)
         return 1
-
-    try:
-        baseline = json.loads(BASELINE_PATH.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-        print(
-            f"ERROR: cannot read baseline {BASELINE_PATH}: {error}",
-            file=sys.stderr,
-        )
+    baseline = _load_baseline(BASELINE_PATH)
+    if baseline is None:
         return 1
-    overrides_value = baseline.get("overrides", {}) if isinstance(baseline, dict) else None
-    if (
-        not isinstance(baseline, dict)
-        or not isinstance(overrides_value, dict)
-        or not all(isinstance(value, int) for value in overrides_value.values())
-        or not isinstance(
-            baseline.get("default_max_lines", DEFAULT_MAX_LINES), int
-        )
-    ):
-        print(
-            f"ERROR: invalid baseline shape in {BASELINE_PATH}",
-            file=sys.stderr,
-        )
-        return 1
-
     if args.tighten:
-        limit = int(baseline.get("default_max_lines", DEFAULT_MAX_LINES))
-        old_overrides: dict[str, int] = baseline.get("overrides", {})
-        new_overrides: dict[str, int] = {}
-        grew = []
-        for rel, old_max in old_overrides.items():
-            if rel in actual and actual[rel] > limit:
-                new_overrides[rel] = min(old_max, actual[rel])
-                if actual[rel] > old_max:
-                    grew.append((rel, old_max, actual[rel]))
-        write_baseline(BASELINE_PATH, limit, new_overrides)
-        print(f"Tightened baseline ({len(old_overrides)} -> {len(new_overrides)} entries).")
-        for rel, old_max, lines in grew:
-            print(
-                f"WARNING: {rel} grew beyond baseline ({lines} > {old_max}); "
-                f"limit kept at {old_max} and validation will fail until the "
-                f"file shrinks or the baseline is deliberately regenerated",
-                file=sys.stderr,
-            )
-        return 1 if grew else 0
+        return _run_tighten(BASELINE_PATH, actual, baseline)
 
     errors, notices = validate(actual, baseline)
     for note in notices:
