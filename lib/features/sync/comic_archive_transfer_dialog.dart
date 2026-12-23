@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/features/sync/comic_archive_batch.dart';
 import 'package:venera_unified/features/sync/comic_backup.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 Future<BackupResult> showComicArchiveTransferDialog(
@@ -69,13 +70,13 @@ class _TransferDialogState extends State<ComicArchiveTransferDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final media = dialogViewMetrics(context);
     return PopScope(
       canPop: !batch.running,
       child: Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        child: SizedBox(
-          width: 600,
-          height: MediaQuery.sizeOf(context).height * .85,
+        insetPadding: dialogSafeInsetPadding(media, base: 12),
+        child: ConstrainedBox(
+          constraints: dialogBounds(media, 600, 0.85),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [

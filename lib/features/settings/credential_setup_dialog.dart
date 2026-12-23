@@ -1,10 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/pattern_lock.dart';
 import 'package:venera_unified/components/pin_pad.dart';
 import 'package:venera_unified/components/select_dialog.dart';
 import 'package:venera_unified/features/settings/pin_setup_dialog.dart';
 import 'package:venera_unified/foundation/auth_storage.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
+/// Keeps the gesture pad inside the dialog's content area on narrow phones.
+double _patternLockSize(BuildContext context) {
+  final available =
+      MediaQuery.sizeOf(context).width -
+      mobileDialogInsetPadding.horizontal -
+      48;
+  return math.min(240.0, math.max(0.0, available));
+}
 
 String appLockTypeName(AppLockType type) => switch (type) {
   AppLockType.biometric => 'Biometric'.tl,
@@ -118,6 +130,8 @@ class _VerifyPinDialogState extends State<_VerifyPinDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: mobileDialogInsetPadding,
       title: Text('Enter current PIN'.tl),
       content: PinPad(error: _error, onSubmitted: _handle),
       actions: [
@@ -167,6 +181,8 @@ class _VerifyPasswordDialogState extends State<_VerifyPasswordDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: mobileDialogInsetPadding,
       title: Text('Enter current password'.tl),
       content: TextField(
         controller: _controller,
@@ -219,6 +235,8 @@ class _VerifyPatternDialogState extends State<_VerifyPatternDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: mobileDialogInsetPadding,
       title: Text('Draw current pattern'.tl),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -230,7 +248,11 @@ class _VerifyPatternDialogState extends State<_VerifyPatternDialog> {
             ),
           ),
           const SizedBox(height: 16),
-          PatternLock(size: 240, dimByDefault: _error, onComplete: _handle),
+          PatternLock(
+            size: _patternLockSize(context),
+            dimByDefault: _error,
+            onComplete: _handle,
+          ),
         ],
       ),
       actions: [
@@ -301,6 +323,8 @@ class _PasswordSetupDialogState extends State<PasswordSetupDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: mobileDialogInsetPadding,
       title: Text('Set Password'.tl),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -377,6 +401,8 @@ class _PatternSetupDialogState extends State<PatternSetupDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
+      insetPadding: mobileDialogInsetPadding,
       title: Text('Set Pattern'.tl),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -396,7 +422,7 @@ class _PatternSetupDialogState extends State<PatternSetupDialog> {
           PatternLock(
             // 两遍之间重建，内部状态干净重置。
             key: ValueKey(_firstPattern == null),
-            size: 240,
+            size: _patternLockSize(context),
             onComplete: _handle,
           ),
         ],

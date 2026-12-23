@@ -1,0 +1,71 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:venera_unified/foundation/app.dart';
+
+/// Outer horizontal/vertical margin for dialogs on phone layouts.
+///
+/// Material's default inset leaves only 232dp of content width on a
+/// 360dp phone once the dialog's own content padding is removed.
+const mobileDialogInsetPadding = EdgeInsets.symmetric(
+  horizontal: 16,
+  vertical: 24,
+);
+
+/// App-wide dialog theme: phones get the wider content area; desktop keeps
+/// the Material defaults.
+DialogThemeData? appDialogTheme() => App.isMobile
+    ? const DialogThemeData(insetPadding: mobileDialogInsetPadding)
+    : null;
+
+/// Raw window metrics for dialogs opened from a page.
+///
+/// `showDialog` captures the caller's [MediaQuery], and a `Scaffold` body
+/// has already consumed the top padding, so page-level `MediaQuery.padding`
+/// is not a reliable safe area for a dialog. Reading the [View] directly
+/// keeps the status bar, cutouts and keyboard visible to the dialog.
+MediaQueryData dialogViewMetrics(BuildContext context) =>
+    MediaQueryData.fromView(View.of(context));
+
+/// Screen height left for dialog content after the keyboard and system
+/// insets (status bar, gesture bar, cutouts).
+double dialogSafeHeight(MediaQueryData media) => math.max(
+  0.0,
+  media.size.height - media.viewInsets.bottom - media.viewPadding.vertical,
+);
+
+/// Inset padding that keeps a custom dialog clear of system UI.
+///
+/// Dialog already lifts itself by `viewInsets`, so only the safe-area
+/// `padding` is added here. Pass [reserveTop] false when the dialog body
+/// applies the top safe area itself.
+EdgeInsets dialogSafeInsetPadding(
+  MediaQueryData media, {
+  double base = 16,
+  bool reserveTop = true,
+}) => EdgeInsets.fromLTRB(
+  base + media.padding.left,
+  reserveTop ? base + media.padding.top : base,
+  base + media.padding.right,
+  base + media.padding.bottom,
+);
+
+/// Bounded size for a custom dialog panel: at most [maxWidth] wide and a
+/// [heightFraction] of the keyboard-free safe height, optionally capped at
+/// [cap] with [reserve] removed for fixed chrome outside the panel.
+BoxConstraints dialogBounds(
+  MediaQueryData media,
+  double maxWidth,
+  double heightFraction, {
+  double? cap,
+  double reserve = 0,
+}) {
+  final maxHeight = math.max(
+    0.0,
+    dialogSafeHeight(media) * heightFraction - reserve,
+  );
+  return BoxConstraints(
+    maxWidth: maxWidth,
+    maxHeight: cap == null ? maxHeight : math.min(maxHeight, cap),
+  );
+}

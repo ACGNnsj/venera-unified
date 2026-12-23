@@ -57,6 +57,13 @@ void main() {
     tester,
   ) async {
     await _setSize(tester, const Size(393, 851));
+    // ContentDialog reads raw view metrics (a Scaffold body's MediaQuery
+    // has its top padding stripped), so the keyboard and safe area must be
+    // set on the view as the engine would.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 34);
+    tester.view.padding = const FakeViewPadding(top: 24);
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       _app(
         _openDialogButton(
@@ -83,6 +90,10 @@ void main() {
     // 851 - 300 (keyboard) - 24 - 34 (our insetPadding) = 493.
     expect(rect.bottom, lessThanOrEqualTo(851 - 300));
     expect(rect.bottom, greaterThan(400));
+    // A Scaffold body has its MediaQuery top padding stripped; the dialog
+    // must still keep the raw 24dp status-bar inset (24 + our 24 margin).
+    final bodyRect = tester.getRect(find.text('body'));
+    expect(bodyRect.top, greaterThanOrEqualTo(48 - 0.01));
   });
 
   testWidgets('ContentDialog stays within narrow screen and wraps actions', (

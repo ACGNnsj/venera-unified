@@ -62,8 +62,8 @@ class _ReaderDiagnosticsDialogState extends State<ReaderDiagnosticsDialog> {
         title: Text('Reading diagnostics'.tl),
         scrollable: true,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        content: SizedBox(
-          width: 600,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 600),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

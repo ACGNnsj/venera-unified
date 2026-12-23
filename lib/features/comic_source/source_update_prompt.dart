@@ -247,8 +247,8 @@ class _SourceUpdateCheckButtonState extends State<SourceUpdateCheckButton> {
     canPresent: canPresent,
     builder: (context, finish) => AlertDialog(
       title: Text('Source update check'.tl),
-      content: SizedBox(
-        width: 440,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,

@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
@@ -525,10 +526,11 @@ class ContentDialog extends StatelessWidget {
     );
     // A tall body must scroll instead of pushing the actions past the
     // screen edge, and the keyboard must not cover them either.
-    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final insets = MediaQuery.viewPaddingOf(context);
+    final window = dialogViewMetrics(context);
+    final keyboard = window.viewInsets.bottom;
+    final insets = window.viewPadding;
     final available =
-        context.height - keyboard - insets.top - insets.bottom - 48;
+        window.size.height - keyboard - insets.top - insets.bottom - 48;
     final maxHeight = available < 160.0 ? 160.0 : available;
     final sizedContent = IntrinsicWidth(
       child: ConstrainedBox(

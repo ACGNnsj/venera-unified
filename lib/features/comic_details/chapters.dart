@@ -13,6 +13,7 @@ import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/opencc.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/reader/reader.dart'
@@ -93,18 +94,24 @@ class _ComicChaptersViewState extends SettingsSaveState<ComicChaptersView> {
     );
     final selected = await showDialog<int>(
       context: context,
-      builder: (context) => Dialog(
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: 600,
-          height: MediaQuery.sizeOf(context).height * 0.8,
-          child: ReaderChaptersView(
-            data: data,
-            onSelect: (value) => Navigator.of(context).pop(value),
-            onClose: () => Navigator.of(context).pop(),
+      builder: (context) {
+        final media = dialogViewMetrics(context);
+        return Dialog(
+          clipBehavior: Clip.antiAlias,
+          // The chapter view applies its own top safe area.
+          insetPadding: dialogSafeInsetPadding(media, reserveTop: false),
+          child: ConstrainedBox(
+            constraints: dialogBounds(media, 600, 0.8),
+            child: SizedBox.expand(
+              child: ReaderChaptersView(
+                data: data,
+                onSelect: (value) => Navigator.of(context).pop(value),
+                onClose: () => Navigator.of(context).pop(),
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
     if (mounted &&
         selected != null &&

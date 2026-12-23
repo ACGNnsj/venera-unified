@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -220,7 +221,10 @@ class _ButtonState extends State<Button> {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: padding,
-            constraints: const BoxConstraints(minWidth: 76, minHeight: 32),
+            constraints: BoxConstraints(
+              minWidth: 76,
+              minHeight: App.isMobile ? 40 : 32,
+            ),
             decoration: BoxDecoration(
               color: buttonColor,
               borderRadius: BorderRadius.circular(16),

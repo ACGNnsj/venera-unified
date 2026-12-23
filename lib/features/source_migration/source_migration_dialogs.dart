@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/button.dart';
@@ -8,6 +6,7 @@ import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -123,6 +122,7 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
   showDialog(
     context: context,
     builder: (context) {
+      final media = dialogViewMetrics(context);
       return StatefulBuilder(
         builder: (context, setState) {
           return Dialog(
@@ -132,12 +132,9 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
                   ? BorderSide(color: context.colorScheme.outlineVariant)
                   : BorderSide.none,
             ),
-            insetPadding: context.width < 400
-                ? const EdgeInsets.symmetric(horizontal: 4)
-                : const EdgeInsets.symmetric(horizontal: 16),
-            child: SizedBox(
-              width: math.min(640, math.max(300, context.width - 64)),
-              height: math.min(680, math.max(420, context.height - 96)),
+            insetPadding: dialogSafeInsetPadding(media),
+            child: ConstrainedBox(
+              constraints: dialogBounds(media, 640, 1, reserve: 48),
               child: Column(
                 children: [
                   Appbar(

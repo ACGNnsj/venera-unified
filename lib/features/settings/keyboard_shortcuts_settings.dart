@@ -252,8 +252,8 @@ class _ShortcutRecorderDialogState
       AlertDialog(
         title: Text(widget.action.title.tl),
         scrollable: true,
-        content: SizedBox(
-          width: 360,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
           child: Focus(
             focusNode: _focusNode,
             autofocus: true,

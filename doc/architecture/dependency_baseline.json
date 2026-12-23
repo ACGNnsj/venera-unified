@@ -1100,6 +1100,7 @@
     "foundation/comment_interaction.dart",
     "foundation/comment_markup.dart",
     "foundation/consts.dart",
+    "foundation/dialog_layout.dart",
     "foundation/directory_selection.dart",
     "foundation/event_subscription.dart",
     "foundation/extensions.dart",

@@ -43,8 +43,8 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
     );
     return AlertDialog(
       title: Text('Custom theme color'.tl),
-      content: SizedBox(
-        width: 340,
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
