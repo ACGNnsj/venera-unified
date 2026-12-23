@@ -46,7 +46,7 @@ import 'package:venera_unified/app_shell/startup_failure.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'components/gesture.dart';
-import 'components/system_bar_insets.dart';
+import 'foundation/system_bar_insets.dart';
 import 'components/tv_navigation.dart';
 import 'components/js_ui.dart';
 import 'components/message.dart';

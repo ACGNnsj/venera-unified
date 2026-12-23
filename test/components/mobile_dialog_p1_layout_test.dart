@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/pattern_lock.dart';
@@ -205,6 +206,27 @@ void main() {
       expect(bounds.maxHeight, 640);
       final inset = dialogSafeInsetPadding(tablet, base: 12);
       expect(inset, const EdgeInsets.fromLTRB(56, 36, 56, 32));
+    });
+
+    test('dialog metrics keep the Android status-bar fallback', () {
+      final raw = MediaQueryData(
+        size: const Size(393, 852),
+        padding: const EdgeInsets.only(top: 201),
+        viewPadding: const EdgeInsets.only(top: 201),
+      );
+      final restored = normalizeDialogViewMetrics(
+        raw,
+        restoreAndroidStatusBar: true,
+      );
+      expect(restored.padding.top, 15);
+      expect(restored.viewPadding.top, 15);
+      expect(dialogSafeHeight(restored), closeTo(852 - 15, 0.001));
+
+      final unmodified = normalizeDialogViewMetrics(
+        raw,
+        restoreAndroidStatusBar: false,
+      );
+      expect(unmodified.padding.top, 201);
     });
   });
 
@@ -681,6 +703,9 @@ void main() {
       expect(panel.top, greaterThanOrEqualTo(24 + 16 - 0.01));
       expect(panel.left, greaterThanOrEqualTo(16));
       expect(panel.right, lessThanOrEqualTo(393 - 16));
+      // The outer inset already reserved the 24dp status bar; the inner
+      // Appbar must keep its plain 52dp height instead of 52 + 24.
+      expect(tester.getSize(find.byType(Appbar)).height, closeTo(52, 0.01));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);

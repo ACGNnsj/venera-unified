@@ -101,13 +101,22 @@ class _ComicChaptersViewState extends SettingsSaveState<ComicChaptersView> {
         return Dialog(
           clipBehavior: Clip.antiAlias,
           insetPadding: dialogSafeInsetPadding(media),
-          child: ConstrainedBox(
-            constraints: dialogBounds(media, 600, 0.8),
-            child: SizedBox.expand(
-              child: ReaderChaptersView(
-                data: data,
-                onSelect: (value) => Navigator.of(context).pop(value),
-                onClose: () => Navigator.of(context).pop(),
+          // The outer inset already reserved every system padding edge;
+          // ReaderChaptersView's own SafeArea must not reserve them again.
+          child: MediaQuery.removePadding(
+            context: context,
+            removeLeft: true,
+            removeTop: true,
+            removeRight: true,
+            removeBottom: true,
+            child: ConstrainedBox(
+              constraints: dialogBounds(media, 600, 0.8),
+              child: SizedBox.expand(
+                child: ReaderChaptersView(
+                  data: data,
+                  onSelect: (value) => Navigator.of(context).pop(value),
+                  onClose: () => Navigator.of(context).pop(),
+                ),
               ),
             ),
           ),

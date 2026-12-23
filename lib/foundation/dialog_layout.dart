@@ -1,7 +1,10 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/app_profile.dart';
+import 'package:venera_unified/foundation/system_bar_insets.dart';
 
 /// Outer horizontal/vertical margin for dialogs on phone layouts.
 ///
@@ -30,8 +33,22 @@ DialogThemeData? appDialogTheme() => App.isMobile
 /// settings such as text scaling still come from that ambient data.
 MediaQueryData dialogViewMetrics(BuildContext context) {
   final ambient = MediaQuery.of(context);
-  return MediaQueryData.fromView(View.of(context), platformData: ambient);
+  final raw = MediaQueryData.fromView(View.of(context), platformData: ambient);
+  return normalizeDialogViewMetrics(
+    raw,
+    restoreAndroidStatusBar: Platform.isAndroid && !AppProfile.current.isTv,
+  );
 }
+
+/// Applies the app's Android status-bar fallback to raw window metrics.
+///
+/// The app root builder normalizes the ambient [MediaQuery] because Android
+/// can report an oversized status-bar inset. Dialogs that read the raw view
+/// need the same correction so their safe area and height bounds agree.
+MediaQueryData normalizeDialogViewMetrics(
+  MediaQueryData media, {
+  required bool restoreAndroidStatusBar,
+}) => restoreAndroidStatusBar ? restoreAndroidStatusBarInsets(media) : media;
 
 /// Screen height left for dialog content after the keyboard and system
 /// insets (status bar, gesture bar, cutouts).
