@@ -123,10 +123,17 @@ def _run_init(path: Path, actual: dict[str, int], limit: int) -> int:
     overrides = {rel: n for rel, n in actual.items() if n > limit}
     raised = []
     if path.is_file():
-        old_baseline = _load_baseline(path)
-        if old_baseline is None:
+        try:
+            old_baseline = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            print(f"ERROR: cannot read baseline {path}: {error}", file=sys.stderr)
             return 1
-        raised = _raised_entries(old_baseline.get("overrides", {}), overrides)
+        old_overrides = (
+            old_baseline.get("overrides", {})
+            if isinstance(old_baseline, dict)
+            else {}
+        )
+        raised = _raised_entries(old_overrides, overrides)
     write_baseline(path, limit, overrides)
     print(f"Wrote {len(overrides)} overrides to {path}")
     for rel, old_max, lines in raised:
@@ -172,10 +179,12 @@ def main() -> int:
         action="store_true",
         help="Lower shrunk overrides and prune resolved/deleted entries (never raises limits).",
     )
-    parser.add_argument("--limit", type=int, default=DEFAULT_MAX_LINES)
+    parser.add_argument("--limit", type=int, default=None)
     args = parser.parse_args()
-    if args.limit != DEFAULT_MAX_LINES and not args.init:
+    if args.limit is not None and not args.init:
         parser.error("--limit is only supported with --init")
+    if args.limit is None:
+        args.limit = DEFAULT_MAX_LINES
 
     try:
         actual = scan_lib_lines()

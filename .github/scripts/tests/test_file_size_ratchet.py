@@ -88,6 +88,22 @@ class FileSizeRatchetTest(unittest.TestCase):
             MODULE.main()
         self.assertEqual(caught.exception.code, 2)
 
+    def test_explicit_default_limit_without_init_is_rejected(self):
+        with patch.object(
+            sys, "argv", ["check_file_size_ratchet.py", "--limit", "800"]
+        ), self.assertRaises(SystemExit) as caught:
+            MODULE.main()
+        self.assertEqual(caught.exception.code, 2)
+
+    def test_init_repairs_a_structurally_bad_baseline(self):
+        exit_code, written = self.run_main(
+            ["--init"],
+            {"lib/big.dart": 1300},
+            {"overrides": []},
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertEqual(written["overrides"], {"lib/big.dart": 1300})
+
     def test_tighten_lowers_shrunk_entries_and_exits_zero(self):
         exit_code, written = self.run_main(
             ["--tighten"],
