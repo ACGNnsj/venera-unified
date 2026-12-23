@@ -6,7 +6,6 @@ import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
-import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/persistence_failure.dart';
@@ -139,7 +138,7 @@ Future<void> _showFavoriteTransferDialog({
                 title: source,
                 onBack: dismiss,
                 body: Padding(
-                  padding: EdgeInsets.only(bottom: view.padding.bottom + 16),
+                  padding: const EdgeInsets.only(bottom: 16),
                   child: Container(
                     constraints: const BoxConstraints(
                       maxHeight: 700,

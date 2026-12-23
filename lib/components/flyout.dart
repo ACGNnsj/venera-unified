@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:venera_unified/foundation/operation_failure.dart';
 import 'dart:ui' as ui;
 
@@ -11,6 +13,17 @@ import 'gesture.dart';
 
 const minFlyoutWidth = 256.0;
 const minFlyoutHeight = 128.0;
+
+/// The widest a flyout can grow on this screen: FlyoutContent sizes to its
+/// content, so placement must reserve this width, not just the minimum,
+/// or wide content overflows the right screen edge.
+double _flyoutContentMaxWidth(MediaQueryData media) {
+  final available = math.max(
+    0.0,
+    media.size.width - media.padding.horizontal - 32,
+  );
+  return math.min(400.0, available);
+}
 
 class FlyoutController {
   Function? _show;
@@ -118,14 +131,34 @@ class FlyoutState extends State<Flyout> {
         transitionDuration: fastAnimationDuration,
         reverseTransitionDuration: fastAnimationDuration,
         pageBuilder: (context, animation, secondaryAnimation) {
+          final media = MediaQuery.of(context);
           var left = rect.left;
           var top = rect.bottom;
 
-          if (left + minFlyoutWidth > MediaQuery.of(context).size.width) {
-            left = MediaQuery.of(context).size.width - minFlyoutWidth;
+          final rightLimit = media.size.width - media.padding.right;
+          final bottomLimit =
+              media.size.height -
+              media.padding.bottom -
+              media.viewInsets.bottom;
+          final reservedWidth = _flyoutContentMaxWidth(media);
+          var rightAligned = false;
+          if (left + reservedWidth > rightLimit) {
+            if (rect.right - reservedWidth >= media.padding.left) {
+              // Anchor the flyout's right edge to the trigger so short
+              // content does not leave a gap next to the screen edge.
+              rightAligned = true;
+            } else {
+              left = rightLimit - reservedWidth;
+            }
           }
-          if (top + minFlyoutHeight > MediaQuery.of(context).size.height) {
-            top = MediaQuery.of(context).size.height - minFlyoutHeight;
+          if (!rightAligned && left < media.padding.left) {
+            left = media.padding.left;
+          }
+          if (top + minFlyoutHeight > bottomLimit) {
+            top = bottomLimit - minFlyoutHeight;
+          }
+          if (top < media.padding.top) {
+            top = media.padding.top;
           }
 
           Widget transition(
@@ -164,8 +197,13 @@ class FlyoutState extends State<Flyout> {
                 ),
               ),
               Positioned(
-                left: left,
-                right: 0,
+                left: rightAligned ? null : left,
+                right: rightAligned
+                    ? math.max(
+                        media.size.width - rect.right,
+                        media.padding.right,
+                      )
+                    : 0,
                 top: top,
                 bottom: 0,
                 child: transition(
@@ -173,7 +211,9 @@ class FlyoutState extends State<Flyout> {
                   animation,
                   secondaryAnimation,
                   Align(
-                    alignment: Alignment.topLeft,
+                    alignment: rightAligned
+                        ? Alignment.topRight
+                        : Alignment.topLeft,
                     child: widget.flyoutBuilder(context),
                   ),
                 ),
@@ -210,7 +250,13 @@ class FlyoutContent extends StatelessWidget {
           type: MaterialType.card,
           color: context.colorScheme.surface.toOpacity(0.82),
           child: Container(
-            constraints: const BoxConstraints(minWidth: minFlyoutWidth),
+            constraints: BoxConstraints(
+              minWidth: math.min(
+                minFlyoutWidth,
+                _flyoutContentMaxWidth(MediaQuery.of(context)),
+              ),
+              maxWidth: _flyoutContentMaxWidth(MediaQuery.of(context)),
+            ),
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),

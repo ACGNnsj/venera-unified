@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,8 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_page_route.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
+bool _usePopUpLayout(Size size) => size.shortestSide > 500;
 
 class PopUpWidget<T> extends PopupRoute<T> {
   PopUpWidget(this.widget, {this.onDispose, this.canDismiss});
@@ -44,7 +47,7 @@ class PopUpWidget<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
   ) {
     var height = MediaQuery.of(context).size.height * 0.9;
-    bool showPopUp = MediaQuery.of(context).size.width > 500;
+    bool showPopUp = _usePopUpLayout(MediaQuery.of(context).size);
     Widget body = PopupIndicatorWidget(
       route: this,
       child: Container(
@@ -87,6 +90,16 @@ class PopUpWidget<T> extends PopupRoute<T> {
         removeTop: true,
         context: context,
         child: Center(child: body),
+      );
+    }
+    final horizontalPadding = MediaQuery.paddingOf(context);
+    if (horizontalPadding.left > 0 || horizontalPadding.right > 0) {
+      return Padding(
+        padding: EdgeInsets.only(
+          left: horizontalPadding.left,
+          right: horizontalPadding.right,
+        ),
+        child: body,
       );
     }
     return body;
@@ -155,6 +168,11 @@ class _PopUpWidgetScaffoldState extends State<PopUpWidgetScaffold> {
 
   @override
   Widget build(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    final keyboard = MediaQuery.of(context).viewInsets.bottom;
+    final bottomSpacer = _usePopUpLayout(size)
+        ? math.max(keyboard - 0.05 * size.height, 0.0)
+        : math.max(keyboard, MediaQuery.of(context).padding.bottom);
     return Material(
       child: Column(
         children: [
@@ -224,15 +242,7 @@ class _PopUpWidgetScaffoldState extends State<PopUpWidgetScaffold> {
               child: Expanded(child: widget.body),
             ),
           ),
-          SizedBox(
-            height:
-                MediaQuery.of(context).viewInsets.bottom -
-                        0.05 * MediaQuery.of(context).size.height >
-                    0
-                ? MediaQuery.of(context).viewInsets.bottom -
-                      0.05 * MediaQuery.of(context).size.height
-                : 0,
-          ),
+          SizedBox(height: bottomSpacer),
         ],
       ),
     );
