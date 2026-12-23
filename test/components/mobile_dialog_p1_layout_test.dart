@@ -399,6 +399,142 @@ void main() {
     });
   });
 
+  group('live keyboard changes', () {
+    testWidgets('ContentDialog follows a keyboard that opens after it', (
+      tester,
+    ) async {
+      await _setSize(tester, const Size(393, 851));
+      _setInsets(
+        tester,
+        padding: const EdgeInsets.only(top: 24),
+        viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
+      );
+      await tester.pumpWidget(
+        _app(
+          _launcher(
+            (context) => showDialog<void>(
+              context: context,
+              builder: (_) => ContentDialog(
+                content: const SizedBox(height: 600, child: Text('body')),
+                actions: [
+                  TextButton(onPressed: () {}, child: const Text('Save')),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await _openViaLauncher(tester);
+      expect(tester.takeException(), isNull);
+      final before = tester.getRect(find.text('Save'));
+      expect(before.bottom, greaterThan(851 - 300));
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final after = tester.getRect(find.text('Save'));
+      final body = tester.getRect(find.text('body'));
+      expect(after.bottom, lessThanOrEqualTo(851 - 300));
+      expect(body.top, greaterThanOrEqualTo(48 - 0.01));
+    });
+
+    testWidgets('archive transfer dialog resizes when the keyboard opens', (
+      tester,
+    ) async {
+      await _setSize(tester, const Size(393, 852));
+      final batch = ComicArchiveBatch(
+        items: [ArchiveItem(title: 'Synthetic comic', fileName: 'a.cbz')],
+        action: (index, retry, _) async => ArchiveItemState.success,
+        errorText: (error) => error.toString(),
+      );
+      _setInsets(
+        tester,
+        padding: const EdgeInsets.only(top: 24),
+        viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
+      );
+      await tester.pumpWidget(
+        _app(
+          _launcher(
+            (context) => showComicArchiveTransferDialog(
+              context,
+              title: 'Archive to WebDAV',
+              batch: batch,
+            ),
+          ),
+        ),
+      );
+      await _openViaLauncher(tester);
+      expect(tester.takeException(), isNull);
+      final before = _dialogPanelRect(tester);
+      expect(before.height, closeTo((852 - 58) * 0.85, 0.5));
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final after = _dialogPanelRect(tester);
+      expect(after.height, closeTo((852 - 300 - 58) * 0.85, 0.5));
+      expect(after.bottom, lessThanOrEqualTo(852 - 300));
+      expect(after.top, greaterThanOrEqualTo(24));
+    });
+
+    testWidgets('source migration dialog resizes when the keyboard opens', (
+      tester,
+    ) async {
+      await _setSize(tester, const Size(393, 852));
+      final source = _migrationTarget('target');
+      configureComicSourceRegistry(
+        all: () => [source],
+        find: (key) => key == source.key ? source : null,
+        fromIntKey: (key) => key == source.key.hashCode ? source : null,
+        isEmpty: () => false,
+      );
+      addTearDown(() {
+        configureComicSourceRegistry(
+          all: () => [],
+          find: (_) => null,
+          fromIntKey: (_) => null,
+          isEmpty: () => true,
+        );
+      });
+      _setInsets(
+        tester,
+        padding: const EdgeInsets.only(top: 24),
+        viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
+      );
+      final favorite = FavoriteItem(
+        id: 's1',
+        name: 'My Comic',
+        coverPath: 'cover',
+        author: 'author',
+        type: ComicType.fromKey('jm'),
+        tags: const ['tag'],
+      );
+      await tester.pumpWidget(
+        _app(
+          _launcher((context) => showSourceMigrationDialog(context, favorite)),
+        ),
+      );
+      await _openViaLauncher(tester);
+      expect(tester.takeException(), isNull);
+      final before = _dialogPanelRect(tester);
+      expect(before.height, closeTo(852 - 58 - 48, 0.5));
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final after = _dialogPanelRect(tester);
+      expect(after.height, closeTo(852 - 300 - 24 - 34 - 48, 0.5));
+      expect(after.bottom, lessThanOrEqualTo(852 - 300));
+      expect(after.top, greaterThanOrEqualTo(24));
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('custom dialogs', () {
     testWidgets('archive transfer dialog stays above keyboard and safe area', (
       tester,

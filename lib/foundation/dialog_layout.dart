@@ -24,8 +24,14 @@ DialogThemeData? appDialogTheme() => App.isMobile
 /// has already consumed the top padding, so page-level `MediaQuery.padding`
 /// is not a reliable safe area for a dialog. Reading the [View] directly
 /// keeps the status bar, cutouts and keyboard visible to the dialog.
-MediaQueryData dialogViewMetrics(BuildContext context) =>
-    MediaQueryData.fromView(View.of(context));
+///
+/// Reading the ambient [MediaQuery] registers the caller as a dependent, so
+/// it rebuilds when the keyboard, rotation or other metrics change. Platform
+/// settings such as text scaling still come from that ambient data.
+MediaQueryData dialogViewMetrics(BuildContext context) {
+  final ambient = MediaQuery.of(context);
+  return MediaQueryData.fromView(View.of(context), platformData: ambient);
+}
 
 /// Screen height left for dialog content after the keyboard and system
 /// insets (status bar, gesture bar, cutouts).
