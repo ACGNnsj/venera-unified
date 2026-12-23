@@ -9,6 +9,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadUiRegressionFonts);
 
+  test(
+    'missing root navigator returns a failed Future instead of throwing synchronously',
+    () async {
+      late Future<String?> pending;
+      expect(
+        () => pending = showOhosPathPrompt(
+          title: 'Choose archive path',
+          hint: 'Absolute archive path',
+        ),
+        returnsNormally,
+      );
+      await expectLater(pending, throwsA(anything));
+    },
+  );
+
   testWidgets(
     'path prompt scrolls above the keyboard with large text and keeps actions usable',
     (tester) async {

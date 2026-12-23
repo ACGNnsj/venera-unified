@@ -10,7 +10,7 @@ Future<String?> showOhosPathPrompt({
   required String title,
   required String hint,
   String? initialValue,
-}) {
+}) async {
   return showDialog<String>(
     context: appNavigation.rootContext,
     builder: (_) => _OhosPathPromptDialog(

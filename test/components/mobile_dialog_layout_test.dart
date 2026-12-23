@@ -372,6 +372,96 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Flyout scrolls fixed chrome inside a short keyboard-free region',
+    (tester) async {
+      await _setSize(tester, const Size(800, 360));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: Flyout(
+                enableTap: true,
+                flyoutBuilder: (_) => FlyoutContent(
+                  title: 'Clear History',
+                  actions: [
+                    FilledButton(onPressed: () {}, child: const Text('Clear')),
+                  ],
+                ),
+                child: Container(width: 48, height: 48, color: Colors.blue),
+              ),
+            ),
+          ),
+          viewInsets: const EdgeInsets.only(bottom: 250),
+          padding: const EdgeInsets.only(top: 24),
+        ),
+      );
+      await tester.tap(find.byType(Flyout));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byType(FlyoutContent));
+      final action = tester.getRect(find.widgetWithText(FilledButton, 'Clear'));
+      expect(panel.bottom, lessThanOrEqualTo(360 - 250 + 0.01));
+      expect(action.top, greaterThanOrEqualTo(panel.top - 0.01));
+      expect(action.bottom, lessThanOrEqualTo(panel.bottom + 0.01));
+      expect(
+        find.descendant(
+          of: find.byType(FlyoutContent),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Flyout scrolls the whole panel when the region cannot fit its actions',
+    (tester) async {
+      await _setSize(tester, const Size(800, 360));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: Flyout(
+                enableTap: true,
+                flyoutBuilder: (_) => FlyoutContent(
+                  title: 'Clear History',
+                  actions: [
+                    FilledButton(onPressed: () {}, child: const Text('Clear')),
+                  ],
+                ),
+                child: Container(width: 48, height: 48, color: Colors.blue),
+              ),
+            ),
+          ),
+          viewInsets: const EdgeInsets.only(bottom: 280),
+          padding: const EdgeInsets.only(top: 24),
+        ),
+      );
+      await tester.tap(find.byType(Flyout));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      final panel = tester.getRect(find.byType(FlyoutContent));
+      expect(panel.bottom, lessThanOrEqualTo(360 - 280 + 0.01));
+      expect(
+        find.descendant(
+          of: find.byType(FlyoutContent),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.widgetWithText(FilledButton, 'Clear'));
+      await tester.pumpAndSettle();
+      final action = tester.getRect(find.widgetWithText(FilledButton, 'Clear'));
+      expect(action.top, greaterThanOrEqualTo(panel.top - 0.01));
+      expect(action.bottom, lessThanOrEqualTo(panel.bottom + 0.01));
+    },
+  );
+
   testWidgets('Flyout with wide content stays inside narrow screen', (
     tester,
   ) async {
