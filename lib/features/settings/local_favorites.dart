@@ -1,4 +1,5 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
+import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/features/favorites/favorite_folder_browser.dart';
 import 'package:flutter/material.dart';
