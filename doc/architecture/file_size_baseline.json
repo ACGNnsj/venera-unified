@@ -41,7 +41,6 @@
     "lib/foundation/image_translation/ort_ffi.dart": 919,
     "lib/foundation/image_translation/translation_service.dart": 1259,
     "lib/foundation/image_translation/translation_worker.dart": 1602,
-    "lib/foundation/js_engine.dart": 2366,
     "lib/network/images.dart": 851
   }
 }
