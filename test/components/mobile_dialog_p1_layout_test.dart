@@ -231,6 +231,9 @@ void main() {
   });
 
   group('credential dialogs', () {
+    setUp(() => HarmonyOS.debugIsCurrent = true);
+    tearDown(() => HarmonyOS.debugIsCurrent = null);
+
     testWidgets('PatternSetupDialog fits a 360dp portrait phone', (
       tester,
     ) async {
@@ -367,6 +370,24 @@ void main() {
       expect(rect.top, greaterThanOrEqualTo(0));
       expect(rect.bottom, lessThanOrEqualTo(852 - 300));
     });
+  });
+
+  testWidgets('pattern setup keeps desktop dialog defaults', (tester) async {
+    addTearDown(() => HarmonyOS.debugIsCurrent = null);
+    HarmonyOS.debugIsCurrent = false;
+    await _setSize(tester, const Size(1024, 768));
+    await tester.pumpWidget(
+      _app(_launcher(PatternSetupDialog.show), mobileDialogTheme: false),
+    );
+    await _openViaLauncher(tester);
+
+    expect(tester.takeException(), isNull);
+    final alert = tester.widget<AlertDialog>(find.byType(AlertDialog));
+    expect(alert.insetPadding, isNull);
+    final panel = _dialogPanelRect(tester);
+    expect(panel.left, greaterThanOrEqualTo(40 - 0.01));
+    expect(panel.right, lessThanOrEqualTo(1024 - 40 + 0.01));
+    expect(tester.widget<PatternLock>(find.byType(PatternLock)).size, 240);
   });
 
   group('toolbox sheet', () {
@@ -593,7 +614,9 @@ void main() {
       await _openViaLauncher(tester);
       expect(tester.takeException(), isNull);
       final before = _dialogPanelRect(tester);
-      expect(before.height, closeTo(852 - 58 - 48, 0.5));
+      // The panel fills the safe area minus the 24dp base inset per edge;
+      // the Appbar and footer already live inside that bounded panel.
+      expect(before.height, closeTo(852 - 24 - 34 - 32, 0.5));
 
       tester.view.padding = const FakeViewPadding(top: 24);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
@@ -601,7 +624,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final after = _dialogPanelRect(tester);
-      expect(after.height, closeTo(852 - 300 - 24 - 48, 0.5));
+      expect(after.height, closeTo(852 - 300 - 24 - 32, 0.5));
       expect(after.bottom, lessThanOrEqualTo(852 - 300));
       expect(after.top, greaterThanOrEqualTo(24));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -652,6 +675,15 @@ void main() {
       // raw safe-area padding on each side.
       expect(panel.left, greaterThanOrEqualTo(12));
       expect(panel.right, lessThanOrEqualTo(393 - 12));
+      final list = tester.widget<ListView>(
+        find.descendant(
+          of: find.byType(Dialog).last,
+          matching: find.byType(ListView),
+        ),
+      );
+      // The route opted out of SafeArea, so the list must not consume the
+      // ambient raw padding inside the already-inset panel.
+      expect(list.padding, EdgeInsets.zero);
     });
 
     testWidgets('source migration dialog fits above keyboard and safe area', (
@@ -696,9 +728,10 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final panel = _dialogPanelRect(tester);
-      // Safe height 852 - 300 keyboard - 24 status bar = 528; the 48dp
-      // reserved outside the panel leaves 480dp.
-      expect(panel.height, closeTo(852 - 300 - 24 - 48, 0.5));
+      // Safe height is 852 - 300 keyboard - 24 status bar = 528. The dialog's
+      // 16dp base inset per edge leaves at most 496dp for the panel, which
+      // already contains its Appbar and footer.
+      expect(panel.height, closeTo(852 - 300 - 24 - 32, 0.5));
       expect(panel.bottom, lessThanOrEqualTo(852 - 300 - 16 + 0.01));
       expect(panel.top, greaterThanOrEqualTo(24 + 16 - 0.01));
       expect(panel.left, greaterThanOrEqualTo(16));
@@ -710,6 +743,74 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'source migration dialog fits a short landscape screen above keyboard',
+      (tester) async {
+        addTearDown(() => HarmonyOS.debugIsCurrent = null);
+        HarmonyOS.debugIsCurrent = true;
+        await _setSize(tester, const Size(844, 390));
+        final source = _migrationTarget('target');
+        configureComicSourceRegistry(
+          all: () => [source],
+          find: (key) => key == source.key ? source : null,
+          fromIntKey: (key) => key == source.key.hashCode ? source : null,
+          isEmpty: () => false,
+        );
+        addTearDown(() {
+          configureComicSourceRegistry(
+            all: () => [],
+            find: (_) => null,
+            fromIntKey: (_) => null,
+            isEmpty: () => true,
+          );
+        });
+        _setInsets(
+          tester,
+          viewInsets: const EdgeInsets.only(bottom: 210),
+          padding: const EdgeInsets.only(top: 24),
+          viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
+        );
+        final favorite = FavoriteItem(
+          id: 's1',
+          name: 'My Comic',
+          coverPath: 'cover',
+          author: 'author',
+          type: ComicType.fromKey('jm'),
+          tags: const ['tag'],
+        );
+        await tester.pumpWidget(
+          _app(
+            _launcher(
+              (context) => showSourceMigrationDialog(context, favorite),
+            ),
+          ),
+        );
+        await _openViaLauncher(tester);
+
+        // 390 - 210 keyboard - 24 status bar = 156dp safe height. The dialog's
+        // 16dp base inset per edge leaves 124dp for Appbar, list and footer.
+        expect(tester.takeException(), isNull);
+        final panel = _dialogPanelRect(tester);
+        expect(panel.height, closeTo(390 - 210 - 24 - 32, 0.5));
+        expect(panel.bottom, lessThanOrEqualTo(390 - 210 - 16 + 0.01));
+        expect(panel.top, greaterThanOrEqualTo(24 + 16 - 0.01));
+        expect(tester.getSize(find.byType(Appbar)).height, closeTo(52, 0.01));
+        final listRect = tester.getRect(
+          find.descendant(
+            of: find.byType(Dialog).last,
+            matching: find.byType(ListView),
+          ),
+        );
+        expect(listRect.height, greaterThan(0));
+        final cancel = tester.getRect(find.text('Cancel'));
+        expect(cancel.top, greaterThanOrEqualTo(panel.top - 0.01));
+        expect(cancel.bottom, lessThanOrEqualTo(panel.bottom + 0.01));
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
 
     testWidgets('archive transfer dialog caps its width on desktop', (
       tester,

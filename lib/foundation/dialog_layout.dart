@@ -21,6 +21,22 @@ DialogThemeData? appDialogTheme() => App.isMobile
     ? const DialogThemeData(insetPadding: mobileDialogInsetPadding)
     : null;
 
+const _materialDialogInsetPadding = EdgeInsets.symmetric(
+  horizontal: 40,
+  vertical: 24,
+);
+
+/// The inset an [AlertDialog] applies on the current platform.
+///
+/// Mobile widgets override [AlertDialog.insetPadding] with
+/// [mobileDialogInsetPadding]. Desktop passes `null` so a configured dialog
+/// theme, or Material's default, still applies. Sizing calculations that
+/// mirror AlertDialog use this resolver to stay in sync with either path.
+EdgeInsets effectiveDialogInsetPadding(BuildContext context) {
+  if (App.isMobile) return mobileDialogInsetPadding;
+  return DialogTheme.of(context).insetPadding ?? _materialDialogInsetPadding;
+}
+
 /// Raw window metrics for dialogs opened from a page.
 ///
 /// `showDialog` captures the caller's [MediaQuery], and a `Scaffold` body
@@ -76,18 +92,15 @@ EdgeInsets dialogSafeInsetPadding(MediaQueryData media, {double base = 16}) =>
 
 /// Bounded size for a custom dialog panel: at most [maxWidth] wide and a
 /// [heightFraction] of the keyboard-free safe height, optionally capped at
-/// [cap] with [reserve] removed for fixed chrome outside the panel.
+/// [cap]. The panel's own chrome (headers, footers) lives inside this bound,
+/// so callers must not subtract it again here.
 BoxConstraints dialogBounds(
   MediaQueryData media,
   double maxWidth,
   double heightFraction, {
   double? cap,
-  double reserve = 0,
 }) {
-  final maxHeight = math.max(
-    0.0,
-    dialogSafeHeight(media) * heightFraction - reserve,
-  );
+  final maxHeight = math.max(0.0, dialogSafeHeight(media) * heightFraction);
   return BoxConstraints(
     maxWidth: maxWidth,
     maxHeight: cap == null ? maxHeight : math.min(maxHeight, cap),

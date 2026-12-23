@@ -91,6 +91,8 @@ class _TransferDialogState extends State<ComicArchiveTransferDialog> {
               ),
               Expanded(
                 child: ListView.builder(
+                  // The outer dialog inset already reserves system padding.
+                  padding: EdgeInsets.zero,
                   itemCount: batch.items.length + 1,
                   itemBuilder: (context, row) {
                     if (row == 0) {

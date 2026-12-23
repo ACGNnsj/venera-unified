@@ -141,7 +141,7 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
               context: context,
               removeTop: true,
               child: ConstrainedBox(
-                constraints: dialogBounds(media, 640, 1, reserve: 48),
+                constraints: dialogBounds(media, 640, 1),
                 child: Column(
                   children: [
                     Appbar(

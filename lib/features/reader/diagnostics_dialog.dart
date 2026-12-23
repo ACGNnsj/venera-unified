@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -65,20 +66,18 @@ class _ReaderDiagnosticsDialogState extends State<ReaderDiagnosticsDialog> {
       // AlertDialog content padding per side, the dialog inset, and the raw
       // cutout padding that the route's SafeArea already reserves.
       final window = dialogViewMetrics(context);
+      final inset = effectiveDialogInsetPadding(context);
       final contentWidth = math.min(
         600.0,
         math.max(
           0.0,
-          window.size.width -
-              window.padding.horizontal -
-              mobileDialogInsetPadding.horizontal -
-              48,
+          window.size.width - window.padding.horizontal - inset.horizontal - 48,
         ),
       );
       return AlertDialog(
         title: Text('Reading diagnostics'.tl),
         scrollable: true,
-        insetPadding: mobileDialogInsetPadding,
+        insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
         content: SizedBox(
           width: contentWidth,
           child: Column(

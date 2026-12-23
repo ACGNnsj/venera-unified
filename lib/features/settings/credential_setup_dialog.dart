@@ -5,6 +5,7 @@ import 'package:venera_unified/components/pattern_lock.dart';
 import 'package:venera_unified/components/pin_pad.dart';
 import 'package:venera_unified/components/select_dialog.dart';
 import 'package:venera_unified/features/settings/pin_setup_dialog.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/auth_storage.dart';
 import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -13,7 +14,7 @@ import 'package:venera_unified/foundation/translations.dart';
 double _patternLockSize(BuildContext context) {
   final available =
       MediaQuery.sizeOf(context).width -
-      mobileDialogInsetPadding.horizontal -
+      effectiveDialogInsetPadding(context).horizontal -
       48;
   return math.min(240.0, math.max(0.0, available));
 }
@@ -131,7 +132,7 @@ class _VerifyPinDialogState extends State<_VerifyPinDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      insetPadding: mobileDialogInsetPadding,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text('Enter current PIN'.tl),
       content: PinPad(error: _error, onSubmitted: _handle),
       actions: [
@@ -182,7 +183,7 @@ class _VerifyPasswordDialogState extends State<_VerifyPasswordDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      insetPadding: mobileDialogInsetPadding,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text('Enter current password'.tl),
       content: TextField(
         controller: _controller,
@@ -236,7 +237,7 @@ class _VerifyPatternDialogState extends State<_VerifyPatternDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      insetPadding: mobileDialogInsetPadding,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text('Draw current pattern'.tl),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -324,7 +325,7 @@ class _PasswordSetupDialogState extends State<PasswordSetupDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      insetPadding: mobileDialogInsetPadding,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text('Set Password'.tl),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -402,7 +403,7 @@ class _PatternSetupDialogState extends State<PatternSetupDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      insetPadding: mobileDialogInsetPadding,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text('Set Pattern'.tl),
       content: Column(
         mainAxisSize: MainAxisSize.min,

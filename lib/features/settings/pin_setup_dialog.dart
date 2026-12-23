@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/pin_pad.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/auth_storage.dart';
 import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -84,7 +85,7 @@ class _PinSetupDialogState extends State<PinSetupDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       scrollable: true,
-      insetPadding: mobileDialogInsetPadding,
+      insetPadding: App.isMobile ? mobileDialogInsetPadding : null,
       title: Text(_title),
       content: PinPad(error: _error, onSubmitted: _handle),
       actions: [
