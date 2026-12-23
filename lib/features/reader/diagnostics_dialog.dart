@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:venera_unified/foundation/dialog_layout.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/components/file_save_task.dart';
@@ -58,12 +60,27 @@ class _ReaderDiagnosticsDialogState extends State<ReaderDiagnosticsDialog> {
       final diagnostics = widget.diagnostics;
       final report = diagnostics.hasCapture ? diagnostics.exportJson() : null;
       final lines = report?.split('\n') ?? const <String>[];
+      // AlertDialog asks its content for an intrinsic width, which the report
+      // ListView cannot provide. Give it a tight width instead: 24dp of
+      // AlertDialog content padding per side, the dialog inset, and the raw
+      // cutout padding that the route's SafeArea already reserves.
+      final window = dialogViewMetrics(context);
+      final contentWidth = math.min(
+        600.0,
+        math.max(
+          0.0,
+          window.size.width -
+              window.padding.horizontal -
+              mobileDialogInsetPadding.horizontal -
+              48,
+        ),
+      );
       return AlertDialog(
         title: Text('Reading diagnostics'.tl),
         scrollable: true,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
+        insetPadding: mobileDialogInsetPadding,
+        content: SizedBox(
+          width: contentWidth,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

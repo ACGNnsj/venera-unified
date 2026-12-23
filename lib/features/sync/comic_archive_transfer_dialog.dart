@@ -15,6 +15,8 @@ Future<BackupResult> showComicArchiveTransferDialog(
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
+      // The dialog reserves the raw window padding in its own insets.
+      useSafeArea: false,
       builder: (_) => ComicArchiveTransferDialog(title: title, batch: batch),
     );
     return BackupResult.fromBatch(batch);

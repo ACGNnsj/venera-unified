@@ -43,6 +43,8 @@ void showAddToCollectionDialog(BuildContext context, List<Comic> comics) {
   showDialog(
     context: context,
     useRootNavigator: true,
+    // The dialog reserves the raw window padding in its own insets.
+    useSafeArea: false,
     builder: (context) => _AddToCollectionDialog(comics: eligible),
   );
 }
@@ -310,6 +312,8 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
     FocusScope.of(context).unfocus();
     final id = await showDialog<String>(
       context: context,
+      // The dialog reserves the raw window padding in its own insets.
+      useSafeArea: false,
       builder: (context) =>
           _CollectionPickerDialog(selectedId: targetId, comics: widget.comics),
     );

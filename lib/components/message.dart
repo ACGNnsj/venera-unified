@@ -525,12 +525,13 @@ class ContentDialog extends StatelessWidget {
       ),
     );
     // A tall body must scroll instead of pushing the actions past the
-    // screen edge, and the keyboard must not cover them either.
+    // screen edge, and the keyboard must not cover them either. The dialog
+    // route's SafeArea already reserves the system padding; raw window
+    // metrics only size the body inside it.
     final window = dialogViewMetrics(context);
     final keyboard = window.viewInsets.bottom;
-    final insets = window.viewPadding;
     final available =
-        window.size.height - keyboard - insets.top - insets.bottom - 48;
+        window.size.height - keyboard - window.padding.vertical - 48;
     final maxHeight = available < 160.0 ? 160.0 : available;
     final sizedContent = IntrinsicWidth(
       child: ConstrainedBox(
@@ -576,12 +577,7 @@ class ContentDialog extends StatelessWidget {
             ? BorderSide(color: context.colorScheme.outlineVariant)
             : BorderSide.none,
       ),
-      insetPadding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        top: 24 + insets.top,
-        bottom: 24 + insets.bottom,
-      ),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
       elevation: 2,
       shadowColor: context.colorScheme.shadow,
       backgroundColor: context.colorScheme.surface,

@@ -94,12 +94,13 @@ class _ComicChaptersViewState extends SettingsSaveState<ComicChaptersView> {
     );
     final selected = await showDialog<int>(
       context: context,
+      // The dialog reserves the raw window padding in its own insets.
+      useSafeArea: false,
       builder: (context) {
         final media = dialogViewMetrics(context);
         return Dialog(
           clipBehavior: Clip.antiAlias,
-          // The chapter view applies its own top safe area.
-          insetPadding: dialogSafeInsetPadding(media, reserveTop: false),
+          insetPadding: dialogSafeInsetPadding(media),
           child: ConstrainedBox(
             constraints: dialogBounds(media, 600, 0.8),
             child: SizedBox.expand(

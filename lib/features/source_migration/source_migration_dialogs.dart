@@ -121,6 +121,8 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
 
   showDialog(
     context: context,
+    // The dialog reserves the raw window padding in its own insets.
+    useSafeArea: false,
     builder: (context) {
       final media = dialogViewMetrics(context);
       return StatefulBuilder(

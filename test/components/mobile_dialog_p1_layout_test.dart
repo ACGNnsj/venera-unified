@@ -183,10 +183,11 @@ void main() {
         viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
         padding: const EdgeInsets.only(top: 24),
       );
-      expect(dialogSafeHeight(media), closeTo(852 - 300 - 58, 0.001));
+      // Raw padding already excludes the gesture area the keyboard covers.
+      expect(dialogSafeHeight(media), closeTo(852 - 300 - 24, 0.001));
       final bounds = dialogBounds(media, 480, 0.8, cap: 640);
       expect(bounds.maxWidth, 480);
-      expect(bounds.maxHeight, closeTo((852 - 300 - 58) * 0.8, 0.001));
+      expect(bounds.maxHeight, closeTo((852 - 300 - 24) * 0.8, 0.001));
       expect(dialogSafeInsetPadding(media).left, 16);
       expect(dialogSafeInsetPadding(media).top, 40);
       expect(dialogSafeInsetPadding(media).bottom, 16);
@@ -246,6 +247,51 @@ void main() {
       expect(panel.left, greaterThanOrEqualTo(16 - 0.01));
       expect(panel.right, lessThanOrEqualTo(300 - 16 + 0.01));
     });
+
+    testWidgets(
+      'PatternSetupDialog lets a vertical stroke draw instead of scrolling',
+      (tester) async {
+        await _setSize(tester, const Size(800, 360));
+        await tester.pumpWidget(
+          _app(_launcher(PatternSetupDialog.show), textScale: 1.4),
+        );
+        await _openViaLauncher(tester);
+        expect(tester.takeException(), isNull);
+        final scrollable = tester.state<ScrollableState>(
+          find.descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(Scrollable),
+          ),
+        );
+        // The dialog really overflows, so its scroll view does compete for
+        // drags that start on the pad.
+        expect(scrollable.position.maxScrollExtent, greaterThan(0));
+        final lock = find.byType(PatternLock);
+        final rect = tester.getRect(lock);
+        expect(rect.width, 240);
+        final gesture = await tester.startGesture(
+          rect.topLeft + const Offset(40, 40),
+        );
+        await tester.pump();
+        // Dot centers on the 240dp pad sit at 40, 120 and 200. Move in small
+        // steps like a finger: a vertical scroll view crosses its 18dp touch
+        // slop before a pan recognizer's wider slop would claim the stroke.
+        for (var i = 0; i < 20; i++) {
+          await gesture.moveBy(const Offset(0, 8));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        for (var i = 0; i < 20; i++) {
+          await gesture.moveBy(const Offset(8, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.up();
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(find.text('Draw again to confirm'), findsOneWidget);
+        expect(scrollable.position.pixels, 0);
+      },
+    );
 
     testWidgets('PinSetupDialog scrolls in landscape with large text', (
       tester,
@@ -406,7 +452,7 @@ void main() {
       await _setSize(tester, const Size(393, 851));
       _setInsets(
         tester,
-        padding: const EdgeInsets.only(top: 24),
+        padding: const EdgeInsets.only(top: 24, bottom: 34),
         viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
       );
       await tester.pumpWidget(
@@ -429,6 +475,9 @@ void main() {
       final before = tester.getRect(find.text('Save'));
       expect(before.bottom, greaterThan(851 - 300));
 
+      // The engine moves the bottom gesture inset into viewInsets while the
+      // keyboard is visible, so padding.bottom drops to zero.
+      tester.view.padding = const FakeViewPadding(top: 24);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
 
@@ -450,7 +499,7 @@ void main() {
       );
       _setInsets(
         tester,
-        padding: const EdgeInsets.only(top: 24),
+        padding: const EdgeInsets.only(top: 24, bottom: 34),
         viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
       );
       await tester.pumpWidget(
@@ -469,12 +518,15 @@ void main() {
       final before = _dialogPanelRect(tester);
       expect(before.height, closeTo((852 - 58) * 0.85, 0.5));
 
+      tester.view.padding = const FakeViewPadding(top: 24);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       final after = _dialogPanelRect(tester);
-      expect(after.height, closeTo((852 - 300 - 58) * 0.85, 0.5));
+      // Safe height: 852 - 300 keyboard - 24 status bar (the gesture area is
+      // inside the keyboard insets now).
+      expect(after.height, closeTo((852 - 300 - 24) * 0.85, 0.5));
       expect(after.bottom, lessThanOrEqualTo(852 - 300));
       expect(after.top, greaterThanOrEqualTo(24));
     });
@@ -500,7 +552,7 @@ void main() {
       });
       _setInsets(
         tester,
-        padding: const EdgeInsets.only(top: 24),
+        padding: const EdgeInsets.only(top: 24, bottom: 34),
         viewPadding: const EdgeInsets.only(top: 24, bottom: 34),
       );
       final favorite = FavoriteItem(
@@ -521,12 +573,13 @@ void main() {
       final before = _dialogPanelRect(tester);
       expect(before.height, closeTo(852 - 58 - 48, 0.5));
 
+      tester.view.padding = const FakeViewPadding(top: 24);
       tester.view.viewInsets = const FakeViewPadding(bottom: 300);
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
       final after = _dialogPanelRect(tester);
-      expect(after.height, closeTo(852 - 300 - 24 - 34 - 48, 0.5));
+      expect(after.height, closeTo(852 - 300 - 24 - 48, 0.5));
       expect(after.bottom, lessThanOrEqualTo(852 - 300));
       expect(after.top, greaterThanOrEqualTo(24));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
@@ -566,16 +619,13 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final panel = _dialogPanelRect(tester);
-      // The caller is under a Scaffold, which strips top padding from its
-      // MediaQuery; the dialog must still see the raw 24dp status inset.
-      final caller = MediaQuery.of(
-        tester.element(find.byType(ComicArchiveTransferDialog)),
-      );
-      expect(caller.padding.top, 0, reason: 'fixture models Scaffold body');
-      // 0.85 * (852 - 300 - 24 - 34) keyboards/safe area removed.
-      expect(panel.height, closeTo((852 - 300 - 58) * 0.85, 0.5));
-      expect(panel.bottom, lessThanOrEqualTo(852 - 300));
-      expect(panel.top, greaterThanOrEqualTo(24));
+      // The route opts out of SafeArea; the dialog reserves the raw 24dp
+      // status inset itself, exactly once.
+      // 0.85 * (852 - 300 keyboard - 24 status bar). The gesture inset is
+      // covered by the keyboard, so it is not subtracted again.
+      expect(panel.height, closeTo((852 - 300 - 24) * 0.85, 0.5));
+      expect(panel.bottom, lessThanOrEqualTo(852 - 300 - 12 + 0.01));
+      expect(panel.top, greaterThanOrEqualTo(24 + 12 - 0.01));
       // The transfer dialog keeps its original 12dp base margin plus the
       // raw safe-area padding on each side.
       expect(panel.left, greaterThanOrEqualTo(12));
@@ -624,11 +674,11 @@ void main() {
 
       expect(tester.takeException(), isNull);
       final panel = _dialogPanelRect(tester);
-      // Safe height 852 - 300 - 24 - 34 = 494; the 48dp reserved outside
-      // the panel leaves 446dp.
-      expect(panel.height, closeTo(852 - 300 - 24 - 34 - 48, 0.5));
-      expect(panel.bottom, lessThanOrEqualTo(852 - 300));
-      expect(panel.top, greaterThanOrEqualTo(24));
+      // Safe height 852 - 300 keyboard - 24 status bar = 528; the 48dp
+      // reserved outside the panel leaves 480dp.
+      expect(panel.height, closeTo(852 - 300 - 24 - 48, 0.5));
+      expect(panel.bottom, lessThanOrEqualTo(852 - 300 - 16 + 0.01));
+      expect(panel.top, greaterThanOrEqualTo(24 + 16 - 0.01));
       expect(panel.left, greaterThanOrEqualTo(16));
       expect(panel.right, lessThanOrEqualTo(393 - 16));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();

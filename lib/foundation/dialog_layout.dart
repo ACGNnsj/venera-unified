@@ -35,26 +35,27 @@ MediaQueryData dialogViewMetrics(BuildContext context) {
 
 /// Screen height left for dialog content after the keyboard and system
 /// insets (status bar, gesture bar, cutouts).
+///
+/// Raw [MediaQueryData.padding] already excludes whatever the keyboard
+/// covers, so the bottom gesture area is not subtracted twice.
 double dialogSafeHeight(MediaQueryData media) => math.max(
   0.0,
-  media.size.height - media.viewInsets.bottom - media.viewPadding.vertical,
+  media.size.height - media.viewInsets.bottom - media.padding.vertical,
 );
 
 /// Inset padding that keeps a custom dialog clear of system UI.
 ///
-/// Dialog already lifts itself by `viewInsets`, so only the safe-area
-/// `padding` is added here. Pass [reserveTop] false when the dialog body
-/// applies the top safe area itself.
-EdgeInsets dialogSafeInsetPadding(
-  MediaQueryData media, {
-  double base = 16,
-  bool reserveTop = true,
-}) => EdgeInsets.fromLTRB(
-  base + media.padding.left,
-  reserveTop ? base + media.padding.top : base,
-  base + media.padding.right,
-  base + media.padding.bottom,
-);
+/// Only for routes opened with `useSafeArea: false`: `showDialog` otherwise
+/// wraps the dialog in a `SafeArea` that already reserves [media] padding.
+/// Dialog also lifts itself by `viewInsets`, so only the safe-area `padding`
+/// is added here.
+EdgeInsets dialogSafeInsetPadding(MediaQueryData media, {double base = 16}) =>
+    EdgeInsets.fromLTRB(
+      base + media.padding.left,
+      base + media.padding.top,
+      base + media.padding.right,
+      base + media.padding.bottom,
+    );
 
 /// Bounded size for a custom dialog panel: at most [maxWidth] wide and a
 /// [heightFraction] of the keyboard-free safe height, optionally capped at

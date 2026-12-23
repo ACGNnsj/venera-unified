@@ -1,4 +1,17 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+/// Claims a touch as soon as it lands on the pad.
+///
+/// A scrollable dialog would otherwise win vertical drags after the touch
+/// slop, so a vertical stroke would scroll the dialog instead of drawing.
+class _PatternPanGestureRecognizer extends PanGestureRecognizer {
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    super.addAllowedPointer(event);
+    resolve(GestureDisposition.accepted);
+  }
+}
 
 /// 3x3 手势图案输入（移植自 VeneraX `components/pattern_lock.dart`）。
 ///
@@ -88,17 +101,24 @@ class _PatternLockState extends State<PatternLock> {
     return SizedBox(
       width: widget.size,
       height: widget.size,
-      child: GestureDetector(
-        onPanStart: (d) => setState(() {
-          _selected.clear();
-          _addDot(d.localPosition);
-          _currentPointer = d.localPosition;
-        }),
-        onPanUpdate: (d) => setState(() {
-          _addDot(d.localPosition);
-          _currentPointer = d.localPosition;
-        }),
-        onPanEnd: (_) => _onPanEnd(),
+      child: RawGestureDetector(
+        gestures: <Type, GestureRecognizerFactory>{
+          _PatternPanGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<
+                _PatternPanGestureRecognizer
+              >(() => _PatternPanGestureRecognizer(), (recognizer) {
+                recognizer.onStart = (d) => setState(() {
+                  _selected.clear();
+                  _addDot(d.localPosition);
+                  _currentPointer = d.localPosition;
+                });
+                recognizer.onUpdate = (d) => setState(() {
+                  _addDot(d.localPosition);
+                  _currentPointer = d.localPosition;
+                });
+                recognizer.onEnd = (_) => _onPanEnd();
+              }),
+        },
         child: CustomPaint(
           painter: _PatternPainter(
             // 快照：_selected 是原地改的，传引用会让 shouldRepaint 的比对失效。

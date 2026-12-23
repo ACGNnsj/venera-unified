@@ -258,90 +258,89 @@ class _ReaderBorderCropDialogState extends State<_ReaderBorderCropDialog> {
         ],
       ),
     );
-    return SafeArea(
-      child: Dialog(
-        insetPadding: const EdgeInsets.all(12),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720, maxHeight: 680),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Crop white side borders'.tl,
-                        style: Theme.of(context).textTheme.titleLarge,
+    // The dialog route's SafeArea already reserves cutout insets.
+    return Dialog(
+      insetPadding: const EdgeInsets.all(12),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720, maxHeight: 680),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Crop white side borders'.tl,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cancel'.tl,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, constraints) => constraints.maxWidth >= 560
+                    ? Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: _preview()),
+                          SizedBox(width: 232, child: controls),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          Expanded(flex: 3, child: _preview()),
+                          Flexible(flex: 2, child: controls),
+                        ],
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Cancel'.tl,
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.of(context).pop(),
-                    ),
-                  ],
-                ),
               ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (_, constraints) => constraints.maxWidth >= 560
-                      ? Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(child: _preview()),
-                            SizedBox(width: 232, child: controls),
-                          ],
-                        )
-                      : Column(
-                          children: [
-                            Expanded(flex: 3, child: _preview()),
-                            Flexible(flex: 2, child: controls),
-                          ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    onPressed: _insets.left == 0 && _insets.right == 0
+                        ? null
+                        : () => setState(() {
+                            _insets = (left: 0, right: 0);
+                          }),
+                    child: Text('Restore full page'.tl),
+                  ),
+                  FilledButton(
+                    onPressed: () {
+                      // The current preview page keeps the insets being edited.
+                      final swapSidesOn = switch ((
+                        _swapAlternatePages,
+                        _page.isOdd,
+                      )) {
+                        (false, _) => ReaderBorderCropAlternation.none,
+                        (true, true) => ReaderBorderCropAlternation.even,
+                        (true, false) => ReaderBorderCropAlternation.odd,
+                      };
+                      Navigator.of(context).pop(
+                        ReaderBorderCrop.manual(
+                          _insets.left,
+                          _insets.right,
+                          swapSidesOn: swapSidesOn,
                         ),
-                ),
+                      );
+                    },
+                    child: Text('Save'.tl),
+                  ),
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: OverflowBar(
-                  alignment: MainAxisAlignment.end,
-                  spacing: 8,
-                  children: [
-                    TextButton(
-                      onPressed: _insets.left == 0 && _insets.right == 0
-                          ? null
-                          : () => setState(() {
-                              _insets = (left: 0, right: 0);
-                            }),
-                      child: Text('Restore full page'.tl),
-                    ),
-                    FilledButton(
-                      onPressed: () {
-                        // The current preview page keeps the insets being edited.
-                        final swapSidesOn = switch ((
-                          _swapAlternatePages,
-                          _page.isOdd,
-                        )) {
-                          (false, _) => ReaderBorderCropAlternation.none,
-                          (true, true) => ReaderBorderCropAlternation.even,
-                          (true, false) => ReaderBorderCropAlternation.odd,
-                        };
-                        Navigator.of(context).pop(
-                          ReaderBorderCrop.manual(
-                            _insets.left,
-                            _insets.right,
-                            swapSidesOn: swapSidesOn,
-                          ),
-                        );
-                      },
-                      child: Text('Save'.tl),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
