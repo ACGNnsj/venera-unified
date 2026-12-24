@@ -44,12 +44,14 @@ extension _GalleryViewPrecache on GalleryModeState {
     if (data.layout.imagesPerPage <= 1) return;
     if (index < 0 || index >= data.images.length) return;
     if (!_measuredImages.add(index)) return;
+    final content = data.content;
     final image = _displayImage(data.images[index]);
     final stream = image.resolve(createLocalImageConfiguration(context));
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, _) {
         stream.removeListener(listener);
+        if (content != data.content) return;
         final landscape = info.image.width > info.image.height;
         info.dispose();
         if (!mounted || _disposed) return;
@@ -60,6 +62,7 @@ extension _GalleryViewPrecache on GalleryModeState {
       },
       onError: (error, stackTrace) {
         stream.removeListener(listener);
+        if (content != data.content) return;
         _measuredImages.remove(index);
       },
     );
@@ -103,34 +106,12 @@ extension _GalleryViewPrecache on GalleryModeState {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
-  void _onScroll() {
-    if (_disposed || !mounted || !controller.hasClients) return;
-    if (!controller.position.hasContentDimensions) return;
-    final value = controller.page;
-    if (value == null) return;
-    _recordDiagnosticViewport(value);
-    final delta = value - (_lastScrollPage ?? page.toDouble());
-    _lastScrollPage = value;
-    if (delta.abs() < .0001) return;
-    _notePageRequest(
-      navigation.state.pendingPage ??
-          (delta > 0 ? value.ceil() : value.floor()),
-      delta.sign.toInt(),
-    );
-  }
-
   double? get _diagnosticViewportPage =>
       !_disposed &&
           controller.hasClients &&
           controller.position.hasContentDimensions
       ? controller.page
       : null;
-
-  void _onDiagnosticScrollState() {
-    if (widget.imageWork.diagnostics?.isRecording != true) return;
-    final value = _diagnosticViewportPage;
-    if (value != null) _recordDiagnosticViewport(value, force: true);
-  }
 
   void _recordDiagnosticViewport(double value, {bool force = false}) {
     final diagnostics = widget.imageWork.diagnostics;

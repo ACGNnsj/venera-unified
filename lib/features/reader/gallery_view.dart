@@ -394,6 +394,28 @@ class GalleryModeState extends State<ReaderGalleryView>
     return (startIndex, endIndex);
   }
 
+  void _onScroll() {
+    if (_disposed || !mounted || !controller.hasClients) return;
+    if (!controller.position.hasContentDimensions) return;
+    final value = controller.page;
+    if (value == null) return;
+    _recordDiagnosticViewport(value);
+    final delta = value - (_lastScrollPage ?? page.toDouble());
+    _lastScrollPage = value;
+    if (delta.abs() < .0001) return;
+    _notePageRequest(
+      navigation.state.pendingPage ??
+          (delta > 0 ? value.ceil() : value.floor()),
+      delta.sign.toInt(),
+    );
+  }
+
+  void _onDiagnosticScrollState() {
+    if (widget.imageWork.diagnostics?.isRecording != true) return;
+    final value = _diagnosticViewportPage;
+    if (value != null) _recordDiagnosticViewport(value, force: true);
+  }
+
   void cache(int startPage) {
     final configuration = _precacheConfiguration;
     if (_disposed || !mounted || configuration == null) return;
