@@ -51,9 +51,9 @@ extension _GalleryViewPrecache on GalleryModeState {
     listener = ImageStreamListener(
       (info, _) {
         stream.removeListener(listener);
-        if (content != data.content) return;
         final landscape = info.image.width > info.image.height;
         info.dispose();
+        if (content != data.content) return;
         if (!mounted || _disposed) return;
         if (landscape && onWideImage(index)) {
           _regroupPending = true;
