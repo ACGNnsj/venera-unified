@@ -5,13 +5,9 @@ import 'package:venera_unified/components/file_save_task.dart';
 import 'package:venera_unified/network/request_scope.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:shimmer_animation/shimmer_animation.dart';
-import 'package:sliver_tools/sliver_tools.dart';
 import 'package:venera_unified/routing/local_reading.dart';
 import 'package:venera_unified/routing/page_replacement.dart';
 import 'package:venera_unified/components/appbar.dart';
-import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/image_save_binding.dart';
 import 'package:venera_unified/components/image.dart';
 import 'package:venera_unified/components/layout.dart';
@@ -22,23 +18,19 @@ import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/comic_collection/collection_tab_menu.dart';
 import 'package:venera_unified/features/comic_collection/collection_source.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
-import 'package:venera_unified/components/comic_detail_action_button.dart';
 import 'package:venera_unified/features/comic_details/actions.dart';
 import 'package:venera_unified/features/comic_details/chapters.dart';
 import 'package:venera_unified/features/comic_details/comments_preview.dart';
 import 'package:venera_unified/features/comic_details/cover_viewer.dart';
-import 'package:venera_unified/features/comic_details/last_reading.dart';
 import 'package:venera_unified/features/comic_details/thumbnails.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/foundation/comic_cover.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
-import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/opencc.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
-import 'package:venera_unified/foundation/image_provider/reader_image.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/features/reader/reader.dart';
@@ -51,236 +43,17 @@ import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
+import 'package:venera_unified/features/comic_details/comic_fallback_preview.dart';
+import 'package:venera_unified/features/comic_details/comic_info_section.dart';
+import 'package:venera_unified/features/comic_details/comic_page_widgets.dart';
 
-bool isReadOnlyComicInfoNamespace(String namespace) {
-  final key = namespace.trim().toLowerCase();
-  const readOnlyNamespaces = {
-    'views',
-    'view',
-    'view count',
-    'view_count',
-    'viewcount',
-    '浏览量',
-    '浏览次数',
-    '观看数',
-    '觀看數',
-    '阅读量',
-    '閱讀量',
-    '更新',
-    '最後更新',
-    '最后更新',
-    'update',
-    'last update',
-  };
-  return readOnlyNamespaces.contains(key);
-}
-
-/// Maximum number of first-chapter pages rendered by the fallback preview.
-const int comicFallbackPreviewPageLimit = 10;
-
-/// Preview built from the first chapter when a comic has no thumbnails.
-class ComicFallbackPreview {
-  const ComicFallbackPreview({
-    required this.chapterId,
-    required this.chapterIndex,
-    required this.pages,
-  });
-
-  /// Source id of the previewed chapter.
-  final String chapterId;
-
-  /// One-based chapter number of the previewed chapter.
-  final int chapterIndex;
-
-  /// Page image keys, capped at [comicFallbackPreviewPageLimit].
-  final List<String> pages;
-
-  /// Page count plus the trailing "view more" card.
-  int get itemCount => pages.length + 1;
-}
-
-/// Resolve the fallback preview of a comic without thumbnails.
-///
-/// Returns null when the comic has no chapter, when the first chapter cannot
-/// be determined, or when that chapter has no page to preview.
-ComicFallbackPreview? resolveComicFallbackPreview(
-  ComicChapters? chapters,
-  List<String> pageImages,
-) {
-  if (chapters == null || chapters.length == 0) return null;
-  if (pageImages.isEmpty) return null;
-  final first = chapters.positionAt(1);
-  return ComicFallbackPreview(
-    chapterId: first.id,
-    chapterIndex: first.index,
-    pages: pageImages.take(comicFallbackPreviewPageLimit).toList(),
-  );
-}
-
-/// Preview of the first chapter, shown when the source has no thumbnails.
-class _ComicFallbackPreview extends StatefulWidget {
-  const _ComicFallbackPreview({
-    required this.comicId,
-    required this.sourceKey,
-    required this.chapters,
-    required this.chapterId,
-    required this.loadPages,
-    required this.readPage,
-    required this.readChapter,
-  });
-
-  final String comicId;
-
-  final String sourceKey;
-
-  final ComicChapters chapters;
-
-  final String chapterId;
-
-  final Future<Res<List<String>>> Function(String comicId, String? chapterId)
-  loadPages;
-
-  final void Function(int page) readPage;
-
-  final VoidCallback readChapter;
-
-  @override
-  State<_ComicFallbackPreview> createState() => _ComicFallbackPreviewState();
-}
-
-class _ComicFallbackPreviewState extends State<_ComicFallbackPreview> {
-  ComicFallbackPreview? _preview;
-
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final res = await widget.loadPages(widget.comicId, widget.chapterId);
-      if (!mounted) return;
-      final preview = res.error
-          ? null
-          : resolveComicFallbackPreview(widget.chapters, res.data);
-      setState(() {
-        _preview = preview;
-        _loading = false;
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _loading = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final preview = _preview;
-    if (preview == null) {
-      if (!_loading) return const SliverPadding(padding: EdgeInsets.zero);
-      return MultiSliver(children: const [SliverListLoadingIndicator()]);
-    }
-    return MultiSliver(
-      children: [
-        SliverToBoxAdapter(child: ListTile(title: Text("Preview".tl))),
-        SliverGrid(
-          delegate: SliverChildBuilderDelegate((context, index) {
-            if (index == preview.pages.length) return _buildMoreCard(context);
-            return _buildPage(context, preview, index);
-          }, childCount: preview.itemCount),
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-            maxCrossAxisExtent: 200,
-            childAspectRatio: 0.68,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPage(
-    BuildContext context,
-    ComicFallbackPreview preview,
-    int index,
-  ) {
-    final page = preview.pages[index];
-    return Padding(
-      padding: context.width < changePoint
-          ? const EdgeInsets.all(4)
-          : const EdgeInsets.all(8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Expanded(
-            child: ClickInkWell(
-              onTap: () => widget.readPage(index + 1),
-              borderRadius: const BorderRadius.all(Radius.circular(8)),
-              child: Container(
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                width: double.infinity,
-                height: double.infinity,
-                clipBehavior: Clip.antiAlias,
-                child: AnimatedImage(
-                  image: ReaderImageProvider(
-                    page,
-                    widget.sourceKey,
-                    widget.comicId,
-                    widget.chapterId,
-                    index + 1,
-                  ),
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text((index + 1).toString()),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMoreCard(BuildContext context) {
-    return Padding(
-      padding: context.width < changePoint
-          ? const EdgeInsets.all(4)
-          : const EdgeInsets.all(8),
-      child: ClickInkWell(
-        onTap: widget.readChapter,
-        borderRadius: const BorderRadius.all(Radius.circular(8)),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          ),
-          width: double.infinity,
-          height: double.infinity,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.auto_stories),
-              const SizedBox(height: 8),
-              Text("View More".tl, textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
+export 'package:venera_unified/features/comic_details/comic_fallback_preview.dart'
+    show
+        ComicFallbackPreview,
+        comicFallbackPreviewPageLimit,
+        resolveComicFallbackPreview;
+export 'package:venera_unified/features/comic_details/comic_info_section.dart'
+    show isReadOnlyComicInfoNamespace;
 
 class ComicPage extends StatefulWidget {
   const ComicPage({
@@ -365,7 +138,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
 
   @override
   Widget buildLoading() {
-    return _ComicPageLoadingPlaceHolder(
+    return ComicPageLoadingPlaceHolder(
       cover: widget.cover,
       title: widget.title,
       sourceKey: widget.sourceKey,
@@ -529,9 +302,42 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
         controller: scrollController,
         slivers: [
           ...buildTitle(),
-          buildActions(),
+          ComicActionsBar(
+            comic: comic,
+            comicSource: comicSource,
+            history: history,
+            dataIsLiked: data.isLiked,
+            likesCount: data.likesCount,
+            isLiked: isLiked,
+            isLiking: isLiking,
+            isFavorite: isFavorite,
+            isAddToLocalFav: isAddToLocalFav,
+            readLaterAction: buildReadLaterAction(),
+            likeOrUnlike: likeOrUnlike,
+            openFavPanel: openFavPanel,
+            quickFavorite: quickFavorite,
+            showComments: showComments,
+            share: share,
+            download: download,
+            continueRead: continueRead,
+            read: read,
+          ),
           buildDescription(),
-          buildInfo(),
+          // The details tags arrive as a namespace map; flattening them lets the
+          // same keyword rules that hide list items also mark a single tag here.
+          ComicInfoSection(
+            comic: comic,
+            comicSource: comicSource,
+            contextMenus: contextMenus,
+            starRating: starRating,
+            onTapTag: onTapTag,
+            onLongPressTag: onLongPressTag,
+            enableTranslation:
+                appLocale.languageCode == 'zh' &&
+                comicSource.enableTagsTranslate,
+            keywordFilter: KeywordFilter.fromSettings(appdata.settings),
+            comicKey: '${comic.sourceKey}@${comic.comicId}',
+          ),
           buildChapters(),
           buildComments(),
           buildThumbnails(),
@@ -747,129 +553,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     );
   }
 
-  Widget buildActions() {
-    bool hasHistory =
-        history != null &&
-        (history!.ep > 1 || history!.page > 1 || history!.chapterId != null);
-    bool hasUpdate = FavoritesScope.read(
-      context,
-    ).hasNewUpdate(comic.id, comic.comicType);
-
-    Widget buildMainButtonChild(IconData icon, String text) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 20),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ],
-      );
-    }
-
-    return SliverLazyToBoxAdapter(
-      child: Column(
-        children: [
-          ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            children: [
-              if (data!.isLiked != null)
-                ComicDetailActionButton(
-                  icon: const Icon(Icons.favorite_border),
-                  activeIcon: const Icon(Icons.favorite),
-                  isActive: isLiked,
-                  text:
-                      ((data!.likesCount != null)
-                              ? (data!.likesCount! + (isLiked ? 1 : 0))
-                              : (isLiked ? 'Liked'.tl : 'Like'.tl))
-                          .toString(),
-                  isLoading: isLiking,
-                  onPressed: likeOrUnlike,
-                  iconColor: context.useTextColor(Colors.red),
-                ),
-              ComicDetailActionButton(
-                icon: const Icon(Icons.bookmark_outline_outlined),
-                activeIcon: const Icon(Icons.bookmark),
-                isActive: isFavorite || isAddToLocalFav,
-                text: 'Favorite'.tl,
-                onPressed: openFavPanel,
-                onLongPressed: quickFavorite,
-                iconColor: context.useTextColor(Colors.purple),
-              ),
-              buildReadLaterAction(),
-              if (comicSource.commentsLoader != null)
-                ComicDetailActionButton(
-                  icon: const Icon(Icons.comment),
-                  text: (comic.commentCount ?? 'Comments'.tl).toString(),
-                  onPressed: showComments,
-                  iconColor: context.useTextColor(Colors.green),
-                ),
-              ComicDetailActionButton(
-                icon: const Icon(Icons.share),
-                text: 'Share'.tl,
-                onPressed: share,
-                iconColor: context.useTextColor(Colors.blue),
-              ),
-            ],
-          ).fixHeight(48),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonal(
-                      onPressed: download,
-                      child: buildMainButtonChild(
-                        Icons.download,
-                        "Download".tl,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: hasHistory
-                        ? FilledButton(
-                            onPressed: continueRead,
-                            child: buildMainButtonChild(
-                              Icons.menu_book,
-                              "Continue".tl,
-                            ),
-                          )
-                        : FilledButton(
-                            onPressed: read,
-                            child: buildMainButtonChild(
-                              Icons.play_circle_outline,
-                              "Read".tl,
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ).paddingHorizontal(16).paddingVertical(8),
-          if (hasUpdate)
-            _StatusPill(
-              icon: Icons.update,
-              iconColor: context.useTextColor(Colors.deepOrange),
-              text: "Updated since last reading".tl,
-            ).toAlign(Alignment.centerLeft),
-          if (hasHistory)
-            _StatusPill(
-              icon: Icons.history,
-              iconColor: context.useTextColor(Colors.teal),
-              text: comicLastReadingText(history!, comic.chapters),
-            ).toAlign(Alignment.centerLeft),
-          const Divider(),
-        ],
-      ).paddingTop(16),
-    );
-  }
-
   Widget buildDescription() {
     if (comic.description == null || comic.description!.trim().isEmpty) {
       return const SliverPadding(padding: EdgeInsets.zero);
@@ -891,271 +574,23 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     );
   }
 
-  Widget buildInfo() {
-    if (comic.tags.isEmpty &&
-        comic.uploader == null &&
-        comic.uploadTime == null &&
-        comic.uploadTime == null &&
-        comic.maxPage == null) {
-      return const SliverPadding(padding: EdgeInsets.zero);
-    }
-
-    int i = 0;
-
-    Widget buildTag({
-      required String text,
-      VoidCallback? onTap,
-      void Function(BuildContext context)? onLongPress,
-      bool isTitle = false,
-    }) {
-      Color color;
-      if (isTitle) {
-        const colors = [
-          Colors.blue,
-          Colors.cyan,
-          Colors.red,
-          Colors.pink,
-          Colors.purple,
-          Colors.indigo,
-          Colors.teal,
-          Colors.green,
-          Colors.lime,
-          Colors.yellow,
-        ];
-        color = context.useBackgroundColor(colors[(i++) % (colors.length)]);
-      } else {
-        color = context.colorScheme.surfaceContainerLow;
-      }
-
-      final borderRadius = BorderRadius.circular(12);
-
-      const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 6);
-
-      if (onTap != null) {
-        return Builder(
-          builder: (tagContext) {
-            return Material(
-              color: color,
-              borderRadius: borderRadius,
-              child: ClickInkWell(
-                borderRadius: borderRadius,
-                onTap: onTap,
-                onLongPress: () {
-                  if (onLongPress != null) {
-                    onLongPress(tagContext);
-                  } else {
-                    Clipboard.setData(ClipboardData(text: text));
-                    context.showMessage(message: "Copied".tl);
-                  }
-                },
-                onSecondaryTapDown: (details) {
-                  contextMenus.show(tagContext, details.globalPosition, [
-                    MenuEntry(
-                      icon: Icons.remove_red_eye,
-                      text: "View".tl,
-                      onClick: onTap,
-                    ),
-                    MenuEntry(
-                      icon: Icons.copy,
-                      text: "Copy".tl,
-                      onClick: () {
-                        Clipboard.setData(ClipboardData(text: text));
-                        context.showMessage(message: "Copied".tl);
-                      },
-                    ),
-                  ]);
-                },
-                child: Text(text).padding(padding),
-              ),
-            );
-          },
-        );
-      } else {
-        return Container(
-          decoration: BoxDecoration(color: color, borderRadius: borderRadius),
-          child: Text(text).padding(padding),
-        );
-      }
-    }
-
-    String formatTime(String time) {
-      if (int.tryParse(time) != null) {
-        var t = int.tryParse(time);
-        if (t! > 1000000000000) {
-          return DateTime.fromMillisecondsSinceEpoch(
-            t,
-          ).toString().substring(0, 19);
-        } else {
-          return DateTime.fromMillisecondsSinceEpoch(
-            t * 1000,
-          ).toString().substring(0, 19);
-        }
-      }
-      if (time.contains('T') || time.contains('Z')) {
-        var t = DateTime.parse(time);
-        return t.toString().substring(0, 19);
-      }
-      return time;
-    }
-
-    /// Dims a tag that a keyword rule blocks, keeping the row readable.
-    Widget dimBlockedTag({required bool blocked, required Widget child}) {
-      if (!blocked) return child;
-      return Opacity(
-        opacity: 0.35,
-        child: Tooltip(message: 'Hidden by keyword filters'.tl, child: child),
-      );
-    }
-
-    Widget buildWrap({required List<Widget> children}) {
-      return Wrap(
-        runSpacing: 8,
-        spacing: 8,
-        children: children,
-      ).paddingHorizontal(16).paddingBottom(8);
-    }
-
-    bool enableTranslation =
-        appLocale.languageCode == 'zh' && comicSource.enableTagsTranslate;
-
-    // The details tags arrive as a namespace map; flattening them lets the
-    // same keyword rules that hide list items also mark a single tag here.
-    final keywordFilter = KeywordFilter.fromSettings(appdata.settings);
-    final comicKey = '${comic.sourceKey}@${comic.comicId}';
-    bool isBlockedTag(String namespace, String tag) =>
-        keywordFilter.blocksTag('$namespace:$tag', comicId: comicKey);
-
-    return SliverLazyToBoxAdapter(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(title: Text("Information".tl)),
-          if (comic.stars != null)
-            Row(
-              children: [
-                StarRating(value: comic.stars!, size: 24, onTap: starRating),
-                const SizedBox(width: 8),
-                Text(comic.stars!.toStringAsFixed(2)),
-              ],
-            ).paddingLeft(16).paddingVertical(8),
-          for (var e in comic.tags.entries)
-            buildWrap(
-              children: [
-                if (e.value.isNotEmpty)
-                  buildTag(text: e.key.ts(comicSource.key), isTitle: true),
-                for (var tag in e.value)
-                  dimBlockedTag(
-                    blocked: isBlockedTag(e.key, tag),
-                    child: buildTag(
-                      text: enableTranslation
-                          ? TagsTranslation.translationTagWithNamespace(
-                              tag,
-                              e.key.toLowerCase(),
-                            )
-                          : tag,
-                      onTap: isReadOnlyComicInfoNamespace(e.key)
-                          ? null
-                          : () => onTapTag(tag, e.key),
-                      onLongPress: isReadOnlyComicInfoNamespace(e.key)
-                          ? null
-                          : (tagContext) =>
-                                onLongPressTag(tag, e.key, tagContext),
-                    ),
-                  ),
-              ],
-            ),
-          if (comic.uploader != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Uploader'.tl, isTitle: true),
-                buildTag(text: comic.uploader!),
-              ],
-            ),
-          if (comic.uploadTime != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Upload Time'.tl, isTitle: true),
-                buildTag(text: formatTime(comic.uploadTime!)),
-              ],
-            ),
-          if (comic.updateTime != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Update Time'.tl, isTitle: true),
-                buildTag(text: formatTime(comic.updateTime!)),
-              ],
-            ),
-          if (comic.maxPage != null)
-            buildWrap(
-              children: [
-                buildTag(text: 'Pages'.tl, isTitle: true),
-                buildTag(text: comic.maxPage.toString()),
-              ],
-            ),
-          const SizedBox(height: 12),
-          const Divider(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCollectionCovers(String collectionId) {
-    final collection = ComicCollectionStore.find(collectionId);
-    if (collection == null || collection.members.isEmpty) {
-      return const SliverPadding(padding: EdgeInsets.zero);
-    }
-    final comics = [
-      for (final member in collection.members)
-        Comic(
-          member.label,
-          member.cachedCover,
-          member.comicId,
-          member.cachedSubtitle.isEmpty ? null : member.cachedSubtitle,
-          const ['Collection member'],
-          '',
-          member.sourceKey,
-          null,
-          null,
-        ),
-    ];
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: ListTile(
-            title: Text('Comics in collection'.tl),
-            trailing: Text(comics.length.toString()),
-          ),
-        ),
-        SliverGridComics(
-          comics: comics,
-          onTap: (comic, heroID) {
-            final member = collection.members.firstWhere(
-              (item) =>
-                  item.sourceKey == comic.sourceKey && item.comicId == comic.id,
-            );
-            context.to(
-              () => ComicPage(
-                id: member.comicId,
-                sourceKey: member.sourceKey,
-                cover: member.cachedCover,
-                title: member.label,
-                heroID: heroID,
-              ),
-            );
-          },
-          badgeBuilder: (comic) => ComicSource.find(comic.sourceKey)?.name,
-        ),
-        const SliverPadding(padding: EdgeInsets.only(bottom: 12)),
-      ],
-    );
-  }
-
   Widget buildChapters() {
     final collectionId = _collectionId;
     if (collectionId != null &&
         ComicCollectionStore.detailDisplayMode ==
             CollectionDetailDisplayMode.covers) {
-      return _buildCollectionCovers(collectionId);
+      return ComicCollectionCovers(
+        collectionId: collectionId,
+        onOpenMember: (member, heroID) => context.to(
+          () => ComicPage(
+            id: member.comicId,
+            sourceKey: member.sourceKey,
+            cover: member.cachedCover,
+            title: member.label,
+            heroID: heroID,
+          ),
+        ),
+      );
     }
     if (comic.chapters == null) {
       return const SliverPadding(padding: EdgeInsets.zero);
@@ -1207,7 +642,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       return const SliverPadding(padding: EdgeInsets.zero);
     }
     final first = chapters.positionAt(1);
-    return _ComicFallbackPreview(
+    return ComicFallbackPreviewWidget(
       comicId: comic.id,
       sourceKey: widget.sourceKey,
       chapters: chapters,
@@ -1324,163 +759,5 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
       return null;
     }
     return cover;
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({
-    required this.icon,
-    required this.iconColor,
-    required this.text,
-  });
-
-  final IconData icon;
-
-  final Color iconColor;
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: context.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: iconColor),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          const SizedBox(width: 4),
-        ],
-      ),
-    );
-  }
-}
-
-class _ComicPageLoadingPlaceHolder extends StatelessWidget {
-  const _ComicPageLoadingPlaceHolder({
-    this.cover,
-    this.title,
-    required this.sourceKey,
-    required this.cid,
-    this.heroID,
-  });
-
-  final String? cover;
-
-  final String? title;
-
-  final String sourceKey;
-
-  final String cid;
-
-  final int? heroID;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget buildContainer(
-      double? width,
-      double? height, {
-      Color? color,
-      double? radius,
-    }) {
-      return Container(
-        height: height,
-        width: width,
-        decoration: BoxDecoration(
-          color: color ?? context.colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(radius ?? 4),
-        ),
-      );
-    }
-
-    return Shimmer(
-      color: context.isDarkMode ? Colors.grey.shade700 : Colors.white,
-      child: Column(
-        children: [
-          Appbar(title: Text(""), backgroundColor: context.colorScheme.surface),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(width: 16),
-              buildImage(context),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (title != null)
-                      Text((title ?? "").displayText, style: ts.s18)
-                    else
-                      buildContainer(200, 25),
-                    const SizedBox(height: 8),
-                    buildContainer(80, 20),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (context.width < changePoint)
-            Row(
-              children: [
-                Expanded(child: buildContainer(null, 36, radius: 18)),
-                const SizedBox(width: 16),
-                Expanded(child: buildContainer(null, 36, radius: 18)),
-              ],
-            ).paddingHorizontal(16),
-          const Divider(),
-          const SizedBox(height: 8),
-          Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-            ).fixHeight(24).fixWidth(24),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget buildImage(BuildContext context) {
-    Widget child;
-    if (cover?.trim().isNotEmpty == true) {
-      child = AnimatedImage(
-        image: CachedImageProvider(cover!, sourceKey: sourceKey, cid: cid),
-        width: double.infinity,
-        height: double.infinity,
-        fit: BoxFit.cover,
-      );
-    } else {
-      child = const SizedBox();
-    }
-
-    return Hero(
-      tag: "cover$heroID",
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.colorScheme.primaryContainer,
-          borderRadius: BorderRadius.circular(8),
-          boxShadow: [
-            BoxShadow(
-              color: context.colorScheme.outlineVariant,
-              blurRadius: 1,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        height: 144,
-        width: 144 * 0.72,
-        clipBehavior: Clip.antiAlias,
-        child: child,
-      ),
-    );
   }
 }
