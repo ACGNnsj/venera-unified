@@ -28,19 +28,25 @@ class ReaderImageDownloads {
       >{};
   Future<void>? _disposal;
 
-  void preload(String imageKey, String? sourceKey, String cid, String eid) {
-    if (_disposal != null || imageKey.startsWith('file://')) return;
+  /// Whether the image is now scheduled, already pending, or needs no
+  /// download. False means admission was refused (for example during an
+  /// [ImageWork] hold); callers must not mark the image as prefetched and
+  /// may retry once admission resumes.
+  bool preload(String imageKey, String? sourceKey, String cid, String eid) {
+    if (imageKey.startsWith('file://')) return true;
+    if (_disposal != null) return false;
     final key = (imageKey, sourceKey, cid, eid);
-    if (_pending.containsKey(key)) return;
+    if (_pending.containsKey(key)) return true;
     final scope = RequestScope();
     final task = _work.start(onCancel: scope.cancel);
     if (task == null) {
       scope.dispose();
-      return;
+      return false;
     }
     final download = (task: task, scope: scope);
     _pending[key] = download;
     unawaited(_download(key, download));
+    return true;
   }
 
   Future<void> _download(

@@ -73,12 +73,17 @@ void main() {
         },
       );
       final release = session.holdForExit();
-      owner.preload('image', null, 'comic', 'chapter');
+      expect(owner.preload('image', null, 'comic', 'chapter'), isFalse);
       expect(loads, 0);
       release();
-      owner.preload('file://local.png', null, 'comic', 'chapter');
+      expect(
+        owner.preload('file://local.png', null, 'comic', 'chapter'),
+        isTrue,
+      );
       expect(loads, 0);
-      owner.preload('image', null, 'comic', 'chapter');
+      expect(owner.preload('image', null, 'comic', 'chapter'), isTrue);
+      expect(loads, 1);
+      expect(owner.preload('image', null, 'comic', 'chapter'), isTrue);
       expect(loads, 1);
       final closing = owner.dispose();
       expect(owner.dispose(), same(closing));
