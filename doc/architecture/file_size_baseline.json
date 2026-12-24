@@ -3,7 +3,6 @@
   "default_max_lines": 800,
   "overrides": {
     "lib/components/appbar.dart": 1078,
-    "lib/components/navigation_bar.dart": 1191,
     "lib/components/window_frame.dart": 1006,
     "lib/features/comic_details/actions.dart": 849,
     "lib/features/comic_details/comic_page.dart": 1486,
