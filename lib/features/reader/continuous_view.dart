@@ -140,6 +140,8 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   Timer? _initialCacheTimer;
 
+  VoidCallback? _removeCacheResumeListener;
+
   Timer? _scrollActivityTimer;
 
   ScrollPosition? _smoothPosition;
@@ -223,6 +225,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       const Duration(milliseconds: 100),
       () => cacheImages(currentPage, currentPage),
     );
+    _bindCacheResume();
     super.initState();
   }
 
@@ -236,6 +239,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       unawaited(_imagePrecache.dispose());
       _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
       _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
+      _bindCacheResume();
       _borderCrop = data.borderCrop;
       _whiteBorderCrop.dispose();
       _whiteBorderCrop = ReaderWhiteBorderCrop(
@@ -268,6 +272,8 @@ class ContinuousModeState extends State<ReaderContinuousView>
     _smoothGeneration++;
     _smoothPosition = null;
     _initialCacheTimer?.cancel();
+    _removeCacheResumeListener?.call();
+    _removeCacheResumeListener = null;
     _scrollActivityTimer?.cancel();
     _scrollController?.removeListener(onScroll);
     _scrollController?.dispose();
@@ -286,6 +292,13 @@ class ContinuousModeState extends State<ReaderContinuousView>
   }
 
   void onPositionChanged() => _onPositionChanged();
+
+  void _bindCacheResume() {
+    _removeCacheResumeListener?.call();
+    _removeCacheResumeListener = widget.imageWork.addResumeListener(() {
+      if (mounted && !_disposed) cacheImages(currentPage, currentPage);
+    });
+  }
 
   @override
   bool get autoReadingReady =>

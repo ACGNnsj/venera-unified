@@ -197,4 +197,40 @@ void main() {
   testWidgets('zero preload disables decoded prefetch', (tester) async {
     await _expectAhead(tester, _Fixture(preloadCount: 0), 0);
   });
+
+  testWidgets('refused encoded prefetch retries when admission resumes', (
+    tester,
+  ) async {
+    final fixture = _Fixture(preloadCount: 4);
+    await fixture.seed(tester);
+    void Function()? releaseHold;
+    try {
+      fixture.diagnostics.start(
+        mode: ReaderDiagnosticMode.continuous,
+        processingEnabled: false,
+        appVersion: 'test',
+        refreshRate: 60,
+      );
+      releaseHold = fixture.imageWork.holdForExit();
+      await tester.pumpWidget(fixture.build());
+      await fixture.settle(tester);
+      final state = fixture.state(tester);
+      // The initial cache pass ran inside the hold: admissions were
+      // refused, so the encoded lookahead pages stay unmarked.
+      expect(state.cached[4], isFalse);
+      expect(state.cached[5], isFalse);
+      releaseHold();
+      releaseHold = null;
+      // Resume listeners run synchronously on release; no scroll (and no
+      // frame) has happened yet, so only a resume retry can mark these.
+      expect(state.cached[4], isTrue);
+      expect(state.cached[5], isTrue);
+      await tester.pump();
+      await fixture.settle(tester);
+      expect(tester.takeException(), isNull);
+    } finally {
+      releaseHold?.call();
+      await fixture.dispose(tester);
+    }
+  });
 }
