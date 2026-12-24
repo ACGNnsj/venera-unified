@@ -1212,6 +1212,8 @@
     "foundation/image_translation/translation_performance_config.dart",
     "foundation/image_translation/translation_pipeline.dart",
     "foundation/image_translation/translation_service.dart",
+    "foundation/image_translation/translation_service_glossary.dart",
+    "foundation/image_translation/translation_service_pipeline.dart",
     "foundation/image_translation/translation_sources.dart",
     "foundation/image_translation/translation_store.dart",
     "foundation/image_translation/translation_targets.dart",
