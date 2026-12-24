@@ -9,6 +9,7 @@ import 'package:venera_unified/foundation/translations.dart';
 
 import 'favorite_folder_browser.dart';
 import 'favorites_scope.dart';
+import 'favorites_manager.dart';
 
 Future<void> moveFavoriteFolder(
   BuildContext context, {

@@ -31,6 +31,9 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/favorites_store_contract.dart';
+part 'favorites_manager_lifecycle.dart';
+part 'favorites_manager_mutations.dart';
+part 'favorites_manager_sync_updates.dart';
 
 typedef FollowUpdatesChangeListener = void Function();
 
@@ -103,28 +106,11 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     return _mutate(() => _updateOrder(captured));
   }
 
-  Future<void> addTagTo(String folder, String id, String tag) =>
-      _mutate(() => _addTagTo(folder, id, tag));
-
   @override
   Future<String> createFolder(
     String name, [
     bool renameWhenInvalidName = false,
   ]) => _mutate(() => _createFolder(name, renameWhenInvalidName));
-
-  Future<String> createChildFolder(String name, String? parentId) =>
-      _mutate(() => _createFolder(name, false, parentId));
-
-  Future<void> moveFolder(String name, String? parentId) => _mutate(() {
-    _commitFavoriteTransaction(() => _repository.moveFolder(name, parentId));
-    notifyListeners();
-  });
-
-  Future<void> linkFolderToNetwork(
-    String folder,
-    String source,
-    String networkFolder,
-  ) => _mutate(() => _linkFolderToNetwork(folder, source, networkFolder));
 
   Future<bool> addComic(
     String folder,
@@ -204,35 +190,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     });
   }
 
-  Future<void> moveFavorite(
-    String sourceFolder,
-    String targetFolder,
-    String id,
-    ComicType type,
-  ) => _mutate(() => _moveFavorite(sourceFolder, targetFolder, id, type));
-
-  Future<void> batchMoveFavorites(
-    String sourceFolder,
-    String targetFolder,
-    List<FavoriteItem> items,
-  ) {
-    final captured = items.map((item) => item.detached()).toList();
-    return _mutate(
-      () => _batchMoveFavorites(sourceFolder, targetFolder, captured),
-    );
-  }
-
-  Future<void> batchCopyFavorites(
-    String sourceFolder,
-    String targetFolder,
-    List<FavoriteItem> items,
-  ) {
-    final captured = items.map((item) => item.detached()).toList();
-    return _mutate(
-      () => _batchCopyFavorites(sourceFolder, targetFolder, captured),
-    );
-  }
-
   Future<void> deleteFolder(String name) => _mutate(() => _deleteFolder(name));
 
   Future<void> transferFavorites(
@@ -268,10 +225,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     return _mutate(() => _batchDeleteComics(folder, captured));
   }
 
-  Future<int> removeInvalid({
-    required bool Function(String id) localComicExists,
-  }) => _mutate(() => _removeInvalid(localComicExists));
-
   Future<void> reorder(List<FavoriteItem> newFolder, String folder) {
     final captured = newFolder.map((item) => item.detached()).toList();
     return _mutate(() => _reorder(captured, folder));
@@ -290,11 +243,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     checkActive?.call();
     _onRead(id, type);
   });
-
-  Future<void> editTags(String id, String folder, List<String> tags) {
-    final captured = List<String>.of(tags);
-    return _mutate(() => _editTags(id, folder, captured));
-  }
 
   @override
   int get connectionGeneration => _connectionGeneration;
@@ -375,30 +323,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     });
   }
 
-  Future<void> fromJson(String json) => _mutate(() => _fromJson(json));
-
-  Future<bool> prepareTableForFollowUpdates(
-    String table, {
-    bool clearData = true,
-    int? generation,
-    bool Function()? isCurrent,
-  }) => _mutate(() {
-    if (generation != null) _checkSourceGeneration(generation);
-    if (isCurrent?.call() == false) return false;
-    _prepareTableForFollowUpdates(table, clearData);
-    return true;
-  });
-
-  Future<void> updateUpdateTime(
-    String folder,
-    String id,
-    ComicType type,
-    String updateTime,
-  ) => _mutate(() => _updateUpdateTime(folder, id, type, updateTime));
-
-  Future<void> updateCheckTime(String folder, String id, ComicType type) =>
-      _mutate(() => _updateCheckTime(folder, id, type));
-
   Future<void> markAsRead(String id, ComicType type, {bool notify = true}) =>
       _mutate(() => _markAsRead(id, type, notify: notify));
 
@@ -416,52 +340,11 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     });
   }
 
-  Future<void> setFollowUpdatesFolder(
-    String? folder, {
-    required int generation,
-  }) => _mutate(() async {
-    _checkSourceGeneration(generation);
-    if (folder != null && !existsFolder(folder)) {
-      throw StateError('Favorite folder no longer exists');
-    }
-    await _finishFolderMutation(
-      () => appdata.updateSettings((draft) {
-        _checkSourceGeneration(generation);
-        if (folder != null && !existsFolder(folder)) {
-          throw StateError('Favorite folder no longer exists');
-        }
-        draft[FavoritePreferences.followUpdatesFolder.key] = folder;
-      }),
-      () => true,
-      commitState: PersistenceCommitState.unknown,
-    );
-  });
-
-  /// Recheck a stale preview at the settings queue head. A newer selection or
-  /// a folder restored while admission was blocked must remain untouched.
-  Future<void> clearMissingFollowUpdatesFolder(
-    String expected, {
-    required int generation,
-  }) => _mutate(() async {
-    _checkSourceGeneration(generation);
-    var changed = false;
-    await _finishFolderMutation(
-      () => appdata.updateSettings((draft) {
-        _checkSourceGeneration(generation);
-        if (draft[FavoritePreferences.followUpdatesFolder.key] == expected &&
-            !existsFolder(expected)) {
-          draft[FavoritePreferences.followUpdatesFolder.key] = null;
-          changed = true;
-        }
-      }),
-      () => changed,
-      commitState: PersistenceCommitState.unknown,
-    );
-  });
-
   @override
   void notifyListeners() =>
       AppDataOperations.instance.publish(super.notifyListeners);
+
+  void _notify() => notifyListeners();
 
   static LocalFavoritesManager? _cache;
 
@@ -473,10 +356,15 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
       _database ?? (throw StateError('Favorites database is closed'));
 
   Future<void>? _initialization;
+
   Future<void>? _closing;
+
   Future<void>? _clearing;
+
   Future<void>? _clearRequest;
+
   final _pendingReads = <Future<void>>{};
+
   int _connectionGeneration = 0;
 
   FavoritesRepository get _repository => FavoritesRepository(_db);
@@ -491,26 +379,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     return _dbPath;
   }
 
-  /// Reconcile external additions before any import completion notifications.
-  void refreshImportedFavorites(Map<String, List<FavoriteItem>> folders) {
-    for (final folder in folders.keys) {
-      counts[folder] = count(folder);
-    }
-    _refreshIdentityCounts(
-      folders.values
-          .expand((items) => items)
-          .map((item) => (item.id, item.type.value)),
-    );
-    refreshUpdateIds();
-  }
-
-  void notifyImportedFavorites(Iterable<String> folders) {
-    _publishFavoriteChanges([
-      () => _syncFollowUpdatesIfAffected(folders),
-      notifyListeners,
-    ]);
-  }
-
   Map<String, int> counts = {};
 
   final _identityIndex = FavoriteIdentityIndex();
@@ -523,6 +391,7 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
   );
 
   Future<void>? _hashedIdsRefresh;
+
   final _pendingSettingsRepairs = <String>{};
 
   bool _isClosed = true;
@@ -535,209 +404,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     return counts[folder] ?? 0;
   }
 
-  Future<void> init({void Function(void Function())? publishChange}) =>
-      AppDataOperations.instance.access(
-        () => _initializeAfterTransitions(
-          '${App.dataPath}/local_favorite.db',
-          publishChange: publishChange,
-        ),
-      );
-
-  Future<void> _initializeAfterTransitions(
-    String path, {
-    void Function(void Function())? publishChange,
-  }) {
-    final clearing = _clearing;
-    if (clearing != null) {
-      if (path != _dbPath) {
-        return Future.error(
-          StateError('Favorites is clearing a different data path'),
-        );
-      }
-      return clearing;
-    }
-    final closing = _closing;
-    if (closing != null) {
-      return closing.then(
-        (_) => _initializeAfterTransitions(path, publishChange: publishChange),
-      );
-    }
-    return _startInitialization(path, publishChange: publishChange);
-  }
-
-  Future<void> _startInitialization(
-    String path, {
-    void Function(void Function())? publishChange,
-    bool retryPendingSettings = true,
-  }) {
-    final existing = _initialization;
-    if (existing != null) {
-      if (_dbPath != path) {
-        return Future.error(
-          StateError('Close favorites before changing its data path'),
-        );
-      }
-      return existing;
-    }
-    final attempt = Completer<void>();
-    _initialization = attempt.future;
-    _dbPath = path;
-    final generation = ++_connectionGeneration;
-    Future<void>.sync(
-      () => _initialize(
-        path,
-        generation,
-        publishChange: publishChange,
-        retryPendingSettings: retryPendingSettings,
-      ),
-    ).then(
-      (_) {
-        if (generation != _connectionGeneration) {
-          attempt.completeError(
-            StateError('Favorites initialization was closed'),
-          );
-        } else {
-          attempt.complete();
-        }
-      },
-      onError: (Object error, StackTrace stack) {
-        if (identical(_initialization, attempt.future)) {
-          _initialization = null;
-        }
-        attempt.completeError(error, stack);
-      },
-    );
-    return attempt.future;
-  }
-
-  void _checkInitialization(int generation) {
-    if (_connectionGeneration != generation) {
-      throw StateError('Favorites initialization was closed');
-    }
-  }
-
-  Future<void> _initialize(
-    String path,
-    int generation, {
-    void Function(void Function())? publishChange,
-    bool retryPendingSettings = true,
-  }) async {
-    Database? database;
-    var published = false;
-    try {
-      if (App.isInitialized) await appdata.ensureInit();
-      _checkInitialization(generation);
-      final databaseExisted = File(path).existsSync();
-      database = openSqliteDatabase(path);
-      final repository = FavoritesRepository(database);
-      if (databaseExisted && repository.needsHierarchyMigration) {
-        final backup = await File(
-          path,
-        ).parent.createTemp('.favorite_hierarchy_backup_');
-        await createSqliteSnapshot(path, '${backup.path}/local_favorite.db');
-        _checkInitialization(generation);
-      }
-      repository.initializeMetadata();
-      repository.initializeHierarchy();
-      final folders = repository.folderNames();
-      repository.migrateTranslatedTags(folders, _translateTags);
-      if (!databaseExisted && folders.isEmpty) {
-        repository.createFolder(trackingFolderName);
-        folders.add(trackingFolderName);
-      }
-      void prepareTracking(Object? folder) {
-        if (folder is String && repository.folderNames().contains(folder)) {
-          repository.prepareForFollowUpdates(folder, clearData: false);
-        }
-      }
-
-      prepareTracking(
-        appdata.settings[FavoritePreferences.followUpdatesFolder.key],
-      );
-      if (!databaseExisted) prepareTracking(trackingFolderName);
-      _checkInitialization(generation);
-      _database = database;
-      published = true;
-      _isClosed = false;
-      _identityIndex.clear();
-      counts = {};
-      final retryingWrite =
-          retryPendingSettings && _pendingSettingsRepairs.contains(path);
-      var changed = false;
-      try {
-        while (true) {
-          final unprepared = await appdata.updateSettings(
-            (draft) {
-              _checkInitialization(generation);
-              final available = repository.folderNames();
-              String? resolve(Object? value) =>
-                  value is String && available.contains(value)
-                  ? value
-                  : !databaseExisted && available.contains(trackingFolderName)
-                  ? trackingFolderName
-                  : null;
-              final tracking = resolve(
-                draft[FavoritePreferences.followUpdatesFolder.key],
-              );
-              final quick = resolve(
-                draft[FavoritePreferences.quickFavorite.key],
-              );
-              // A preceding queued edit may select another valid folder. Prepare
-              // its schema outside the draft before publishing any repaired value.
-              if (tracking != null &&
-                  !repository.isPreparedForFollowUpdates(tracking)) {
-                return tracking;
-              }
-              changed =
-                  draft[FavoritePreferences.followUpdatesFolder.key] !=
-                      tracking ||
-                  draft[FavoritePreferences.quickFavorite.key] != quick;
-              if (draft[FavoritePreferences.followUpdatesFolder.key] !=
-                  tracking) {
-                draft[FavoritePreferences.followUpdatesFolder.key] = tracking;
-              }
-              if (draft[FavoritePreferences.quickFavorite.key] != quick) {
-                draft[FavoritePreferences.quickFavorite.key] = quick;
-              }
-              return null;
-            },
-            sync: false,
-            persistIfUnchanged: false,
-          );
-          _checkInitialization(generation);
-          if (unprepared == null) break;
-          prepareTracking(unprepared);
-        }
-        if (retryingWrite && !changed) await appdata.saveData(false);
-        if (changed || retryingWrite) _pendingSettingsRepairs.remove(path);
-      } catch (_) {
-        _pendingSettingsRepairs.add(path);
-        rethrow;
-      }
-      _checkInitialization(generation);
-      await _initCounts(publishChange: publishChange);
-    } catch (_) {
-      if (!published) {
-        database?.close();
-      } else if (identical(_database, database)) {
-        close();
-      }
-      rethrow;
-    }
-  }
-
-  Future<void> _initCounts({
-    void Function(void Function())? publishChange,
-  }) async {
-    for (var folder in folderNames) {
-      counts[folder] = count(folder);
-    }
-    refreshUpdateIds();
-    await _refreshHashedIds(publishChange: publishChange);
-  }
-
-  Future<void> refreshHashedIds() => _refreshHashedIds();
-
   static const String trackingFolderName = "追更";
 
   late final _readLater = ReadLaterService(
@@ -748,14 +414,9 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     translateTags: _translateTags,
   );
 
-  String? get readLaterFolder => _readLater.folder;
-
   @override
   bool isInReadLater(String id, ComicType type) =>
       _readLater.contains(id, type);
-
-  List<FavoriteItem> getReadLaterComics({int? limit}) =>
-      _readLater.comics(limit: limit);
 
   @override
   Future<void> setReadLater(
@@ -836,164 +497,16 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     );
   }
 
-  Future<void> _refreshHashedIds({
-    void Function(void Function())? publishChange,
-  }) {
-    late Future<void> refresh;
-    refresh = _mutate(() async {
-      final folders = folderNames;
-      final generation = _identityIndex.beginRefresh();
-      try {
-        if (folders.isEmpty) {
-          _identityIndex.completeRefresh(generation, {});
-          return;
-        }
-        final value = await _startRead((path) => _initHashedIds(folders, path));
-        if (_isClosed || !_identityIndex.completeRefresh(generation, value)) {
-          return;
-        }
-        if (publishChange == null) {
-          notifyListeners();
-        } else {
-          AppDataOperations.instance.publish(
-            () => publishChange(notifyListeners),
-          );
-        }
-      } catch (_) {
-        _identityIndex.failRefresh(generation);
-        rethrow;
-      }
-    });
-    refresh.then<void>(
-      (_) {},
-      onError: (Object error, StackTrace stack) {
-        if (!_isClosed && identical(_hashedIdsRefresh, refresh)) {
-          Log.error('LocalFavoritesManager', error, stack);
-        }
-      },
-    );
-    _hashedIdsRefresh = refresh;
-    return refresh;
-  }
-
-  @visibleForTesting
-  Future<void> debugWaitForHashedIdsRefresh() async {
-    // Initialization may still be queued behind settings before starting its
-    // identity read. Do not accidentally await the previous connection's read.
-    await _initialization;
-    await _hashedIdsRefresh;
-  }
-
-  void refreshUpdateIds() => _updates.refresh();
-
-  void _syncFollowUpdatesIfAffected(Iterable<String> folders) {
-    var folder = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.followUpdatesFolder);
-    if (folder == null || !folders.contains(folder)) {
-      return;
-    }
-    refreshUpdateIds();
-    _notifyFollowUpdatesChanged();
-  }
-
-  void _refreshIdentityCounts(Iterable<(String, int)> identities) {
-    final requested = identities.toSet();
-    final counts = _repository.referenceCounts(folderNames, requested);
-    for (final identity in requested) {
-      _identityIndex.setCount(identity, counts[identity] ?? 0);
-    }
-  }
-
-  static Future<Map<(String, int), int>> _initHashedIds(
-    List<String> folders,
-    String dbPath,
-  ) {
-    return Isolate.run(() {
-      var db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-      try {
-        var identities = <(String, int), int>{};
-        for (var folder in folders) {
-          for (final (id, type) in FavoritesRepository(db).identities(folder)) {
-            final identity = (id, type);
-            identities[identity] = (identities[identity] ?? 0) + 1;
-          }
-        }
-        return identities;
-      } finally {
-        db.close();
-      }
-    });
-  }
-
-  List<String> find(String id, ComicType type) =>
-      _repository.findFolders(folderNames, id, type.value);
-
-  Future<List<String>> findWithModel(FavoriteItem item) {
-    final id = item.id;
-    final type = item.type;
-    return _mutate(() => find(id, type));
-  }
-
-  void _updateOrder(List<String> folders) {
-    _repository.updateOrder(folders);
-    notifyListeners();
-  }
-
-  int count(String folderName) => _repository.count(folderName);
-
   @override
   List<String> get folderNames => _repository.folderNames();
 
   FavoriteFolderTree get folderTree => _repository.folderTree();
-
-  int maxValue(String folder) => _repository.maxValue(folder);
-
-  int minValue(String folder) => _repository.minValue(folder);
 
   List<FavoriteItem> getFolderComics(
     String folder, {
     int? limit,
     int offset = 0,
   }) => _repository.getFolderComics(folder, limit: limit, offset: offset);
-
-  Future<T> _runRead<T>(Future<T> Function(String path) read) =>
-      _mutate(() => _startRead(read));
-
-  Future<T> _startRead<T>(Future<T> Function(String path) read) {
-    if (_database == null || _isClosed) {
-      return Future.error(StateError('Favorites database is closed'));
-    }
-    final generation = _connectionGeneration;
-    final path = _dbPath;
-    final result = Future<T>.sync(() => read(path)).then((value) {
-      if (generation != _connectionGeneration || _isClosed) {
-        throw StateError('Favorites read belongs to a closed connection');
-      }
-      return value;
-    });
-    // Observe completion for draining without consuming the caller's error.
-    late Future<void> settled;
-    settled = result
-        .then<void>((_) {}, onError: (Object error, StackTrace stack) {})
-        .whenComplete(() => _pendingReads.remove(settled));
-    _pendingReads.add(settled);
-    return result;
-  }
-
-  static Future<List<FavoriteItem>> _getFolderComicsAsync(
-    String folder,
-    String dbPath,
-  ) {
-    return Isolate.run(() {
-      var db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-      try {
-        return FavoritesRepository(db).getFolderComics(folder);
-      } finally {
-        db.close();
-      }
-    });
-  }
 
   /// Start a new isolate to get the comics in the folder
   Future<List<FavoriteItem>> getFolderComicsAsync(String folder) {
@@ -1002,250 +515,18 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
 
   List<FavoriteItem> getAllComics() => _repository.getAllComics(folderNames);
 
-  static Future<List<FavoriteItem>> _getAllComicsAsync(
-    List<String> folders,
-    String dbPath,
-  ) {
-    return Isolate.run(() {
-      var db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-      try {
-        return FavoritesRepository(db).getAllComics(folders);
-      } finally {
-        db.close();
-      }
-    });
-  }
-
   /// Start a new isolate to get all the comics
   Future<List<FavoriteItem>> getAllComicsAsync() {
     return _runRead((path) => _getAllComicsAsync(folderNames, path));
   }
-
-  void _addTagTo(String folder, String id, String tag) {
-    _repository.addTagTo(folder, id, tag);
-    notifyListeners();
-  }
-
-  List<FavoriteItemWithFolderInfo> allComics() =>
-      _repository.allComics(folderNames);
 
   @override
   bool existsFolder(String name) {
     return folderNames.contains(name);
   }
 
-  /// create a folder
-  String _createFolder(
-    String name, [
-    bool renameWhenInvalidName = false,
-    String? parentId,
-  ]) {
-    if (name.isEmpty) {
-      if (renameWhenInvalidName) {
-        int i = 0;
-        while (existsFolder(i.toString())) {
-          i++;
-        }
-        name = i.toString();
-      } else {
-        throw OperationFailure.message("name is empty!");
-      }
-    }
-    if (hasFavoriteFolderName(folderNames, name)) {
-      if (renameWhenInvalidName) {
-        var prevName = name;
-        int i = 0;
-        do {
-          name = prevName + (i++).toString();
-        } while (hasFavoriteFolderName(folderNames, name));
-      } else {
-        throw Exception("Folder is existing");
-      }
-    }
-    _commitFavoriteTransaction(
-      () => _repository.createFolder(name, parentId: parentId),
-    );
-    counts[name] = 0;
-    notifyListeners();
-    return name;
-  }
-
-  void _linkFolderToNetwork(
-    String folder,
-    String source,
-    String networkFolder,
-  ) => _repository.linkFolderToNetwork(folder, source, networkFolder);
-
-  bool isLinkedToNetworkFolder(
-    String folder,
-    String source,
-    String networkFolder,
-  ) => _repository.isLinkedToNetworkFolder(folder, source, networkFolder);
-
   (String?, String?) findLinked(String folder) =>
       _repository.findLinked(folder);
-
-  bool comicExists(String folder, String id, ComicType type) =>
-      _repository.comicExists(folder, id, type.value);
-
-  FavoriteItem getComic(String folder, String id, ComicType type) =>
-      _repository.findComic(folder, id, type.value) ??
-      (throw Exception("Comic not found"));
-
-  String _translateTags(List<String> tags) {
-    var res = <String>[];
-    for (var tag in tags) {
-      var translated = tag.translateTagsToCN;
-      if (translated != tag) {
-        res.add(translated);
-      }
-    }
-    return res.join(",");
-  }
-
-  /// add comic to a folder.
-  /// return true if success, false if already exists
-  bool _addComic(
-    String folder,
-    FavoriteItem comic, [
-    int? order,
-    String? updateTime,
-  ]) {
-    if (!existsFolder(folder)) {
-      throw Exception("Folder does not exists");
-    }
-    final added = _repository.addComic(
-      folder,
-      comic,
-      translatedTags: _translateTags(comic.tags),
-      append:
-          GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.newFavoriteAddTo) ==
-          "end",
-      order: order,
-      updateTime: updateTime,
-    );
-    if (!added) return false;
-    _publishCommittedFavorites([folder], [(comic.id, comic.type.value)]);
-    return true;
-  }
-
-  void _moveFavorite(
-    String sourceFolder,
-    String targetFolder,
-    String id,
-    ComicType type,
-  ) {
-    if (!existsFolder(sourceFolder)) {
-      throw Exception("Source folder does not exist");
-    }
-    if (!existsFolder(targetFolder)) {
-      throw Exception("Target folder does not exist");
-    }
-
-    if (!_repository.moveFavorite(sourceFolder, targetFolder, id, type.value)) {
-      return;
-    }
-
-    _publishCommittedFavorites(
-      [sourceFolder, targetFolder],
-      [(id, type.value)],
-    );
-  }
-
-  void _batchMoveFavorites(
-    String sourceFolder,
-    String targetFolder,
-    List<FavoriteItem> items,
-  ) {
-    if (!existsFolder(sourceFolder)) {
-      throw Exception("Source folder does not exist");
-    }
-    if (!existsFolder(targetFolder)) {
-      throw Exception("Target folder does not exist");
-    }
-    if (items.isEmpty || sourceFolder == targetFolder) {
-      return;
-    }
-
-    try {
-      _repository.moveMany(
-        sourceFolder,
-        targetFolder,
-        items.map((item) => (item.id, item.type.value)),
-      );
-    } catch (e) {
-      Log.error("Batch Move Favorites", e.toString());
-      rethrow;
-    }
-
-    _publishCommittedFavorites([
-      sourceFolder,
-      targetFolder,
-    ], items.map((item) => (item.id, item.type.value)));
-  }
-
-  void _batchCopyFavorites(
-    String sourceFolder,
-    String targetFolder,
-    List<FavoriteItem> items,
-  ) {
-    if (!existsFolder(sourceFolder)) {
-      throw Exception("Source folder does not exist");
-    }
-    if (!existsFolder(targetFolder)) {
-      throw Exception("Target folder does not exist");
-    }
-    if (items.isEmpty || sourceFolder == targetFolder) {
-      return;
-    }
-
-    try {
-      _repository.copyMany(
-        sourceFolder,
-        targetFolder,
-        items.map((item) => (item.id, item.type.value)),
-      );
-    } catch (e) {
-      Log.error("Batch Copy Favorites", e.toString());
-      rethrow;
-    }
-
-    _publishCommittedFavorites([
-      targetFolder,
-    ], items.map((item) => (item.id, item.type.value)));
-  }
-
-  /// delete a folder
-  Future<void> _deleteFolder(String name) async {
-    final removedIdentities = _repository.identities(name);
-    _commitFavoriteTransaction(() => _repository.deleteFolder(name));
-    try {
-      counts.remove(name);
-      _refreshIdentityCounts(removedIdentities);
-      var followChanged = false;
-      await _finishFolderMutation(
-        () => appdata.updateSettings((draft) {
-          for (final key in [
-            FavoritePreferences.readLaterFolder.key,
-            FavoritePreferences.quickFavorite.key,
-            FavoritePreferences.followUpdatesFolder.key,
-          ]) {
-            if (draft[key] == name) {
-              draft[key] = null;
-              if (key == FavoritePreferences.followUpdatesFolder.key) {
-                followChanged = true;
-              }
-            }
-          }
-        }),
-        () => followChanged,
-      );
-    } catch (error, stack) {
-      _throwCommittedFailure(error, stack);
-    }
-  }
 
   T _commitFavoriteTransaction<T>(T Function() commit) {
     try {
@@ -1358,304 +639,10 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     );
   }
 
-  void _applyDeletedComics(Map<String, List<(String, int)>> removed) {
-    if (removed.isEmpty) return;
-    final identities = removed.values.expand((items) => items).toSet();
-    _publishFavoriteChanges([
-      for (final folder in removed.keys) () => counts[folder] = count(folder),
-      () => _refreshIdentityCounts(identities),
-      () {
-        // Covers are shared across folders and cannot participate in rollback.
-        // Release them only after commit and after checking the last reference.
-        final folders = folderNames;
-        for (final (id, type) in identities) {
-          if (_repository.findFolders(folders, id, type).isNotEmpty) continue;
-          try {
-            deleteFavoriteCover(
-              dataDirectory: App.dataPath,
-              id: id,
-              intKey: type,
-            );
-          } catch (error, stack) {
-            Log.error('Favorite cover cleanup', error, stack);
-          }
-        }
-      },
-      () => _syncFollowUpdatesIfAffected(removed.keys),
-      notifyListeners,
-    ]);
-  }
-
   /// Publish deletions committed by a coordinated database transaction.
   @override
   void refreshDeletedFavorites(Map<String, List<(String, int)>> removed) =>
       _applyDeletedComics(removed);
-
-  void _deleteComicWithId(String folder, String id, ComicType type) {
-    _applyDeletedComics(_repository.deleteComics([folder], [(id, type.value)]));
-  }
-
-  void _batchDeleteComics(String folder, List<FavoriteItem> comics) {
-    if (comics.isEmpty) return;
-    late Map<String, List<(String, int)>> removed;
-    try {
-      removed = _commitFavoriteTransaction(
-        () => _repository.deleteComics([
-          folder,
-        ], comics.map((comic) => (comic.id, comic.type.value))),
-      );
-    } catch (error) {
-      Log.error('Batch Delete Comics', error.toString());
-      rethrow;
-    }
-    try {
-      _applyDeletedComics(removed);
-    } catch (error, stack) {
-      _throwCommittedFailure(error, stack);
-    }
-  }
-
-  Future<int> _removeInvalid(bool Function(String id) localComicExists) async {
-    int count = 0;
-    await Future.microtask(() {
-      var all = allComics();
-      for (var c in all) {
-        var comicSource = c.type.comicSource;
-        if ((c.type == ComicType.local && !localComicExists(c.id)) ||
-            (c.type != ComicType.local && comicSource == null)) {
-          _deleteComicWithId(c.folder, c.id, c.type);
-          count++;
-        }
-      }
-    });
-    return count;
-  }
-
-  Future<void> clearAll() {
-    final existing = _clearRequest;
-    if (existing != null) return existing;
-    if (_database == null || _isClosed) {
-      return Future.error(StateError('Favorites database is closed'));
-    }
-    final path = _dbPath;
-    final attempt = Completer<void>();
-    _clearRequest = attempt.future;
-    AppDataOperations.instance
-        .run(() async {
-          if (_dbPath != path) {
-            throw StateError('Favorites clear belongs to another data path');
-          }
-          _clearing = attempt.future;
-          await _clearDatabase(path);
-        })
-        .then(
-          (_) {
-            _clearing = null;
-            _clearRequest = null;
-            attempt.complete();
-          },
-          onError: (Object error, StackTrace stack) {
-            _clearing = null;
-            _clearRequest = null;
-            attempt.completeError(error, stack);
-          },
-        );
-    return attempt.future;
-  }
-
-  Future<void> _clearDatabase(String path) async {
-    final previousTracking =
-        appdata.settings[FavoritePreferences.followUpdatesFolder.key];
-    final previousQuick =
-        appdata.settings[FavoritePreferences.quickFavorite.key];
-    await _closeAndWait();
-    Directory? backupDirectory;
-    FileReplacement? replacement;
-    var prepared = false;
-    try {
-      backupDirectory = File(path).parent.createTempSync('.favorite_clear_');
-      replacement = FileReplacement(
-        path,
-        '${backupDirectory.path}/local_favorite.db',
-      );
-      replacement.backup();
-      prepared = true;
-      await _startInitialization(path);
-    } catch (error, stack) {
-      final failures = <({Object error, StackTrace stackTrace})>[];
-      Future<bool> recover(FutureOr<void> Function() action) async {
-        try {
-          await action();
-          return true;
-        } catch (error, stack) {
-          failures.add((error: error, stackTrace: stack));
-          return false;
-        }
-      }
-
-      final closed = await recover(_closeAndWait);
-      final restored =
-          closed && (!prepared || await recover(() => replacement!.restore()));
-      await recover(
-        () => appdata.restoreSettingsFields({
-          FavoritePreferences.followUpdatesFolder.key: previousTracking,
-          FavoritePreferences.quickFavorite.key: previousQuick,
-        }, persist: false),
-      );
-      if (restored) {
-        // An unavailable settings file must not prevent reopening the restored
-        // database. The separate flush below still reports durability failure.
-        await recover(
-          () => _startInitialization(path, retryPendingSettings: false),
-        );
-      }
-      if (await recover(() => appdata.saveData(false))) {
-        _pendingSettingsRepairs.remove(path);
-      } else {
-        _pendingSettingsRepairs.add(path);
-      }
-      // An unsuccessful restore must retain its backup for manual recovery.
-      if (replacement == null || !replacement.backupFile.existsSync()) {
-        await recover(() => _removeClearBackupDirectory(backupDirectory));
-      }
-      if (failures.isNotEmpty) {
-        Error.throwWithStackTrace(
-          PersistenceFailure(
-            commitState: PersistenceCommitState.unknown,
-            cause: error,
-            stackTrace: stack,
-            cleanupFailures: failures,
-          ),
-          stack,
-        );
-      }
-      Error.throwWithStackTrace(error, stack);
-    }
-    final failures = <({Object error, StackTrace stackTrace})>[];
-    try {
-      replacement.commit();
-    } catch (error, stack) {
-      failures.add((error: error, stackTrace: stack));
-    }
-    try {
-      _removeClearBackupDirectory(backupDirectory);
-    } catch (error, stack) {
-      failures.add((error: error, stackTrace: stack));
-    }
-    if (failures.isNotEmpty) {
-      // Clearing succeeded; cleanup failures must not roll back the new DB.
-      Error.throwWithStackTrace(
-        PersistenceFailure(
-          commitState: PersistenceCommitState.committed,
-          cause: failures.first.error,
-          stackTrace: failures.first.stackTrace,
-          cleanupFailures: failures.skip(1),
-        ),
-        failures.first.stackTrace,
-      );
-    }
-  }
-
-  void _removeClearBackupDirectory(Directory? directory) {
-    if (directory == null || !directory.existsSync()) return;
-    directory.deleteSync();
-  }
-
-  void _reorder(List<FavoriteItem> newFolder, String folder) {
-    if (!existsFolder(folder)) {
-      throw Exception("Failed to reorder: folder not found");
-    }
-    try {
-      _repository.reorder(
-        folder,
-        newFolder.map((item) => (item.id, item.type.value)),
-      );
-    } catch (e) {
-      Log.error("Reorder", e.toString());
-      rethrow;
-    }
-    notifyListeners();
-  }
-
-  Future<void> _rename(String before, String after) async {
-    if (before == after) return;
-    // Folder tables are matched case-insensitively by SQLite, so the exact
-    // case-sensitive folder list cannot decide collisions on its own. Compare
-    // the way the storage does, ignoring the folder being renamed itself:
-    // "ABC" -> "abc" must stay allowed, "ABC" -> "aBc" of another folder must
-    // not.
-    final renamesOnlyCase = before.toLowerCase() == after.toLowerCase();
-    if (!renamesOnlyCase &&
-        folderNames.any((name) => name.toLowerCase() == after.toLowerCase())) {
-      throw OperationFailure.message("Name already exists!");
-    }
-    if (after.contains('"')) {
-      throw OperationFailure.message("Invalid name");
-    }
-    _repository.renameFolder(before, after);
-    counts[after] = counts[before] ?? 0;
-    counts.remove(before);
-    var followChanged = false;
-    await _finishFolderMutation(
-      () => appdata.updateSettings((draft) {
-        for (final key in [
-          FavoritePreferences.readLaterFolder.key,
-          FavoritePreferences.quickFavorite.key,
-          FavoritePreferences.followUpdatesFolder.key,
-        ]) {
-          if (draft[key] == before) {
-            draft[key] = after;
-            if (key == FavoritePreferences.followUpdatesFolder.key) {
-              followChanged = true;
-            }
-          }
-        }
-      }),
-      () => followChanged,
-    );
-  }
-
-  void _onRead(String id, ComicType type) {
-    final movement = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.moveFavoriteAfterRead);
-    if (movement == "none") {
-      _markAsRead(id, type);
-      return;
-    }
-    var followUpdatesFolder = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.followUpdatesFolder);
-    final changed = _repository.recordRead(
-      folderNames.where((folder) => folder != readLaterFolder),
-      id,
-      type.value,
-      time: DateTime.now()
-          .toIso8601String()
-          .replaceFirst('T', ' ')
-          .substring(0, 19),
-      movement: movement,
-      trackingFolder: followUpdatesFolder,
-    );
-    _publishFavoriteChanges([
-      if (changed.contains(followUpdatesFolder)) ...[
-        () => _updates.recordCommittedRead(id, type.value),
-        _notifyFollowUpdatesChanged,
-      ],
-      notifyListeners,
-    ]);
-  }
-
-  List<FavoriteItem> searchInFolder(String folder, String keyword) =>
-      _repository.searchInFolder(folder, keyword);
-
-  List<FavoriteItem> search(String keyword) =>
-      _repository.search(folderNames, keyword);
-
-  void _editTags(String id, String folder, List<String> tags) {
-    _repository.editTags(folder, id, tags);
-    notifyListeners();
-  }
 
   bool isExist(String id, ComicType type) {
     return _identityIndex.contains(id, type.value);
@@ -1663,17 +650,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
 
   bool hasNewUpdate(String id, ComicType type) =>
       _updates.contains(id, type.value);
-
-  void _updateInfo(String folder, FavoriteItem comic, [bool notify = true]) {
-    _commitFavoriteTransaction(() => _repository.updateInfo(folder, comic));
-    if (notify) {
-      try {
-        notifyListeners();
-      } catch (error, stack) {
-        _throwCommittedFailure(error, stack);
-      }
-    }
-  }
 
   String folderToJson(String folder) {
     return jsonEncode({
@@ -1684,35 +660,6 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
           .map((item) => item.toJson())
           .toList(),
     });
-  }
-
-  NetworkFavoriteImportCommit _importNetworkFavorites(
-    String folder,
-    String source,
-    String folderId,
-    List<FavoriteItem> items, {
-    required bool oldToNew,
-  }) {
-    final added = commitNetworkFavorites(
-      _repository,
-      folder: folder,
-      source: source,
-      folderId: folderId,
-      items: items,
-      append:
-          GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.newFavoriteAddTo) ==
-          'end',
-      oldToNew: oldToNew,
-      translateTags: _translateTags,
-    );
-    return NetworkFavoriteImportCommit(
-      folder,
-      added,
-      owner: this,
-      generation: _connectionGeneration,
-    );
   }
 
   /// Retryable publication of an already committed import; never writes SQL.
@@ -1734,124 +681,10 @@ class LocalFavoritesManager with ChangeNotifier implements FavoritesStore {
     ]);
   });
 
-  void _fromJson(String json) {
-    final (folder, comics) = importFavoriteFolder(
-      json,
-      _repository,
-      append:
-          GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.newFavoriteAddTo) ==
-          'end',
-      translateTags: _translateTags,
-    );
-    _publishFavoriteChanges([
-      () => refreshImportedFavorites({folder: comics}),
-      () => _syncFollowUpdatesIfAffected([folder]),
-      notifyListeners,
-    ]);
-  }
-
-  void _prepareTableForFollowUpdates(String table, [bool clearData = true]) {
-    _repository.prepareForFollowUpdates(table, clearData: clearData);
-    if (GlobalPreferenceStore(
-          appdata.settings,
-        ).read(FavoritePreferences.followUpdatesFolder) ==
-        table) {
-      refreshUpdateIds();
-    }
-  }
-
-  void _updateUpdateTime(
-    String folder,
-    String id,
-    ComicType type,
-    String updateTime,
-  ) {
-    final hasNewUpdate = _repository.updateUpdateTime(
-      folder,
-      id,
-      type.value,
-      updateTime,
-      DateTime.now().millisecondsSinceEpoch,
-    );
-    _updates.recordCommittedUpdate(folder, id, type.value, hasNewUpdate);
-  }
-
-  void _updateCheckTime(String folder, String id, ComicType type) =>
-      _repository.updateCheckTime(
-        folder,
-        id,
-        type.value,
-        DateTime.now().millisecondsSinceEpoch,
-      );
-
   int countUpdates(String folder) => _repository.countUpdates(folder);
 
   List<FavoriteItemWithUpdateInfo> getComicsWithUpdatesInfo(String folder) =>
       existsFolder(folder) ? _repository.getComicsWithUpdatesInfo(folder) : [];
-
-  void _markAsRead(String id, ComicType type, {bool notify = true}) {
-    var folder = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.followUpdatesFolder);
-    if (folder == null || !existsFolder(folder)) {
-      return;
-    }
-    _repository.markAsRead(folder, id, type.value);
-    if (notify) {
-      _publishFavoriteChanges([
-        () => _updates.recordCommittedRead(id, type.value),
-        _notifyFollowUpdatesChanged,
-        notifyListeners,
-      ]);
-    } else {
-      _updates.recordCommittedRead(id, type.value);
-    }
-  }
-
-  /// Freeze new accesses and wait for accepted reads/writes before closing.
-  Future<void> closeAndWait() =>
-      AppDataOperations.instance.run(() => _closeAfterClear());
-
-  Future<void> _closeAfterClear() {
-    final clearing = _clearing;
-    if (clearing != null) {
-      return clearing.then(
-        (_) => _closeAndWait(),
-        onError: (Object error, StackTrace stack) => _closeAndWait(),
-      );
-    }
-    return _closeAndWait();
-  }
-
-  Future<void> _closeAndWait() {
-    final existing = _closing;
-    if (existing != null) return existing;
-    close();
-    late Future<void> closing;
-    closing = Future.wait(List<Future<void>>.of(_pendingReads))
-        .then<void>((_) {})
-        .whenComplete(() {
-          if (identical(_closing, closing)) _closing = null;
-        });
-    _closing = closing;
-    return closing;
-  }
-
-  void close() => AppDataOperations.instance.accessSync(_closeImmediately);
-
-  void _closeImmediately() {
-    _connectionGeneration++;
-    _initialization = null;
-    _isClosed = true;
-    _identityIndex.clear();
-    _updates.clear();
-    counts.clear();
-    final database = _database;
-    _database = null;
-    database?.close();
-  }
 
   void notifyChanges() {
     refreshUpdateIds();
