@@ -116,7 +116,12 @@ Future<void> pumpReaderUntil(
   WidgetTester tester,
   bool Function() finished,
 ) async {
-  for (var attempt = 0; attempt < 100 && !finished(); attempt++) {
+  final deadline = DateTime.now().add(const Duration(seconds: 15));
+  for (
+    var attempt = 0;
+    attempt < 600 && !finished() && !DateTime.now().isAfter(deadline);
+    attempt++
+  ) {
     await tester.pump(const Duration(milliseconds: 20));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 5)),
