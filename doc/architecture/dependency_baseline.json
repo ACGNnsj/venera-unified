@@ -677,6 +677,8 @@
     "features/reader/eink_refresh.dart",
     "features/reader/exit_guard.dart",
     "features/reader/gallery_view.dart",
+    "features/reader/gallery_view_build.dart",
+    "features/reader/gallery_view_precache.dart",
     "features/reader/gesture.dart",
     "features/reader/gesture_host.dart",
     "features/reader/image_dimensions.dart",
