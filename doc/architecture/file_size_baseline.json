@@ -8,7 +8,6 @@
     "lib/features/comic_details/actions.dart": 849,
     "lib/features/comic_details/comic_page.dart": 1486,
     "lib/features/comic_source/comic_source_manager.dart": 1190,
-    "lib/features/comic_source/comic_source_page.dart": 1595,
     "lib/features/comic_source/diagnosis/source_diagnosis_checker.dart": 899,
     "lib/features/comic_source/source.dart": 1160,
     "lib/features/comic_source/source_repository_page.dart": 935,
