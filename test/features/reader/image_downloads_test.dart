@@ -99,6 +99,58 @@ void main() {
     },
   );
 
+  test('completion outcome reaches the preload owner', () async {
+    final session = work();
+    final streams = <String, StreamController<ImageDownloadProgress>>{};
+    final owner = ReaderImageDownloads(
+      work: session,
+      loader: (image, _, _, _) {
+        final stream = StreamController<ImageDownloadProgress>();
+        streams[image] = stream;
+        return stream.stream;
+      },
+    );
+    final okOutcomes = <bool>[];
+    expect(
+      owner.preload('ok', null, 'comic', 'chapter', onDone: okOutcomes.add),
+      isTrue,
+    );
+    streams['ok']!.add(
+      ImageDownloadProgress(
+        currentBytes: 1,
+        totalBytes: 1,
+        imageBytes: Uint8List(1),
+      ),
+    );
+    await streams['ok']!.close();
+    await pumpEventQueue();
+    expect(okOutcomes, [true]);
+
+    final badOutcomes = <bool>[];
+    expect(
+      owner.preload('bad', null, 'comic', 'chapter', onDone: badOutcomes.add),
+      isTrue,
+    );
+    streams['bad']!.addError(StateError('offline'));
+    await pumpEventQueue();
+    expect(badOutcomes, [false]);
+
+    final heldOutcomes = <bool>[];
+    expect(
+      owner.preload('held', null, 'comic', 'chapter', onDone: heldOutcomes.add),
+      isTrue,
+    );
+    final release = session.holdForExit();
+    await pumpEventQueue();
+    expect(heldOutcomes, [false]);
+    release();
+
+    await owner.dispose();
+    for (final stream in streams.values) {
+      await stream.close();
+    }
+  });
+
   test(
     'session and view both wait for the last subscription cleanup',
     () async {

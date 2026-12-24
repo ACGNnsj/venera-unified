@@ -268,13 +268,17 @@ extension _ContinuousWaterfall on ContinuousModeState {
     });
   }
 
-  bool _predownload(WaterfallImageRef image) {
+  bool _predownload(
+    WaterfallImageRef image, {
+    void Function(bool success)? onDone,
+  }) {
     if (image.imageKey.startsWith('file://')) return true;
     return _imageDownloads.preload(
       image.imageKey,
       data.sourceKey,
       data.comicId,
       image.position.chapterId,
+      onDone: onDone,
     );
   }
 
@@ -367,10 +371,24 @@ extension _ContinuousWaterfall on ContinuousModeState {
         var segment = _segmentOfChapter(imageRef.position.chapter);
         if (segment != null &&
             !segment.cached.contains(imageRef.position.imageNumber) &&
-            _predownload(imageRef)) {
+            _predownload(
+              imageRef,
+              onDone: (success) {
+                if (!success) {
+                  segment.cached.remove(imageRef.position.imageNumber);
+                }
+              },
+            )) {
           segment.cached.add(imageRef.position.imageNumber);
         }
-      } else if (i <= maxPage && !cached[i] && _predownload(_imageRefAt(i)!)) {
+      } else if (i <= maxPage &&
+          !cached[i] &&
+          _predownload(
+            _imageRefAt(i)!,
+            onDone: (success) {
+              if (!success && i < cached.length) cached[i] = false;
+            },
+          )) {
         cached[i] = true;
       }
     }
