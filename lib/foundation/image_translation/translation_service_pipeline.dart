@@ -463,7 +463,9 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
   }
 
   void _notifyDone(_TranslationTask task) {
-    _completed.add(task.cacheKey);
+    _completed.add(
+      ImageTranslationService.renderedKey(task.cacheKey, task.config.mode),
+    );
     for (var listener in task.listeners) {
       try {
         listener();

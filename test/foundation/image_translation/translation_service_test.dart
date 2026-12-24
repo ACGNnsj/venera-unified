@@ -1,8 +1,11 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/cache_manager.dart';
+import 'package:venera_unified/foundation/image_translation/translation_config.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 import 'package:venera_unified/foundation/image_translation/translation_store.dart';
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
@@ -155,6 +158,63 @@ void main() {
       final service = ImageTranslationService.instance;
       final removed = await service.clearAllTranslationCache();
       expect(removed, 0);
+    });
+  });
+
+  group('ImageTranslationService queued completion', () {
+    late Directory root;
+
+    setUp(() {
+      root = Directory.systemTemp.createTempSync('translation-queued-');
+      App.dataPath = root.path;
+      App.cachePath = '${root.path}/cache';
+      CacheManager.instance = CacheManager.open(
+        dataPath: root.path,
+        cacheRoot: App.cachePath,
+      );
+    });
+
+    tearDown(() async {
+      await CacheManager.instance?.dispose();
+      root.deleteSync(recursive: true);
+    });
+
+    test('queued completion marks the rendered key', () async {
+      final service = ImageTranslationService.instance;
+      final config = TranslationConfig.of('cidQ', 'local');
+      final key = '${config.cachePrefix}cidQ@eQ@p1@';
+      final renderKey = ImageTranslationService.renderedKey(key, config.mode);
+      await CacheManager().writeCache(
+        renderKey,
+        Uint8List.fromList([1, 2, 3]),
+        const Duration(minutes: 5).inMilliseconds,
+      );
+      var called = false;
+      service.schedule(
+        key,
+        'cidQ',
+        'local',
+        Uint8List.fromList([1]),
+        config,
+        () => called = true,
+        chapter: const TranslationChapterIdentity(
+          scopePrefix: 'pageTranslation@2@local@cidQ',
+          sourceKey: 'local',
+          comicId: 'cidQ',
+          chapterId: 'eQ',
+          sourceLang: 'auto',
+          targetLang: 'zh',
+        ),
+      );
+      for (var i = 0; i < 100 && !called; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(called, isTrue);
+      expect(service.isTranslated(key, config.mode), isTrue);
+      expect(
+        service.statusOf(key, config.mode),
+        PageTranslationStatus.translated,
+      );
     });
   });
 }

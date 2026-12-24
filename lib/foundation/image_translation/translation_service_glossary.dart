@@ -138,6 +138,7 @@ extension ImageTranslationServiceGlossary on ImageTranslationService {
       if (!LlmTranslator.isValidGlossaryTerm(source, translation)) continue;
       merged[source] = translation;
     }
+    if (replace && merged.isEmpty) return 0;
     if (replace) {
       changed = merged.length;
       current

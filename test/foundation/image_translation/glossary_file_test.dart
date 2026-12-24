@@ -135,5 +135,15 @@ void main() {
       service.importGlossary('cid3', 'local', {'C': 'c'}, replace: true);
       expect(service.glossaryOf('cid3', 'local'), {'C': 'c'});
     });
+
+    test('replace with only invalid terms keeps existing glossary', () {
+      final service = ImageTranslationService.instance;
+      service.setGlossaryEntry('cid4', 'local', 'A', 'a');
+      final added = service.importGlossary('cid4', 'local', {
+        '': '',
+      }, replace: true);
+      expect(added, 0);
+      expect(service.glossaryOf('cid4', 'local'), {'A': 'a'});
+    });
   });
 }
