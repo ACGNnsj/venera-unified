@@ -13,6 +13,9 @@ import 'package:venera_unified/foundation/image_translation/translation_types.da
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 
+part 'translation_service_pipeline.dart';
+part 'translation_service_glossary.dart';
+
 /// Per-page translation state exposed to the reader UI for status feedback.
 enum PageTranslationStatus {
   /// Not queued, not done — nothing to show.
@@ -91,11 +94,15 @@ class ImageTranslationService with ChangeNotifier {
   static final instance = ImageTranslationService._();
 
   static const _imageCacheDuration = 30 * 24 * 60 * 60 * 1000;
+
   static const _maxQueueLength = 16;
+
   static const _failureRetryDelay = Duration(minutes: 5);
+
   static const _idleReleaseDelay = Duration(seconds: 90);
 
   final _queue = <_TranslationTask>[];
+
   final _active = <_TranslationTask>{};
 
   /// The done/failed markers describe a *rendered* image, so they key on the
@@ -104,7 +111,10 @@ class ImageTranslationService with ChangeNotifier {
   /// independent markers, and a mode change addresses different entries instead
   /// of needing the whole set cleared.
   final _failures = <String, DateTime>{};
+
   final _completed = <String>{};
+
+  void _notify() => notifyListeners();
 
   /// Last error message per failed page, for the reader's retry affordance.
   final _errors = <String, String>{};
@@ -112,7 +122,9 @@ class ImageTranslationService with ChangeNotifier {
   /// Pages known (via the text cache) to contain nothing translatable. Mode
   /// independent, so this one keys on the raw page key.
   final _noContent = <String>{};
+
   PageTranslationPipeline? _pipeline;
+
   Timer? _releaseTimer;
 
   /// Whether a translated page is known to exist for [cacheKey] under [mode].
@@ -484,403 +496,6 @@ class ImageTranslationService with ChangeNotifier {
     return rendered;
   }
 
-  /// Translates one page synchronously (awaitable), writing both cache levels,
-  /// and returns whether a translated page was produced. Unlike [schedule]
-  /// this does not go through the reader's bounded/LRU queue — the
-  /// pre-translation task manager drives its own pacing and needs to await
-  /// each page. Reuses the shared pipeline and language lock.
-  ///
-  /// Returns true when a translated page image is now cached (or already was),
-  /// false when the page has no translatable text.
-  Future<bool> translateOne(
-    String cacheKey,
-    String comicKey,
-    Uint8List imageBytes,
-    TranslationConfig config, {
-    required TranslationChapterIdentity chapter,
-    String? legacyCacheKey,
-    bool Function()? shouldCancel,
-  }) async {
-    var outcome = await _translateToCache(
-      cacheKey,
-      comicKey,
-      imageBytes,
-      config,
-      chapter: chapter,
-      legacyCacheKey: legacyCacheKey,
-      shouldCancel: shouldCancel,
-    );
-    if (outcome == _TranslateOutcome.noContent) {
-      return false;
-    }
-    _completed.add(renderedKey(cacheKey, config.mode));
-    return true;
-  }
-
-  /// The shared translation core used by both the awaitable [translateOne]
-  /// (pre-translation manager) and the queued [_process] (reader). It performs
-  /// the cache probe, OCR/translation analysis (with the text-level cache),
-  /// language lock + glossary updates and the final render, writing both cache
-  /// levels. Callers layer their own bookkeeping (queue management, listener
-  /// notification, failure tracking) on top of the returned outcome.
-  Future<_TranslateOutcome> _translateToCache(
-    String cacheKey,
-    String comicKey,
-    Uint8List imageBytes,
-    TranslationConfig config, {
-    required TranslationChapterIdentity chapter,
-    String? legacyCacheKey,
-    bool Function()? shouldCancel,
-  }) async {
-    TranslationStore().recordExistingChapter(chapter);
-    var renderKey = renderedKey(cacheKey, config.mode);
-    if (await CacheManager().findCache(renderKey) != null) {
-      return _TranslateOutcome.alreadyCached;
-    }
-    var pipeline = _pipeline ??= PageTranslationPipeline();
-    // The store is the durable source of truth: a hit (local, or merged from
-    // another device via WebDAV) skips OCR and the paid LLM request entirely.
-    var regions = _storedRegions(cacheKey, legacyCacheKey);
-    if (regions == null) {
-      var analysis = await pipeline.analyzePage(
-        imageBytes,
-        sourceLang: _effectiveSourceFor(comicKey, config),
-        targetLang: config.targetLang,
-        glossary: _glossaryFor(comicKey),
-      );
-      _updateLanguageLock(comicKey, analysis.languageVotes, config);
-      _mergeGlossary(comicKey, analysis.newGlossary);
-      regions = analysis.regions;
-      TranslationStore().put(cacheKey, regions, chapter: chapter);
-    }
-    if (shouldCancel?.call() ?? false) {
-      throw const PipelineCanceled();
-    }
-    if (regions.isEmpty) {
-      // Nothing translatable; the cached empty result keeps this page from
-      // being re-analyzed, even across restarts.
-      _noContent.add(cacheKey);
-      return _TranslateOutcome.noContent;
-    }
-    var rendered = await pipeline.renderPage(
-      imageBytes,
-      regions,
-      mode: config.mode,
-    );
-    await CacheManager().writeCache(renderKey, rendered, _imageCacheDuration);
-    return _TranslateOutcome.translated;
-  }
-
-  /// Translates a group of pages with ONE shared LLM request — used only by
-  /// the background pre-translation manager (the reader keeps its per-page
-  /// queue in [schedule]/[_process]). Pages already rendered, served from the
-  /// text cache, or found to hold no translatable text need no request; the
-  /// rest have their recognized bubbles concatenated into a single
-  /// [LlmTranslator.translateBatch] call, so the model sees cross-page context
-  /// and the comic spends one request per group instead of one per page.
-  ///
-  /// OCR, rendering and both cache levels stay per-page (only the translation
-  /// request is grouped), so a partially finished group resumes cleanly. If the
-  /// shared request fails, every page that needed it is reported failed for
-  /// this run (to retry later) while pages resolved from cache still succeed.
-  ///
-  /// Returns a success flag per input page, aligned with [pages]; it only
-  /// throws [PipelineCanceled] when [shouldCancel] fires between pages.
-  Future<List<bool>> translatePageGroup(
-    List<({String cacheKey, String? legacyCacheKey, Uint8List imageBytes})>
-    pages,
-    String comicKey,
-    TranslationConfig config, {
-    required TranslationChapterIdentity chapter,
-    bool Function()? shouldCancel,
-    void Function(TranslationStage stage, double completedPages)? onStage,
-  }) async {
-    var success = List.filled(pages.length, false);
-    if (pages.isEmpty) return success;
-    TranslationStore().recordExistingChapter(chapter);
-    var pipeline = _pipeline ??= PageTranslationPipeline();
-    var sourceLang = _effectiveSourceFor(comicKey, config);
-
-    // Final regions per page once known; null = a fresh-OCR page still awaiting
-    // the LLM (composed in stage 2) or a page that failed and is skipped.
-    var regionsOf = List<List<TranslatedRegion>?>.filled(pages.length, null);
-    // Freshly OCR'd pages awaiting translation; null = resolved from cache,
-    // already rendered, or failed during OCR.
-    var pendingOcr = List<PageOcr?>.filled(pages.length, null);
-    // Text cache is (re)written only for freshly OCR'd pages, matching
-    // [_translateToCache]; cache-sourced regions are never rewritten.
-    var freshOcr = List<bool>.filled(pages.length, false);
-    // Pages needing no further work (rendered-cache hit or OCR failure).
-    var settled = List<bool>.filled(pages.length, false);
-
-    // How much of this group is done, in page units, weighted by the phase each
-    // page has reached. Derived from the state above rather than counted up
-    // separately so it cannot drift out of step with it. The caller's progress
-    // bar needs this because a group's real counters commit all at once — with
-    // 4-8 pages a group that is minutes from committing would otherwise read as
-    // no progress at all.
-    double completedPages() {
-      var total = 0.0;
-      for (var i = 0; i < pages.length; i++) {
-        if (settled[i] || success[i]) {
-          total += 1;
-        } else if (regionsOf[i] != null) {
-          total += 0.8; // translated, waiting to be drawn
-        } else if (pendingOcr[i] != null) {
-          total += 0.55; // recognized, waiting on the request
-        } else {
-          total += fetchedPageWeight; // downloaded, not recognized yet
-        }
-      }
-      return total;
-    }
-
-    // Stage 1 — resolve each page as far as possible without the LLM.
-    for (var i = 0; i < pages.length; i++) {
-      if (shouldCancel?.call() ?? false) throw const PipelineCanceled();
-      var p = pages[i];
-      try {
-        var renderKey = renderedKey(p.cacheKey, config.mode);
-        if (await CacheManager().findCache(renderKey) != null) {
-          _completed.add(renderKey);
-          success[i] = true;
-          settled[i] = true;
-          continue;
-        }
-        var stored = _storedRegions(p.cacheKey, p.legacyCacheKey);
-        if (stored != null) {
-          regionsOf[i] = stored;
-          continue;
-        }
-        onStage?.call(
-          pipeline.ocrIsWarm
-              ? TranslationStage.recognizing
-              : TranslationStage.loadingModel,
-          completedPages(),
-        );
-        pendingOcr[i] = await pipeline.ocrPage(
-          p.imageBytes,
-          sourceLang: sourceLang,
-          targetLang: config.targetLang,
-        );
-        freshOcr[i] = true;
-      } catch (e, s) {
-        Log.warning('Image Translation', 'Batch OCR failed: $e\n$s');
-        settled[i] = true; // failed; success[i] stays false
-      }
-    }
-
-    // Stage 2 — one request for the whole group's pending bubbles. Language
-    // votes and glossary updates fold across the group, then results are
-    // sliced back to each page.
-    var votes = <String, int>{};
-    for (var po in pendingOcr) {
-      po?.languageVotes.forEach((k, v) => votes[k] = (votes[k] ?? 0) + v);
-    }
-    _updateLanguageLock(comicKey, votes, config);
-
-    var texts = <String>[];
-    var sliceAt = List<int>.filled(pages.length, 0);
-    for (var i = 0; i < pages.length; i++) {
-      var po = pendingOcr[i];
-      if (po == null) continue;
-      sliceAt[i] = texts.length;
-      texts.addAll(po.pending.map((b) => b.text));
-    }
-
-    var batchOk = true;
-    var translated = const <String>[];
-    if (texts.isNotEmpty) {
-      if (shouldCancel?.call() ?? false) throw const PipelineCanceled();
-      onStage?.call(TranslationStage.translating, completedPages());
-      try {
-        var result = await LlmTranslator.translateBatch(
-          texts,
-          config.targetLang,
-          glossary: _glossaryFor(comicKey),
-          sourceLang: _effectiveSourceFor(comicKey, config),
-        );
-        _mergeGlossary(comicKey, result.glossary);
-        translated = result.texts;
-      } catch (e, s) {
-        Log.warning('Image Translation', 'Batch translate failed: $e\n$s');
-        batchOk = false;
-      }
-    }
-
-    for (var i = 0; i < pages.length; i++) {
-      var po = pendingOcr[i];
-      if (po == null) continue;
-      if (!batchOk && po.pending.isNotEmpty) {
-        settled[i] = true; // request failed; retry this page on a later run
-        continue;
-      }
-      var slice = po.pending.isEmpty || !batchOk
-          ? const <String>[]
-          : translated.sublist(
-              sliceAt[i].clamp(0, translated.length),
-              (sliceAt[i] + po.pending.length).clamp(0, translated.length),
-            );
-      regionsOf[i] = [
-        ...po.ready,
-        ...pipeline.regionsFromTranslation(po.pending, slice),
-      ];
-    }
-
-    // Stage 3 — render + cache each resolved page.
-    for (var i = 0; i < pages.length; i++) {
-      if (settled[i]) continue;
-      var regions = regionsOf[i];
-      if (regions == null) continue;
-      if (shouldCancel?.call() ?? false) throw const PipelineCanceled();
-      var p = pages[i];
-      onStage?.call(TranslationStage.rendering, completedPages());
-      try {
-        if (freshOcr[i]) {
-          TranslationStore().put(p.cacheKey, regions, chapter: chapter);
-        }
-        if (regions.isEmpty) {
-          _noContent.add(p.cacheKey);
-          success[i] = true; // no translatable text still counts as handled
-          continue;
-        }
-        var rendered = await pipeline.renderPage(
-          p.imageBytes,
-          regions,
-          mode: config.mode,
-        );
-        var renderKey = renderedKey(p.cacheKey, config.mode);
-        await CacheManager().writeCache(
-          renderKey,
-          rendered,
-          _imageCacheDuration,
-        );
-        _completed.add(renderKey);
-        success[i] = true;
-      } catch (e, s) {
-        Log.warning('Image Translation', 'Batch render failed: $e\n$s');
-        // success[i] stays false; mark it resolved so the group's reported
-        // completion does not stall at this page's partial weight.
-        settled[i] = true;
-      }
-    }
-    onStage?.call(TranslationStage.rendering, completedPages());
-    return success;
-  }
-
-  /// Releases pipeline/model memory when no reader is scheduling and the
-  /// pre-translation manager has finished a batch. Safe to call any time.
-  void releaseIfIdle() {
-    if (_active.isEmpty && _queue.isEmpty) {
-      _scheduleRelease();
-    }
-  }
-
-  /// Queues a page for translation. [onTranslated] fires (once per caller)
-  /// after the translated page is cached, right before listeners are
-  /// notified — providers use it to evict their stale image cache entry.
-  void schedule(
-    String cacheKey,
-    String cid,
-    String? sourceKey,
-    Uint8List imageBytes,
-    TranslationConfig config,
-    VoidCallback onTranslated, {
-    required TranslationChapterIdentity chapter,
-    String? legacyCacheKey,
-  }) {
-    if (_noContent.contains(cacheKey)) {
-      return;
-    }
-    var renderKey = renderedKey(cacheKey, config.mode);
-    var failedAt = _failures[renderKey];
-    if (failedAt != null) {
-      if (DateTime.now().difference(failedAt) < _failureRetryDelay) {
-        return;
-      }
-      _failures.remove(renderKey);
-    }
-    var existing = _queue.where((t) => t.cacheKey == cacheKey).firstOrNull;
-    if (existing != null) {
-      existing.listeners.add(onTranslated);
-      return;
-    }
-    if (_queue.length >= _maxQueueLength) {
-      // Prefer recent requests: the reader schedules pages in reading order,
-      // so the oldest not-yet-started page is the one furthest behind.
-      var oldest = _queue.where((t) => !_active.contains(t)).firstOrNull;
-      if (oldest == null) {
-        return;
-      }
-      _queue.remove(oldest);
-    }
-    _queue.add(
-      _TranslationTask(
-        cacheKey,
-        cid,
-        sourceKey,
-        imageBytes,
-        config,
-        chapter,
-        legacyCacheKey,
-      )..listeners.add(onTranslated),
-    );
-    _releaseTimer?.cancel();
-    _pump();
-  }
-
-  void _pump() {
-    while (_active.length < _maxConcurrent) {
-      var next = _queue.where((t) => !_active.contains(t)).firstOrNull;
-      if (next == null) break;
-      _active.add(next);
-      unawaited(_process(next));
-    }
-  }
-
-  Future<void> _process(_TranslationTask task) async {
-    var renderKey = renderedKey(task.cacheKey, task.config.mode);
-    try {
-      // The comic's translation settings may have changed while this page sat
-      // in the queue; its key then belongs to a superseded language pair, so
-      // drop it rather than paying for a translation nothing will read.
-      var current = TranslationConfig.of(task.cid, task.sourceKey);
-      if (!task.cacheKey.startsWith(current.cachePrefix) ||
-          current.mode != task.config.mode) {
-        return;
-      }
-      var outcome = await _translateToCache(
-        task.cacheKey,
-        task.comicKey,
-        task.imageBytes,
-        task.config,
-        chapter: task.chapter,
-        legacyCacheKey: task.legacyCacheKey,
-      );
-      _errors.remove(renderKey);
-      if (outcome != _TranslateOutcome.noContent) {
-        _notifyDone(task);
-      }
-    } on PipelineCanceled {
-      // ignore
-    } catch (e, s) {
-      _failures[renderKey] = DateTime.now();
-      _errors[renderKey] = _briefError(e);
-      Log.error('Image Translation', 'Failed to translate page: $e', s);
-      // Let the reader surface a failure badge instead of silently showing the
-      // untranslated page forever.
-      notifyListeners();
-    } finally {
-      _queue.remove(task);
-      _active.remove(task);
-      if (_queue.isEmpty && _active.isEmpty) {
-        _scheduleRelease();
-      } else {
-        _pump();
-      }
-    }
-  }
-
   // ---------------------------------------------------------------------
   // Per-comic language lock
   // ---------------------------------------------------------------------
@@ -889,51 +504,8 @@ class ImageTranslationService with ChangeNotifier {
   /// blocks agree, the detected language is remembered for the comic so
   /// later pages skip the multi-engine fallback chain entirely.
   static const _comicLangsKey = 'imageTranslationComicLangs';
+
   Map<String, String>? _comicLangs;
-
-  Map<String, String> get _langLocks {
-    if (_comicLangs == null) {
-      var stored = appdata.implicitData[_comicLangsKey];
-      _comicLangs = stored is Map
-          ? stored.map((k, v) => MapEntry(k.toString(), v.toString()))
-          : <String, String>{};
-    }
-    return _comicLangs!;
-  }
-
-  String _effectiveSourceFor(String comicKey, TranslationConfig config) {
-    if (config.sourceLang != 'auto') {
-      return config.sourceLang;
-    }
-    return _langLocks[comicKey] ?? 'auto';
-  }
-
-  void _updateLanguageLock(
-    String comicKey,
-    Map<String, int> votes,
-    TranslationConfig config,
-  ) {
-    if (config.sourceLang != 'auto' || _langLocks.containsKey(comicKey)) {
-      return;
-    }
-    var total = votes.values.fold(0, (a, b) => a + b);
-    if (total < 4) return;
-    var dominant = votes.entries.reduce((a, b) => a.value >= b.value ? a : b);
-    if (dominant.value / total < 0.75) return;
-    var locks = _langLocks;
-    locks[comicKey] = dominant.key;
-    // Bound the persisted map; entries are tiny but unbounded growth in
-    // implicitData is never OK.
-    while (locks.length > 300) {
-      locks.remove(locks.keys.first);
-    }
-    appdata.implicitData[_comicLangsKey] = locks;
-    appdata.writeImplicitData();
-    Log.info(
-      'Image Translation',
-      'Locked language "${dominant.key}" for $comicKey',
-    );
-  }
 
   // ---------------------------------------------------------------------
   // Per-comic glossary
@@ -952,179 +524,8 @@ class ImageTranslationService with ChangeNotifier {
   /// only bounds storage for an imported glossary. Once full, the oldest
   /// entries are dropped.
   static const _maxGlossaryEntries = 10000;
+
   Map<String, Map<String, String>>? _glossaries;
-
-  Map<String, Map<String, String>> get _allGlossaries {
-    if (_glossaries == null) {
-      var stored = appdata.implicitData[_comicGlossaryKey];
-      _glossaries = <String, Map<String, String>>{};
-      var cleaned = false;
-      if (stored is Map) {
-        stored.forEach((k, v) {
-          if (v is! Map) return;
-          var glossary = <String, String>{};
-          v.forEach((ik, iv) {
-            var source = ik.toString();
-            var translation = iv.toString();
-            // Drop entries an earlier version stored before the term filter
-            // existed (whole sentences, URLs, numbers) so they stop being fed
-            // back to the model and inflating the prompt.
-            if (LlmTranslator.isValidGlossaryTerm(source, translation)) {
-              glossary[source] = translation;
-            } else {
-              cleaned = true;
-            }
-          });
-          if (glossary.length > _maxGlossaryEntries) {
-            var keys = glossary.keys.toList();
-            for (var key in keys.take(glossary.length - _maxGlossaryEntries)) {
-              glossary.remove(key);
-            }
-            cleaned = true;
-          }
-          _glossaries![k.toString()] = glossary;
-        });
-      }
-      // Persist the cleaned form once so the cost is paid a single time.
-      if (cleaned) {
-        appdata.implicitData[_comicGlossaryKey] = _glossaries;
-        appdata.writeImplicitData();
-      }
-    }
-    return _glossaries!;
-  }
-
-  Map<String, String> _glossaryFor(String comicKey) {
-    return _allGlossaries[comicKey] ?? const {};
-  }
-
-  /// The learned glossary of a comic ('cid@sourceKey'), as an unmodifiable copy
-  /// for the per-comic glossary editor.
-  Map<String, String> glossaryOf(String cid, String sourceKey) {
-    return Map.unmodifiable(_glossaryFor('$cid@$sourceKey'));
-  }
-
-  /// Adds or updates one glossary entry for a comic, correcting or seeding a
-  /// name translation by hand. Takes effect on the next page/chapter without a
-  /// re-translate. Returns false if the term is rejected (too long / URL /
-  /// sentence) or the cap is reached for a new key.
-  bool setGlossaryEntry(
-    String cid,
-    String sourceKey,
-    String source,
-    String translation,
-  ) {
-    source = source.trim();
-    translation = translation.trim();
-    if (!LlmTranslator.isValidGlossaryTerm(source, translation)) {
-      return false;
-    }
-    var comicKey = '$cid@$sourceKey';
-    var all = _allGlossaries;
-    var glossary = all.putIfAbsent(comicKey, () => <String, String>{});
-    if (!glossary.containsKey(source) &&
-        glossary.length >= _maxGlossaryEntries) {
-      return false;
-    }
-    glossary[source] = translation;
-    // Adding a term by hand means the user wants it, so lift any prior block.
-    _allBlockedTerms[comicKey]?.remove(source);
-    _persistBlockedTerms();
-    appdata.implicitData[_comicGlossaryKey] = all;
-    appdata.writeImplicitData();
-    notifyListeners();
-    return true;
-  }
-
-  /// Removes one glossary entry for a comic. When [block] is true the source
-  /// term is also added to the comic's block list so it will not be re-learned
-  /// on later pages (a plain delete would just reappear next time the model
-  /// reports it).
-  void removeGlossaryEntry(
-    String cid,
-    String sourceKey,
-    String source, {
-    bool block = false,
-  }) {
-    var comicKey = '$cid@$sourceKey';
-    var glossary = _allGlossaries[comicKey];
-    var removed = glossary != null && glossary.remove(source) != null;
-    if (removed) {
-      appdata.implicitData[_comicGlossaryKey] = _allGlossaries;
-    }
-    if (block) {
-      _addBlockedTerm(comicKey, source);
-    }
-    if (removed || block) {
-      appdata.writeImplicitData();
-      notifyListeners();
-    }
-  }
-
-  /// Merges a decoded glossary file (or another comic's table) into a comic.
-  ///
-  /// [replace] drops the terms this file does not carry, which is what a user
-  /// re-importing a corrected file expects. Without it the file is added to
-  /// what the comic already learned. On a conflict [preferImported] decides
-  /// whether the file's translation wins over the established one. Returns the
-  /// number of terms added or changed.
-  int importGlossary(
-    String cid,
-    String sourceKey,
-    Map<String, String> terms, {
-    bool replace = false,
-    bool preferImported = false,
-  }) {
-    var comicKey = '$cid@$sourceKey';
-    var all = _allGlossaries;
-    var current = all.putIfAbsent(comicKey, () => <String, String>{});
-    var merged = <String, String>{};
-    var changed = 0;
-    for (final entry in terms.entries) {
-      final source = entry.key.trim();
-      final translation = entry.value.trim();
-      if (!LlmTranslator.isValidGlossaryTerm(source, translation)) continue;
-      merged[source] = translation;
-    }
-    if (replace) {
-      changed = merged.length;
-      current
-        ..clear()
-        ..addAll(merged);
-      // The file is the new truth: an imported name must not be filtered out
-      // later by a block the user set on the old one.
-      _unblockImported(comicKey, merged.keys);
-    } else {
-      merged.forEach((source, translation) {
-        final existing = current[source];
-        if (existing == translation) return;
-        if (existing != null && !preferImported) return;
-        current[source] = translation;
-        changed++;
-      });
-      _unblockImported(comicKey, merged.keys);
-    }
-    if (changed == 0) return 0;
-    while (current.length > _maxGlossaryEntries) {
-      current.remove(current.keys.first);
-    }
-    appdata.implicitData[_comicGlossaryKey] = all;
-    appdata.writeImplicitData();
-    notifyListeners();
-    return changed;
-  }
-
-  /// Lifts blocks on freshly imported terms: an imported name is a deliberate
-  /// instruction, so a stale block must not keep it out of later pages.
-  void _unblockImported(String comicKey, Iterable<String> sources) {
-    var blocked = _allBlockedTerms[comicKey];
-    if (blocked == null) return;
-    var changed = false;
-    for (final source in sources) {
-      if (blocked.remove(source)) changed = true;
-    }
-    if (changed) _persistBlockedTerms();
-  }
 
   // ---------------------------------------------------------------------
   // Per-comic blocked terms
@@ -1134,120 +535,8 @@ class ImageTranslationService with ChangeNotifier {
   /// the glossary so a deleted-and-blocked name is not silently re-learned the
   /// next time the model reports it.
   static const _blockedTermsKey = 'imageTranslationBlockedTerms';
+
   Map<String, Set<String>>? _blockedTerms;
-
-  Map<String, Set<String>> get _allBlockedTerms {
-    if (_blockedTerms == null) {
-      var stored = appdata.implicitData[_blockedTermsKey];
-      _blockedTerms = <String, Set<String>>{};
-      if (stored is Map) {
-        stored.forEach((k, v) {
-          if (v is List) {
-            _blockedTerms![k.toString()] = v.map((e) => e.toString()).toSet();
-          }
-        });
-      }
-    }
-    return _blockedTerms!;
-  }
-
-  void _addBlockedTerm(String comicKey, String source) {
-    if (source.isEmpty) return;
-    var set = _allBlockedTerms.putIfAbsent(comicKey, () => <String>{});
-    set.add(source);
-    _persistBlockedTerms();
-  }
-
-  void _persistBlockedTerms() {
-    appdata.implicitData[_blockedTermsKey] = _allBlockedTerms.map(
-      (k, v) => MapEntry(k, v.toList()),
-    );
-  }
-
-  /// The blocked source terms of a comic, for the glossary editor.
-  List<String> blockedTermsOf(String cid, String sourceKey) {
-    return _allBlockedTerms['$cid@$sourceKey']?.toList() ?? const [];
-  }
-
-  /// Lifts the block on a term so it can be learned/added again.
-  void unblockTerm(String cid, String sourceKey, String source) {
-    var comicKey = '$cid@$sourceKey';
-    var set = _allBlockedTerms[comicKey];
-    if (set == null || !set.remove(source)) return;
-    _persistBlockedTerms();
-    appdata.writeImplicitData();
-    notifyListeners();
-  }
-
-  bool _isBlocked(String comicKey, String source) {
-    return _allBlockedTerms[comicKey]?.contains(source) ?? false;
-  }
-
-  void _mergeGlossary(String comicKey, Map<String, String> discovered) {
-    if (discovered.isEmpty) return;
-    var all = _allGlossaries;
-    var glossary = all.putIfAbsent(comicKey, () => <String, String>{});
-    var changed = false;
-    discovered.forEach((source, translation) {
-      // First agreed translation wins: an established name is not overwritten
-      // by a later page's rephrasing, which keeps it stable.
-      // Validate here too: the parse-time filter is the primary guard, but a
-      // future caller of _mergeGlossary must not be able to insert bloat.
-      if (!LlmTranslator.isValidGlossaryTerm(source, translation)) return;
-      // Blocked terms must never be re-learned, even if the model keeps
-      // reporting them.
-      if (_isBlocked(comicKey, source)) return;
-      if (!glossary.containsKey(source)) {
-        glossary[source] = translation;
-        changed = true;
-      }
-    });
-    if (!changed) return;
-    while (glossary.length > _maxGlossaryEntries) {
-      glossary.remove(glossary.keys.first);
-    }
-    appdata.implicitData[_comicGlossaryKey] = all;
-    appdata.writeImplicitData();
-  }
-
-  /// Drops a comic's learned glossary. Called on re-translate so a wrong name
-  /// established on an earlier run does not get re-fed to the model and
-  /// perpetuated.
-  void _clearGlossary(String comicKey) {
-    var all = _allGlossaries;
-    if (all.remove(comicKey) == null) return;
-    appdata.implicitData[_comicGlossaryKey] = all;
-    appdata.writeImplicitData();
-  }
-
-  void _notifyDone(_TranslationTask task) {
-    _completed.add(task.cacheKey);
-    for (var listener in task.listeners) {
-      try {
-        listener();
-      } catch (_) {}
-    }
-    notifyListeners();
-  }
-
-  /// Frees model memory after the reader has been idle for a while.
-  void _scheduleRelease() {
-    _releaseTimer?.cancel();
-    _releaseTimer = Timer(_idleReleaseDelay, () {
-      if (_active.isNotEmpty || _queue.isNotEmpty) return;
-      var pipeline = _pipeline;
-      _pipeline = null;
-      unawaited(pipeline?.release());
-    });
-  }
-
-  /// Drops queued-but-not-started work (e.g. when leaving the reader).
-  void clearQueue() {
-    _queue.removeWhere((task) => !_active.contains(task));
-    if (_queue.isEmpty && _active.isEmpty) {
-      _scheduleRelease();
-    }
-  }
 
   /// Evicts a provider's stale image-cache entry so the next resolve loads
   /// the translated page.

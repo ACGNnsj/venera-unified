@@ -27,7 +27,6 @@
     "lib/foundation/image_provider/upscale/anime4k_upscaler.dart": 832,
     "lib/foundation/image_translation/ocr_worker.dart": 1034,
     "lib/foundation/image_translation/ort_ffi.dart": 919,
-    "lib/foundation/image_translation/translation_service.dart": 1259,
     "lib/network/images.dart": 851
   }
 }
