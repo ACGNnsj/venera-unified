@@ -27,16 +27,28 @@ import 'source_data_storage.dart';
 import 'source_parser_context.dart';
 import 'types.dart';
 
+part 'source_types.dart';
+part 'source_data_edits.dart';
+part 'source_data_writes.dart';
+
 typedef ComicSourceListResolver = List<ComicSource> Function();
+
 typedef ComicSourceResolver = ComicSource? Function(String key);
+
 typedef ComicSourceIntKeyResolver = ComicSource? Function(int key);
+
 typedef ComicSourceIsEmptyResolver = bool Function();
+
 typedef ComicSourceDataSavedHandler = Future<void> Function();
 
 ComicSourceListResolver? _comicSourceListResolver;
+
 ComicSourceResolver? _comicSourceResolver;
+
 ComicSourceIntKeyResolver? _comicSourceIntKeyResolver;
+
 ComicSourceIsEmptyResolver? _comicSourceIsEmptyResolver;
+
 ComicSourceDataSavedHandler? _comicSourceDataSavedHandler;
 
 Future<void> _publishSourceDataSaved() {
@@ -72,7 +84,9 @@ void configureComicSourceDataSavedHandler(
 
 class ComicSource {
   final JsCallbackScope? _runtimeCallbacks;
+
   final SourceDataStorage _dataStorage;
+
   final SourceParserContext? _runtimeContext;
 
   JsSourceIdentity? get runtimeIdentity => _runtimeContext?.identity;
@@ -157,6 +171,7 @@ class ComicSource {
   bool get isLogged => data["account"] != null;
 
   int _accountRevision = 0;
+
   int get accountRevision => _accountRevision;
 
   /// Whether the user hid this source from history and follow-up lists.
@@ -251,48 +266,45 @@ class ComicSource {
   }
 
   String? _dataPath;
+
   bool _hasDataOwner = false;
+
   int _writeEpoch = 0;
+
   SourceDataWriteFreeze? _writeFreeze;
+
   Future<void> _fileTail = Future.value();
+
   Future<void> _notificationTail = Future.value();
+
   final _acceptedSaves = <Future<void>>{};
+
   Future<void>? _dataCloseFuture;
+
   ({Object error, StackTrace stack})? _saveFailure;
+
   bool _stagingData = false;
+
   bool _stagedSave = false;
+
   int _stagedRevision = 0;
+
   bool _committingData = false;
+
   bool _stagedDataApplied = false;
+
   final _dataCleanupFailures = <SourceMutationError>[];
+
   String? _stagedContents;
+
   String? _stagingPath;
+
   bool _dataPublicationPending = false;
+
   int _dataRevision = 0;
 
   /// A registered source must never redirect an old instance to a new owner.
   void bindDataOwner() => _hasDataOwner = true;
-
-  void _checkDataWrites() {
-    if (_dataCloseFuture != null || _writeFreeze != null) {
-      throw StateError('Comic source data is closing or frozen');
-    }
-    if (_hasDataOwner && !identical(find(key), this)) {
-      throw StateError('Comic source data belongs to a retired instance');
-    }
-    if (_dataPath != null && _dataPath != App.dataPath) {
-      throw StateError('Comic source data belongs to another directory');
-    }
-  }
-
-  void _checkDataAdmission(int epoch) {
-    if (epoch != _writeEpoch ||
-        (_hasDataOwner && !identical(find(key), this))) {
-      throw StateError(
-        'Source data operation was invalidated before completion',
-      );
-    }
-  }
 
   /// Synchronous JS bridges validate before editing memory, preserving their
   /// return contract. Accepted persistence owns a separate completion Future.
@@ -323,47 +335,6 @@ class ComicSource {
       _writeEpoch,
       edit,
     );
-  }
-
-  void _applyDataEdit(void Function(Map<String, dynamic>) edit) {
-    final draft = Map<String, dynamic>.from(jsonDecode(jsonEncode(_data)));
-    edit(draft);
-    _replaceData(draft);
-  }
-
-  void _replaceData(Map<String, dynamic> value) {
-    final next = _snapshot(value);
-    if (jsonEncode(_data['account']) != jsonEncode(next['account'])) {
-      _accountRevision++;
-    }
-    _data = next;
-  }
-
-  Future<void> _saveEdit(SourceDataEdit edit) {
-    try {
-      _checkDataWrites();
-      final writing = AppDataOperations.instance.access<int?>(() {
-        _checkDataAdmission(edit._epoch);
-        if (App.dataPath != edit._path) {
-          throw StateError('Source edit belongs to another directory');
-        }
-        if (!edit._applied) {
-          _applyDataEdit(edit._edit);
-          edit._applied = true;
-        }
-        final contents = jsonEncode(_data);
-        if (_stagingData) {
-          _stagedSave = true;
-          _stagedContents = contents;
-          _stagedRevision++;
-          return null;
-        }
-        return _enqueueFileWrite(edit._path, contents);
-      });
-      return _trackSave(_publishFileWrite(writing));
-    } catch (error, stack) {
-      return Future.error(error, stack);
-    }
   }
 
   /// Freeze new edits before draining admitted files. Requests still awaiting
@@ -443,119 +414,11 @@ class ComicSource {
     }
   }
 
-  Future<void> _commitStagedData(
-    String path,
-    void Function(String path, String key, String contents)? beforeWrite,
-  ) async {
-    final previousCleanup = List<SourceMutationError>.of(_dataCleanupFailures);
-    var applied = _stagedDataApplied;
-    final failures = <SourceMutationError>[];
-    String? recoveryPath;
-    while (_stagedSave) {
-      final revision = _stagedRevision;
-      final contents = _stagedContents!;
-      var written = false;
-      try {
-        beforeWrite?.call(path, key, contents);
-        await _dataStorage.write(path, key, contents);
-        written = true;
-      } catch (error, stack) {
-        if (error is SourceMutationFailure) {
-          written = error.state == SourceMutationState.applied;
-          failures.add((
-            stage: 'commit source data snapshot',
-            error: error,
-            stack: stack,
-          ));
-          recoveryPath ??= error.recoveryPath;
-          if (error.recoveryPath != null) {
-            _dataCleanupFailures.add((
-              stage: 'clean source data',
-              error: error,
-              stack: stack,
-            ));
-          }
-        } else {
-          failures.add((
-            stage: 'commit source data',
-            error: error,
-            stack: stack,
-          ));
-        }
-        if (!written) {
-          // Once any snapshot reached disk, the manager must keep this source.
-          // End staging so ordinary saves can retry the latest in-memory data;
-          // retain the exact pending snapshot for an explicit commit retry too.
-          if (applied) {
-            _stagingData = false;
-            final failure = SourceMutationFailure(
-              state: SourceMutationState.applied,
-              failures: failures,
-              recoveryPath: recoveryPath,
-            );
-            _saveFailure = (error: failure, stack: stack);
-            Error.throwWithStackTrace(failure, stack);
-          }
-          if (failures.length == 1 && error is! SourceMutationFailure) {
-            Error.throwWithStackTrace(error, stack);
-          }
-          throw SourceMutationFailure(
-            state: SourceMutationState.recoveryRequired,
-            failures: failures,
-            recoveryPath: recoveryPath,
-          );
-        }
-      }
-      applied = true;
-      _stagedDataApplied = true;
-      _saveFailure = null;
-      _dataPublicationPending = true;
-      _dataRevision++;
-      // A callback can accept another snapshot during write or cleanup. Only
-      // acknowledge the snapshot we wrote; drain later ones before closing.
-      if (revision == _stagedRevision) {
-        _stagedSave = false;
-        _stagedContents = null;
-      }
-    }
-    // No await between the final revision check and closing the staging window.
-    _stagingData = false;
-    await _retryDataCleanup(previousCleanup);
-    if (failures.isNotEmpty) {
-      throw SourceMutationFailure(
-        state: SourceMutationState.applied,
-        failures: failures,
-        recoveryPath: recoveryPath,
-      );
-    }
-  }
-
   /// Publication happens after script/settings/data commit. Its failure must
   /// not restore an old script on top of newly committed credentials.
   Future<void> publishDataWrites() => _dataPublicationPending
       ? _enqueueNotification(_dataRevision)
       : Future.value();
-
-  Future<void> _enqueueNotification(int revision) {
-    final result = _notificationTail.then((_) async {
-      try {
-        await _publishSourceDataSaved();
-        if (revision == _dataRevision) _dataPublicationPending = false;
-      } catch (error, stack) {
-        throw SourceMutationFailure(
-          state: SourceMutationState.applied,
-          failures: [
-            (stage: 'publish source data', error: error, stack: stack),
-          ],
-        );
-      }
-    });
-    _notificationTail = result.then<void>(
-      (_) {},
-      onError: (Object _, StackTrace _) {},
-    );
-    return result;
-  }
 
   Future<void> saveData() {
     try {
@@ -581,84 +444,6 @@ class ComicSource {
       unawaited(rejected.catchError((Object _, StackTrace _) {}));
       return rejected;
     }
-  }
-
-  Future<void> _publishFileWrite(Future<int?> writing) async {
-    int? revision;
-    try {
-      revision = await writing;
-    } on SourceMutationFailure catch (error, stack) {
-      if (error.state != SourceMutationState.applied) rethrow;
-      try {
-        await publishDataWrites();
-      } catch (publication, publicationStack) {
-        throw SourceMutationFailure(
-          state: SourceMutationState.applied,
-          failures: [
-            ...error.failures,
-            (
-              stage: 'publish source data',
-              error: publication,
-              stack: publicationStack,
-            ),
-          ],
-          recoveryPath: error.recoveryPath,
-        );
-      }
-      Error.throwWithStackTrace(error, stack);
-    }
-    if (revision != null) await _enqueueNotification(revision);
-  }
-
-  Future<void> _trackSave(Future<void> result) {
-    late final Future<void> settled;
-    settled = result
-        .then<void>(
-          (_) {},
-          onError: (Object error, StackTrace stack) {
-            Log.error('ComicSource data', '$name: $error', stack);
-          },
-        )
-        .whenComplete(() => _acceptedSaves.remove(settled));
-    _acceptedSaves.add(settled);
-    return result;
-  }
-
-  Future<int> _enqueueFileWrite(String path, String contents) {
-    final result = _fileTail.then((_) async {
-      final previousCleanup = List<SourceMutationError>.of(
-        _dataCleanupFailures,
-      );
-      try {
-        await _dataStorage.write(path, key, contents);
-        _stagedSave = false;
-        _stagedContents = null;
-        _saveFailure = null;
-        _dataPublicationPending = true;
-        await _retryDataCleanup(previousCleanup);
-        return ++_dataRevision;
-      } catch (error, stack) {
-        if (error is SourceMutationFailure) {
-          if (error.recoveryPath != null) {
-            _dataCleanupFailures.add((
-              stage: 'clean source data',
-              error: error,
-              stack: stack,
-            ));
-          }
-          if (error.state == SourceMutationState.applied) {
-            _stagedSave = false;
-            _stagedContents = null;
-            _dataPublicationPending = true;
-            _dataRevision++;
-          }
-        }
-        _saveFailure = (error: error, stack: stack);
-        rethrow;
-      }
-    });
-    _fileTail = result.then<void>((_) {}, onError: (Object _, StackTrace _) {});
-    return result;
   }
 
   /// Retry cleanup without saving memory or replaying the original edit. A
@@ -691,77 +476,9 @@ class ComicSource {
     }
   }
 
-  Future<List<SourceMutationError>> _retryDataCleanup([
-    List<SourceMutationError>? pending,
-  ]) async {
-    final failures = <SourceMutationError>[];
-    for (final failure in pending ?? List.of(_dataCleanupFailures)) {
-      final error = failure.error;
-      if (error is! SourceDataWriteFailure) {
-        // Adapters without an ownership receipt cannot be cleared by guessing
-        // a directory from their diagnostic path.
-        failures.add(failure);
-        continue;
-      }
-      try {
-        await _dataStorage.retryCleanup(error.cleanup);
-        if (!error.cleanupResolvesFailure) {
-          failures.add(failure);
-          continue;
-        }
-        _dataCleanupFailures.remove(failure);
-        if (error.state == SourceMutationState.applied &&
-            identical(_saveFailure?.error, error)) {
-          _saveFailure = null;
-        }
-      } catch (retry, stack) {
-        failures.addAll([
-          failure,
-          (stage: 'retry source data cleanup', error: retry, stack: stack),
-        ]);
-      }
-    }
-    return failures;
-  }
-
   /// Stop new saves after the host has drained source work, then settle every
   /// accepted write and its data-change notification before releasing bindings.
   Future<void> closeDataWrites() => _dataCloseFuture ??= _closeDataWrites();
-
-  Future<void> _closeDataWrites() async {
-    while (_acceptedSaves.isNotEmpty) {
-      await Future.wait(_acceptedSaves.toList());
-    }
-    final failures = _dataCleanupFailures.isEmpty
-        ? <SourceMutationError>[]
-        : await AppDataOperations.instance.access(() => _retryDataCleanup());
-    try {
-      await publishDataWrites();
-    } catch (error, stack) {
-      failures.add((
-        stage: 'finish source data publication',
-        error: error,
-        stack: stack,
-      ));
-    }
-    final failure = _saveFailure;
-    if (failure != null) {
-      failures.add((
-        stage: 'finish source data writes',
-        error: failure.error,
-        stack: failure.stack,
-      ));
-    }
-    if (failures.length == 1) {
-      Error.throwWithStackTrace(failures.single.error, failures.single.stack);
-    }
-    if (failures.isNotEmpty) {
-      throw SourceMutationFailure(
-        state: SourceMutationState.applied,
-        failures: failures,
-      );
-    }
-  }
 
   Future<bool> reLogin() async {
     if (data["account"] == null) {
@@ -883,278 +600,4 @@ class ComicSource {
        _runtimeContext = runtimeContext,
        _dataStorage = dataStorage,
        _data = _snapshot(initialData);
-}
-
-/// One draft application with retryable persistence in its original source.
-class SourceDataEdit {
-  SourceDataEdit._(
-    ComicSource source,
-    String path,
-    int epoch,
-    void Function(Map<String, dynamic>) edit,
-  ) : _source = source,
-      _path = path,
-      _epoch = epoch,
-      _edit = edit;
-  final ComicSource _source;
-  final String _path;
-  final int _epoch;
-  final void Function(Map<String, dynamic>) _edit;
-  bool _applied = false;
-
-  void checkCurrent() {
-    _source._checkDataWrites();
-    _source._checkDataAdmission(_epoch);
-    if (App.dataPath != _path) {
-      throw StateError('Source edit belongs to another directory');
-    }
-  }
-
-  Future<void> save() => _source._saveEdit(this);
-}
-
-/// Authentication succeeded; only the captured data edit needs retrying.
-class SourceLoginPersistenceFailure implements Exception {
-  SourceLoginPersistenceFailure(this.edit, this.cause, this.stackTrace);
-  final SourceDataEdit edit;
-  final Object cause;
-  final StackTrace stackTrace;
-  @override
-  String toString() => cause.toString();
-}
-
-/// A single authentication attempt. Once authentication or its credential edit
-/// succeeds, retries finish persistence without repeating the network action.
-class SourceLoginAttempt {
-  SourceLoginAttempt.password(this.source, String username, String password)
-    : _authenticate = (() => source.account!.login!(username, password)),
-      _cookies = false,
-      _path = App.dataPath,
-      _epoch = source._writeEpoch;
-
-  SourceLoginAttempt.cookies(this.source, List<String> cookies)
-    : _authenticate = _cookieValidator(source, cookies),
-      _cookies = true,
-      _path = App.dataPath,
-      _epoch = source._writeEpoch;
-
-  static Future<Res<bool>> Function() _cookieValidator(
-    ComicSource source,
-    List<String> cookies,
-  ) {
-    final captured = List<String>.unmodifiable(cookies);
-    final validate = source.account!.validateCookies!;
-    return () async => Res(await validate(List.of(captured)));
-  }
-
-  final ComicSource source;
-  final Future<Res<bool>> Function() _authenticate;
-  final bool _cookies;
-  final String _path;
-  final int _epoch;
-  SourceDataEdit? _edit;
-  bool _authenticated = false;
-  bool _saving = false;
-
-  Future<Res<bool>> save() async {
-    if (_saving) throw StateError('Login attempt is already running');
-    _saving = true;
-    try {
-      return await _save();
-    } finally {
-      _saving = false;
-    }
-  }
-
-  Future<Res<bool>> _save() async {
-    source._checkDataWrites();
-    source._checkDataAdmission(_epoch);
-    if (App.dataPath != _path) {
-      throw StateError('Login belongs to another directory');
-    }
-    if (!_authenticated) {
-      final result = await _authenticate();
-      source._checkDataWrites();
-      source._checkDataAdmission(_epoch);
-      if (App.dataPath != _path) {
-        throw StateError('Login belongs to another directory');
-      }
-      final failure = result.failure?.cause;
-      if (failure is SourceLoginPersistenceFailure) {
-        _edit = failure.edit;
-        _authenticated = true;
-        Error.throwWithStackTrace(failure.cause, failure.stackTrace);
-      }
-      if (result.error || !result.data) return result;
-      _authenticated = true;
-      if (_cookies) {
-        _edit = source.prepareDataEdit((draft) => draft['account'] = 'ok');
-      }
-    }
-    await _edit?.save();
-    return const Res(true);
-  }
-}
-
-/// A reversible owner for one source's admitted-write drain and data snapshot.
-class SourceDataWriteFreeze {
-  SourceDataWriteFreeze._(
-    ComicSource source,
-    int epoch,
-    String? snapshot,
-    Future<void> settled,
-  ) : _source = source,
-      _epoch = epoch,
-      _snapshot = snapshot,
-      _settled = settled;
-  final ComicSource _source;
-  final int _epoch;
-  final String? _snapshot;
-  final Future<void> _settled;
-
-  Map<String, dynamic> get data => Map.from(
-    jsonDecode(
-      _snapshot ??
-          (throw StateError('This freeze does not capture source data')),
-    ),
-  );
-
-  // Failed writes still settle the barrier. Their callers and eventual close
-  // retain the failure; an old failure must not prevent an import from restoring
-  // data. This barrier prevents overlap, not a claim that old data is durable.
-  Future<void> waitForWrites() => _settled;
-
-  void resume() {
-    if (_source._writeEpoch != _epoch ||
-        !identical(_source._writeFreeze, this)) {
-      throw StateError('Source write freeze has expired');
-    }
-    if (_source._dataCloseFuture != null) {
-      throw StateError('Source data is closed');
-    }
-    _source._writeFreeze = null;
-  }
-}
-
-class AccountConfig {
-  final LoginFunction? login;
-
-  final String? loginWebsite;
-
-  final String? registerWebsite;
-
-  final FutureOr<void> Function() logout;
-
-  final List<AccountInfoItem> infoItems;
-
-  final bool Function(String url, String title)? checkLoginStatus;
-
-  final FutureOr<void> Function()? onLoginWithWebviewSuccess;
-
-  final List<String>? cookieFields;
-
-  final Future<bool> Function(List<String>)? validateCookies;
-
-  const AccountConfig(
-    this.login,
-    this.loginWebsite,
-    this.registerWebsite,
-    this.logout,
-    this.checkLoginStatus,
-    this.onLoginWithWebviewSuccess,
-    this.cookieFields,
-    this.validateCookies,
-  ) : infoItems = const [];
-}
-
-class AccountInfoItem {
-  final String title;
-  final String Function()? data;
-  final void Function()? onTap;
-  final WidgetBuilder? builder;
-
-  AccountInfoItem({required this.title, this.data, this.onTap, this.builder});
-}
-
-class LoadImageRequest {
-  String url;
-
-  Map<String, String> headers;
-
-  LoadImageRequest(this.url, this.headers);
-}
-
-typedef SearchFunction =
-    Future<Res<List<Comic>>> Function(
-      String keyword,
-      int page,
-      List<String> searchOption,
-    );
-
-typedef SearchNextFunction =
-    Future<Res<List<Comic>>> Function(
-      String keyword,
-      String? next,
-      List<String> searchOption,
-    );
-
-/// 可选的精确标签搜索接口（配合搜索层 `tag:` 语法）。
-/// [tag] 为标签名，[keyword] 为剥离特殊语法后的剩余普通关键词（可为空）。
-/// 书源 JS 侧对应可选实现 `search.tagSearch(tag, keyword, options, page)`。
-typedef TagSearchFunction =
-    Future<Res<List<Comic>>> Function(
-      String tag,
-      String keyword,
-      int page,
-      List<String> searchOption,
-    );
-
-class SearchPageData {
-  /// If this is not null, the default value of search options will be first element.
-  final List<SearchOptions>? searchOptions;
-
-  final SearchFunction? loadPage;
-
-  final SearchNextFunction? loadNext;
-
-  /// 书源实现的精确标签搜索（可选）。非 null 时，搜索层遇到 `tag:` 语法
-  /// 优先下推给书源精确搜索；null 时退回「全文搜索 + 客户端过滤」。
-  final TagSearchFunction? tagSearch;
-
-  const SearchPageData(
-    this.searchOptions,
-    this.loadPage,
-    this.loadNext, {
-    this.tagSearch,
-  });
-}
-
-class SearchOptions {
-  final LinkedHashMap<String, String> options;
-
-  final String label;
-
-  final String type;
-
-  final String? defaultVal;
-
-  const SearchOptions(this.options, this.label, this.type, this.defaultVal);
-
-  String get defaultValue => defaultVal ?? options.keys.firstOrNull ?? "";
-}
-
-class LinkHandler {
-  final List<String> domains;
-
-  final String? Function(String url) linkToId;
-
-  const LinkHandler(this.domains, this.linkToId);
-}
-
-class ArchiveDownloader {
-  final Future<Res<List<ArchiveInfo>>> Function(String cid) getArchives;
-
-  final Future<Res<String>> Function(String cid, String aid) getDownloadUrl;
-
-  const ArchiveDownloader(this.getArchives, this.getDownloadUrl);
 }
