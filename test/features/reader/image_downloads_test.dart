@@ -105,6 +105,7 @@ void main() {
     final owner = ReaderImageDownloads(
       work: session,
       loader: (image, _, _, _) {
+        if (image == 'syncbad') throw StateError('sync offline');
         final stream = StreamController<ImageDownloadProgress>();
         streams[image] = stream;
         return stream.stream;
@@ -144,6 +145,23 @@ void main() {
     await pumpEventQueue();
     expect(heldOutcomes, [false]);
     release();
+
+    final syncOutcomes = <bool>[];
+    expect(
+      owner.preload(
+        'syncbad',
+        null,
+        'comic',
+        'chapter',
+        onDone: syncOutcomes.add,
+      ),
+      isTrue,
+    );
+    // A synchronous loader failure must not invoke onDone before preload
+    // returns and the caller records the scheduled mark.
+    expect(syncOutcomes, isEmpty);
+    await pumpEventQueue();
+    expect(syncOutcomes, [false]);
 
     await owner.dispose();
     for (final stream in streams.values) {

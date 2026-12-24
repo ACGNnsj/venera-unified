@@ -99,7 +99,12 @@ class ReaderImageDownloads {
       download.scope.dispose();
       _pending.remove(key);
       download.task.finish();
-      download.onDone?.call(success);
+      final onDone = download.onDone;
+      if (onDone != null) {
+        // Run after preload() has returned so a synchronous failure cannot
+        // clear the mark before the caller records the scheduled state.
+        scheduleMicrotask(() => onDone(success));
+      }
     }
   }
 
