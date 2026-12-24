@@ -1205,6 +1205,8 @@
     "foundation/image_translation/translation_targets.dart",
     "foundation/image_translation/translation_types.dart",
     "foundation/image_translation/translation_worker.dart",
+    "foundation/image_translation/translation_worker_image_ops.dart",
+    "foundation/image_translation/translation_worker_inference.dart",
     "foundation/image_translation/worker_pool_selection.dart",
     "foundation/image_transpose_native.dart",
     "foundation/image_work.dart",
