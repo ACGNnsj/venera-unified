@@ -73,12 +73,17 @@ void main() {
         },
       );
       final release = session.holdForExit();
-      owner.preload('image', null, 'comic', 'chapter');
+      expect(owner.preload('image', null, 'comic', 'chapter'), isFalse);
       expect(loads, 0);
       release();
-      owner.preload('file://local.png', null, 'comic', 'chapter');
+      expect(
+        owner.preload('file://local.png', null, 'comic', 'chapter'),
+        isTrue,
+      );
       expect(loads, 0);
-      owner.preload('image', null, 'comic', 'chapter');
+      expect(owner.preload('image', null, 'comic', 'chapter'), isTrue);
+      expect(loads, 1);
+      expect(owner.preload('image', null, 'comic', 'chapter'), isTrue);
       expect(loads, 1);
       final closing = owner.dispose();
       expect(owner.dispose(), same(closing));
@@ -93,6 +98,76 @@ void main() {
       }
     },
   );
+
+  test('completion outcome reaches the preload owner', () async {
+    final session = work();
+    final streams = <String, StreamController<ImageDownloadProgress>>{};
+    final owner = ReaderImageDownloads(
+      work: session,
+      loader: (image, _, _, _) {
+        if (image == 'syncbad') throw StateError('sync offline');
+        final stream = StreamController<ImageDownloadProgress>();
+        streams[image] = stream;
+        return stream.stream;
+      },
+    );
+    final okOutcomes = <bool>[];
+    expect(
+      owner.preload('ok', null, 'comic', 'chapter', onDone: okOutcomes.add),
+      isTrue,
+    );
+    streams['ok']!.add(
+      ImageDownloadProgress(
+        currentBytes: 1,
+        totalBytes: 1,
+        imageBytes: Uint8List(1),
+      ),
+    );
+    await streams['ok']!.close();
+    await pumpEventQueue();
+    expect(okOutcomes, [true]);
+
+    final badOutcomes = <bool>[];
+    expect(
+      owner.preload('bad', null, 'comic', 'chapter', onDone: badOutcomes.add),
+      isTrue,
+    );
+    streams['bad']!.addError(StateError('offline'));
+    await pumpEventQueue();
+    expect(badOutcomes, [false]);
+
+    final heldOutcomes = <bool>[];
+    expect(
+      owner.preload('held', null, 'comic', 'chapter', onDone: heldOutcomes.add),
+      isTrue,
+    );
+    final release = session.holdForExit();
+    await pumpEventQueue();
+    expect(heldOutcomes, [false]);
+    release();
+
+    final syncOutcomes = <bool>[];
+    expect(
+      owner.preload(
+        'syncbad',
+        null,
+        'comic',
+        'chapter',
+        onDone: syncOutcomes.add,
+      ),
+      isTrue,
+    );
+    // A synchronous loader failure must not invoke onDone before preload
+    // returns and the caller records the scheduled mark.
+    expect(syncOutcomes, isEmpty);
+    await pumpEventQueue();
+    expect(syncOutcomes, [false]);
+
+    await owner.dispose();
+    for (final stream in streams.values) {
+      await stream.close();
+    }
+  });
 
   test(
     'session and view both wait for the last subscription cleanup',

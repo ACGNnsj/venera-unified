@@ -24,29 +24,53 @@ class ReaderImageDownloads {
   final _pending =
       <
         (String, String?, String, String),
-        ({ImageWorkTask task, RequestScope scope})
+        ({
+          ImageWorkTask task,
+          RequestScope scope,
+          void Function(bool success)? onDone,
+        })
       >{};
   Future<void>? _disposal;
 
-  void preload(String imageKey, String? sourceKey, String cid, String eid) {
-    if (_disposal != null || imageKey.startsWith('file://')) return;
+  /// Whether the image is now scheduled, already pending, or needs no
+  /// download. False means admission was refused (for example during an
+  /// [ImageWork] hold); callers must not mark the image as prefetched and
+  /// may retry once admission resumes. When a download is scheduled,
+  /// [onDone] receives its final outcome; a refused or already-pending
+  /// request never invokes it.
+  bool preload(
+    String imageKey,
+    String? sourceKey,
+    String cid,
+    String eid, {
+    void Function(bool success)? onDone,
+  }) {
+    if (imageKey.startsWith('file://')) return true;
+    if (_disposal != null) return false;
     final key = (imageKey, sourceKey, cid, eid);
-    if (_pending.containsKey(key)) return;
+    if (_pending.containsKey(key)) return true;
     final scope = RequestScope();
     final task = _work.start(onCancel: scope.cancel);
     if (task == null) {
       scope.dispose();
-      return;
+      return false;
     }
-    final download = (task: task, scope: scope);
+    final download = (task: task, scope: scope, onDone: onDone);
     _pending[key] = download;
     unawaited(_download(key, download));
+    return true;
   }
 
   Future<void> _download(
     (String, String?, String, String) key,
-    ({ImageWorkTask task, RequestScope scope}) download,
+    ({
+      ImageWorkTask task,
+      RequestScope scope,
+      void Function(bool success)? onDone,
+    })
+    download,
   ) async {
+    var success = false;
     try {
       download.task.check();
       final stream = _loader(key.$1, key.$2, key.$3, key.$4);
@@ -56,6 +80,7 @@ class ReaderImageDownloads {
         cancelSignal: download.scope.whenCancelled,
         checkStop: download.scope.check,
       );
+      success = true;
     } on RequestCancelled {
       // Only this view's subscription is released on cancellation.
     } on ImageWorkTaskCancelled {
@@ -74,6 +99,12 @@ class ReaderImageDownloads {
       download.scope.dispose();
       _pending.remove(key);
       download.task.finish();
+      final onDone = download.onDone;
+      if (onDone != null) {
+        // Run after preload() has returned so a synchronous failure cannot
+        // clear the mark before the caller records the scheduled state.
+        scheduleMicrotask(() => onDone(success));
+      }
     }
   }
 

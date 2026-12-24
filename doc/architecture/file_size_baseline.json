@@ -20,7 +20,6 @@
     "lib/features/local_comics/local.dart": 1017,
     "lib/features/local_comics/local_comics_page.dart": 877,
     "lib/features/reader/comic_image.dart": 997,
-    "lib/features/reader/continuous_view.dart": 1777,
     "lib/features/reader/gallery_view.dart": 1130,
     "lib/features/reader/pre_translation_tasks.dart": 1439,
     "lib/features/reader/reader_page.dart": 2599,
