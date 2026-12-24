@@ -4,7 +4,6 @@ import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/layout.dart';
 import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
-import 'package:venera_unified/features/comic_details/comic_page.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -272,9 +271,15 @@ class ComicInfoSection extends StatelessWidget {
 }
 
 class ComicCollectionCovers extends StatelessWidget {
-  const ComicCollectionCovers({super.key, required this.collectionId});
+  const ComicCollectionCovers({
+    super.key,
+    required this.collectionId,
+    required this.onOpenMember,
+  });
 
   final String collectionId;
+
+  final void Function(CollectionMember member, int? heroID) onOpenMember;
 
   @override
   Widget build(BuildContext context) {
@@ -311,15 +316,7 @@ class ComicCollectionCovers extends StatelessWidget {
               (item) =>
                   item.sourceKey == comic.sourceKey && item.comicId == comic.id,
             );
-            context.to(
-              () => ComicPage(
-                id: member.comicId,
-                sourceKey: member.sourceKey,
-                cover: member.cachedCover,
-                title: member.label,
-                heroID: heroID,
-              ),
-            );
+            onOpenMember(member, heroID);
           },
           badgeBuilder: (comic) => ComicSource.find(comic.sourceKey)?.name,
         ),

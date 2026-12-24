@@ -579,7 +579,18 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     if (collectionId != null &&
         ComicCollectionStore.detailDisplayMode ==
             CollectionDetailDisplayMode.covers) {
-      return ComicCollectionCovers(collectionId: collectionId);
+      return ComicCollectionCovers(
+        collectionId: collectionId,
+        onOpenMember: (member, heroID) => context.to(
+          () => ComicPage(
+            id: member.comicId,
+            sourceKey: member.sourceKey,
+            cover: member.cachedCover,
+            title: member.label,
+            heroID: heroID,
+          ),
+        ),
+      );
     }
     if (comic.chapters == null) {
       return const SliverPadding(padding: EdgeInsets.zero);
