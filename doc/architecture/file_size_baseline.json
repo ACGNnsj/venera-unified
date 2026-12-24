@@ -13,7 +13,6 @@
     "lib/features/local_comics/local.dart": 1017,
     "lib/features/local_comics/local_comics_page.dart": 877,
     "lib/features/reader/comic_image.dart": 997,
-    "lib/features/reader/gallery_view.dart": 1130,
     "lib/features/reader/reader_page.dart": 2599,
     "lib/features/reader/scaffold.dart": 1004,
     "lib/features/search/search_page.dart": 999,
