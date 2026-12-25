@@ -411,7 +411,6 @@ class _OcrPageWorker {
 // Pure image math (worker side)
 // ===========================================================================
 
-
 // ---- Rust C-ABI migration bridges (native/ocr_preprocess) ----
 // Each bridge below is the single source of truth for its hot loop:
 // the worker delegates to it, and the native test pins it against Rust.

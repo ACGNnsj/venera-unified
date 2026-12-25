@@ -3,7 +3,6 @@ import 'dart:typed_data';
 
 import 'ocr_types.dart';
 
-
 class OcrDetInput {
   OcrDetInput(this.tensor, this.width, this.height);
 
@@ -382,7 +381,12 @@ Uint8List resizeTextLine(
 }
 
 /// Crops a region and normalizes to (x/255 - 0.5) / 0.5, CHW.
-Float32List ocrCropNormalized(RgbaImage image, IntRect rect, int outW, int outH) {
+Float32List ocrCropNormalized(
+  RgbaImage image,
+  IntRect rect,
+  int outW,
+  int outH,
+) {
   return ocrNormalize(ocrResizeRegion(image, rect, outW, outH), outW, outH);
 }
 
