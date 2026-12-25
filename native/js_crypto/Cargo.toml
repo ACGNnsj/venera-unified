@@ -10,7 +10,7 @@ crate-type = ["cdylib", "staticlib"]
 # Pure-Rust RustCrypto; no C compiler needed beyond the platform linker.
 # Mirrors native/zip_stream release shape (tiny, dependency-free binary).
 aes = "0.8"
-hmac = "0.12"
+hmac = "0.13"
 md-5 = "0.10"
 sha1 = "0.10"
 sha2 = "0.10"
