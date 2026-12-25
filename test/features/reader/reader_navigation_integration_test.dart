@@ -321,7 +321,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       final back = find.byKey(const ValueKey('reader-preparation-back'));
       expect(back.hitTestable(), findsOneWidget);
-      expect(find.byType(SingleChildScrollView), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ReaderBottomBar),
+          matching: find.byType(SingleChildScrollView),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.tap(back);
       await pumpReaderUntil(

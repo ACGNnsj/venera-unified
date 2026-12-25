@@ -30,6 +30,19 @@ class ReaderBottomBar extends StatelessWidget {
   /// Compact landscape bars drop the 8px spacer so short windows keep more
   /// of the page visible.
   static const compactHeight = 96.0;
+
+  static const _kActionMinWidth = 48.0;
+
+  /// Shared height budget used by both [ReaderBottomBar] and [ReaderScaffold]
+  /// (off-screen hide offset, brightness panel anchor, and menu-lock clearance).
+  static double resolvedHeight(BuildContext context, {required bool compact}) {
+    final base = compact ? compactHeight : height;
+    final densityDelta = Theme.of(
+      context,
+    ).visualDensity.baseSizeAdjustment.dy.clamp(0.0, 16.0).toDouble();
+    return base + densityDelta;
+  }
+
   final String? label;
   final List<Widget> actions;
   final int page;
@@ -47,9 +60,12 @@ class ReaderBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget child = SizedBox(
-      height: compact ? compactHeight : height,
+    final minBarHeight = resolvedHeight(context, compact: compact);
+    Widget child = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minBarHeight),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (!compact) const SizedBox(height: 8),
           if (maxPage > 0)
@@ -102,12 +118,16 @@ class ReaderBottomBar extends StatelessWidget {
                   constrains.maxWidth <
                       actions.length * 56 + labelSize.width + 32;
               labelSize.dispose();
-              return Row(
-                children: [
-                  if (!small) ...[
+
+              if (!small) {
+                return Row(
+                  children: [
                     Container(
-                      height: 24,
-                      padding: const EdgeInsets.fromLTRB(6, 2, 6, 0),
+                      constraints: const BoxConstraints(minHeight: 24),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.tertiaryContainer,
                         borderRadius: BorderRadius.circular(8),
@@ -117,9 +137,25 @@ class ReaderBottomBar extends StatelessWidget {
                     const Spacer(),
                     for (var button in actions) button.paddingHorizontal(4),
                     const SizedBox(width: 4),
-                  ] else
-                    for (var button in actions)
-                      Expanded(child: Center(child: button)),
+                  ],
+                );
+              }
+
+              final needsScroll =
+                  actions.isNotEmpty &&
+                  constrains.maxWidth < actions.length * _kActionMinWidth;
+              if (needsScroll) {
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: actions),
+                );
+              }
+
+              return Row(
+                children: [
+                  for (var button in actions)
+                    Expanded(child: Center(child: button)),
                 ],
               );
             },
