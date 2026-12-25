@@ -35,7 +35,9 @@ extension _SourceTransactionJournalIntent on SourceTransactionJournal {
 
   void _checkDelta(Map<String, dynamic> delta) {
     final fields = delta['fields'] as Map<String, dynamic>;
-    if (fields.keys.any((key) => !SourceTransactionJournal._fields.contains(key))) {
+    if (fields.keys.any(
+      (key) => !SourceTransactionJournal._fields.contains(key),
+    )) {
       throw const FormatException('Unexpected source settings field');
     }
     for (final change in fields.values) {

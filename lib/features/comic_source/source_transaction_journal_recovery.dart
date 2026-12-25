@@ -8,13 +8,17 @@ extension _SourceTransactionJournalRecovery on SourceTransactionJournal {
     final relative = entry['path'] as String;
     final kind = entry['kind'] as String;
     final before = SourceTransactionJournal._decode(entry['before']);
-    final afters = (entry['after'] as List).map(SourceTransactionJournal._decode).toList();
+    final afters = (entry['after'] as List)
+        .map(SourceTransactionJournal._decode)
+        .toList();
     final current = _read(relative);
     final desired = forward && kind != 'temporary' ? afters.last : before;
     if (SourceTransactionJournal._sameBytes(current, desired)) return;
     if (kind == 'script' || kind == 'data') {
       if (!SourceTransactionJournal._sameBytes(current, before) &&
-          !afters.any((value) => SourceTransactionJournal._sameBytes(current, value))) {
+          !afters.any(
+            (value) => SourceTransactionJournal._sameBytes(current, value),
+          )) {
         throw FileSystemException(
           'Source transaction preserves later file contents',
           p.join(root, relative),
@@ -24,7 +28,10 @@ extension _SourceTransactionJournalRecovery on SourceTransactionJournal {
       return;
     }
     if (kind == 'temporary') {
-      if (current != null && !afters.any((value) => SourceTransactionJournal._prefix(current, value))) {
+      if (current != null &&
+          !afters.any(
+            (value) => SourceTransactionJournal._prefix(current, value),
+          )) {
         throw FileSystemException(
           'Source settings staging contains unknown contents',
           relative,
@@ -33,15 +40,22 @@ extension _SourceTransactionJournalRecovery on SourceTransactionJournal {
       await _replace(relative, before, expected: current);
       return;
     }
-    if (!forward && afters.any((value) => SourceTransactionJournal._sameBytes(current, value))) {
+    if (!forward &&
+        afters.any(
+          (value) => SourceTransactionJournal._sameBytes(current, value),
+        )) {
       await _replace(relative, before, expected: current);
       return;
     }
-    if (current == null || (forward && SourceTransactionJournal._sameBytes(current, before))) {
+    if (current == null ||
+        (forward && SourceTransactionJournal._sameBytes(current, before))) {
       await _replace(relative, desired, expected: current);
       return;
     }
-    if (kind == 'backup' && afters.any((value) => SourceTransactionJournal._prefix(current, value))) {
+    if (kind == 'backup' &&
+        afters.any(
+          (value) => SourceTransactionJournal._prefix(current, value),
+        )) {
       await _replace(relative, desired, expected: current);
       return;
     }
@@ -58,7 +72,10 @@ extension _SourceTransactionJournalRecovery on SourceTransactionJournal {
         throw const FormatException('Missing settings');
       }
     } catch (_) {
-      if (kind == 'backup' && afters.any((value) => SourceTransactionJournal._prefix(current, value))) {
+      if (kind == 'backup' &&
+          afters.any(
+            (value) => SourceTransactionJournal._prefix(current, value),
+          )) {
         await _replace(relative, desired, expected: current);
         return;
       }
@@ -149,7 +166,10 @@ extension _SourceTransactionJournalRecovery on SourceTransactionJournal {
       final file = File(p.join(directory.path, entry.key));
       SourceDataJournal.checkPath(root, file.path, FileSystemEntityType.file);
       if (file.existsSync() &&
-          !SourceTransactionJournal._prefix(await file.readAsBytes(), SourceTransactionJournal._decode(entry.value))) {
+          !SourceTransactionJournal._prefix(
+            await file.readAsBytes(),
+            SourceTransactionJournal._decode(entry.value),
+          )) {
         throw FileSystemException(
           'Source transaction staging was changed',
           file.path,
@@ -176,7 +196,9 @@ extension _SourceTransactionJournalRecovery on SourceTransactionJournal {
       'data' =>
         source &&
             name.endsWith('.data') &&
-            SourceTransactionJournal._keys.hasMatch(name.substring(0, name.length - 5)),
+            SourceTransactionJournal._keys.hasMatch(
+              name.substring(0, name.length - 5),
+            ),
       'settings' || 'backup' || 'temporary' => [
         'appdata.json',
         'syncdata.json',
