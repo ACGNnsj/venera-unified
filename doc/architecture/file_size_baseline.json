@@ -14,7 +14,6 @@
     "lib/features/search/search_page.dart": 999,
     "lib/features/settings/image_translation.dart": 971,
     "lib/features/settings/setting_components.dart": 1005,
-    "lib/features/sync/app_data_import_journal.dart": 1013,
     "lib/foundation/appdata.dart": 995,
     "lib/foundation/favorites_repository.dart": 835,
     "lib/foundation/image_provider/base_image_provider.dart": 807,
