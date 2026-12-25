@@ -32,6 +32,9 @@ import 'comic_tile.dart';
 import 'cover_hero_ids.dart';
 import 'keyword_hidden_notice.dart';
 
+part 'comic_list_selection.dart';
+part 'comic_list_loading.dart';
+
 class SliverGridComics extends StatefulWidget {
   const SliverGridComics({
     super.key,
@@ -497,6 +500,8 @@ class ComicList extends StatefulWidget {
 }
 
 class ComicListState extends State<ComicList> {
+  void _setState(VoidCallback fn) => setState(fn);
+
   int? _maxPage;
 
   final Map<int, List<Comic>> _data = {};
@@ -508,10 +513,13 @@ class ComicListState extends State<ComicList> {
   final Map<int, bool> _loading = {};
 
   bool _isReloading = false;
+
   int _generation = 0;
 
   String? _nextUrl;
+
   Set<Comic>? _favoriteSelection;
+
   bool _addingFavorites = false;
 
   late bool enablePageStorage = widget.enablePageStorage;
@@ -524,20 +532,6 @@ class ComicListState extends State<ComicList> {
     if (widget.initialPage > 1) {
       _page = widget.initialPage;
     }
-  }
-
-  void _restoreState(Object? state) {
-    if (state is! _ComicListSnapshot || !enablePageStorage) {
-      return;
-    }
-    _maxPage = state.maxPage;
-    _data.clear();
-    for (final entry in state.data.entries) {
-      _data[entry.key] = List.of(entry.value);
-    }
-    _page = state.page;
-    _error = state.error;
-    _nextUrl = state.nextUrl;
   }
 
   void storeState() {
@@ -615,8 +609,6 @@ class ComicListState extends State<ComicList> {
     });
   }
 
-  bool _isCurrent(int generation) => mounted && generation == _generation;
-
   @override
   void dispose() {
     _generation++;
@@ -632,309 +624,6 @@ class ComicListState extends State<ComicList> {
       }
     }
     setState(() {});
-  }
-
-  bool get _isPaging =>
-      GlobalPreferenceStore(
-        appdata.settings,
-      ).read(DiscoveryPreferences.comicListDisplayMode) ==
-      'paging';
-
-  List<Comic> _visibleComics(List<Comic> comics) =>
-      comicsVisibleByKeyword(comics, widget.keywordScope);
-
-  List<Comic> _selectedComics(List<Comic> visible) {
-    final selection = _favoriteSelection;
-    if (selection == null) return const [];
-    return visible.where(selection.contains).toSet().toList();
-  }
-
-  void _stopFavoriteSelection() {
-    setState(() => _favoriteSelection = null);
-  }
-
-  void _showPage(int page) {
-    setState(() {
-      if (_page != page) _favoriteSelection = null;
-      _error = null;
-      _page = page;
-    });
-  }
-
-  Future<void> _addFavoriteSelection(List<Comic> comics) async {
-    final selection = _favoriteSelection;
-    if (selection == null || _addingFavorites || comics.isEmpty) return;
-    bool isCurrent() {
-      if (!mounted || !identical(_favoriteSelection, selection)) return false;
-      final loaded = _isPaging
-          ? _data[_page] ?? const <Comic>[]
-          : _data.values.expand((page) => page).toList();
-      return _selectedComics(
-        _visibleComics(loaded),
-      ).toSet().containsAll(comics);
-    }
-
-    if (!isCurrent()) return;
-    setState(() => _addingFavorites = true);
-    try {
-      await addComicsToFavorites(
-        context,
-        comics,
-        isCurrent: isCurrent,
-        onAdded: () {
-          if (mounted && identical(_favoriteSelection, selection)) {
-            _stopFavoriteSelection();
-          }
-        },
-      );
-    } catch (error, stack) {
-      Log.error('Add search favorites', error, stack);
-      if (mounted) context.showMessage(message: 'Error'.tl);
-    } finally {
-      if (mounted) setState(() => _addingFavorites = false);
-    }
-  }
-
-  Widget? _buildResultsLeading(List<Comic>? visible) {
-    final buildSelectionLeading = widget.buildFavoriteSelectionLeading;
-    if (buildSelectionLeading == null || visible == null) {
-      return widget.leadingSliver;
-    }
-    final selection = _favoriteSelection;
-    if (selection == null) {
-      return buildSelectionLeading(
-        visible.isEmpty || _addingFavorites
-            ? null
-            : () => setState(() => _favoriteSelection = <Comic>{}),
-      );
-    }
-    final selected = _selectedComics(visible);
-    final allSelected = visible.isNotEmpty && visible.every(selection.contains);
-    return SliverAppbar(
-      leading: IconButton(
-        autofocus: true,
-        tooltip: 'Cancel'.tl,
-        icon: const Icon(Icons.close),
-        onPressed: _addingFavorites ? null : _stopFavoriteSelection,
-      ),
-      title: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: AlignmentDirectional.centerStart,
-        child: Semantics(
-          liveRegion: true,
-          child: Text('Selected @c comics'.tlParams({'c': selected.length})),
-        ),
-      ),
-      actions: [
-        IconButton(
-          tooltip: (allSelected ? 'Deselect all' : 'Select all').tl,
-          icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
-          onPressed: _addingFavorites || visible.isEmpty
-              ? null
-              : () => setState(() {
-                  if (allSelected) {
-                    selection.clear();
-                  } else {
-                    selection.addAll(visible);
-                  }
-                }),
-        ),
-        IconButton(
-          tooltip: 'Add to favorites'.tl,
-          icon: const Icon(Icons.favorite_border),
-          onPressed: _addingFavorites || selected.isEmpty
-              ? null
-              : () => _addFavoriteSelection(selected),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildResultsGrid(
-    List<Comic> comics,
-    List<Comic>? visible, {
-    VoidCallback? onLastItemBuild,
-  }) {
-    final selection = _favoriteSelection;
-    return SliverGridComics(
-      comics: comics,
-      visibleComics: visible,
-      keywordScope: widget.keywordScope,
-      menuBuilder: widget.menuBuilder,
-      useFavoriteDisplaySettings: widget.useFavoriteDisplaySettings,
-      onLastItemBuild: onLastItemBuild,
-      selections: selection == null
-          ? null
-          : {for (final c in selection) c: true},
-      showSelectionIndicator: selection != null,
-      onTap: selection == null
-          ? null
-          : (comic, _) {
-              if (_addingFavorites) return;
-              setState(() {
-                if (!selection.remove(comic)) selection.add(comic);
-              });
-            },
-    );
-  }
-
-  Widget _buildPageSelector() {
-    return Row(
-      children: [
-        FilledButton(
-          onPressed: _page > 1 ? () => _showPage(_page - 1) : null,
-          child: Text("Back".tl),
-        ).fixWidth(84),
-        Expanded(
-          child: Center(
-            child: Material(
-              color: Theme.of(context).colorScheme.surfaceContainer,
-              borderRadius: BorderRadius.circular(8),
-              child: ClickInkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  String value = '';
-                  showDialog(
-                    context: appNavigation.rootContext,
-                    builder: (context) {
-                      return ContentDialog(
-                        title: "Jump to page".tl,
-                        content: TextField(
-                          keyboardType: TextInputType.number,
-                          decoration: InputDecoration(labelText: "Page".tl),
-                          inputFormatters: <TextInputFormatter>[
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          onChanged: (v) {
-                            value = v;
-                          },
-                        ).paddingHorizontal(16),
-                        actions: [
-                          Button.filled(
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              var page = int.tryParse(value);
-                              if (page == null) {
-                                context.showMessage(message: "Invalid page".tl);
-                              } else {
-                                if (page > 0 &&
-                                    (_maxPage == null || page <= _maxPage!)) {
-                                  _showPage(page);
-                                  widget.onPageChanged?.call(page);
-                                } else {
-                                  context.showMessage(
-                                    message: "Invalid page".tl,
-                                  );
-                                }
-                              }
-                            },
-                            child: Text("Jump".tl),
-                          ),
-                        ],
-                      );
-                    },
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  child: Text(
-                    "Page @page".tlParams({
-                      "page": "$_page / ${_maxPage ?? '?'}",
-                    }),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-        FilledButton(
-          onPressed: _page < (_maxPage ?? (_page + 1))
-              ? () => _showPage(_page + 1)
-              : null,
-          child: Text("Next".tl),
-        ).fixWidth(84),
-      ],
-    ).paddingVertical(8).paddingHorizontal(16);
-  }
-
-  Widget _buildSliverPageSelector() {
-    return SliverToBoxAdapter(child: _buildPageSelector());
-  }
-
-  Future<void> _loadPage(int page) async {
-    final generation = _generation;
-    final loadPage = widget.loadPage;
-    final loadNext = widget.loadNext;
-    if (loadPage == null && loadNext == null) {
-      _error = "loadPage and loadNext can't be null at the same time";
-      Future.microtask(() {
-        if (_isCurrent(generation)) setState(() {});
-      });
-      return;
-    }
-    if (_data[page] != null || _loading[page] == true) {
-      return;
-    }
-    _loading[page] = true;
-    try {
-      if (loadPage != null) {
-        var res = await loadPage(page);
-        if (!_isCurrent(generation)) return;
-        if (res.success) {
-          if (res.data.isEmpty) {
-            setState(() {
-              _data[page] = <Comic>[];
-              _maxPage ??= page;
-            });
-          } else {
-            setState(() {
-              _data[page] = List<Comic>.from(res.data);
-              if (res.subData != null && res.subData is int) {
-                _maxPage = res.subData;
-              }
-            });
-          }
-        } else {
-          setState(() {
-            _error = res.errorMessage ?? "Unknown error".tl;
-          });
-        }
-      } else {
-        while (_isCurrent(generation) && _data[page] == null) {
-          await _fetchNext(loadNext!, generation);
-        }
-        if (_isCurrent(generation)) {
-          setState(() {});
-        }
-      }
-    } catch (error) {
-      if (_isCurrent(generation)) {
-        setState(() => _error = error.toString());
-      }
-    } finally {
-      if (_isCurrent(generation)) {
-        _loading[page] = false;
-        storeState();
-      }
-    }
-  }
-
-  Future<void> _fetchNext(
-    Future<Res<List<Comic>>> Function(String?) loadNext,
-    int generation,
-  ) async {
-    var res = await loadNext(_nextUrl);
-    if (!_isCurrent(generation)) return;
-    res.throwIfError();
-    _data[_data.length + 1] = List<Comic>.from(res.data);
-    if (res.subData == null) {
-      _maxPage = _data.length;
-    } else {
-      _nextUrl = res.subData as String;
-    }
   }
 
   @override
