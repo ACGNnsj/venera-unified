@@ -2,23 +2,11 @@
   "description": "Line-count ratchet for lib/**/*.dart. New files must stay within default_max_lines; grandfathered files may only shrink.",
   "default_max_lines": 800,
   "overrides": {
-    "lib/components/window_frame.dart": 1006,
     "lib/features/comic_details/actions.dart": 849,
     "lib/features/comic_source/comic_source_manager.dart": 1190,
-    "lib/features/comic_source/diagnosis/source_diagnosis_checker.dart": 899,
-    "lib/features/comic_source/source_repository_page.dart": 935,
-    "lib/features/local_comics/local_comics_page.dart": 877,
-    "lib/features/reader/comic_image.dart": 997,
     "lib/features/reader/reader_page.dart": 2599,
-    "lib/features/reader/scaffold.dart": 1004,
-    "lib/features/search/search_page.dart": 999,
-    "lib/features/settings/image_translation.dart": 971,
-    "lib/features/settings/setting_components.dart": 1005,
-    "lib/foundation/appdata.dart": 995,
     "lib/foundation/favorites_repository.dart": 835,
     "lib/foundation/image_provider/base_image_provider.dart": 807,
-    "lib/foundation/image_provider/upscale/anime4k_upscaler.dart": 832,
-    "lib/foundation/image_translation/ort_ffi.dart": 919,
-    "lib/network/images.dart": 851
+    "lib/foundation/image_provider/upscale/anime4k_upscaler.dart": 832
   }
 }
