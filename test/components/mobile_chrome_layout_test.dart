@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/navigation_bar.dart';
+import 'package:venera_unified/foundation/consts.dart';
 
 void _setViewport(
   WidgetTester tester,
@@ -294,10 +295,16 @@ void main() {
             expect(g0.left, greaterThanOrEqualTo(0));
             expect(g0.left + g0.width, lessThanOrEqualTo(entry.$1.width));
           }
-          final pill = tester.getRect(find.byKey(const Key('docked_pill')));
-          expect(pill.left, greaterThanOrEqualTo(0));
-          expect(pill.right, lessThanOrEqualTo(entry.$1.width));
-          expect(pill.width, greaterThan(0));
+          final wide = entry.$1.width > changePoint;
+          if (wide) {
+            await tester.pumpAndSettle();
+            expect(find.byKey(const Key('docked_pill')), findsNothing);
+          } else {
+            final pill = tester.getRect(find.byKey(const Key('docked_pill')));
+            expect(pill.left, greaterThanOrEqualTo(0));
+            expect(pill.right, lessThanOrEqualTo(entry.$1.width));
+            expect(pill.width, greaterThan(0));
+          }
         },
       );
     }

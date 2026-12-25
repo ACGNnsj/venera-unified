@@ -857,7 +857,8 @@ void main() {
         );
         // The dialog panel already sits inside the 44dp cutout inset via
         // dialogSafeInsetPadding; Appbar must not apply it a second time.
-        expect(title.left, lessThanOrEqualTo(panel.left + 73));
+        // Expected title left: 8 spacer + 48 leading button + 16 gap = 72dp.
+        expect(title.left, closeTo(panel.left + 72, 1.0));
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
