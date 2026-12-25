@@ -49,6 +49,23 @@ mixin ComicSourceManagerMutations on ChangeNotifier {
   void notifyStateChange();
   void clearSourceUpdate(String key);
 
+  Future<void> reloadForDebug() => mutate(() async {
+    final errors = <String>[];
+    for (final source in all().where((source) => source.filePath.isNotEmpty)) {
+      try {
+        await _replaceScript(
+          source,
+          await File(source.filePath).readAsString(),
+          validate: () {},
+        );
+      } catch (error) {
+        errors.add('${source.name}: $error');
+      }
+    }
+    notifyListeners();
+    if (errors.isNotEmpty) throw ComicSourceParseException(errors.join('\n'));
+  });
+
   Future<void> _finishMutation(
     ComicSource source,
     ComicSourceParser parser, {
@@ -262,10 +279,10 @@ mixin ComicSourceManagerMutations on ChangeNotifier {
     required void Function() validate,
     SourceOrigin? origin,
   }) => mutate(
-    () => replaceScriptInternal(source, js, validate: validate, origin: origin),
+    () => _replaceScript(source, js, validate: validate, origin: origin),
   );
 
-  Future<ComicSource> replaceScriptInternal(
+  Future<ComicSource> _replaceScript(
     ComicSource source,
     String js, {
     required void Function() validate,

@@ -572,23 +572,6 @@ class ComicSourceManager extends ChangeNotifier
     }
   }
 
-  Future<void> reloadForDebug() => _mutate(() async {
-    final errors = <String>[];
-    for (final source in all().where((source) => source.filePath.isNotEmpty)) {
-      try {
-        await _replaceScript(
-          source,
-          await File(source.filePath).readAsString(),
-          validate: () {},
-        );
-      } catch (error) {
-        errors.add('${source.name}: $error');
-      }
-    }
-    notifyListeners();
-    if (errors.isNotEmpty) throw ComicSourceParseException(errors.join('\n'));
-  });
-
   Future<void> _initializeSource(
     ComicSource source, {
     bool settleOnFailure = false,
@@ -767,10 +750,4 @@ class ComicSourceManager extends ChangeNotifier
     List<SourceMutationError> failures, {
     String? recoveryPath,
   }) => _throwRecovery(failures, recoveryPath: recoveryPath);
-  Future<ComicSource> _replaceScript(
-    ComicSource source,
-    String js, {
-    required void Function() validate,
-    SourceOrigin? origin,
-  }) => replaceScriptInternal(source, js, validate: validate, origin: origin);
 }
