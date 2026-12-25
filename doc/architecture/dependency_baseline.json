@@ -1080,6 +1080,8 @@
     "features/settings/webdav_qr_payload.dart",
     "features/sync/app_data_archive.dart",
     "features/sync/app_data_import_journal.dart",
+    "features/sync/app_data_import_journal_path_utils.dart",
+    "features/sync/app_data_import_journal_transaction.dart",
     "features/sync/app_data_snapshot.dart",
     "features/sync/app_data_transfer.dart",
     "features/sync/comic_archive_batch.dart",
