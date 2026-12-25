@@ -1,5 +1,14 @@
 part of 'local_favorites_page.dart';
 
+extension _CompactFilterBadge on Widget {
+  Widget compactFilterBadge(bool active) => active
+      ? Badge(
+          label: Text('•', semanticsLabel: 'Filter active'.tl),
+          child: this,
+        )
+      : this;
+}
+
 extension _LocalFavoritesBuild on _LocalFavoritesPageState {
   Widget _build(BuildContext context, double availableWidth) {
     final target = widget;
@@ -462,6 +471,8 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
                       },
                     ),
                   ],
+                ).compactFilterBadge(
+                  compactActions && readFilterSelect != readFilterList[0],
                 ),
             ],
           )

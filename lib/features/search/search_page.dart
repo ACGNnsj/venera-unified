@@ -737,7 +737,10 @@ class SearchSuggestionTile extends StatelessWidget {
           ),
           if (!showMethod) const SizedBox(width: 12),
           if (!showMethod && showTranslation)
-            Flexible(
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: MediaQuery.sizeOf(context).width * 0.30,
+              ),
               child: Text(
                 subTitle,
                 maxLines: 1,

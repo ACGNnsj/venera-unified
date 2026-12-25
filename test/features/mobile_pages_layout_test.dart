@@ -11,6 +11,7 @@ import 'package:venera_unified/features/favorites/local_favorites_page.dart';
 import 'package:venera_unified/features/search/search_page.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/global_state.dart';
 import 'package:venera_unified/foundation/res.dart';
 
@@ -211,6 +212,61 @@ void main() {
         );
         await tester.pump();
         expect(tester.getSize(find.text('超长中文标签名称')).width, greaterThan(0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('compact local favorites toolbar keeps active filter badge', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(360, 640));
+      final manager = LocalFavoritesManager.independent();
+      await tester.runAsync(() => manager.init());
+      addTearDown(() => manager.closeAndWait());
+      appdata.implicitData['local_favorites_read_filter'] = 'Completed';
+      addTearDown(
+        () => appdata.implicitData.remove('local_favorites_read_filter'),
+      );
+      await tester.pumpWidget(
+        _app(
+          FavoritesScope(
+            manager: manager,
+            child: Scaffold(
+              body: LocalFavoritesPage(
+                folder: 'My Folder',
+                showFolders: () {},
+                onFolderSelected: (_, _) {},
+                updateFolderList: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(Badge), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+      'search suggestion title uses space left by short translation',
+      (tester) async {
+        _setViewport(tester, const Size(844, 390));
+        const title = '超长中文标签名称超长中文标签名称超长中文标签名称超长中文标签名称';
+        await tester.pumpWidget(
+          _app(
+            Scaffold(
+              body: SearchSuggestionTile(
+                value: Pair(title, TranslationType.other),
+                subTitle: '短译名',
+                showMethod: false,
+                showTranslation: true,
+                onSelected: (_, _) {},
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(tester.getRect(find.text(title)).width, greaterThan(500));
         expect(tester.takeException(), isNull);
       },
     );
