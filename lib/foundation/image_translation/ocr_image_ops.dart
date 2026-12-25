@@ -1,18 +1,17 @@
-part of 'translation_worker.dart';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
-// ===========================================================================
-// Pure image math (worker side)
-// ===========================================================================
+import 'ocr_types.dart';
 
-class _DetInput {
-  _DetInput(this.tensor, this.width, this.height);
+class OcrDetInput {
+  OcrDetInput(this.tensor, this.width, this.height);
 
   final Float32List tensor;
   final int width;
   final int height;
 }
 
-Uint8List _resizeRegion(RgbaImage src, IntRect region, int outW, int outH) {
+Uint8List ocrResizeRegion(RgbaImage src, IntRect region, int outW, int outH) {
   var out = Uint8List(outW * outH * 4);
   var srcW = region.width;
   var srcH = region.height;
@@ -48,13 +47,13 @@ Uint8List _resizeRegion(RgbaImage src, IntRect region, int outW, int outH) {
 /// PP-OCR DBNet preprocessing: long side <= 1280 (small/stylized lettering
 /// survives better than at the stock 960), multiple of 32, ImageNet
 /// normalization.
-_DetInput _detPreprocess(RgbaImage tile) {
+OcrDetInput ocrDetPreprocess(RgbaImage tile) {
   const maxSide = 1280.0;
   var scale = math.min(1.0, maxSide / math.max(tile.width, tile.height));
   int round32(double v) => math.max(32, (v / 32).round() * 32);
   var inW = round32(tile.width * scale);
   var inH = round32(tile.height * scale);
-  var resized = _resizeRegion(
+  var resized = ocrResizeRegion(
     tile,
     IntRect(0, 0, tile.width, tile.height),
     inW,
@@ -69,11 +68,12 @@ _DetInput _detPreprocess(RgbaImage tile) {
       tensor[c * plane + i] = (resized[i * 4 + c] / 255.0 - mean[c]) / std[c];
     }
   }
-  return _DetInput(tensor, inW, inH);
+  return OcrDetInput(tensor, inW, inH);
 }
 
 /// DBNet postprocessing: binarize, connected components, filter, dilate.
-List<IntRect> _detPostprocess(
+/// Public (unlike upstream) so the acceptance tests can pin it directly.
+List<IntRect> detPostprocess(
   Float32List probs,
   int w,
   int h,
@@ -150,8 +150,8 @@ List<List<IntRect>> clusterOcrBoxes(
   var parents = List<int>.generate(boxes.length, (i) => i);
   var minThickness = [for (var box in boxes) math.min(box.width, box.height)];
   var maxThickness = [...minThickness];
-  var hasHorizontal = [for (var box in boxes) _lineDirection(box) > 0];
-  var hasVertical = [for (var box in boxes) _lineDirection(box) < 0];
+  var hasHorizontal = [for (var box in boxes) ocrLineDirection(box) > 0];
+  var hasVertical = [for (var box in boxes) ocrLineDirection(box) < 0];
   var members = [
     for (var i = 0; i < boxes.length; i++) <int>[i],
   ];
@@ -180,7 +180,7 @@ List<List<IntRect>> clusterOcrBoxes(
   for (var i = 0; i < boxes.length; i++) {
     for (var j = i + 1; j < boxes.length; j++) {
       if (inflated[i].intersects(inflated[j]) &&
-          _compatibleTextLines(boxes[i], boxes[j])) {
+          ocrCompatibleTextLines(boxes[i], boxes[j])) {
         var rootI = find(i);
         var rootJ = find(j);
         if (rootI == rootJ) continue;
@@ -197,7 +197,7 @@ List<List<IntRect>> clusterOcrBoxes(
             : mergedVertical
             ? -1
             : 0;
-        if (!_compatibleTextGroups(
+        if (!ocrCompatibleTextGroups(
           members[rootI],
           members[rootJ],
           boxes,
@@ -221,15 +221,15 @@ List<List<IntRect>> clusterOcrBoxes(
   return groups.values.toList();
 }
 
-int _lineDirection(IntRect box) {
+int ocrLineDirection(IntRect box) {
   if (box.width >= box.height * 1.25) return 1;
   if (box.height >= box.width * 1.25) return -1;
   return 0;
 }
 
-bool _compatibleTextLines(IntRect a, IntRect b) {
-  var directionA = _lineDirection(a);
-  var directionB = _lineDirection(b);
+bool ocrCompatibleTextLines(IntRect a, IntRect b) {
+  var directionA = ocrLineDirection(a);
+  var directionB = ocrLineDirection(b);
   if (directionA != 0 && directionB != 0 && directionA != directionB) {
     return false;
   }
@@ -244,36 +244,36 @@ bool _compatibleTextLines(IntRect a, IntRect b) {
   var direction = directionA != 0 ? directionA : directionB;
   if (direction > 0) {
     var stacked =
-        _axisOverlap(a.left, a.right, b.left, b.right) >=
+        ocrAxisOverlap(a.left, a.right, b.left, b.right) >=
         math.min(a.width, b.width) * 0.25;
     var shortFragments =
         a.width <= thicknessA * 12 && b.width <= thicknessB * 12;
     var sameLine =
         shortFragments &&
-        _axisOverlap(a.top, a.bottom, b.top, b.bottom) >=
+        ocrAxisOverlap(a.top, a.bottom, b.top, b.bottom) >=
             math.min(a.height, b.height) * 0.6 &&
-        _axisGap(a.left, a.right, b.left, b.right) <=
-            _sameLineGap(thicknessA, thicknessB);
+        ocrAxisGap(a.left, a.right, b.left, b.right) <=
+            ocrSameLineGap(thicknessA, thicknessB);
     return stacked || sameLine;
   }
   if (direction < 0) {
     var adjacentColumns =
-        _axisOverlap(a.top, a.bottom, b.top, b.bottom) >=
+        ocrAxisOverlap(a.top, a.bottom, b.top, b.bottom) >=
         math.min(a.height, b.height) * 0.25;
     var shortFragments =
         a.height <= thicknessA * 12 && b.height <= thicknessB * 12;
     var sameColumn =
         shortFragments &&
-        _axisOverlap(a.left, a.right, b.left, b.right) >=
+        ocrAxisOverlap(a.left, a.right, b.left, b.right) >=
             math.min(a.width, b.width) * 0.6 &&
-        _axisGap(a.top, a.bottom, b.top, b.bottom) <=
-            _sameLineGap(thicknessA, thicknessB);
+        ocrAxisGap(a.top, a.bottom, b.top, b.bottom) <=
+            ocrSameLineGap(thicknessA, thicknessB);
     return adjacentColumns || sameColumn;
   }
   return true;
 }
 
-bool _compatibleTextGroups(
+bool ocrCompatibleTextGroups(
   List<int> groupA,
   List<int> groupB,
   List<IntRect> boxes,
@@ -285,23 +285,23 @@ bool _compatibleTextGroups(
       var b = boxes[indexB];
       if (direction > 0) {
         var sameLine =
-            _axisOverlap(a.top, a.bottom, b.top, b.bottom) >=
+            ocrAxisOverlap(a.top, a.bottom, b.top, b.bottom) >=
             math.min(a.height, b.height) * 0.6;
         if (!sameLine &&
-            _axisOverlap(a.left, a.right, b.left, b.right) <
+            ocrAxisOverlap(a.left, a.right, b.left, b.right) <
                 math.min(a.width, b.width) * 0.25) {
           return false;
         }
       } else if (direction < 0) {
         var sameColumn =
-            _axisOverlap(a.left, a.right, b.left, b.right) >=
+            ocrAxisOverlap(a.left, a.right, b.left, b.right) >=
             math.min(a.width, b.width) * 0.6;
         if (!sameColumn &&
-            _axisOverlap(a.top, a.bottom, b.top, b.bottom) <
+            ocrAxisOverlap(a.top, a.bottom, b.top, b.bottom) <
                 math.min(a.height, b.height) * 0.25) {
           return false;
         }
-      } else if (!_compatibleTextLines(a, b)) {
+      } else if (!ocrCompatibleTextLines(a, b)) {
         return false;
       }
     }
@@ -309,19 +309,19 @@ bool _compatibleTextGroups(
   return true;
 }
 
-int _axisOverlap(int startA, int endA, int startB, int endB) =>
+int ocrAxisOverlap(int startA, int endA, int startB, int endB) =>
     math.max(0, math.min(endA, endB) - math.max(startA, startB));
 
-int _axisGap(int startA, int endA, int startB, int endB) =>
+int ocrAxisGap(int startA, int endA, int startB, int endB) =>
     math.max(0, math.max(startA, startB) - math.min(endA, endB));
 
 /// Largest run-direction gap two fragments of one line may have. Word spacing
 /// and detector splits routinely leave most of a glyph height between pieces,
 /// so this sits close to the line thickness rather than well below it.
-double _sameLineGap(int thicknessA, int thicknessB) =>
+double ocrSameLineGap(int thicknessA, int thicknessB) =>
     math.max(thicknessA, thicknessB) * 0.8;
 
-IntRect _boundsOf(List<IntRect> boxes) {
+IntRect ocrBoundsOf(List<IntRect> boxes) {
   var result = IntRect(
     boxes[0].left,
     boxes[0].top,
@@ -338,12 +338,11 @@ IntRect _boundsOf(List<IntRect> boxes) {
 }
 
 /// A detected line taller than wide by PP-OCR's own margin: a vertical column.
-bool _isVerticalLine(IntRect r) => r.height >= r.width * 1.5;
+bool ocrIsVerticalLine(IntRect r) => r.height >= r.width * 1.5;
 
 /// Resamples [region] to [outW]x[outH] RGBA. With [rotate] the region is
 /// turned 90° counter-clockwise first, so a vertical column reads left to
 /// right with its top glyph first.
-@visibleForTesting
 Uint8List resizeTextLine(
   RgbaImage src,
   IntRect region,
@@ -351,7 +350,7 @@ Uint8List resizeTextLine(
   int outH, {
   bool rotate = false,
 }) {
-  if (!rotate) return _resizeRegion(src, region, outW, outH);
+  if (!rotate) return ocrResizeRegion(src, region, outW, outH);
   var out = Uint8List(outW * outH * 4);
   var srcW = region.width;
   var srcH = region.height;
@@ -382,11 +381,16 @@ Uint8List resizeTextLine(
 }
 
 /// Crops a region and normalizes to (x/255 - 0.5) / 0.5, CHW.
-Float32List _cropNormalized(RgbaImage image, IntRect rect, int outW, int outH) {
-  return _normalize(_resizeRegion(image, rect, outW, outH), outW, outH);
+Float32List ocrCropNormalized(
+  RgbaImage image,
+  IntRect rect,
+  int outW,
+  int outH,
+) {
+  return ocrNormalize(ocrResizeRegion(image, rect, outW, outH), outW, outH);
 }
 
-Float32List _normalize(Uint8List resized, int outW, int outH) {
+Float32List ocrNormalize(Uint8List resized, int outW, int outH) {
   var tensor = Float32List(3 * outH * outW);
   var plane = outH * outW;
   for (var i = 0; i < plane; i++) {
@@ -409,7 +413,7 @@ Float32List _normalize(Uint8List resized, int outW, int outH) {
 /// artwork. A ring sample still seeds the background when the split is
 /// degenerate (near-uniform crop), and the returned text colour is nudged to
 /// keep a minimum contrast against the background so it stays legible.
-(int, int) _sampleColors(RgbaImage image, IntRect rect) {
+(int, int) ocrSampleColors(RgbaImage image, IntRect rect) {
   var w = image.width;
   var left = rect.left.clamp(0, w - 1);
   var top = rect.top.clamp(0, image.height - 1);
@@ -470,7 +474,7 @@ Float32List _normalize(Uint8List resized, int outW, int outH) {
     return (bg, bgLum < 128 ? 0xFFF5F5F5 : 0xFF202020);
   }
 
-  var threshold = _otsuOf(lum);
+  var threshold = ocrOtsuOf(lum);
   var loSumR = 0, loSumG = 0, loSumB = 0, loN = 0;
   var hiSumR = 0, hiSumG = 0, hiSumB = 0, hiN = 0;
   for (var i = 0; i < lum.length; i++) {
@@ -513,13 +517,12 @@ Float32List _normalize(Uint8List resized, int outW, int outH) {
     textColor = loColor;
   }
 
-  textColor = _ensureContrast(textColor, bgColor);
+  textColor = ocrEnsureContrast(textColor, bgColor);
   return (bgColor, textColor);
 }
 
-/// Otsu threshold over a luminance sample list (worker-side twin of the one in
-/// inpaint.dart, which takes a Uint8List).
-int _otsuOf(List<int> lum) {
+/// Otsu threshold over a luminance sample list.
+int ocrOtsuOf(List<int> lum) {
   var hist = Int32List(256);
   for (var l in lum) {
     hist[l]++;
@@ -552,7 +555,7 @@ int _otsuOf(List<int> lum) {
 
 /// Nudges [text] away from [bg] when their luminance is too close, so the drawn
 /// text stays readable. Keeps [text]'s hue, only pushing it darker or lighter.
-int _ensureContrast(int text, int bg) {
+int ocrEnsureContrast(int text, int bg) {
   double lumOf(int c) =>
       0.299 * ((c >> 16) & 0xFF) +
       0.587 * ((c >> 8) & 0xFF) +
@@ -564,7 +567,7 @@ int _ensureContrast(int text, int bg) {
   return bl < 128 ? 0xFFF5F5F5 : 0xFF202020;
 }
 
-double _iou(IntRect a, IntRect b) {
+double ocrIou(IntRect a, IntRect b) {
   var left = math.max(a.left, b.left);
   var top = math.max(a.top, b.top);
   var right = math.min(a.right, b.right);

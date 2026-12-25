@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
+import 'ocr_image_ops.dart';
 
-import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
+export 'ocr_image_ops.dart';
+
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/image_translation/hf_tokenizer.dart';
 import 'package:venera_unified/foundation/image_translation/ort_backend_check.dart';
@@ -14,7 +17,6 @@ import 'package:venera_unified/foundation/image_translation/worker_pool_selectio
 import 'package:venera_unified/foundation/file_system.dart';
 
 part 'translation_worker_inference.dart';
-part 'translation_worker_image_ops.dart';
 
 /// Model file paths handed to the worker with each request; the worker has no
 /// access to appdata/settings singletons.

@@ -121,7 +121,7 @@ class _WorkerState {
     var boxes = _detectBoxes(image, req.paths);
     if (boxes.isEmpty) return const [];
     var clusters = clusterOcrBoxes(boxes, image.width, image.height);
-    clusters.sort((a, b) => _boundsOf(a).top.compareTo(_boundsOf(b).top));
+    clusters.sort((a, b) => ocrBoundsOf(a).top.compareTo(ocrBoundsOf(b).top));
     const maxBlocks = 32;
     if (clusters.length > maxBlocks) {
       clusters = clusters.sublist(0, maxBlocks);
@@ -130,7 +130,7 @@ class _WorkerState {
     var blocks = <OcrBlock>[];
     var pageHint = OcrPageEngineHint();
     for (var cluster in clusters) {
-      var detectedBounds = _boundsOf(cluster);
+      var detectedBounds = ocrBoundsOf(cluster);
       var eraseBounds = detectedBounds.inflated(
         2,
         2,
@@ -146,7 +146,7 @@ class _WorkerState {
       ];
       var bounds = detectedBounds.inflated(4, 4, image.width, image.height);
       if (bounds.width < 8 || bounds.height < 8) continue;
-      var colors = _sampleColors(image, bounds);
+      var colors = ocrSampleColors(image, bounds);
       var recognized = _recognizeBlock(
         image,
         cluster,
@@ -277,13 +277,13 @@ class _WorkerState {
           bottom * image.width * 4,
         ),
       );
-      _DetInput input;
+      OcrDetInput input;
       try {
         final d = OcrPreprocessNative.detPreprocess(tile);
-        input = _DetInput(d.tensor, d.width, d.height);
+        input = OcrDetInput(d.tensor, d.width, d.height);
       } catch (_) {
         // Native library not built for this platform; Dart fallback.
-        input = _detPreprocess(tile);
+        input = ocrDetPreprocess(tile);
       }
       var output = _run(
         paths.detector,
@@ -307,7 +307,7 @@ class _WorkerState {
         );
       } catch (_) {
         // Native library missing or overflowed; Dart fallback.
-        tileBoxes = _detPostprocess(
+        tileBoxes = detPostprocess(
           output.data,
           input.width,
           input.height,
@@ -318,7 +318,7 @@ class _WorkerState {
       for (var box in tileBoxes) {
         box.top += top;
         box.bottom += top;
-        if (!boxes.any((b) => _iou(b, box) > 0.5)) {
+        if (!boxes.any((b) => ocrIou(b, box) > 0.5)) {
           boxes.add(box);
         }
       }
@@ -332,7 +332,7 @@ class _WorkerState {
 
   String _mangaOcr(RgbaImage image, IntRect bounds, WorkerModelPaths paths) {
     _jaVocab ??= WordPieceVocab.fromFileSync(paths.jaVocab!);
-    var pixels = _cropNormalized(image, bounds, 224, 224);
+    var pixels = ocrCropNormalized(image, bounds, 224, 224);
     var hidden = _run(
       paths.jaEncoder!,
       (session) => {
@@ -412,7 +412,7 @@ class _WorkerState {
     });
     var height = paths.recHeights[lang] ?? 48;
     // Vertical columns read right to left; horizontal lines top to bottom.
-    var vertical = lines.any(_isVerticalLine);
+    var vertical = lines.any(ocrIsVerticalLine);
     var sorted = [...lines]
       ..sort(
         (a, b) =>
@@ -425,7 +425,7 @@ class _WorkerState {
       // The line models read left to right only: a column squeezed to one
       // line height came out empty. Turned 90° counter-clockwise, its top
       // glyph lands on the left, the way PP-OCR itself feeds vertical text.
-      var rotate = _isVerticalLine(rect);
+      var rotate = ocrIsVerticalLine(rect);
       var runLength = rotate ? rect.height : rect.width;
       var thickness = rotate ? rect.width : rect.height;
       var outW = (runLength * height / math.max(1, thickness)).round().clamp(
@@ -454,7 +454,7 @@ class _WorkerState {
           resized = resizeTextLine(image, rect, outW, height, rotate: true);
         }
       }
-      var tensor = _normalize(resized, outW, height);
+      var tensor = ocrNormalize(resized, outW, height);
       var output = _run(
         modelPath,
         (session) => {
