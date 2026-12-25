@@ -820,6 +820,7 @@
     "features/local_comics/archive_download_task.dart"
   ],
   "business_files": [
+    "features/comic_source/comic_source_manager_mutations.dart",
     "features/comic_source/diagnosis/source_diagnosis_helpers.dart",
     "features/local_comics/import_export/export_chapters.dart",
     "features/comic_source/source_visibility.dart",
