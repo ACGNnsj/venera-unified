@@ -548,6 +548,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
               ],
             ),
           ),
+          const SizedBox(width: 16),
         ],
       ),
     );

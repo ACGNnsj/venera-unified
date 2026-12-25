@@ -589,7 +589,7 @@ class SettingPartTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
       child: Container(
-        padding: const EdgeInsets.only(left: 16, top: 16, bottom: 8),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
@@ -601,7 +601,7 @@ class SettingPartTitle extends StatelessWidget {
           children: [
             Icon(icon, size: 24),
             const SizedBox(width: 8),
-            Text(title, style: ts.s18),
+            Expanded(child: Text(title, style: ts.s18)),
           ],
         ),
       ),
