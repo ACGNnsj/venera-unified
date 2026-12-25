@@ -416,9 +416,10 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final compact = useCompactLayout(MediaQuery.sizeOf(context));
     final topBarHeight =
         (compact ? kCompactTopBarHeight : kTopBarHeight) * titleScale;
-    final bottomBarHeight = compact
-        ? ReaderBottomBar.compactHeight
-        : ReaderBottomBar.height;
+    final bottomBarHeight = ReaderBottomBar.resolvedHeight(
+      context,
+      compact: compact,
+    );
     return TvReaderInput(
       menuOpen: _isOpen,
       contentInteractive: isOnChapterCommentsPage,

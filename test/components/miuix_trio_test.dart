@@ -237,7 +237,10 @@ void main() {
     testWidgets('宽窗居中收口到 540', (tester) async {
       await pumpBar(tester, const Size(1000, 800));
       final bar = find.byWidgetPredicate(
-        (w) => w is SizedBox && w.height == 105 && w.width == null,
+        (w) =>
+            w is ConstrainedBox &&
+            w.constraints.minHeight == 105 &&
+            w.constraints.maxHeight == double.infinity,
       );
       expect(bar, findsOneWidget);
       expect(tester.getSize(bar), const Size(540, 105));
@@ -247,7 +250,10 @@ void main() {
     testWidgets('手机档约束不生效（400 原样通过）', (tester) async {
       await pumpBar(tester, const Size(400, 800));
       final bar = find.byWidgetPredicate(
-        (w) => w is SizedBox && w.height == 105 && w.width == null,
+        (w) =>
+            w is ConstrainedBox &&
+            w.constraints.minHeight == 105 &&
+            w.constraints.maxHeight == double.infinity,
       );
       expect(bar, findsOneWidget);
       expect(tester.getSize(bar), const Size(400, 105));
