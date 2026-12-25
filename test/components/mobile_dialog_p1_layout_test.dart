@@ -737,8 +737,8 @@ void main() {
       expect(panel.left, greaterThanOrEqualTo(16));
       expect(panel.right, lessThanOrEqualTo(393 - 16));
       // The outer inset already reserved the 24dp status bar; the inner
-      // Appbar must keep its plain 52dp height instead of 52 + 24.
-      expect(tester.getSize(find.byType(Appbar)).height, closeTo(52, 0.01));
+      // Appbar must keep its plain 56dp height instead of 56 + 24.
+      expect(tester.getSize(find.byType(Appbar)).height, closeTo(56, 0.01));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -795,7 +795,7 @@ void main() {
         expect(panel.height, closeTo(390 - 210 - 24 - 32, 0.5));
         expect(panel.bottom, lessThanOrEqualTo(390 - 210 - 16 + 0.01));
         expect(panel.top, greaterThanOrEqualTo(24 + 16 - 0.01));
-        expect(tester.getSize(find.byType(Appbar)).height, closeTo(52, 0.01));
+        expect(tester.getSize(find.byType(Appbar)).height, closeTo(56, 0.01));
         final listRect = tester.getRect(
           find.descendant(
             of: find.byType(Dialog).last,
@@ -806,6 +806,59 @@ void main() {
         final cancel = tester.getRect(find.text('Cancel'));
         expect(cancel.top, greaterThanOrEqualTo(panel.top - 0.01));
         expect(cancel.bottom, lessThanOrEqualTo(panel.bottom + 0.01));
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'source migration dialog does not double horizontal cutout insets',
+      (tester) async {
+        addTearDown(() => HarmonyOS.debugIsCurrent = null);
+        HarmonyOS.debugIsCurrent = true;
+        await _setSize(tester, const Size(844, 390));
+        final source = _migrationTarget('target');
+        configureComicSourceRegistry(
+          all: () => [source],
+          find: (key) => key == source.key ? source : null,
+          fromIntKey: (key) => key == source.key.hashCode ? source : null,
+          isEmpty: () => false,
+        );
+        addTearDown(() {
+          configureComicSourceRegistry(
+            all: () => [],
+            find: (_) => null,
+            fromIntKey: (_) => null,
+            isEmpty: () => true,
+          );
+        });
+        _setInsets(tester, padding: const EdgeInsets.fromLTRB(44, 24, 44, 34));
+        final favorite = FavoriteItem(
+          id: 's1',
+          name: 'My Comic',
+          coverPath: 'cover',
+          author: 'author',
+          type: ComicType.fromKey('jm'),
+          tags: const ['tag'],
+        );
+        await tester.pumpWidget(
+          _app(
+            _launcher(
+              (context) => showSourceMigrationDialog(context, favorite),
+            ),
+          ),
+        );
+        await _openViaLauncher(tester);
+        expect(tester.takeException(), isNull);
+        final panel = _dialogPanelRect(tester);
+        final title = tester.getRect(
+          find.descendant(of: find.byType(Appbar), matching: find.byType(Text)),
+        );
+        // The dialog panel already sits inside the 44dp cutout inset via
+        // dialogSafeInsetPadding; Appbar must not apply it a second time.
+        // Expected title left: 8 spacer + 48 leading button + 16 gap = 72dp.
+        expect(title.left, closeTo(panel.left + 72, 1.0));
         tester.state<NavigatorState>(find.byType(Navigator).first).pop();
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

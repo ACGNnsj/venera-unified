@@ -138,6 +138,7 @@ class _DockedPillIndicatorState extends State<_DockedPillIndicator>
                   width: geometry.width,
                   height: dockedPillHeight,
                   child: Container(
+                    key: const Key('docked_pill'),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(dockedPillRadius),
                       color: colors.primaryContainer.withValues(

@@ -135,11 +135,10 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
                   : BorderSide.none,
             ),
             insetPadding: dialogSafeInsetPadding(media),
-            // The outer inset already reserved the top system padding; the
-            // Appbar must not add it to its own height again.
-            child: MediaQuery.removePadding(
+            // The outer inset already reserved the system padding; the
+            // Appbar must not add it to its own height or width again.
+            child: removeDialogChromePadding(
               context: context,
-              removeTop: true,
               child: ConstrainedBox(
                 constraints: dialogBounds(media, 640, 1),
                 child: Column(

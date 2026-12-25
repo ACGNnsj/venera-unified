@@ -164,11 +164,18 @@ SpringDescription get dockedPillLabelOutSpring => SpringDescription(
   required double selectedIndex,
   required double stretch,
 }) {
-  final cellWidth = (barWidth - dockedPillSidePadding * 2) / tabCount;
+  final innerWidth = math.max(0.0, barWidth - dockedPillSidePadding * 2);
+  final cellWidth = innerWidth / tabCount;
   final centerX =
       dockedPillSidePadding + cellWidth * selectedIndex + cellWidth / 2;
-  final width = dockedPillBaseWidth + stretch;
-  return (left: centerX - width / 2, width: width);
+  final baseWidth = math.min(dockedPillBaseWidth, math.max(cellWidth, 40.0));
+  final width = math.min(barWidth, baseWidth + stretch);
+  final rawLeft = centerX - width / 2;
+  final left = math.min(
+    math.max(0.0, rawLeft),
+    math.max(0.0, barWidth - width),
+  );
+  return (left: left, width: width);
 }
 
 class NaviPaneState extends State<NaviPane>
@@ -345,7 +352,13 @@ class NaviPaneState extends State<NaviPane>
             content = FocusTraversalGroup(policy: _tvTraversal, child: content);
           }
           if (sideInsets != EdgeInsets.zero) {
-            content = Padding(padding: sideInsets, child: content);
+            // 外层 Padding 已经预留了横屏挖孔空间，内层页面不应再按 MediaQuery 重复缩进。
+            content = MediaQuery.removePadding(
+              context: context,
+              removeLeft: sideInsets.left > 0,
+              removeRight: sideInsets.right > 0,
+              child: Padding(padding: sideInsets, child: content),
+            );
           }
           return content;
         },
@@ -396,16 +409,23 @@ class NaviPaneState extends State<NaviPane>
   Widget buildTop() {
     return Material(
       child: Container(
-        padding: const EdgeInsets.only(left: 16, right: 16),
-        height: _kTopBarHeight,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        constraints: const BoxConstraints(minHeight: _kTopBarHeight),
         width: double.infinity,
         child: Row(
           children: [
-            Text(
-              widget.paneItems[currentPage].label,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Expanded(
+              child: Text(
+                widget.paneItems[currentPage].label,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-            const Spacer(),
+            const SizedBox(width: 8),
             for (var action in widget.paneActions)
               Tooltip(
                 message: action.label,

@@ -251,9 +251,8 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
         constraints: dialogBounds(media, 480, 0.8, cap: 640),
         child: Column(
           children: [
-            MediaQuery.removePadding(
+            removeDialogChromePadding(
               context: context,
-              removeTop: true,
               child: Appbar(
                 backgroundColor: Colors.transparent,
                 title: Text("Add to collection".tl),
@@ -545,9 +544,8 @@ class _CollectionPickerDialogState extends State<_CollectionPickerDialog> {
         constraints: dialogBounds(media, 520, 0.8, cap: 640),
         child: Column(
           children: [
-            MediaQuery.removePadding(
+            removeDialogChromePadding(
               context: context,
-              removeTop: true,
               child: Appbar(
                 backgroundColor: Colors.transparent,
                 title: Text("Select collection".tl),
