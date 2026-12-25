@@ -3,7 +3,6 @@
   "default_max_lines": 800,
   "overrides": {
     "lib/features/comic_details/actions.dart": 849,
-    "lib/features/comic_source/comic_source_manager.dart": 1190,
     "lib/features/reader/reader_page.dart": 2599,
     "lib/foundation/favorites_repository.dart": 835,
     "lib/foundation/image_provider/base_image_provider.dart": 807,
