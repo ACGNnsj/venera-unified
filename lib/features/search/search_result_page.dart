@@ -121,7 +121,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
       suggestionsController.entry = OverlayEntry(
         builder: (context) {
           return Positioned(
-            top: context.padding.top + 56,
+            top: searchBarHeight(context),
             left: 0,
             right: 0,
             bottom: 0,

@@ -812,6 +812,58 @@ void main() {
       },
     );
 
+    testWidgets(
+      'source migration dialog does not double horizontal cutout insets',
+      (tester) async {
+        addTearDown(() => HarmonyOS.debugIsCurrent = null);
+        HarmonyOS.debugIsCurrent = true;
+        await _setSize(tester, const Size(844, 390));
+        final source = _migrationTarget('target');
+        configureComicSourceRegistry(
+          all: () => [source],
+          find: (key) => key == source.key ? source : null,
+          fromIntKey: (key) => key == source.key.hashCode ? source : null,
+          isEmpty: () => false,
+        );
+        addTearDown(() {
+          configureComicSourceRegistry(
+            all: () => [],
+            find: (_) => null,
+            fromIntKey: (_) => null,
+            isEmpty: () => true,
+          );
+        });
+        _setInsets(tester, padding: const EdgeInsets.fromLTRB(44, 24, 44, 34));
+        final favorite = FavoriteItem(
+          id: 's1',
+          name: 'My Comic',
+          coverPath: 'cover',
+          author: 'author',
+          type: ComicType.fromKey('jm'),
+          tags: const ['tag'],
+        );
+        await tester.pumpWidget(
+          _app(
+            _launcher(
+              (context) => showSourceMigrationDialog(context, favorite),
+            ),
+          ),
+        );
+        await _openViaLauncher(tester);
+        expect(tester.takeException(), isNull);
+        final panel = _dialogPanelRect(tester);
+        final title = tester.getRect(
+          find.descendant(of: find.byType(Appbar), matching: find.byType(Text)),
+        );
+        // The dialog panel already sits inside the 44dp cutout inset via
+        // dialogSafeInsetPadding; Appbar must not apply it a second time.
+        expect(title.left, lessThanOrEqualTo(panel.left + 73));
+        tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('archive transfer dialog caps its width on desktop', (
       tester,
     ) async {

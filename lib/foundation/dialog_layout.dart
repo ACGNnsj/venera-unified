@@ -90,6 +90,20 @@ EdgeInsets dialogSafeInsetPadding(MediaQueryData media, {double base = 16}) =>
       base + media.padding.bottom,
     );
 
+/// Removes top, left and right system padding for a dialog's own chrome.
+///
+/// [dialogSafeInsetPadding] already reserved those insets outside the panel.
+Widget removeDialogChromePadding({
+  required BuildContext context,
+  required Widget child,
+}) => MediaQuery.removePadding(
+  context: context,
+  removeTop: true,
+  removeLeft: true,
+  removeRight: true,
+  child: child,
+);
+
 /// Bounded size for a custom dialog panel: at most [maxWidth] wide and a
 /// [heightFraction] of the keyboard-free safe height, optionally capped at
 /// [cap]. The panel's own chrome (headers, footers) lives inside this bound,

@@ -230,6 +230,13 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
   }
 }
 
+/// Total height of a search bar including the top system inset.
+///
+/// Shared by the bar implementations and overlays anchored beneath them.
+double searchBarHeight(BuildContext context) =>
+    _scaledAppBarHeight(context, baseFontSize: 16.0) +
+    MediaQuery.paddingOf(context).top;
+
 class AppSearchBar extends StatefulWidget {
   const AppSearchBar({super.key, required this.controller, this.action});
 
@@ -250,7 +257,7 @@ class _SearchBarState extends State<AppSearchBar>
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
     return Container(
-      height: _scaledAppBarHeight(context, baseFontSize: 16.0) + padding.top,
+      height: searchBarHeight(context),
       width: double.infinity,
       padding: EdgeInsets.only(
         top: padding.top,

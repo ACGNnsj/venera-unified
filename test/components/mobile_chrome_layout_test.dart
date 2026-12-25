@@ -171,6 +171,14 @@ void main() {
           sliver ? greaterThan(56) : closeTo(56, 0.01),
           reason: 'sliver=$sliver',
         );
+        if (!sliver) {
+          final bar = tester.getRect(find.byType(Appbar));
+          final title = tester.getRect(
+            find.text('A very long translated title that must ellipsize'),
+          );
+          expect(title.top, greaterThanOrEqualTo(bar.top));
+          expect(title.bottom, lessThanOrEqualTo(bar.bottom));
+        }
       }
     });
 
@@ -208,6 +216,34 @@ void main() {
             .paintExtent,
         greaterThan(56),
       );
+    });
+
+    testWidgets('search bar height helper matches rendered scaled bar', (
+      tester,
+    ) async {
+      _setViewport(
+        tester,
+        const Size(844, 390),
+        padding: const EdgeInsets.fromLTRB(44, 24, 44, 20),
+      );
+      late double helperHeight;
+      await tester.pumpWidget(
+        _app(
+          Builder(
+            builder: (context) {
+              helperHeight = searchBarHeight(context);
+              return _searchBar();
+            },
+          ),
+          textScale: 2.0,
+        ),
+      );
+      await tester.pump();
+      final extent = tester
+          .renderObject<RenderSliver>(find.byType(SliverSearchBar))
+          .geometry!
+          .paintExtent;
+      expect(helperHeight, closeTo(extent, 0.01));
     });
 
     testWidgets('AppSearchBar honors horizontal cutout insets', (tester) async {
