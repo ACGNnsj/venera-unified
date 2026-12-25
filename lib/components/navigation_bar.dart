@@ -352,7 +352,13 @@ class NaviPaneState extends State<NaviPane>
             content = FocusTraversalGroup(policy: _tvTraversal, child: content);
           }
           if (sideInsets != EdgeInsets.zero) {
-            content = Padding(padding: sideInsets, child: content);
+            // 外层 Padding 已经预留了横屏挖孔空间，内层页面不应再按 MediaQuery 重复缩进。
+            content = MediaQuery.removePadding(
+              context: context,
+              removeLeft: sideInsets.left > 0,
+              removeRight: sideInsets.right > 0,
+              child: Padding(padding: sideInsets, child: content),
+            );
           }
           return content;
         },

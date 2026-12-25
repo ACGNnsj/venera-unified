@@ -60,6 +60,15 @@ Widget _searchBar() => Scaffold(
   ),
 );
 
+Widget _appSearchBar() => Scaffold(
+  body: Column(
+    children: [
+      AppSearchBar(controller: SearchBarController()),
+      const Expanded(child: SizedBox()),
+    ],
+  ),
+);
+
 List<PaneItemEntry> _items(int count, [String prefix = 'Tab']) => List.generate(
   count,
   (i) => PaneItemEntry(
@@ -104,8 +113,10 @@ void main() {
           ),
         );
         await tester.pump();
-        final back = tester.getTopLeft(find.byType(IconButton).first).dx;
-        expect(back, greaterThanOrEqualTo(44), reason: 'sliver=$sliver');
+        final title = tester.getTopLeft(
+          find.text('Long localized title for narrow chrome'),
+        );
+        expect(title.dx, greaterThanOrEqualTo(44), reason: 'sliver=$sliver');
         final action = tester.getTopRight(find.byType(IconButton).last).dx;
         expect(action, lessThanOrEqualTo(844 - 44), reason: 'sliver=$sliver');
       }
@@ -155,9 +166,34 @@ void main() {
                   .geometry!
                   .paintExtent
             : tester.getSize(find.byType(Appbar)).height;
-        expect(height, greaterThan(56), reason: 'sliver=$sliver');
+        expect(
+          height,
+          sliver ? greaterThan(56) : closeTo(56, 0.01),
+          reason: 'sliver=$sliver',
+        );
       }
     });
+
+    testWidgets(
+      'appbar in Scaffold.appBar reserves its painted height at large text',
+      (tester) async {
+        _setViewport(tester, const Size(360, 640));
+        await tester.pumpWidget(
+          _app(
+            Scaffold(
+              appBar: Appbar(title: const Text('Title')),
+              body: const Text('Body content'),
+            ),
+            textScale: 2.0,
+          ),
+        );
+        await tester.pump();
+        final bar = tester.getRect(find.byType(Appbar));
+        final body = tester.getRect(find.text('Body content'));
+        expect(bar.height, closeTo(56, 0.01));
+        expect(body.top, greaterThanOrEqualTo(bar.bottom));
+      },
+    );
 
     testWidgets('search bar scales height for large text without overflow', (
       tester,
@@ -172,6 +208,31 @@ void main() {
             .paintExtent,
         greaterThan(56),
       );
+    });
+
+    testWidgets('AppSearchBar honors horizontal cutout insets', (tester) async {
+      _setViewport(
+        tester,
+        const Size(844, 390),
+        padding: const EdgeInsets.fromLTRB(44, 0, 44, 20),
+      );
+      await tester.pumpWidget(_app(_appSearchBar()));
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.byType(BackButton)).dx,
+        greaterThanOrEqualTo(44),
+      );
+      expect(
+        tester.getTopRight(find.byType(TextField)).dx,
+        lessThanOrEqualTo(800),
+      );
+    });
+
+    testWidgets('AppSearchBar scales height for large text', (tester) async {
+      _setViewport(tester, const Size(360, 640));
+      await tester.pumpWidget(_app(_appSearchBar(), textScale: 2.0));
+      await tester.pump();
+      expect(tester.getSize(find.byType(AppSearchBar)).height, greaterThan(56));
     });
 
     for (final entry in [
@@ -197,6 +258,10 @@ void main() {
             expect(g0.left, greaterThanOrEqualTo(0));
             expect(g0.left + g0.width, lessThanOrEqualTo(entry.$1.width));
           }
+          final pill = tester.getRect(find.byKey(const Key('docked_pill')));
+          expect(pill.left, greaterThanOrEqualTo(0));
+          expect(pill.right, lessThanOrEqualTo(entry.$1.width));
+          expect(pill.width, greaterThan(0));
         },
       );
     }

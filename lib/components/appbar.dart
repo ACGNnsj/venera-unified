@@ -92,14 +92,13 @@ class _AppbarState extends State<Appbar> {
   @override
   Widget build(BuildContext context) {
     final padding = MediaQuery.paddingOf(context);
-    final barHeight = _scaledAppBarHeight(context);
     var content = Container(
       decoration: BoxDecoration(
         color:
             widget.backgroundColor ??
             context.colorScheme.surface.toOpacity(0.86),
       ),
-      constraints: BoxConstraints(minHeight: barHeight + padding.top),
+      height: _kAppBarHeight + padding.top,
       padding: EdgeInsets.only(
         top: padding.top,
         left: padding.left,

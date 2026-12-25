@@ -248,11 +248,15 @@ class _SearchBarState extends State<AppSearchBar>
 
   @override
   Widget build(BuildContext context) {
-    final topPadding = MediaQuery.of(context).padding.top;
+    final padding = MediaQuery.paddingOf(context);
     return Container(
-      height: _kAppBarHeight + topPadding,
+      height: _scaledAppBarHeight(context, baseFontSize: 16.0) + padding.top,
       width: double.infinity,
-      padding: EdgeInsets.only(top: topPadding),
+      padding: EdgeInsets.only(
+        top: padding.top,
+        left: padding.left,
+        right: padding.right,
+      ),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
