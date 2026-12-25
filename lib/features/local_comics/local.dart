@@ -51,6 +51,10 @@ import 'local_storage_guard.dart';
 import 'local_storage_migration.dart';
 import 'local_storage_relocation.dart';
 
+part 'local_deletion.dart';
+part 'local_storage.dart';
+part 'local_migration.dart';
+
 extension LocalComicFiles on LocalComic {
   File get coverFile => File(FilePath.join(baseDir, cover));
 
@@ -91,6 +95,8 @@ String _resolveComicDirectory(String directory, String libraryPath) =>
     saf_dirs.resolveComicDirectory(directory, libraryPath);
 
 class LocalManager with ChangeNotifier implements DownloadTaskStorage {
+  void _notify() => notifyListeners();
+
   static LocalManager? _instance;
 
   /// The live default owner, without creating a replacement during shutdown.
@@ -116,16 +122,26 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   );
 
   final Database Function(String) _openDatabase;
+
   final Future<void> Function()? _initializeSources;
+
   final LocalComicRelatedData? _providedRelatedData;
+
   late final _relatedData =
       _providedRelatedData ?? configuredLocalComicRelatedData;
+
   Future<void>? _initialization;
+
   Database? _database;
+
   late File _libraryPathFile;
+
   final _comicDirectories = <(String, int), _ComicLocation>{};
+
   final _storageAccess = _ComicStorageAccess();
+
   bool _disposed = false;
+
   bool _notifierDisposed = false;
 
   factory LocalManager({
@@ -166,6 +182,7 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   }
 
   late String _path;
+
   set path(String value) {
     _storageAccess.check();
     _path = value;
@@ -215,101 +232,6 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   Future<void> recoverStorage() =>
       _runWithExclusiveStorage(() async {}, recoverAuthority: true);
 
-  /// Migration/recovery may not reinterpret directories owned by queued tasks.
-  Future<T> runWithExclusiveStorage<T>(Future<T> Function() action) =>
-      _runWithExclusiveStorage(action);
-
-  Future<T> _runWithExclusiveStorage<T>(
-    Future<T> Function() action, {
-    bool recoverAuthority = false,
-  }) => LocalComicStorageGuard.instance.runExclusive(() async {
-    if (!recoverAuthority) _storageAccess.check();
-    if (downloadingTasks.isNotEmpty || _downloadQueue.isSuspended) {
-      throw const LocalComicStorageBusy(
-        'Wait for downloads to finish or cancel them before changing the local library.',
-      );
-    }
-    final stopped = _downloadQueue.suspend(notify: false);
-    try {
-      await stopped;
-      if (recoverAuthority) {
-        await _storageMigration.recover(
-          _libraryPathFile,
-          attempt: _storageAccess.pending,
-        );
-      }
-      _storageAccess.check();
-      await _deletionJournal.recover();
-      return await action();
-    } finally {
-      _downloadQueue.releaseSuspension(stopped, notify: false);
-    }
-  });
-
-  Future<String?> _setNewPath(String newPath) async {
-    try {
-      final result = await _storageMigration.migrate(
-        source: directory,
-        destination: Directory(newPath),
-        pathFile: _libraryPathFile,
-      );
-      if (result != null) return result;
-      try {
-        _checkNoMedia();
-      } catch (error, stack) {
-        Log.error('IO', error, stack);
-      }
-      return null;
-    } catch (error, stack) {
-      Log.error('IO', error, stack);
-      return error.toString();
-    }
-  }
-
-  void _publishStoragePath(String value) {
-    for (final location in _comicDirectories.values) {
-      location.library = value;
-    }
-    _path = value;
-    _storageAccess.pending = null;
-  }
-
-  LocalStorageMigration get _storageMigration => LocalStorageMigration(
-    copyContents: copyDirectoryIsolate,
-    publishPath: _publishStoragePath,
-    invalidateAuthority: (attempt) => _storageAccess.pending = attempt,
-    publishRelocation: (state) {
-      if (state.committed) {
-        for (final change in state.references) {
-          final location =
-              _comicDirectories[(change[0] as String, change[1] as int)];
-          if (location?.stored == change[2]) {
-            location!.stored = change[3] as String;
-          }
-        }
-      }
-      _publishStoragePath(state.committed ? state.destination : state.source);
-    },
-    reportCleanupError: (error, stack) => Log.error('IO', error, stack),
-    relocation: LocalStorageRelocation(_rawDatabase),
-    checkCopyOwnership: checkExclusiveComicDirectory,
-    resolveReference: (value) => Directory(value) is AndroidDirectory
-        ? Future.value(value)
-        : resolveLocalNativePath(value),
-    clearContents: (source) async {
-      final allowed = await _resolveDeletionDirectories([source]);
-      if (allowed.isEmpty) {
-        throw StateError(
-          'Old library is still referenced; its files were kept',
-        );
-      }
-      await source.deleteContents();
-    },
-    canonicalPath: (directory) => directory is AndroidDirectory
-        ? Future.value(directory.path)
-        : directory.resolveSymbolicLinks(),
-  );
-
   Future<String> findDefaultPath() async {
     if (App.isAndroid) {
       var external = await getExternalStorageDirectories();
@@ -329,21 +251,6 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
       }
     } else {
       return FilePath.join(App.dataPath, 'local');
-    }
-  }
-
-  Future<void> _checkPathValidation({bool allowFallback = true}) async {
-    var testFile = File(FilePath.join(path, 'venera_test'));
-    try {
-      testFile.createSync();
-      testFile.deleteSync();
-    } catch (e) {
-      if (!allowFallback) rethrow;
-      Log.error(
-        "IO",
-        "Failed to create test file in local path: $e\nUsing default path instead.",
-      );
-      path = await findDefaultPath();
     }
   }
 
@@ -534,7 +441,9 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
 
   List<LocalComic> getRecent() =>
       _repository.getRecent().map(_rememberComic).toList();
+
   int get count => _repository.count;
+
   LocalComic? findByName(String name) {
     final comic = _repository.findByName(name);
     return comic == null ? null : _rememberComic(comic);
@@ -599,59 +508,6 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
       ];
     }
     return files.map((e) => "file://${e.path}").toList();
-  }
-
-  /// Preserve the actual saved image on the first read after the sort upgrade.
-  /// Record the mapping before writing history so an interrupted migration can
-  /// be resumed without interpreting an already converted page a second time.
-  Future<void> migrateLegacyPageOrder(History history) {
-    if (history.type != ComicType.local) return Future.value();
-    return LocalComicStorageGuard.instance.runImport(
-      () => _migrateLegacyPageOrder(history),
-    );
-  }
-
-  Future<void> _migrateLegacyPageOrder(History history) async {
-    final oldPage = history.page;
-    final historyTime = history.time.millisecondsSinceEpoch;
-    var migration = _repository.findPageMigration(history.id, history.type);
-    if (migration == null) {
-      var page = oldPage;
-      if (history.ep > 0 && page > 0) {
-        var chapter = history.ep;
-        final chapters = find(history.id, ComicType.local)?.chapters;
-        if (chapters != null && chapters.isGrouped && history.group != null) {
-          chapter = chapters.chapterIndex(chapter, group: history.group);
-        }
-        final images = await getImages(history.id, ComicType.local, chapter);
-        final legacy = images.toList()..sort(compareLegacyComicFileNames);
-        if (page <= legacy.length) page = images.indexOf(legacy[page - 1]) + 1;
-      }
-      migration = _repository.recordPageMigration(
-        history.id,
-        history.type,
-        LocalPageMigration(historyTime, oldPage, page),
-      );
-    }
-    if (migration.historyTime == history.time.millisecondsSinceEpoch &&
-        migration.oldPage == history.page &&
-        migration.newPage != null &&
-        migration.newPage != history.page) {
-      final previousPage = history.page;
-      final convertedPage = migration.newPage!;
-      history.page = convertedPage;
-      try {
-        await _relatedData.saveMigratedHistory(history);
-      } catch (_) {
-        // Keep the persisted mapping for retry without leaving this instance
-        // looking successfully converted after a failed history write.
-        if (history.page == convertedPage &&
-            history.time.millisecondsSinceEpoch == migration.historyTime) {
-          history.page = previousPage;
-        }
-        rethrow;
-      }
-    }
   }
 
   bool isDownloaded(String id, ComicType type, [int? ep]) {
@@ -805,213 +661,5 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   void addTask(DownloadTask task) {
     _storageAccess.check();
     _downloadQueue.add(task);
-  }
-
-  Future<void> deleteComic(LocalComic c, [bool removeFileOnDisk = true]) =>
-      runWithExclusiveStorage(() => _deleteComic(c, removeFileOnDisk));
-
-  Future<void> _deleteComic(LocalComic c, bool removeFileOnDisk) async {
-    final current = find(c.id, c.comicType);
-    if (current == null) return;
-    c = current;
-    final snapshot = _repository.deletionSnapshot();
-    final directories = removeFileOnDisk
-        ? await _resolveDeletionDirectories(
-            [Directory(c.baseDir)],
-            excluding: [c],
-          )
-        : const <Directory>[];
-    await _deletionJournal.run(
-      directories,
-      (markCommitted) => _deleteRecords(
-        [c],
-        c.comicType == ComicType.local,
-        markCommitted: markCommitted,
-        expectedSnapshot: snapshot,
-      ),
-    );
-    notifyListeners();
-  }
-
-  Future<void> deleteComicChapters(LocalComic c, List<String> chapters) =>
-      runWithExclusiveStorage(() => _deleteComicChapters(c, chapters));
-
-  Future<void> _deleteComicChapters(LocalComic c, List<String> chapters) async {
-    final current = find(c.id, c.comicType);
-    if (current == null) return;
-    c = current;
-    if (chapters.isEmpty) {
-      return;
-    }
-    final snapshot = _repository.deletionSnapshot();
-    final remainingChapters = c.downloadedChapters
-        .where((chapter) => !chapters.contains(chapter))
-        .toList();
-    final directories = localChapterDirectoriesToDelete(
-      removed: chapters,
-      retained: remainingChapters,
-    );
-    var shouldRemovedDirs = <Directory>[];
-    for (final directory in directories) {
-      var dir = Directory(FilePath.join(c.baseDir, directory));
-      if (dir.existsSync()) {
-        shouldRemovedDirs.add(dir);
-      }
-    }
-    shouldRemovedDirs = await _resolveDeletionDirectories(
-      shouldRemovedDirs,
-      chapterOwner: c,
-      retainedChapters: remainingChapters,
-    );
-    await _deletionJournal.run(shouldRemovedDirs, (markCommitted) async {
-      runSqliteTransaction(_db, () {
-        _validateDeletionSnapshot(snapshot);
-        _repository.removeChapters(c.id, c.comicType, chapters);
-        markCommitted();
-      });
-    });
-    notifyListeners();
-  }
-
-  Future<void> batchDeleteComics(
-    List<LocalComic> comics, [
-    bool removeFileOnDisk = true,
-    bool removeFavoriteAndHistory = true,
-  ]) => runWithExclusiveStorage(
-    () =>
-        _batchDeleteComics(comics, removeFileOnDisk, removeFavoriteAndHistory),
-  );
-
-  Future<void> _batchDeleteComics(
-    List<LocalComic> comics,
-    bool removeFileOnDisk,
-    bool removeFavoriteAndHistory,
-  ) async {
-    comics = [for (final comic in comics) ?find(comic.id, comic.comicType)];
-    if (comics.isEmpty) {
-      return;
-    }
-
-    final snapshot = _repository.deletionSnapshot();
-    var shouldRemovedDirs = <Directory>[];
-    try {
-      for (final comic in comics) {
-        if (removeFileOnDisk) {
-          final dir = Directory(comic.baseDir);
-          if (dir.existsSync()) {
-            shouldRemovedDirs.add(dir);
-          }
-        }
-      }
-      if (removeFileOnDisk) {
-        shouldRemovedDirs = await _resolveDeletionDirectories(
-          shouldRemovedDirs,
-          excluding: comics,
-        );
-      }
-      await _deletionJournal.run(
-        shouldRemovedDirs,
-        (markCommitted) => _deleteRecords(
-          comics,
-          removeFavoriteAndHistory,
-          markCommitted: markCommitted,
-          expectedSnapshot: snapshot,
-        ),
-      );
-    } catch (e, s) {
-      Log.error("LocalManager", "Failed to batch delete comics: $e", s);
-      rethrow;
-    }
-
-    notifyListeners();
-  }
-
-  Future<void> _deleteRecords(
-    List<LocalComic> comics,
-    bool removeFavoriteAndHistory, {
-    required void Function() markCommitted,
-    required String expectedSnapshot,
-  }) async {
-    if (!removeFavoriteAndHistory) {
-      runSqliteTransaction(_db, () {
-        _validateDeletionSnapshot(expectedSnapshot);
-        _repository.removeAll(comics);
-        markCommitted();
-      });
-      for (final comic in comics) {
-        _comicDirectories.remove((comic.id, comic.comicType.value));
-      }
-      return;
-    }
-    await _relatedData.deleteRecords(
-      localDatabase: _db,
-      comics: comics,
-      markCommitted: markCommitted,
-      validate: () {
-        _checkNotDisposed();
-        _validateDeletionSnapshot(expectedSnapshot);
-      },
-    );
-    for (final comic in comics) {
-      _comicDirectories.remove((comic.id, comic.comicType.value));
-    }
-  }
-
-  void _validateDeletionSnapshot(String expected) {
-    if (_repository.deletionSnapshot() != expected) {
-      throw StateError(
-        'Local library changed during deletion; retry the operation',
-      );
-    }
-  }
-
-  LocalDeletionJournal get _deletionJournal => LocalDeletionJournal(
-    _db,
-    exists: (value) async => Directory(value) is AndroidDirectory
-        ? Directory(value).exists()
-        : await FileSystemEntity.type(value, followLinks: false) !=
-              FileSystemEntityType.notFound,
-  );
-
-  /// Resolve the proposed retained records before staging any directories.
-  Future<List<Directory>> _resolveDeletionDirectories(
-    List<Directory> directories, {
-    List<LocalComic> excluding = const [],
-    LocalComic? chapterOwner,
-    List<String>? retainedChapters,
-  }) async {
-    if (directories.isEmpty) return const [];
-    final retained = _repository.directoryReferences(
-      excludingMany: excluding.map((comic) => (comic.id, comic.comicType)),
-      excluding: chapterOwner == null
-          ? null
-          : (chapterOwner.id, chapterOwner.comicType),
-    );
-    final remainingChapters =
-        retainedChapters ??
-        (chapterOwner == null
-            ? const <String>[]
-            : find(
-                    chapterOwner.id,
-                    chapterOwner.comicType,
-                  )?.downloadedChapters ??
-                  const <String>[]);
-    final paths = await resolveLocalDirectoriesToDelete(
-      candidates: directories.map((directory) => directory.path),
-      retained: [
-        ...retained.map((directory) => _resolveComicDirectory(directory, path)),
-        for (final chapter in remainingChapters)
-          FilePath.join(
-            chapterOwner!.baseDir,
-            localChapterDirectoryName(chapter),
-          ),
-      ],
-      libraryPath: path,
-      // SAF document paths have provider identity, not native symlink APIs.
-      resolvePath: (value) => Directory(value) is AndroidDirectory
-          ? Future.value(value)
-          : resolveLocalNativePath(value),
-    );
-    return paths.map(Directory.new).toList();
   }
 }

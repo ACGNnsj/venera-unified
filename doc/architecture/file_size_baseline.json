@@ -9,7 +9,6 @@
     "lib/features/comic_source/source_repository_page.dart": 935,
     "lib/features/comic_source/source_transaction_journal.dart": 1012,
     "lib/features/local_comics/images_download_task.dart": 1064,
-    "lib/features/local_comics/local.dart": 1017,
     "lib/features/local_comics/local_comics_page.dart": 877,
     "lib/features/reader/comic_image.dart": 997,
     "lib/features/reader/reader_page.dart": 2599,
