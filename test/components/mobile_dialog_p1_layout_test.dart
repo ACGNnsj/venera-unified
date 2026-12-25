@@ -737,8 +737,8 @@ void main() {
       expect(panel.left, greaterThanOrEqualTo(16));
       expect(panel.right, lessThanOrEqualTo(393 - 16));
       // The outer inset already reserved the 24dp status bar; the inner
-      // Appbar must keep its plain 52dp height instead of 52 + 24.
-      expect(tester.getSize(find.byType(Appbar)).height, closeTo(52, 0.01));
+      // Appbar must keep its plain 56dp height instead of 56 + 24.
+      expect(tester.getSize(find.byType(Appbar)).height, closeTo(56, 0.01));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -795,7 +795,7 @@ void main() {
         expect(panel.height, closeTo(390 - 210 - 24 - 32, 0.5));
         expect(panel.bottom, lessThanOrEqualTo(390 - 210 - 16 + 0.01));
         expect(panel.top, greaterThanOrEqualTo(24 + 16 - 0.01));
-        expect(tester.getSize(find.byType(Appbar)).height, closeTo(52, 0.01));
+        expect(tester.getSize(find.byType(Appbar)).height, closeTo(56, 0.01));
         final listRect = tester.getRect(
           find.descendant(
             of: find.byType(Dialog).last,

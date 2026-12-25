@@ -95,12 +95,16 @@ class _SliverSearchBarState extends State<SliverSearchBar>
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
     return SliverPersistentHeader(
       pinned: true,
       delegate: _SliverSearchBarDelegate(
         editingController: _editingController,
         controller: _controller,
-        topPadding: MediaQuery.of(context).padding.top,
+        topPadding: padding.top,
+        leftPadding: padding.left,
+        rightPadding: padding.right,
+        barHeight: _scaledAppBarHeight(context, baseFontSize: 16.0),
         onChanged: widget.onChanged,
         action: widget.action,
         focusNode: widget.focusNode,
@@ -116,6 +120,12 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
 
   final double topPadding;
 
+  final double leftPadding;
+
+  final double rightPadding;
+
+  final double barHeight;
+
   final void Function(String)? onChanged;
 
   final Widget? action;
@@ -126,12 +136,13 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
     required this.editingController,
     required this.controller,
     required this.topPadding,
+    required this.leftPadding,
+    required this.rightPadding,
+    required this.barHeight,
     this.onChanged,
     this.action,
     this.focusNode,
   });
-
-  static const _kAppBarHeight = 52.0;
 
   @override
   Widget build(
@@ -140,9 +151,13 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Container(
-      height: _kAppBarHeight + topPadding,
+      height: barHeight + topPadding,
       width: double.infinity,
-      padding: EdgeInsets.only(top: topPadding),
+      padding: EdgeInsets.only(
+        top: topPadding,
+        left: leftPadding,
+        right: rightPadding,
+      ),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         border: Border(
@@ -195,10 +210,10 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  double get maxExtent => _kAppBarHeight + topPadding;
+  double get maxExtent => barHeight + topPadding;
 
   @override
-  double get minExtent => _kAppBarHeight + topPadding;
+  double get minExtent => barHeight + topPadding;
 
   @override
   bool shouldRebuild(covariant SliverPersistentHeaderDelegate oldDelegate) {
@@ -206,6 +221,9 @@ class _SliverSearchBarDelegate extends SliverPersistentHeaderDelegate {
         editingController != oldDelegate.editingController ||
         controller != oldDelegate.controller ||
         topPadding != oldDelegate.topPadding ||
+        leftPadding != oldDelegate.leftPadding ||
+        rightPadding != oldDelegate.rightPadding ||
+        barHeight != oldDelegate.barHeight ||
         onChanged != oldDelegate.onChanged ||
         action != oldDelegate.action ||
         focusNode != oldDelegate.focusNode;

@@ -89,57 +89,71 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
       colorScheme.primary,
       value,
     )!;
-    return Center(
-      // hover 底只是一块 64×28 背景，内容行不限宽（图标+字常超过 64，
-      // 收进同一盒会 RenderFlex 溢出），两者居中叠放。
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 64,
-            height: 28,
-            decoration: BoxDecoration(
-              borderRadius: const BorderRadius.all(Radius.circular(32)),
-              color: isHovering
-                  ? colorScheme.surfaceContainer
-                  : Colors.transparent,
-            ),
-          ),
-          // ①b：仅选中项出 12sp 字（miuix :188-203），图标 21→22。
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxContentWidth = math.max(0.0, constraints.maxWidth - 8);
+        final iconSize = 21 + value;
+        final availableLabelWidth = math.min(
+          64.0,
+          maxContentWidth - iconSize - 4,
+        );
+        final showLabel = labelValue > 0 && availableLabelWidth >= 16;
+
+        return Center(
+          child: Stack(
+            alignment: Alignment.center,
             children: [
-              Icon(
-                widget.enabled ? widget.entry.activeIcon : widget.entry.icon,
-                size: 21 + value,
-                color: contentColor,
+              Container(
+                width: math.min(64.0, maxContentWidth),
+                height: 28,
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.all(Radius.circular(32)),
+                  color: isHovering
+                      ? colorScheme.surfaceContainer
+                      : Colors.transparent,
+                ),
               ),
-              if (labelValue > 0)
-                Row(
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxContentWidth),
+                child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const SizedBox(width: 4),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 64),
-                      child: Text(
-                        widget.entry.label,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: contentColor.withValues(alpha: labelValue),
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.clip,
-                        softWrap: false,
-                      ),
+                    Icon(
+                      widget.enabled
+                          ? widget.entry.activeIcon
+                          : widget.entry.icon,
+                      size: iconSize,
+                      color: contentColor,
                     ),
+                    if (showLabel) ...[
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: availableLabelWidth,
+                          ),
+                          child: Text(
+                            widget.entry.label,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: contentColor.withValues(alpha: labelValue),
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            softWrap: false,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
+              ),
             ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }

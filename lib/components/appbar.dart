@@ -91,13 +91,20 @@ class _AppbarState extends State<Appbar> {
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    final barHeight = _scaledAppBarHeight(context);
     var content = Container(
       decoration: BoxDecoration(
         color:
             widget.backgroundColor ??
             context.colorScheme.surface.toOpacity(0.86),
       ),
-      height: _kAppBarHeight + context.padding.top,
+      constraints: BoxConstraints(minHeight: barHeight + padding.top),
+      padding: EdgeInsets.only(
+        top: padding.top,
+        left: padding.left,
+        right: padding.right,
+      ),
       child: Row(
         children: [
           const SizedBox(width: 8),
@@ -121,7 +128,7 @@ class _AppbarState extends State<Appbar> {
           ...?widget.actions,
           const SizedBox(width: 8),
         ],
-      ).paddingTop(context.padding.top),
+      ),
     );
     if (widget.style == AppbarStyle.shadow) {
       return Material(
@@ -159,13 +166,17 @@ class SliverAppbar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
     return SliverPersistentHeader(
       pinned: true,
       delegate: _MySliverAppBarDelegate(
         leading: leading,
         title: title,
         actions: actions,
-        topPadding: MediaQuery.of(context).padding.top,
+        topPadding: padding.top,
+        leftPadding: padding.left,
+        rightPadding: padding.right,
+        barHeight: _scaledAppBarHeight(context),
         radius: radius,
         style: style,
       ),
@@ -173,7 +184,13 @@ class SliverAppbar extends StatelessWidget {
   }
 }
 
-const _kAppBarHeight = 52.0;
+const _kAppBarHeight = 56.0;
+
+double _scaledAppBarHeight(BuildContext context, {double baseFontSize = 20.0}) {
+  final scaler = MediaQuery.textScalerOf(context);
+  final scale = (scaler.scale(baseFontSize) / baseFontSize).clamp(1.0, 2.0);
+  return _kAppBarHeight * scale;
+}
 
 class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   final Widget? leading;
@@ -184,6 +201,12 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
 
   final double topPadding;
 
+  final double leftPadding;
+
+  final double rightPadding;
+
+  final double barHeight;
+
   final double radius;
 
   final AppbarStyle style;
@@ -193,6 +216,9 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     required this.title,
     this.actions,
     required this.topPadding,
+    required this.leftPadding,
+    required this.rightPadding,
+    required this.barHeight,
     this.radius = 0,
     this.style = AppbarStyle.blur,
   });
@@ -203,32 +229,39 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    var body = Row(
-      children: [
-        const SizedBox(width: 8),
-        leading ??
-            (Navigator.of(context).canPop()
-                ? Tooltip(
-                    message: "Back".tl,
-                    child: IconButton(
-                      icon: const Icon(Icons.arrow_back),
-                      onPressed: () => Navigator.maybePop(context),
-                    ),
-                  )
-                : const SizedBox()),
-        const SizedBox(width: 16),
-        Expanded(
-          child: DefaultTextStyle(
-            style: DefaultTextStyle.of(context).style.copyWith(fontSize: 20),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            child: title,
+    var body = Padding(
+      padding: EdgeInsets.only(
+        top: topPadding,
+        left: leftPadding,
+        right: rightPadding,
+      ),
+      child: Row(
+        children: [
+          const SizedBox(width: 8),
+          leading ??
+              (Navigator.of(context).canPop()
+                  ? Tooltip(
+                      message: "Back".tl,
+                      child: IconButton(
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => Navigator.maybePop(context),
+                      ),
+                    )
+                  : const SizedBox()),
+          const SizedBox(width: 16),
+          Expanded(
+            child: DefaultTextStyle(
+              style: DefaultTextStyle.of(context).style.copyWith(fontSize: 20),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              child: title,
+            ),
           ),
-        ),
-        ...?actions,
-        const SizedBox(width: 8),
-      ],
-    ).paddingTop(topPadding);
+          ...?actions,
+          const SizedBox(width: 8),
+        ],
+      ),
+    );
 
     if (style == AppbarStyle.blur) {
       return SizedBox.expand(
@@ -255,10 +288,10 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  double get maxExtent => _kAppBarHeight + topPadding;
+  double get maxExtent => barHeight + topPadding;
 
   @override
-  double get minExtent => _kAppBarHeight + topPadding;
+  double get minExtent => barHeight + topPadding;
 
   @override
   bool shouldRebuild(SliverPersistentHeaderDelegate oldDelegate) {
@@ -267,6 +300,9 @@ class _MySliverAppBarDelegate extends SliverPersistentHeaderDelegate {
         title != oldDelegate.title ||
         actions != oldDelegate.actions ||
         topPadding != oldDelegate.topPadding ||
+        leftPadding != oldDelegate.leftPadding ||
+        rightPadding != oldDelegate.rightPadding ||
+        barHeight != oldDelegate.barHeight ||
         radius != oldDelegate.radius ||
         style != oldDelegate.style;
   }
