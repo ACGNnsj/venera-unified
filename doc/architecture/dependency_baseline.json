@@ -899,6 +899,8 @@
     "features/comic_source/source_text_request.dart",
     "features/comic_source/source_tool.dart",
     "features/comic_source/source_transaction_journal.dart",
+    "features/comic_source/source_transaction_journal_intent.dart",
+    "features/comic_source/source_transaction_journal_recovery.dart",
     "features/comic_source/source_translation.dart",
     "features/comic_source/source_types.dart",
     "features/comic_source/source_update_service.dart",
