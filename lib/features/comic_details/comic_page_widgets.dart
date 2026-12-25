@@ -100,49 +100,51 @@ class ComicActionsBar extends StatelessWidget {
     return SliverLazyToBoxAdapter(
       child: Column(
         children: [
-          ListView(
+          SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            children: [
-              if (dataIsLiked != null)
+            child: Row(
+              children: [
+                if (dataIsLiked != null)
+                  ComicDetailActionButton(
+                    icon: const Icon(Icons.favorite_border),
+                    activeIcon: const Icon(Icons.favorite),
+                    isActive: isLiked,
+                    text:
+                        ((likesCount != null)
+                                ? (likesCount! + (isLiked ? 1 : 0))
+                                : (isLiked ? 'Liked'.tl : 'Like'.tl))
+                            .toString(),
+                    isLoading: isLiking,
+                    onPressed: likeOrUnlike,
+                    iconColor: context.useTextColor(Colors.red),
+                  ),
                 ComicDetailActionButton(
-                  icon: const Icon(Icons.favorite_border),
-                  activeIcon: const Icon(Icons.favorite),
-                  isActive: isLiked,
-                  text:
-                      ((likesCount != null)
-                              ? (likesCount! + (isLiked ? 1 : 0))
-                              : (isLiked ? 'Liked'.tl : 'Like'.tl))
-                          .toString(),
-                  isLoading: isLiking,
-                  onPressed: likeOrUnlike,
-                  iconColor: context.useTextColor(Colors.red),
+                  icon: const Icon(Icons.bookmark_outline_outlined),
+                  activeIcon: const Icon(Icons.bookmark),
+                  isActive: isFavorite || isAddToLocalFav,
+                  text: 'Favorite'.tl,
+                  onPressed: openFavPanel,
+                  onLongPressed: quickFavorite,
+                  iconColor: context.useTextColor(Colors.purple),
                 ),
-              ComicDetailActionButton(
-                icon: const Icon(Icons.bookmark_outline_outlined),
-                activeIcon: const Icon(Icons.bookmark),
-                isActive: isFavorite || isAddToLocalFav,
-                text: 'Favorite'.tl,
-                onPressed: openFavPanel,
-                onLongPressed: quickFavorite,
-                iconColor: context.useTextColor(Colors.purple),
-              ),
-              readLaterAction,
-              if (comicSource.commentsLoader != null)
+                readLaterAction,
+                if (comicSource.commentsLoader != null)
+                  ComicDetailActionButton(
+                    icon: const Icon(Icons.comment),
+                    text: (comic.commentCount ?? 'Comments'.tl).toString(),
+                    onPressed: showComments,
+                    iconColor: context.useTextColor(Colors.green),
+                  ),
                 ComicDetailActionButton(
-                  icon: const Icon(Icons.comment),
-                  text: (comic.commentCount ?? 'Comments'.tl).toString(),
-                  onPressed: showComments,
-                  iconColor: context.useTextColor(Colors.green),
+                  icon: const Icon(Icons.share),
+                  text: 'Share'.tl,
+                  onPressed: share,
+                  iconColor: context.useTextColor(Colors.blue),
                 ),
-              ComicDetailActionButton(
-                icon: const Icon(Icons.share),
-                text: 'Share'.tl,
-                onPressed: share,
-                iconColor: context.useTextColor(Colors.blue),
-              ),
-            ],
-          ).fixHeight(48),
+              ],
+            ),
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: ConstrainedBox(

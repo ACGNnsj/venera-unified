@@ -589,25 +589,12 @@ class _SearchPageState extends State<SearchPage> {
         value.left,
         value.right.name,
       );
-      return ListTile(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Expanded(child: Text(value.left)),
-            if (!showMethod) const SizedBox(width: 12),
-            if (!showMethod && showTranslation)
-              Text(
-                subTitle,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Theme.of(context).colorScheme.outline,
-                ),
-              ),
-          ],
-        ),
-        subtitle: (showMethod && showTranslation) ? Text(subTitle) : null,
-        trailing: Text(value.right.name, style: const TextStyle(fontSize: 13)),
-        onTap: () => onSelected(value.left, value.right),
+      return SearchSuggestionTile(
+        value: value,
+        subTitle: subTitle,
+        showMethod: showMethod,
+        showTranslation: showTranslation,
+        onSelected: onSelected,
       );
     }
 
@@ -709,6 +696,63 @@ class SearchOptionWidget extends StatelessWidget {
             minWidth: 96,
           ),
       ],
+    );
+  }
+}
+
+/// A single tag suggestion row. Extracted so landscape/large-text layout can
+/// be regression-tested in isolation.
+class SearchSuggestionTile extends StatelessWidget {
+  const SearchSuggestionTile({
+    super.key,
+    required this.value,
+    required this.subTitle,
+    required this.showMethod,
+    required this.showTranslation,
+    required this.onSelected,
+  });
+
+  final Pair<String, TranslationType> value;
+
+  final String subTitle;
+
+  final bool showMethod;
+
+  final bool showTranslation;
+
+  final void Function(String, TranslationType?) onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      title: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Expanded(
+            child: Text(
+              value.left,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (!showMethod) const SizedBox(width: 12),
+          if (!showMethod && showTranslation)
+            Flexible(
+              child: Text(
+                subTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  color: Theme.of(context).colorScheme.outline,
+                ),
+              ),
+            ),
+        ],
+      ),
+      subtitle: (showMethod && showTranslation) ? Text(subTitle) : null,
+      trailing: Text(value.right.name, style: const TextStyle(fontSize: 13)),
+      onTap: () => onSelected(value.left, value.right),
     );
   }
 }

@@ -402,10 +402,17 @@ class CallbackSetting extends StatelessWidget {
     return ListTile(
       title: Text(title),
       subtitle: subtitle == null ? null : Text(subtitle!),
-      trailing: Button.normal(
-        onPressed: callback,
-        child: Text(actionTitle),
-      ).fixHeight(28),
+      trailing: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 36, maxWidth: 160),
+        child: Button.normal(
+          onPressed: callback,
+          child: Text(
+            actionTitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
       onTap: callback,
     );
   }

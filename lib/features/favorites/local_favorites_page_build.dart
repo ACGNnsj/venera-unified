@@ -74,6 +74,32 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
       });
     }
 
+    void openFilterDialog() {
+      final folder = widget.folder;
+      final request = ++_filterRequest;
+      showDialog(
+        context: context,
+        builder: (context) {
+          return _LocalFavoritesFilterDialog(
+            initReadFilterSelect: readFilterSelect,
+            updateConfig: (readFilter) {
+              if (!mounted ||
+                  widget.folder != folder ||
+                  request != _filterRequest) {
+                return;
+              }
+              _setState(() {
+                readFilterSelect = readFilter;
+                _invalidateDisplay();
+                _refreshReadingFilter();
+                _reconcileSelection();
+              });
+            },
+          );
+        },
+      );
+    }
+
     Widget body = SmoothCustomScrollView(
       controller: scrollController,
       slivers: [
@@ -168,40 +194,17 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
                   ),
                 ),
               const FavoriteDisplayButton(),
-              Tooltip(
-                message: "Filter".tl,
-                child: IconButton(
-                  icon: const Icon(Icons.sort_rounded),
-                  color: readFilterSelect != readFilterList[0]
-                      ? context.colorScheme.primaryContainer
-                      : null,
-                  onPressed: () {
-                    final folder = widget.folder;
-                    final request = ++_filterRequest;
-                    showDialog(
-                      context: context,
-                      builder: (context) {
-                        return _LocalFavoritesFilterDialog(
-                          initReadFilterSelect: readFilterSelect,
-                          updateConfig: (readFilter) {
-                            if (!mounted ||
-                                widget.folder != folder ||
-                                request != _filterRequest) {
-                              return;
-                            }
-                            _setState(() {
-                              readFilterSelect = readFilter;
-                              _invalidateDisplay();
-                              _refreshReadingFilter();
-                              _reconcileSelection();
-                            });
-                          },
-                        );
-                      },
-                    );
-                  },
+              if (!compactActions)
+                Tooltip(
+                  message: "Filter".tl,
+                  child: IconButton(
+                    icon: const Icon(Icons.sort_rounded),
+                    color: readFilterSelect != readFilterList[0]
+                        ? context.colorScheme.primaryContainer
+                        : null,
+                    onPressed: openFilterDialog,
+                  ),
                 ),
-              ),
               Tooltip(
                 message: "Search".tl,
                 child: IconButton(
@@ -234,8 +237,15 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
                     childFolders.length,
                     compactActions,
                     canSelect,
+                    readFilterSelect,
                   ),
                   entries: [
+                    if (compactActions)
+                      MenuEntry(
+                        icon: Icons.sort_rounded,
+                        text: "Filter".tl,
+                        onClick: openFilterDialog,
+                      ),
                     if (compactActions && canSelect)
                       MenuEntry(
                         icon: Icons.checklist_rounded,
