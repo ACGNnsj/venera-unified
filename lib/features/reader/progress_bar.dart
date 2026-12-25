@@ -40,7 +40,11 @@ class ReaderBottomBar extends StatelessWidget {
     final densityDelta = Theme.of(
       context,
     ).visualDensity.baseSizeAdjustment.dy.clamp(0.0, 16.0).toDouble();
-    return base + densityDelta;
+    // Scale the floor with text so content never exceeds the budget shared
+    // with ReaderScaffold's hide offset, brightness anchor and menu clearance.
+    final textScale = (MediaQuery.textScalerOf(context).scale(16.0) / 16.0)
+        .clamp(1.0, 2.0);
+    return (base + densityDelta) * textScale;
   }
 
   final String? label;
