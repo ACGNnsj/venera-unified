@@ -5,9 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/features/comic_details/comic_page_widgets.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
-import 'package:venera_unified/features/comic_source/models.dart';
-import 'package:venera_unified/features/comic_source/search_sources.dart';
-import 'package:venera_unified/features/comic_source/tags_translation.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/favorites/local_favorites_page.dart';
@@ -17,7 +14,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/global_state.dart';
 import 'package:venera_unified/foundation/res.dart';
 
-void _setViewport(WidgetTester tester, Size size, {double textScale = 1}) {
+void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
