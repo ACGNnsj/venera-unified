@@ -125,6 +125,7 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
                           : widget.entry.icon,
                       size: iconSize,
                       color: contentColor,
+                      semanticLabel: showLabel ? null : widget.entry.label,
                     ),
                     if (showLabel) ...[
                       const SizedBox(width: 4),

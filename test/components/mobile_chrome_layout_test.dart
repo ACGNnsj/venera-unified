@@ -272,6 +272,20 @@ void main() {
       expect(tester.getSize(find.byType(AppSearchBar)).height, greaterThan(56));
     });
 
+    testWidgets('hidden bottom nav label keeps an accessible name', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(320, 568));
+      await tester.pumpWidget(_app(_naviPane(tabCount: 7)));
+      await tester.pump();
+      // Top bar title plus the selected icon's accessible name when its
+      // visual label is hidden on a narrow 7-tab bar.
+      expect(
+        find.bySemanticsLabel('VeryLongSection_0_VeryLongLocalizedLabel'),
+        findsNWidgets(2),
+      );
+    });
+
     for (final entry in [
       (const Size(360, 640), 1.5, 5),
       (const Size(320, 568), 1.5, 5),
