@@ -14,6 +14,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/global_state.dart';
 import 'package:venera_unified/foundation/res.dart';
+import 'package:venera_unified/foundation/translations.dart';
 
 void _setViewport(WidgetTester tester, Size size) {
   tester.view.physicalSize = size;
@@ -244,6 +245,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(Badge), findsOneWidget);
+      expect(find.bySemanticsLabel('Filter active'.tl), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
