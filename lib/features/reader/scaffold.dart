@@ -49,6 +49,8 @@ import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/routing/settings.dart';
 
+part 'scaffold_panels.dart';
+
 class ReaderScaffold extends StatefulWidget {
   const ReaderScaffold({
     super.key,
@@ -85,32 +87,59 @@ class ReaderScaffold extends StatefulWidget {
   });
 
   final ReaderShellData data;
+
   final ReaderProgressRequest progress;
+
   final Future<void> Function() onExit;
+
   final VoidCallback? onFullscreen;
+
   final bool Function() onToggleAutomaticReading;
+
   final VoidCallback Function() acquireSidebarPause;
+
   final ReaderImagePickContext? Function() readImagePickContext;
+
   final ImageWork imageWork;
+
   final ReaderOrientation orientation;
+
   final VoidCallback? onRotate;
+
   final void Function(bool menuOpen) onSystemUiChanged;
+
   final ReaderChapterMenuRequest? Function() createChapterMenu;
+
   final Listenable favoriteChanges;
+
   final ReaderImageFavoriteQuery? Function() createFavoriteQuery;
+
   final ReaderImageFavoriteRequest? Function() createImageFavorite;
+
   final ReaderImageExportRequest? Function() createImageExport;
+
   final ReaderSettingsRequest? Function() createSettings;
+
   final ReaderChapterCommentsRequest? Function() createChapterComments;
+
   final ReaderChapterNavigationAction? chapterNavigation;
+
   final Widget child;
+
   final preferences.ReaderSettings Function()? readBrightnessSettings;
+
   final Listenable? brightnessChanges;
+
   final VoidCallback? onDiagnostics;
+
   final ValueChanged<KeyEvent>? onRemoteKey;
+
   final VoidCallback? onCancelRemoteKeys;
+
   final ReaderMenuLockPreferences Function()? readMenuLockPreferences;
+
   final ReaderMenuLockPositionWriter? saveMenuLockPosition;
+
   final Future<void> Function()? markMenuLockHintShown;
 
   /// Reports this state for keyboard-shortcut dispatch (menu/collect).
@@ -126,9 +155,13 @@ class ReaderScaffold extends StatefulWidget {
 
 class ReaderScaffoldState extends State<ReaderScaffold> {
   var _brightnessPreview = ReaderBrightnessPreview();
+
   Listenable? _brightnessSignals;
+
   Object? _topBarInputs, _bottomActionInputs, _brightnessOverlayInputs;
+
   Widget? _topBar, _brightnessPanel, _brightnessOverlay;
+
   List<Widget>? _bottomActions;
 
   Listenable get _brightnessChanges => _brightnessSignals ??= Listenable.merge([
@@ -172,7 +205,9 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   bool get isMenuLocked => _isMenuLocked;
 
   ReaderGesturePort? _gesturePort;
+
   ReaderGesturePort? get gestureDetectorState => _gesturePort;
+
   void onGesturePortChanged(ReaderGesturePort port, bool attached) {
     if (!attached && !identical(_gesturePort, port)) return;
     _gesturePort = attached ? port : null;
@@ -469,155 +504,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     );
   }
 
-  Widget _menuRegion({required bool visible, required Widget child}) =>
-      ExcludeFocus(
-        excluding: !visible,
-        child: ExcludeSemantics(
-          excluding: !visible,
-          child: IgnorePointer(
-            ignoring: !visible,
-            child: TickerMode(enabled: visible, child: child),
-          ),
-        ),
-      );
-
-  Widget _buildBrightnessOverlay() {
-    final inputs = (
-      _brightnessChanges,
-      widget.readBrightnessSettings,
-      widget.data.preferences.readerBrightnessEnabled,
-      widget.data.preferences.readerBrightness,
-    );
-    if (_brightnessOverlay != null && _brightnessOverlayInputs == inputs) {
-      return _brightnessOverlay!;
-    }
-    _brightnessOverlayInputs = inputs;
-    return _brightnessOverlay = ListenableBuilder(
-      listenable: _brightnessChanges,
-      builder: (context, _) {
-        // The live settings listener remains active between page reports.
-        final settings = _brightnessSettings;
-        return ReaderBrightnessOverlay(
-          enabled:
-              _brightnessPreview.enabled ?? settings.readerBrightnessEnabled,
-          brightness:
-              _brightnessPreview.brightness ?? settings.readerBrightness,
-        );
-      },
-    );
-  }
-
-  Widget buildTop() {
-    final showComments = shouldShowChapterComments();
-    final inputs = (
-      widget.data.title,
-      widget.data.chapterTitle,
-      showComments,
-      widget.imageWork,
-      widget.onDiagnostics != null,
-      appLocale,
-    );
-    if (_topBar != null && _topBarInputs == inputs) return _topBar!;
-    _topBarInputs = inputs;
-    return _topBar = ReaderTopBar(
-      title: widget.data.title,
-      chapterTitle: widget.data.chapterTitle,
-      onBack: () => unawaited(widget.onExit()),
-      actions: [
-        if (widget.onDiagnostics != null &&
-            widget.imageWork.diagnostics != null)
-          ListenableBuilder(
-            listenable: widget.imageWork.diagnostics!,
-            builder: (context, _) => Tooltip(
-              message: widget.imageWork.diagnostics!.isRecording
-                  ? 'Stop and review'.tl
-                  : 'Reading diagnostics'.tl,
-              child: IconButton(
-                icon: Icon(
-                  widget.imageWork.diagnostics!.isRecording
-                      ? Icons.stop_circle_outlined
-                      : Icons.speed,
-                ),
-                onPressed: () {
-                  if (_isOpen) openOrClose();
-                  widget.onDiagnostics!();
-                },
-              ),
-            ),
-          ),
-        if (showComments)
-          Tooltip(
-            message: "Chapter Comments".tl,
-            child: IconButton(
-              icon: const Icon(Icons.comment),
-              onPressed: openChapterComments,
-            ),
-          ),
-        Tooltip(
-          message: 'Lock reader menu'.tl,
-          child: IconButton(
-            key: const ValueKey('reader-menu-lock'),
-            icon: const Icon(Icons.lock_outline),
-            onPressed: lockMenu,
-          ),
-        ),
-        _TranslationToggle(data: widget.data, update: update),
-        if (widget.onTranslatePage != null)
-          Tooltip(
-            message: "Translate page".tl,
-            child: IconButton(
-              icon: const Icon(Icons.translate),
-              onPressed: () => unawaited(widget.onTranslatePage!(context)),
-            ),
-          ),
-        Tooltip(
-          message: "Settings".tl,
-          child: IconButton(
-            icon: const Icon(Icons.settings),
-            onPressed: openSetting,
-          ),
-        ),
-      ],
-    );
-  }
-
   late var _favorites = _createFavorites();
-
-  ReaderImageFavoriteController
-  _createFavorites() => ReaderImageFavoriteController(
-    work: widget.imageWork,
-    onChanged: () {
-      // Keep background status reads available to quick collection. Only
-      // visible controls need repainting; invalidation still rebinds a query.
-      if (mounted &&
-          (isOpen ||
-              _favorites.status == ReaderImageFavoriteStatus.unavailable)) {
-        update();
-      }
-    },
-    cancelSelection: _selectionOverlay.cancel,
-    onUnsupported: () => showToast(
-      message: 'Local comic collection is not supported at present'.tl,
-      context: context,
-    ),
-    onResult: (result) => showToast(
-      message: switch (result) {
-        ImageFavoriteResult.protectedCover =>
-          'The cover cannot be uncollected here'.tl,
-        ImageFavoriteResult.chapterOrderChanged =>
-          'The chapter order of the comic may have changed, temporarily not supported for collection'
-              .tl,
-        ImageFavoriteResult.collected => 'Successfully collected'.tl,
-        ImageFavoriteResult.uncollected => 'Uncollected the image'.tl,
-      },
-      context: context,
-      seconds: 1,
-    ),
-    onError: (error, stack) {
-      Log.error('Image Favorite', error, stack);
-      showToast(message: error.toString(), context: context, seconds: 1);
-    },
-  );
 
   void _imageFavoritesChanged() => _favorites.invalidate();
 
@@ -630,11 +517,6 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             selection.isCurrent(widget.readImagePickContext())
         ? selection.index
         : null;
-  }
-
-  Widget buildBottom() {
-    _favorites.bind(widget.createFavoriteQuery());
-    return _buildBottom();
   }
 
   Future<void> _showKeyboardShortcuts() async {
@@ -757,55 +639,6 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     );
   }
 
-  Widget buildBrightnessPanel() => _brightnessPanel ??= SettingsSaveScope(
-    work: widget.imageWork,
-    child: ReaderBrightnessSetting(
-      comicId: widget.data.comicId,
-      sourceKey: widget.data.sourceKey,
-      preview: _brightnessPreview,
-      panel: true,
-      onChanged: _onSettingChanged,
-    ),
-  );
-
-  Widget _buildInformation() {
-    final preferences = widget.data.preferences;
-    final progress = widget.progress;
-    final showPage = preferences.showPageNumberInReader && progress.maxPage > 0;
-    final showStatus = preferences.enableClockAndBatteryInfoInReader;
-    if (!showPage && !showStatus) return const SizedBox.shrink();
-    final padding = context.padding;
-    return Positioned(
-      bottom: 13 + padding.bottom,
-      left: 25 + padding.left,
-      right: 25 + padding.right,
-      child: IgnorePointer(
-        child: OverflowBar(
-          alignment: showPage
-              ? MainAxisAlignment.spaceBetween
-              : MainAxisAlignment.end,
-          spacing: 12,
-          overflowSpacing: 4,
-          overflowAlignment: OverflowBarAlignment.end,
-          children: [
-            if (showPage)
-              ReaderPageInfo(
-                page: progress.page,
-                maxPage: progress.maxPage,
-                chapterTitle: widget.data.hasChapters
-                    ? widget.data.chapterTitle ?? 'E${progress.chapter}'
-                    : null,
-              ),
-            if (showStatus)
-              const ReaderStatusInfo(
-                key: ValueKey('reader-status-information'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void openChapterDrawer() {
     if (!mounted || _isMenuLocked) return;
     final request = widget.createChapterMenu();
@@ -826,6 +659,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   }
 
   ReaderImageExportBinding? _exporter;
+
   ReaderImageExportBinding get _imageExporter =>
       _exporter ??= ReaderImageExportBinding(
         context: context,
@@ -836,8 +670,10 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       );
 
   void saveCurrentImage() => unawaited(_imageExporter.export(sharing: false));
+
   void saveCurrentImageAs() =>
       unawaited(_imageExporter.export(sharing: false, chooseLocation: true));
+
   void share() => unawaited(_imageExporter.export(sharing: true));
 
   void openSetting() {
@@ -946,59 +782,5 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final releasePause = widget.acquireSidebarPause();
     if (_isOpen) openOrClose();
     return _selectionOverlay.show(context).whenComplete(releasePause);
-  }
-}
-
-/// Per-comic image-translation switch, next to the page-translation action.
-///
-/// Turning it on swaps the reader to stored translations (providers pick the
-/// key up on rebuild) and schedules background translation for displayed
-/// pages; turning it off falls back to the originals. Failures retry with
-/// backoff on rebuild, so no manual retry is exposed. The icon is tinted
-/// while on, and the tooltip warns when the source-language OCR models are
-/// not downloaded yet.
-class _TranslationToggle extends StatelessWidget {
-  const _TranslationToggle({required this.data, required this.update});
-
-  final ReaderShellData data;
-  final VoidCallback update;
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = ImageTranslationService.isEnabledForComic(
-      data.comicId,
-      data.sourceKey,
-    );
-    var ready = true;
-    if (enabled) {
-      final config = TranslationConfig.of(data.comicId, data.sourceKey);
-      ready = ImageTranslationService.isReadyForLang(config.sourceLang);
-    }
-    final scheme = context.colorScheme;
-    return Tooltip(
-      message: !enabled
-          ? "Image translation off".tl
-          : ready
-          ? "Image translation on".tl
-          : "Translation models missing".tl,
-      child: IconButton(
-        icon: Icon(
-          Icons.translate,
-          color: !enabled
-              ? null
-              : ready
-              ? scheme.primary
-              : scheme.error,
-        ),
-        onPressed: () {
-          ImageTranslationService.setEnabledForComic(
-            data.comicId,
-            data.sourceKey,
-            !enabled,
-          );
-          update();
-        },
-      ),
-    );
   }
 }
