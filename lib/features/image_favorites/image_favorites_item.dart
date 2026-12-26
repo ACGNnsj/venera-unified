@@ -232,10 +232,6 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
                   height: 128,
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.medium,
-                  cacheWidth: coverCacheWidth(
-                    logicalWidth: 96,
-                    devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                  ),
                 ),
               ),
             ),

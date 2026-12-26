@@ -517,12 +517,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                           image: image,
                           width: double.infinity,
                           height: double.infinity,
-                          cacheWidth: coverCacheWidth(
-                            logicalWidth: 144 * 0.72,
-                            devicePixelRatio: MediaQuery.devicePixelRatioOf(
-                              context,
-                            ),
-                          ),
                         ),
                       ),
               ),

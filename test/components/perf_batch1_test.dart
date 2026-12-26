@@ -1,14 +1,10 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/components/effects.dart';
 import 'package:venera_unified/components/image.dart';
-import 'package:venera_unified/features/history/image_favorites_models.dart';
-import 'package:venera_unified/features/image_favorites/image_favorites_item.dart';
 import 'package:venera_unified/features/reader/comic_image.dart';
 
 // 1x1 transparent PNG.
@@ -119,6 +115,22 @@ class _StreamProvider extends ImageProvider<_StreamProvider> {
   ) => completer;
 }
 
+class _ErrorProvider extends ImageProvider<_ErrorProvider> {
+  const _ErrorProvider();
+
+  @override
+  Future<_ErrorProvider> obtainKey(ImageConfiguration configuration) async =>
+      this;
+
+  @override
+  ImageStreamCompleter loadImage(
+    _ErrorProvider key,
+    ImageDecoderCallback decode,
+  ) {
+    throw Exception('boom');
+  }
+}
+
 class _FrameCompleter extends ImageStreamCompleter {
   _FrameCompleter(ImageInfo info) {
     setImage(info);
@@ -141,23 +153,17 @@ class _FrameProvider extends ImageProvider<_FrameProvider> {
   ) => _FrameCompleter(ImageInfo(image: image.clone()));
 }
 
-void _setViewport(WidgetTester tester, {double dpr = 1.0}) {
-  tester.view.physicalSize = Size(360 * dpr, 640 * dpr);
-  tester.view.devicePixelRatio = dpr;
-  addTearDown(tester.view.reset);
-  addTearDown(() => tester.view.physicalSize = const Size(800, 600));
-}
-
 void main() {
   group('Perf Batch 1 image and render optimizations', () {
-    testWidgets('BlurEffect skips BackdropFilter when blur is zero', (
-      tester,
-    ) async {
+    testWidgets('BlurEffect disables filter when blur is zero', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: BlurEffect(blur: 0, child: SizedBox())),
       );
-      expect(find.byType(BackdropFilter), findsNothing);
       expect(find.byType(ClipRRect), findsOneWidget);
+      expect(
+        tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+        isFalse,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
@@ -168,13 +174,19 @@ void main() {
           ),
         ),
       );
-      expect(find.byType(BackdropFilter), findsNothing);
       expect(find.byType(ClipRRect), findsOneWidget);
+      expect(
+        tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+        isFalse,
+      );
 
       await tester.pumpWidget(
         const MaterialApp(home: BlurEffect(blur: 15, child: SizedBox())),
       );
-      expect(find.byType(BackdropFilter), findsOneWidget);
+      expect(
+        tester.widget<BackdropFilter>(find.byType(BackdropFilter)).enabled,
+        isTrue,
+      );
     });
 
     testWidgets('AnimatedImage does not subscribe to progress chunks', (
@@ -202,64 +214,38 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('image favorites item decodes at grid cacheWidth', (
+    testWidgets('AnimatedImage clears previous error when switching sources', (
       tester,
     ) async {
-      final cacheDir = Directory.systemTemp.createTempSync('perf_batch1_');
-      App.cachePath = cacheDir.path;
-      addTearDown(() => cacheDir.deleteSync(recursive: true));
-      _setViewport(tester, dpr: 3.0);
-      final favorite = ImageFavorite(
-        1,
-        'image-key',
-        false,
-        'eid',
-        'comic-id',
-        0,
-        'source',
-        'Chapter 1',
-      );
-      final comic = ImageFavoritesComic(
-        'comic-id',
-        [
-          ImageFavoritesEp('eid', 0, [favorite], 'Chapter 1', 1),
-        ],
-        'Title',
-        'source',
-        const [],
-        const [],
-        DateTime(2026),
-        '',
-        const {},
-        '',
-        1,
-      );
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(
-            body: ImageFavoritesItem(
-              imageFavoritesComic: comic,
-              selectedImageFavorites: const {},
-              addSelected: (_) {},
-              multiSelectMode: false,
-            ),
+          home: AnimatedImage(
+            image: const _ErrorProvider(),
+            width: 96,
+            height: 128,
           ),
         ),
       );
-      final animated = tester.widget<AnimatedImage>(find.byType(AnimatedImage));
-      expect(animated.image, isA<ResizeImage>());
-      expect((animated.image as ResizeImage).width, 288);
-      expect(
-        coverCacheWidth(logicalWidth: 144 * 0.72, devicePixelRatio: 3.0),
-        312,
+      await tester.pump();
+      expect(find.byIcon(Icons.error), findsOneWidget);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AnimatedImage(
+            image: _StreamProvider(_ChunkCompleter()),
+            width: 96,
+            height: 128,
+          ),
+        ),
       );
-      // Dispose the item (cancels the network load attempt) and drain the
-      // full 2s/4s/8s retry chain so no FakeAsync timer outlives the test.
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.error), findsNothing);
       await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 20));
     });
 
-    testWidgets('ComicImage static caches are bounded', (tester) async {
+    testWidgets('ComicImage static caches are bounded and evict oldest', (
+      tester,
+    ) async {
       ComicImageState.clear();
       final image = await tester.runAsync(() async {
         final codec = await ui.instantiateImageCodec(Uint8List.fromList(_png));
@@ -278,10 +264,12 @@ void main() {
         ),
       );
       await tester.pump();
-      final stats = ComicImageState.cacheStats;
-      expect(stats.$1, lessThanOrEqualTo(2048));
-      expect(stats.$2, lessThanOrEqualTo(2048));
-      expect(stats.$1, greaterThan(0));
+      final caches = ComicImageState.debugCaches;
+      expect(caches.$1.length, lessThanOrEqualTo(2048));
+      expect(caches.$2.length, lessThanOrEqualTo(2048));
+      expect(caches.$1.length, greaterThan(0));
+      expect(caches.$1.containsKey(providers.first.hashCode), isFalse);
+      expect(caches.$1.containsKey(providers.last.hashCode), isTrue);
       await tester.pumpWidget(const SizedBox());
       ComicImageState.clear();
       image!.dispose();

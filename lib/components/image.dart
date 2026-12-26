@@ -241,6 +241,7 @@ class _AnimatedImageState extends State<AnimatedImage>
     }
 
     setState(() {
+      _lastException = null;
       _frameNumber = null;
       _wasSynchronouslyLoaded = false;
     });
