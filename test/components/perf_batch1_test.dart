@@ -270,6 +270,16 @@ void main() {
       expect(caches.$1.length, greaterThan(0));
       expect(caches.$1.containsKey(providers.first.hashCode), isFalse);
       expect(caches.$1.containsKey(providers.last.hashCode), isTrue);
+      final cached = caches.$1.length;
+      expect(
+        () => caches.$1[providers.last.hashCode] = Size.zero,
+        throwsUnsupportedError,
+      );
+      expect(
+        () => caches.$2.add(providers.last.hashCode),
+        throwsUnsupportedError,
+      );
+      expect(caches.$1.length, cached);
       await tester.pumpWidget(const SizedBox());
       ComicImageState.clear();
       image!.dispose();

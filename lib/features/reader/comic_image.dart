@@ -187,7 +187,8 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   // retried; a probed size is an estimate until the real decode overwrites
   // it (build() already does that when _imageInfo != null).
   static final Set<int> _probePending = {}, _failed = {};
-  static (Map<int, Size>, Set<int>) get debugCaches => (_cache, _failed);
+  static (Map<int, Size>, Set<int>) get debugCaches =>
+      (Map.unmodifiable(_cache), Set.unmodifiable(_failed));
   static const int _cap = 2048;
   static void _putCachedSize(int key, Size size) {
     if (!_cache.containsKey(key) && _cache.length >= _cap) {
