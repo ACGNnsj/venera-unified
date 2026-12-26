@@ -221,8 +221,9 @@ class CacheManager {
         [key],
       );
       if (await file.exists()) {
-        _subtractSize(await file.length());
+        final size = await file.length();
         await file.delete();
+        _subtractSize(size);
       }
       return null;
     }
@@ -272,8 +273,8 @@ class CacheManager {
       var file = File('$_cachePath/$dir/$name');
       if (await file.exists()) {
         var size = await file.length();
-        _subtractSize(size);
         await file.delete();
+        _subtractSize(size);
       }
     }
     if (res.isNotEmpty) {
@@ -301,27 +302,32 @@ class CacheManager {
         break;
       }
       final removedKeys = <String>[];
-      for (var row in res) {
-        var key = row['key'] as String;
-        var dir = row['dir'] as String;
-        var name = row['name'] as String;
-        var file = File('$_cachePath/$dir/$name');
-        removedKeys.add(key);
-        if (await file.exists()) {
-          var size = await file.length();
-          await file.delete();
-          _subtractSize(size);
-          if (_currentSize <= _limitSize) {
-            break;
+      try {
+        for (var row in res) {
+          var key = row['key'] as String;
+          var dir = row['dir'] as String;
+          var name = row['name'] as String;
+          var file = File('$_cachePath/$dir/$name');
+          if (await file.exists()) {
+            var size = await file.length();
+            await file.delete();
+            removedKeys.add(key);
+            _subtractSize(size);
+            if (_currentSize <= _limitSize) {
+              break;
+            }
+          } else {
+            removedKeys.add(key);
           }
         }
-      }
-      if (removedKeys.isNotEmpty) {
-        final placeholders = List.filled(removedKeys.length, '?').join(', ');
-        _db.execute(
-          'DELETE FROM cache WHERE key IN ($placeholders)',
-          removedKeys,
-        );
+      } finally {
+        if (removedKeys.isNotEmpty) {
+          final placeholders = List.filled(removedKeys.length, '?').join(', ');
+          _db.execute(
+            'DELETE FROM cache WHERE key IN ($placeholders)',
+            removedKeys,
+          );
+        }
       }
     }
   }
@@ -376,8 +382,9 @@ class CacheManager {
         '$_cachePath/${row['dir'] as String}/${row['name'] as String}',
       );
       if (await file.exists()) {
-        _subtractSize(await file.length());
+        final size = await file.length();
         await file.delete();
+        _subtractSize(size);
       }
       removed++;
     }
