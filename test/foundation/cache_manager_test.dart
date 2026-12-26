@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/cache_scan.dart';
 
@@ -156,6 +157,84 @@ void main() {
     expect(await (await second.manager.findCache('same'))!.readAsBytes(), [
       2,
       3,
+    ]);
+  });
+
+  test('creates indexes for expires, dir/name, and cover_validation', () async {
+    final f = fixture();
+    await f.manager.writeCache('indexed', [1, 2, 3]);
+    final db = sqlite3.open('${f.root.path}/cache.db');
+    try {
+      final names = db
+          .select("SELECT name FROM sqlite_master WHERE type = 'index'")
+          .map((row) => row['name'] as String)
+          .toSet();
+      expect(
+        names,
+        containsAll([
+          'idx_cache_expires',
+          'idx_cache_dir_name',
+          'idx_cover_validation_checked_at',
+        ]),
+      );
+    } finally {
+      db.close();
+    }
+  });
+
+  test(
+    'findCache throttles expires refresh within 80 percent retention window',
+    () async {
+      final f = fixture();
+      await f.manager.writeCache('fresh', [1, 2, 3]);
+      final db = sqlite3.open('${f.root.path}/cache.db');
+      try {
+        int readExpires() =>
+            db.select('SELECT expires FROM cache WHERE key = ?', [
+                  'fresh',
+                ]).first['expires']
+                as int;
+
+        final initialExpires = readExpires();
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        expect(await f.manager.findCache('fresh'), isNotNull);
+        expect(readExpires(), initialExpires);
+
+        final nearStale =
+            DateTime.now().millisecondsSinceEpoch +
+            const Duration(days: 1).inMilliseconds;
+        db.execute('UPDATE cache SET expires = ? WHERE key = ?', [
+          nearStale,
+          'fresh',
+        ]);
+        expect(await f.manager.findCache('fresh'), isNotNull);
+        expect(readExpires(), greaterThan(nearStale));
+      } finally {
+        db.close();
+      }
+    },
+  );
+
+  test('findCache deducts currentSize when removing an expired file', () async {
+    final f = fixture();
+    await f.manager.writeCache('expiring', [1, 2, 3, 4, 5], -1000);
+    expect(f.manager.currentSize, 5);
+    expect(await f.manager.findCache('expiring'), isNull);
+    expect(f.manager.currentSize, 0);
+  });
+
+  test('writeCache supports unmodifiable view and copy: false', () async {
+    final f = fixture();
+    final view = UnmodifiableUint8ListView(Uint8List.fromList([7, 8, 9]));
+    await f.manager.writeCache('view', view);
+    expect(await (await f.manager.findCache('view'))!.readAsBytes(), [7, 8, 9]);
+
+    final owned = Uint8List.fromList([4, 5, 6]);
+    await f.manager.writeCache('owned', owned, null, false);
+    expect(await (await f.manager.findCache('owned'))!.readAsBytes(), [
+      4,
+      5,
+      6,
     ]);
   });
 }

@@ -90,6 +90,16 @@ class CacheManager {
         last_modified TEXT
       )
       ''');
+      database.execute(
+        'CREATE INDEX IF NOT EXISTS idx_cache_expires ON cache (expires)',
+      );
+      database.execute(
+        'CREATE INDEX IF NOT EXISTS idx_cache_dir_name ON cache (dir, name)',
+      );
+      database.execute(
+        'CREATE INDEX IF NOT EXISTS idx_cover_validation_checked_at '
+        'ON cover_validation (checked_at DESC)',
+      );
       _db = database;
     } catch (_) {
       database.close();
@@ -140,9 +150,24 @@ class CacheManager {
       ? const Duration(days: 36500).inMilliseconds
       : Duration(days: _retentionDays).inMilliseconds;
 
-  /// Write cache to disk.
-  Future<void> writeCache(String key, List<int> data, [int? duration]) {
-    final bytes = Uint8List.fromList(data);
+  void _subtractSize(int bytes) {
+    if (bytes <= 0) return;
+    _currentSize = _currentSize > bytes ? _currentSize - bytes : 0;
+  }
+
+  /// Write cache to disk. Set [copy] to false only when the caller guarantees
+  /// [data] will not be mutated after this call.
+  Future<void> writeCache(
+    String key,
+    List<int> data, [
+    int? duration,
+    bool copy = true,
+  ]) {
+    final bytes = (!copy && data is Uint8List)
+        ? data
+        : (data is UnmodifiableUint8ListView
+              ? data
+              : Uint8List.fromList(data));
     return _enqueue(() => _writeCache(key, bytes, duration));
   }
 
@@ -200,21 +225,25 @@ class CacheManager {
         [key],
       );
       if (await file.exists()) {
+        _subtractSize(await file.length());
         await file.delete();
       }
       return null;
     }
     if (await file.exists()) {
-      // update time
-      var expires = now + _retentionDurationMs;
-      _db.execute(
-        '''
-        UPDATE cache
-        SET expires = ?
-        WHERE key = ?
-      ''',
-        [expires, key],
-      );
+      final retentionMs = _retentionDurationMs;
+      final refreshThreshold = now + (retentionMs * 4) ~/ 5;
+      if (expires < refreshThreshold || expires > now + retentionMs) {
+        final nextExpires = now + retentionMs;
+        _db.execute(
+          '''
+          UPDATE cache
+          SET expires = ?
+          WHERE key = ?
+        ''',
+          [nextExpires, key],
+        );
+      }
       return file;
     } else {
       _db.execute(
@@ -247,7 +276,7 @@ class CacheManager {
       var file = File('$_cachePath/$dir/$name');
       if (await file.exists()) {
         var size = await file.length();
-        _currentSize = _currentSize - size;
+        _subtractSize(size);
         await file.delete();
       }
     }
@@ -263,45 +292,40 @@ class CacheManager {
 
     while (_currentSize > _limitSize) {
       var res = _db.select('''
-          SELECT * FROM cache
+          SELECT key, dir, name FROM cache
           ORDER BY expires ASC
-          limit 10
+          LIMIT 10
         ''');
       if (res.isEmpty) {
         // There are many files unmanaged by the cache manager.
         // Clear all cache.
         await Directory(_cachePath).delete(recursive: true);
         Directory(_cachePath).createSync(recursive: true);
+        _currentSize = 0;
         break;
       }
+      final removedKeys = <String>[];
       for (var row in res) {
         var key = row['key'] as String;
         var dir = row['dir'] as String;
         var name = row['name'] as String;
         var file = File('$_cachePath/$dir/$name');
+        removedKeys.add(key);
         if (await file.exists()) {
           var size = await file.length();
           await file.delete();
-          _db.execute(
-            '''
-              DELETE FROM cache
-              WHERE key = ?
-            ''',
-            [key],
-          );
-          _currentSize = _currentSize - size;
+          _subtractSize(size);
           if (_currentSize <= _limitSize) {
             break;
           }
-        } else {
-          _db.execute(
-            '''
-              DELETE FROM cache
-              WHERE key = ?
-            ''',
-            [key],
-          );
         }
+      }
+      if (removedKeys.isNotEmpty) {
+        final placeholders = List.filled(removedKeys.length, '?').join(', ');
+        _db.execute(
+          'DELETE FROM cache WHERE key IN ($placeholders)',
+          removedKeys,
+        );
       }
     }
   }
@@ -336,7 +360,7 @@ class CacheManager {
     ''',
       [key],
     );
-    _currentSize -= fileSize;
+    _subtractSize(fileSize);
   }
 
   /// Deletes every cache entry whose key starts with [prefix], returning the
@@ -356,7 +380,7 @@ class CacheManager {
         '$_cachePath/${row['dir'] as String}/${row['name'] as String}',
       );
       if (await file.exists()) {
-        _currentSize -= await file.length();
+        _subtractSize(await file.length());
         await file.delete();
       }
       removed++;
