@@ -208,7 +208,7 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
       await file.copyMem(staging);
       await File(staging).rename(target);
       // Drop any earlier cover of this collection now the new one is written.
-      for (final e in dir.listSync()) {
+      await for (final e in dir.list()) {
         if (e is File && e.path != target && e.name.startsWith('${c.id}_')) {
           await e.deleteIgnoreError();
         }

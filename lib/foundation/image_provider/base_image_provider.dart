@@ -119,27 +119,70 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
 
   static const int maxImagePixel = 2560 * 1440;
 
+  static const int maxSingleEdgePixel = 8192;
+
+  int? get maxDecodeWidth => null;
+
+  int? get maxDecodeHeight => null;
+
+  @visibleForTesting
+  TargetImageSize debugTargetSizeForImage(int width, int height) =>
+      targetSizeForImage(width, height);
+
   @protected
-  TargetImageSize targetSizeForImage(int width, int height) => enableResize
-      ? _getTargetSize(width, height)
-      : TargetImageSize(width: width, height: height);
+  TargetImageSize targetSizeForImage(int width, int height) {
+    final base = enableResize
+        ? _getTargetSize(width, height)
+        : TargetImageSize(width: width, height: height);
+    return _applyDecodeBounds(base.width ?? width, base.height ?? height);
+  }
+
+  TargetImageSize _applyDecodeBounds(int width, int height) {
+    if (width <= 0 || height <= 0) {
+      return TargetImageSize(width: width, height: height);
+    }
+    final maxW = maxDecodeWidth;
+    final maxH = maxDecodeHeight;
+    var scale = 1.0;
+    if (maxW != null && maxW > 0 && width > maxW) {
+      scale = min(scale, maxW / width);
+    }
+    if (maxH != null && maxH > 0 && height > maxH) {
+      scale = min(scale, maxH / height);
+    }
+    if (scale >= 1.0) {
+      return TargetImageSize(width: width, height: height);
+    }
+    return TargetImageSize(
+      width: max(1, (width * scale).round()),
+      height: max(1, (height * scale).round()),
+    );
+  }
 
   static TargetImageSize _getTargetSize(int width, int height) {
     // ignore invalid size
     if (width <= 0 || height <= 0) {
       return TargetImageSize(width: width, height: height);
     }
-    // ignore too wide or too tall image
+    // Cap extreme-aspect strips at a safe single-edge GPU texture ceiling.
     final imageRatio = width / height;
     if (imageRatio > 2 || imageRatio < 0.5) {
+      final longest = max(width, height);
+      if (longest > maxSingleEdgePixel) {
+        final ratio = maxSingleEdgePixel / longest;
+        return TargetImageSize(
+          width: max(1, (width * ratio).round()),
+          height: max(1, (height * ratio).round()),
+        );
+      }
       return TargetImageSize(width: width, height: height);
     }
     // resize if too large
     if (width * height > maxImagePixel) {
       final ratio = sqrt(maxImagePixel / (width * height));
       return TargetImageSize(
-        width: (width * ratio).round(),
-        height: (height * ratio).round(),
+        width: max(1, (width * ratio).round()),
+        height: max(1, (height * ratio).round()),
       );
     }
     return TargetImageSize(width: width, height: height);
@@ -357,11 +400,14 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
 
   @override
   bool operator ==(Object other) {
-    return other is BaseImageProvider<T> && key == other.key;
+    return other is BaseImageProvider<T> &&
+        key == other.key &&
+        maxDecodeWidth == other.maxDecodeWidth &&
+        maxDecodeHeight == other.maxDecodeHeight;
   }
 
   @override
-  int get hashCode => key.hashCode;
+  int get hashCode => Object.hash(key, maxDecodeWidth, maxDecodeHeight);
 
   @override
   String toString() {

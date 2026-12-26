@@ -173,6 +173,8 @@ class SourceCommentTileState extends State<SourceCommentTile> {
                           image: CachedImageProvider(
                             comment.avatar!,
                             sourceKey: request.sourceKey,
+                            maxWidth: 108,
+                            maxHeight: 108,
                           ),
                         ),
                 ),

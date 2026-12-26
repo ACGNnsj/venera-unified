@@ -227,7 +227,11 @@ class _ImageFavoritesItemState extends State<ImageFavoritesItem>
               child: Hero(
                 tag: "${image.sourceKey}${image.ep}${image.page}",
                 child: AnimatedImage(
-                  image: ImageFavoritesProvider(image),
+                  image: ImageFavoritesProvider(
+                    image,
+                    maxWidth: 288,
+                    maxHeight: 384,
+                  ),
                   width: 96,
                   height: 128,
                   fit: BoxFit.cover,
