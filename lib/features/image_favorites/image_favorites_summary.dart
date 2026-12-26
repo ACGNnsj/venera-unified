@@ -195,7 +195,10 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
     }
     var maxCount = data.map((e) => e.count).reduce((a, b) => a > b ? a : b);
     final countPainter = TextPainter(
-      text: TextSpan(text: maxCount.toString(), style: ts.s12),
+      text: TextSpan(
+        text: maxCount.toString(),
+        style: DefaultTextStyle.of(context).style.merge(ts.s12),
+      ),
       textDirection: TextDirection.ltr,
       textScaler: MediaQuery.textScalerOf(context),
     )..layout();
