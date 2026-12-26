@@ -415,7 +415,7 @@ class _ComicDescription extends StatelessWidget {
               builder: (context, constraints) {
                 final tagHeight =
                     (MediaQuery.textScalerOf(context).scale(12) * 1.4 + 4)
-                        .clamp(21.0, 64.0);
+                        .clamp(21.0, double.infinity);
                 final rowStride = tagHeight + 3;
                 if (constraints.maxHeight < tagHeight) {
                   return Container();

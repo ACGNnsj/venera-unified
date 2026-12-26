@@ -184,10 +184,7 @@ void main() {
         lessThanOrEqualTo(30),
       );
       final countColumn = find
-          .ancestor(
-            of: find.text('1234').last,
-            matching: find.byType(SizedBox),
-          )
+          .ancestor(of: find.text('1234').last, matching: find.byType(SizedBox))
           .first;
       final otherCountColumn = find
           .ancestor(of: find.text('999'), matching: find.byType(SizedBox))
@@ -286,6 +283,45 @@ void main() {
           )
           .first;
       expect(tester.getRect(capsule).height, greaterThanOrEqualTo(51));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('detailed comic tile tag capsule does not clip at 4.0x text', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: SizedBox(
+              height: 260,
+              child: ComicTile(
+                comic: const Comic(
+                  'Tag Test Comic',
+                  '',
+                  'id',
+                  null,
+                  ['group:longTagName'],
+                  '',
+                  'source',
+                  null,
+                  null,
+                ),
+                displayMode: ComicTileDisplayMode.detailed,
+              ),
+            ),
+          ),
+          textScale: 4.0,
+        ),
+      );
+      await tester.pump();
+      final capsule = find
+          .ancestor(
+            of: find.text('longTagName'),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(tester.getRect(capsule).height, greaterThanOrEqualTo(70));
       expect(tester.takeException(), isNull);
     });
 
