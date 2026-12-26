@@ -4,6 +4,7 @@ import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
+import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 import 'package:venera_unified/features/local_comics/download_task.dart';
@@ -142,16 +143,18 @@ class _DownloadingPageState extends State<DownloadingPage> {
                   tooltip: "Select All".tl,
                   onPressed: _selectAll,
                 ),
-                IconButton(
-                  icon: const Icon(Icons.deselect),
-                  tooltip: "Deselect".tl,
-                  onPressed: _exitSelection,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.flip),
-                  tooltip: "Invert Selection".tl,
-                  onPressed: _invertSelection,
-                ),
+                if (context.width >= changePoint)
+                  IconButton(
+                    icon: const Icon(Icons.deselect),
+                    tooltip: "Deselect".tl,
+                    onPressed: _exitSelection,
+                  ),
+                if (context.width >= changePoint)
+                  IconButton(
+                    icon: const Icon(Icons.flip),
+                    tooltip: "Invert Selection".tl,
+                    onPressed: _invertSelection,
+                  ),
                 IconButton(
                   icon: const Icon(Icons.pause),
                   tooltip: "Pause".tl,
@@ -166,6 +169,22 @@ class _DownloadingPageState extends State<DownloadingPage> {
                   tooltip: "Cancel".tl,
                   onPressed: selected.isEmpty ? null : _cancelSelected,
                 ),
+                if (context.width < changePoint)
+                  MenuButton(
+                    menuIdentity: 'downloading-multi-select',
+                    entries: [
+                      MenuEntry(
+                        icon: Icons.flip,
+                        text: "Invert Selection".tl,
+                        onClick: _invertSelection,
+                      ),
+                      MenuEntry(
+                        icon: Icons.deselect,
+                        text: "Deselect".tl,
+                        onClick: _exitSelection,
+                      ),
+                    ],
+                  ),
               ]
             : null,
         body: ListView.builder(

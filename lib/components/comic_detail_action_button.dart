@@ -73,7 +73,13 @@ class ComicDetailActionButton extends StatelessWidget {
                     else
                       (isActive ?? false) ? (activeIcon ?? icon) : icon,
                     const SizedBox(width: 8),
-                    Text(text),
+                    Flexible(
+                      child: Text(
+                        text,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ).paddingHorizontal(16),
               ),

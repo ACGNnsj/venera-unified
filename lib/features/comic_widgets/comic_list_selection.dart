@@ -142,10 +142,20 @@ extension _ComicListSelection on ComicListState {
   Widget _buildPageSelector() {
     return Row(
       children: [
-        FilledButton(
-          onPressed: _page > 1 ? () => _showPage(_page - 1) : null,
-          child: Text("Back".tl),
-        ).fixWidth(84),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 72),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onPressed: _page > 1 ? () => _showPage(_page - 1) : null,
+            child: Text(
+              "Back".tl,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
         Expanded(
           child: Center(
             child: Material(
@@ -201,22 +211,35 @@ extension _ComicListSelection on ComicListState {
                     horizontal: 16,
                     vertical: 6,
                   ),
-                  child: Text(
-                    "Page @page".tlParams({
-                      "page": "$_page / ${_maxPage ?? '?'}",
-                    }),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      "Page @page".tlParams({
+                        "page": "$_page / ${_maxPage ?? '?'}",
+                      }),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-        FilledButton(
-          onPressed: _page < (_maxPage ?? (_page + 1))
-              ? () => _showPage(_page + 1)
-              : null,
-          child: Text("Next".tl),
-        ).fixWidth(84),
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 72),
+          child: FilledButton(
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+            onPressed: _page < (_maxPage ?? (_page + 1))
+                ? () => _showPage(_page + 1)
+                : null,
+            child: Text(
+              "Next".tl,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ),
       ],
     ).paddingVertical(8).paddingHorizontal(16);
   }

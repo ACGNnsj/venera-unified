@@ -95,7 +95,14 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
                 height: 56,
                 child: Row(
                   children: [
-                    Center(child: Text('Image Favorites'.tl, style: ts.s18)),
+                    Expanded(
+                      child: Text(
+                        'Image Favorites'.tl,
+                        style: ts.s18,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (hasData)
                       Container(
                         margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -269,50 +276,55 @@ class __ChartLineState extends State<_ChartLine>
     if (widget.enableTranslation && text.contains(':')) {
       text = text.split(':').last;
     }
-    return Row(
-      children: [
-        ClickInkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: () {
-            widget.onTap?.call(widget.text);
-          },
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
-              .paddingHorizontal(4)
-              .toAlign(Alignment.centerLeft)
-              .fixWidth(context.width > 600 ? 120 : 80)
-              .fixHeight(double.infinity),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constrains) {
-              var width = constrains.maxWidth * widget.count / widget.maxCount;
-              return AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  return Container(
-                    width: width * _controller.value,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
-                      gradient: LinearGradient(
-                        colors: context.isDarkMode
-                            ? [Colors.blue.shade800, Colors.blue.shade500]
-                            : [Colors.blue.shade300, Colors.blue.shade600],
-                      ),
-                    ),
-                  ).toAlign(Alignment.centerLeft);
-                },
-              );
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 28),
+      child: Row(
+        children: [
+          ClickInkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () {
+              widget.onTap?.call(widget.text);
             },
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
+                .paddingHorizontal(4)
+                .toAlign(Alignment.centerLeft)
+                .fixWidth(context.width > 600 ? 120 : 80),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          widget.count.toString(),
-          style: ts.s12,
-        ).fixWidth(context.width > 600 ? 60 : 30),
-      ],
-    ).fixHeight(28);
+          const SizedBox(width: 8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constrains) {
+                var width =
+                    constrains.maxWidth * widget.count / widget.maxCount;
+                return AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) {
+                    return Container(
+                      width: width * _controller.value,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2),
+                        gradient: LinearGradient(
+                          colors: context.isDarkMode
+                              ? [Colors.blue.shade800, Colors.blue.shade500]
+                              : [Colors.blue.shade300, Colors.blue.shade600],
+                        ),
+                      ),
+                    ).toAlign(Alignment.centerLeft);
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: context.width > 600 ? 60 : 30,
+            ),
+            child: Text(widget.count.toString(), style: ts.s12, maxLines: 1),
+          ),
+        ],
+      ),
+    );
   }
 }

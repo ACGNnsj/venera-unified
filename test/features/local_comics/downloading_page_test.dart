@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/features/local_comics/download_task.dart';
 import 'package:venera_unified/features/local_comics/downloading_page.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
@@ -232,6 +233,27 @@ void main() {
     await tester.pump();
     expect(find.text('Selected 1 items'), findsNothing);
     expect(find.byTooltip('Select All'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('narrow selection toolbar moves invert and deselect into menu', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final manager = LocalManager();
+    manager.restorePausedDownloads([_Task('first')]);
+    await tester.pumpWidget(page());
+    await tester.longPress(find.text('Task').first);
+    await tester.pump();
+    expect(find.byTooltip('Select All'), findsOneWidget);
+    expect(find.byTooltip('Pause'), findsOneWidget);
+    expect(find.byTooltip('Cancel'), findsOneWidget);
+    expect(find.byTooltip('Invert Selection'), findsNothing);
+    expect(find.byTooltip('Deselect'), findsNothing);
+    expect(find.byType(MenuButton), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
 }

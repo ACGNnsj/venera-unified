@@ -413,13 +413,18 @@ class _ComicDescription extends StatelessWidget {
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                if (constraints.maxHeight < 22) {
+                final tagHeight =
+                    (MediaQuery.textScalerOf(context).scale(12) * 1.4 + 4)
+                        .clamp(21.0, 44.0);
+                final rowStride = tagHeight + 3;
+                if (constraints.maxHeight < tagHeight) {
                   return Container();
                 }
-                int cnt = (constraints.maxHeight - 22).toInt() ~/ 25;
+                int cnt =
+                    (constraints.maxHeight - tagHeight).toInt() ~/ rowStride;
                 return Container(
                   clipBehavior: Clip.antiAlias,
-                  height: 21 + cnt * 24,
+                  height: tagHeight + cnt * rowStride,
                   width: double.infinity,
                   decoration: const BoxDecoration(),
                   child: Wrap(
@@ -431,7 +436,7 @@ class _ComicDescription extends StatelessWidget {
                     children: [
                       for (var s in displayTags)
                         Container(
-                          height: 21,
+                          height: tagHeight,
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           constraints: BoxConstraints(
                             maxWidth: constraints.maxWidth * 0.45,

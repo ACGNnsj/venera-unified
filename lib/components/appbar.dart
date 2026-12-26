@@ -501,7 +501,9 @@ class _AppTabBarState extends State<AppTabBar> {
     );
     return Container(
       key: tabBarKey,
-      height: _kTabHeight,
+      height:
+          _kTabHeight +
+          (MediaQuery.textScalerOf(context).scale(14) - 14).clamp(0.0, 48.0),
       width: double.infinity,
       decoration: widget.withUnderLine
           ? BoxDecoration(
