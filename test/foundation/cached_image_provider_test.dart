@@ -162,4 +162,19 @@ void main() {
     expect(fallbacks, 0);
     expect(CachedImageProvider.loadingCount, 0);
   });
+
+  test('maxWidth and maxHeight bound decode size and cache identity', () {
+    const avatar = CachedImageProvider(
+      'https://example.com/avatar.jpg',
+      maxWidth: 108,
+      maxHeight: 108,
+    );
+    const full = CachedImageProvider('https://example.com/avatar.jpg');
+
+    final target = avatar.debugTargetSizeForImage(1080, 540);
+    expect(target.width, 108);
+    expect(target.height, 54);
+    expect(avatar == full, isFalse);
+    expect(avatar.key, full.key);
+  });
 }

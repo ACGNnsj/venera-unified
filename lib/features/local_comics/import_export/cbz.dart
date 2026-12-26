@@ -160,7 +160,7 @@ abstract class CBZ {
     Directory workspace,
     Future<void> Function(LocalComic comic)? registerComic,
   ) async {
-    final layout = ComicFileSystemLayout.inspect(
+    final layout = await ComicFileSystemLayout.inspectAsync(
       workspace,
       unwrapSingleDirectory: true,
     );

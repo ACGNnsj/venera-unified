@@ -42,8 +42,8 @@ Future<void> deleteComicCollection(ComicCollection collection) async {
     final dir = Directory(
       FilePath.join(App.dataPath, ComicCollectionStore.coverDirName),
     );
-    if (dir.existsSync()) {
-      for (final e in dir.listSync()) {
+    if (await dir.exists()) {
+      await for (final e in dir.list()) {
         if (e is File && e.name.startsWith('${collection.id}_')) {
           await e.deleteIgnoreError();
         }

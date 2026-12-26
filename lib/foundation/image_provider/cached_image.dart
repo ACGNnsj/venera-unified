@@ -22,6 +22,8 @@ class CachedImageProvider extends BaseImageProvider<CachedImageProvider> {
     this.fallback,
     this.cacheKey,
     this.onVersionMissing,
+    this.maxWidth,
+    this.maxHeight,
   });
 
   final String url;
@@ -38,6 +40,14 @@ class CachedImageProvider extends BaseImageProvider<CachedImageProvider> {
   /// overwrite the disk or Flutter cache entry selected by this key.
   final String? cacheKey;
   final VoidCallback? onVersionMissing;
+  final int? maxWidth;
+  final int? maxHeight;
+
+  @override
+  int? get maxDecodeWidth => maxWidth;
+
+  @override
+  int? get maxDecodeHeight => maxHeight;
 
   @protected
   File createLocalFile(String path) => File(path);

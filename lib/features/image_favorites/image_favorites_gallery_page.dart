@@ -274,7 +274,7 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
                 child: Hero(
                   tag: "${image.id}_${image.ep}_${image.page}",
                   child: AnimatedImage(
-                    image: ImageFavoritesProvider(image),
+                    image: ImageFavoritesProvider(image, maxWidth: 480),
                     width: double.infinity,
                     height: double.infinity,
                     fit: BoxFit.cover,

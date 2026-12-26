@@ -18,10 +18,20 @@ class ImageFavoritesProvider extends BaseImageProvider<ImageFavoritesProvider> {
   const ImageFavoritesProvider(
     this.imageFavorite, {
     ComicImageLoader loadImage = ImageDownloader.loadComicImage,
+    this.maxWidth,
+    this.maxHeight,
   }) : _loadImage = loadImage;
 
   final ImageFavorite imageFavorite;
   final ComicImageLoader _loadImage;
+  final int? maxWidth;
+  final int? maxHeight;
+
+  @override
+  int? get maxDecodeWidth => maxWidth;
+
+  @override
+  int? get maxDecodeHeight => maxHeight;
 
   int get page => imageFavorite.page;
 

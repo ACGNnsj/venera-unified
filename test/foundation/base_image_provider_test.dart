@@ -8,11 +8,24 @@ import 'package:venera_unified/foundation/image_provider/base_image_provider.dar
 import 'package:venera_unified/foundation/log.dart';
 
 class _TestImage extends BaseImageProvider<_TestImage> {
-  _TestImage({this.emptyCount = 1});
+  _TestImage({
+    this.emptyCount = 1,
+    this.enableResize = false,
+    this.maxDecodeWidth,
+    this.maxDecodeHeight,
+    String? key,
+  }) : _fixedKey = key;
   final int emptyCount;
+  @override
+  final bool enableResize;
+  @override
+  final int? maxDecodeWidth;
+  @override
+  final int? maxDecodeHeight;
+  final String? _fixedKey;
   int attempts = 0;
   @override
-  String get key => 'test-${identityHashCode(hash)}';
+  String get key => _fixedKey ?? 'test-${identityHashCode(hash)}';
   final Object hash = Object();
   @override
   Future<_TestImage> obtainKey(ImageConfiguration configuration) async => this;
@@ -92,5 +105,36 @@ void main() {
       Duration.zero,
       Completer<void>().future,
     ).timeout(const Duration(seconds: 1));
+  });
+
+  test('enableResize caps extreme-aspect strips at maxSingleEdgePixel', () {
+    final provider = _TestImage(enableResize: true);
+    final capped = provider.debugTargetSizeForImage(1200, 18000);
+    expect(capped.height, BaseImageProvider.maxSingleEdgePixel);
+    expect(capped.width, 546);
+
+    final kept = provider.debugTargetSizeForImage(1200, 6000);
+    expect(kept.width, 1200);
+    expect(kept.height, 6000);
+  });
+
+  test('decode bounds scale proportionally and isolate cache identity', () {
+    final thumb = _TestImage(
+      key: 'same',
+      maxDecodeWidth: 200,
+      maxDecodeHeight: 300,
+    );
+    final full = _TestImage(key: 'same');
+
+    final scaled = thumb.debugTargetSizeForImage(1000, 1000);
+    expect(scaled.width, 200);
+    expect(scaled.height, 200);
+
+    final small = thumb.debugTargetSizeForImage(80, 120);
+    expect(small.width, 80);
+    expect(small.height, 120);
+
+    expect(thumb == full, isFalse);
+    expect(thumb.key, full.key);
   });
 }

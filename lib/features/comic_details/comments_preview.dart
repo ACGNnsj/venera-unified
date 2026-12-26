@@ -158,7 +158,11 @@ class _CommentWidget extends StatelessWidget {
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Image(
-                    image: CachedImageProvider(comment.avatar!),
+                    image: CachedImageProvider(
+                      comment.avatar!,
+                      maxWidth: 108,
+                      maxHeight: 108,
+                    ),
                     width: 36,
                     height: 36,
                     fit: BoxFit.cover,
