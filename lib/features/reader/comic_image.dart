@@ -186,23 +186,20 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   // build() only ever reads [_cache]. Failures are remembered and never
   // retried; a probed size is an estimate until the real decode overwrites
   // it (build() already does that when _imageInfo != null).
-  static final Set<int> _probePending = {}, _probeFailed = {};
-  static (int, int) get cacheStats => (_cache.length, _probeFailed.length);
-  static const int _limit = 2048;
+  static final Set<int> _probePending = {}, _failed = {};
+  static (int, int) get cacheStats => (_cache.length, _failed.length);
+  static const int _cap = 2048;
   static void _putCachedSize(int key, Size size) {
-    if (_cache.length >= _limit) _cache.remove(_cache.keys.first);
+    if (!_cache.containsKey(key) && _cache.length >= _cap) {
+      _cache.remove(_cache.keys.first);
+    }
     _cache[key] = size;
-  }
-
-  static void _putProbeFailed(int key) {
-    if (_probeFailed.length >= _limit) _probeFailed.remove(_probeFailed.first);
-    _probeFailed.add(key);
   }
 
   static void clear() {
     _cache.clear();
     _probePending.clear();
-    _probeFailed.clear();
+    _failed.clear();
   }
 
   /// The (url, headers) a header probe can use for [provider], or null when
@@ -228,12 +225,13 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
     final key = widget.image.hashCode;
     if (_cache.containsKey(key) ||
         _probePending.contains(key) ||
-        _probeFailed.contains(key)) {
+        _failed.contains(key)) {
       return;
     }
     final source = _probeSourceFor(widget.image);
     if (source == null) {
-      _putProbeFailed(key);
+      if (_failed.length >= _cap) _failed.remove(_failed.first);
+      _failed.add(key);
       return;
     }
     _probePending.add(key);
@@ -241,7 +239,8 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
       ImageSizeProbe.probe(source.url, headers: source.headers).then((size) {
         _probePending.remove(key);
         if (size == null) {
-          _putProbeFailed(key);
+          if (_failed.length >= _cap) _failed.remove(_failed.first);
+          _failed.add(key);
           return;
         }
         // ponytail: decoded size overwrites this on frame arrival; no
