@@ -20,10 +20,12 @@ class BlurEffect extends StatelessWidget {
   Widget build(BuildContext context) {
     if (blur <= 0) {
       // No blur to apply: skip BackdropFilter, which would otherwise force a
-      // full-width offscreen GPU saveLayer pass for a no-op.
-      return borderRadius == null
-          ? child
-          : ClipRRect(borderRadius: borderRadius!, child: child);
+      // full-width offscreen GPU saveLayer pass for a no-op. Keep the hard
+      // clip the original ClipRRect provided.
+      return ClipRRect(
+        borderRadius: borderRadius ?? BorderRadius.zero,
+        child: child,
+      );
     }
     return ClipRRect(
       borderRadius: borderRadius ?? BorderRadius.zero,

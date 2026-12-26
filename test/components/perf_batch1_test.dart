@@ -157,7 +157,7 @@ void main() {
         const MaterialApp(home: BlurEffect(blur: 0, child: SizedBox())),
       );
       expect(find.byType(BackdropFilter), findsNothing);
-      expect(find.byType(ClipRRect), findsNothing);
+      expect(find.byType(ClipRRect), findsOneWidget);
 
       await tester.pumpWidget(
         MaterialApp(

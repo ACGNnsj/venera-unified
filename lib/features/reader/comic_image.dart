@@ -181,22 +181,22 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   }
 
   static final Map<int, Size> _cache = {};
-
   // Sizes probed from image headers (ImageSizeProbe) for keys whose decode
   // has not happened yet this session. Written into [_cache] on arrival, so
   // build() only ever reads [_cache]. Failures are remembered and never
   // retried; a probed size is an estimate until the real decode overwrites
   // it (build() already does that when _imageInfo != null).
-  static final Set<int> _probePending = {};
-
-  static final Set<int> _probeFailed = {};
+  static final Set<int> _probePending = {}, _probeFailed = {};
   static (int, int) get cacheStats => (_cache.length, _probeFailed.length);
-  static const int _maxCacheEntries = 2048;
+  static const int _limit = 2048;
   static void _putCachedSize(int key, Size size) {
-    if (_cache.length >= _maxCacheEntries && !_cache.containsKey(key)) {
-      _cache.remove(_cache.keys.first);
-    }
+    if (_cache.length >= _limit) _cache.remove(_cache.keys.first);
     _cache[key] = size;
+  }
+
+  static void _putProbeFailed(int key) {
+    if (_probeFailed.length >= _limit) _probeFailed.remove(_probeFailed.first);
+    _probeFailed.add(key);
   }
 
   static void clear() {
@@ -233,7 +233,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
     }
     final source = _probeSourceFor(widget.image);
     if (source == null) {
-      if (_probeFailed.length < _maxCacheEntries) _probeFailed.add(key);
+      _putProbeFailed(key);
       return;
     }
     _probePending.add(key);
@@ -241,7 +241,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
       ImageSizeProbe.probe(source.url, headers: source.headers).then((size) {
         _probePending.remove(key);
         if (size == null) {
-          if (_probeFailed.length < _maxCacheEntries) _probeFailed.add(key);
+          _putProbeFailed(key);
           return;
         }
         // ponytail: decoded size overwrites this on frame arrival; no
