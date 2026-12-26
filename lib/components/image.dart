@@ -100,7 +100,6 @@ class _AnimatedImageState extends State<AnimatedImage>
     with WidgetsBindingObserver {
   ImageStream? _imageStream;
   ImageInfo? _imageInfo;
-  ImageChunkEvent? _loadingProgress;
   bool _isListeningToStream = false;
   late bool _invertColors;
   int? _frameNumber;
@@ -109,9 +108,7 @@ class _AnimatedImageState extends State<AnimatedImage>
   Object? _lastException;
   ImageStreamCompleterHandle? _completerHandle;
 
-  static final Map<int, Size> _cache = {};
-
-  static void clear() => _cache.clear();
+  static void clear() {}
 
   @override
   void initState() {
@@ -196,7 +193,6 @@ class _AnimatedImageState extends State<AnimatedImage>
       _lastException = null;
       _imageStreamListener = ImageStreamListener(
         _handleImageFrame,
-        onChunk: _handleImageChunk,
         onError: (Object error, StackTrace? stackTrace) {
           // 图片加错错误回调
           widget.onError?.call(error, stackTrace);
@@ -212,17 +208,9 @@ class _AnimatedImageState extends State<AnimatedImage>
   void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
     setState(() {
       _replaceImage(info: imageInfo);
-      _loadingProgress = null;
       _lastException = null;
       _frameNumber = _frameNumber == null ? 0 : _frameNumber! + 1;
       _wasSynchronouslyLoaded = _wasSynchronouslyLoaded | synchronousCall;
-    });
-  }
-
-  void _handleImageChunk(ImageChunkEvent event) {
-    setState(() {
-      _loadingProgress = event;
-      _lastException = null;
     });
   }
 
@@ -253,7 +241,7 @@ class _AnimatedImageState extends State<AnimatedImage>
     }
 
     setState(() {
-      _loadingProgress = null;
+      _lastException = null;
       _frameNumber = null;
       _wasSynchronouslyLoaded = false;
     });
@@ -360,9 +348,6 @@ class _AnimatedImageState extends State<AnimatedImage>
     super.debugFillProperties(description);
     description.add(DiagnosticsProperty<ImageStream>('stream', _imageStream));
     description.add(DiagnosticsProperty<ImageInfo>('pixels', _imageInfo));
-    description.add(
-      DiagnosticsProperty<ImageChunkEvent>('loadingProgress', _loadingProgress),
-    );
     description.add(DiagnosticsProperty<int>('frameNumber', _frameNumber));
     description.add(
       DiagnosticsProperty<bool>(

@@ -21,6 +21,10 @@ class BlurEffect extends StatelessWidget {
     return ClipRRect(
       borderRadius: borderRadius ?? BorderRadius.zero,
       child: BackdropFilter(
+        // Keep the child subtree stable when the blur toggles; a disabled
+        // filter skips the offscreen saveLayer pass instead of rebuilding
+        // the whole ClipRRect -> BackdropFilter hierarchy.
+        enabled: blur > 0,
         filter: ui.ImageFilter.blur(
           sigmaX: blur,
           sigmaY: blur,

@@ -181,20 +181,26 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   }
 
   static final Map<int, Size> _cache = {};
-
   // Sizes probed from image headers (ImageSizeProbe) for keys whose decode
   // has not happened yet this session. Written into [_cache] on arrival, so
   // build() only ever reads [_cache]. Failures are remembered and never
   // retried; a probed size is an estimate until the real decode overwrites
   // it (build() already does that when _imageInfo != null).
-  static final Set<int> _probePending = {};
-
-  static final Set<int> _probeFailed = {};
+  static final Set<int> _probePending = {}, _failed = {};
+  static (Map<int, Size>, Set<int>) get debugCaches =>
+      (Map.unmodifiable(_cache), Set.unmodifiable(_failed));
+  static const int _cap = 2048;
+  static void _putCachedSize(int key, Size size) {
+    if (!_cache.containsKey(key) && _cache.length >= _cap) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[key] = size;
+  }
 
   static void clear() {
     _cache.clear();
     _probePending.clear();
-    _probeFailed.clear();
+    _failed.clear();
   }
 
   /// The (url, headers) a header probe can use for [provider], or null when
@@ -220,12 +226,13 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
     final key = widget.image.hashCode;
     if (_cache.containsKey(key) ||
         _probePending.contains(key) ||
-        _probeFailed.contains(key)) {
+        _failed.contains(key)) {
       return;
     }
     final source = _probeSourceFor(widget.image);
     if (source == null) {
-      _probeFailed.add(key);
+      if (_failed.length >= _cap) _failed.remove(_failed.first);
+      _failed.add(key);
       return;
     }
     _probePending.add(key);
@@ -233,12 +240,13 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
       ImageSizeProbe.probe(source.url, headers: source.headers).then((size) {
         _probePending.remove(key);
         if (size == null) {
-          _probeFailed.add(key);
+          if (_failed.length >= _cap) _failed.remove(_failed.first);
+          _failed.add(key);
           return;
         }
         // ponytail: decoded size overwrites this on frame arrival; no
         // invalidation needed since this widget rebuilds on its own stream.
-        _cache[key] = size;
+        _putCachedSize(key, size);
         if (mounted && widget.image.hashCode == key) {
           setState(() {});
           // The placeholder just changed height: let scroll selection
@@ -640,9 +648,12 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
         if (_imageInfo != null) {
           // Record the height and the width of the image
-          _cache[widget.image.hashCode] = Size(
-            _imageInfo!.image.width.toDouble(),
-            _imageInfo!.image.height.toDouble(),
+          _putCachedSize(
+            widget.image.hashCode,
+            Size(
+              _imageInfo!.image.width.toDouble(),
+              _imageInfo!.image.height.toDouble(),
+            ),
           );
         }
 
