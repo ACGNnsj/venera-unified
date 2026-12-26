@@ -91,11 +91,18 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: 56,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
                 child: Row(
                   children: [
-                    Center(child: Text('Image Favorites'.tl, style: ts.s18)),
+                    Expanded(
+                      child: Text(
+                        'Image Favorites'.tl,
+                        style: ts.s18,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                     if (hasData)
                       Container(
                         margin: const EdgeInsets.symmetric(horizontal: 8),
@@ -114,7 +121,6 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
                           style: ts.s12,
                         ),
                       ),
-                    const Spacer(),
                     const Icon(Icons.arrow_right),
                   ],
                 ),
@@ -188,6 +194,16 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
       return const SizedBox();
     }
     var maxCount = data.map((e) => e.count).reduce((a, b) => a > b ? a : b);
+    final countPainter = TextPainter(
+      text: TextSpan(
+        text: maxCount.toString(),
+        style: DefaultTextStyle.of(context).style.merge(ts.s12),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final countWidth = countPainter.width.clamp(30.0, 120.0);
+    countPainter.dispose();
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: 164),
       child: SingleChildScrollView(
@@ -198,6 +214,7 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
               text: e.text,
               count: e.count,
               maxCount: maxCount,
+              countWidth: countWidth,
               enableTranslation: displayType != 2,
               onTap: (text) {
                 context.to(
@@ -220,6 +237,7 @@ class _ChartLine extends StatefulWidget {
     required this.text,
     required this.count,
     required this.maxCount,
+    required this.countWidth,
     required this.enableTranslation,
     this.onTap,
   });
@@ -229,6 +247,8 @@ class _ChartLine extends StatefulWidget {
   final int count;
 
   final int maxCount;
+
+  final double countWidth;
 
   final bool enableTranslation;
 
@@ -269,50 +289,64 @@ class __ChartLineState extends State<_ChartLine>
     if (widget.enableTranslation && text.contains(':')) {
       text = text.split(':').last;
     }
-    return Row(
-      children: [
-        ClickInkWell(
-          borderRadius: BorderRadius.circular(4),
-          onTap: () {
-            widget.onTap?.call(widget.text);
-          },
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
-              .paddingHorizontal(4)
-              .toAlign(Alignment.centerLeft)
-              .fixWidth(context.width > 600 ? 120 : 80)
-              .fixHeight(double.infinity),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: LayoutBuilder(
-            builder: (context, constrains) {
-              var width = constrains.maxWidth * widget.count / widget.maxCount;
-              return AnimatedBuilder(
-                animation: _controller,
-                builder: (context, child) {
-                  return Container(
-                    width: width * _controller.value,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
-                      gradient: LinearGradient(
-                        colors: context.isDarkMode
-                            ? [Colors.blue.shade800, Colors.blue.shade500]
-                            : [Colors.blue.shade300, Colors.blue.shade600],
-                      ),
-                    ),
-                  ).toAlign(Alignment.centerLeft);
-                },
-              );
+    final rowHeight = (28 * (MediaQuery.textScalerOf(context).scale(12) / 12))
+        .clamp(28.0, 64.0);
+    return SizedBox(
+      height: rowHeight,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClickInkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () {
+              widget.onTap?.call(widget.text);
             },
+            child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)
+                .paddingHorizontal(4)
+                .toAlign(Alignment.centerLeft)
+                .fixWidth(context.width > 600 ? 120 : 80),
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          widget.count.toString(),
-          style: ts.s12,
-        ).fixWidth(context.width > 600 ? 60 : 30),
-      ],
-    ).fixHeight(28);
+          const SizedBox(width: 8),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, constrains) {
+                var width =
+                    constrains.maxWidth * widget.count / widget.maxCount;
+                return AnimatedBuilder(
+                  animation: _controller,
+                  builder: (context, child) {
+                    return Container(
+                      width: width * _controller.value,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2),
+                        gradient: LinearGradient(
+                          colors: context.isDarkMode
+                              ? [Colors.blue.shade800, Colors.blue.shade500]
+                              : [Colors.blue.shade300, Colors.blue.shade600],
+                        ),
+                      ),
+                    ).toAlign(Alignment.centerLeft);
+                  },
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: widget.countWidth,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                widget.count.toString(),
+                style: ts.s12,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

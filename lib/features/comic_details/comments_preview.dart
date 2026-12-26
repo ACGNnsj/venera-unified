@@ -91,7 +91,9 @@ class _ComicCommentsPreviewState extends State<ComicCommentsPreview> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: 184,
+                height:
+                    (184 * (MediaQuery.textScalerOf(context).scale(14) / 14))
+                        .clamp(184.0, 340.0),
                 child: MediaQuery.removePadding(
                   removeTop: true,
                   context: context,
@@ -114,7 +116,7 @@ class _ComicCommentsPreviewState extends State<ComicCommentsPreview> {
                 text: "View more".tl,
                 onPressed: widget.showMore,
                 iconColor: context.useTextColor(Colors.green),
-              ).fixHeight(48).paddingRight(8).toAlign(Alignment.centerRight),
+              ).paddingRight(8).toAlign(Alignment.centerRight),
               const SizedBox(height: 8),
             ],
           ),
@@ -137,7 +139,7 @@ class _CommentWidget extends StatelessWidget {
       height: double.infinity,
       margin: const EdgeInsets.fromLTRB(16, 8, 0, 8),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      width: 324,
+      width: (MediaQuery.sizeOf(context).width - 32).clamp(0.0, 324.0),
       decoration: BoxDecoration(
         color: context.colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
@@ -179,7 +181,7 @@ class _CommentWidget extends StatelessWidget {
               showImages: false,
               spoilerLabel: spoiler?.collapsedLabel,
               expandedSpoilerLabel: spoiler?.expandedLabel,
-            ).fixWidth(324),
+            ),
           ),
           const SizedBox(height: 4),
           if (comment.time != null)
