@@ -121,7 +121,6 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
                           style: ts.s12,
                         ),
                       ),
-                    const Spacer(),
                     const Icon(Icons.arrow_right),
                   ],
                 ),
@@ -195,6 +194,13 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
       return const SizedBox();
     }
     var maxCount = data.map((e) => e.count).reduce((a, b) => a > b ? a : b);
+    final countPainter = TextPainter(
+      text: TextSpan(text: maxCount.toString(), style: ts.s12),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final countWidth = countPainter.width.clamp(30.0, 120.0);
+    countPainter.dispose();
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: 164),
       child: SingleChildScrollView(
@@ -205,6 +211,7 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
               text: e.text,
               count: e.count,
               maxCount: maxCount,
+              countWidth: countWidth,
               enableTranslation: displayType != 2,
               onTap: (text) {
                 context.to(
@@ -227,6 +234,7 @@ class _ChartLine extends StatefulWidget {
     required this.text,
     required this.count,
     required this.maxCount,
+    required this.countWidth,
     required this.enableTranslation,
     this.onTap,
   });
@@ -236,6 +244,8 @@ class _ChartLine extends StatefulWidget {
   final int count;
 
   final int maxCount;
+
+  final double countWidth;
 
   final bool enableTranslation;
 
@@ -317,11 +327,14 @@ class __ChartLineState extends State<_ChartLine>
             ),
           ),
           const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              minWidth: context.width > 600 ? 60 : 30,
+          SizedBox(
+            width: widget.countWidth,
+            child: Text(
+              widget.count.toString(),
+              style: ts.s12,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
-            child: Text(widget.count.toString(), style: ts.s12, maxLines: 1),
           ),
         ],
       ),

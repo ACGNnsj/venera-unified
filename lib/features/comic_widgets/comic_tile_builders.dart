@@ -420,8 +420,8 @@ class _ComicDescription extends StatelessWidget {
                 if (constraints.maxHeight < tagHeight) {
                   return Container();
                 }
-                int cnt =
-                    (constraints.maxHeight - tagHeight).toInt() ~/ rowStride;
+                int cnt = ((constraints.maxHeight - tagHeight) ~/ rowStride)
+                    .toInt();
                 return Container(
                   clipBehavior: Clip.antiAlias,
                   height: tagHeight + cnt * rowStride,

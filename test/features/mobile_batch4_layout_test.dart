@@ -39,7 +39,10 @@ class _StubImageFavoritesManager extends ImageFavoriteManager {
 
   @override
   Future<ImageFavoritesComputed> compute() async => ImageFavoritesComputed(
-    [const TextWithCount('VeryLongImageFavoriteTag', 1234)],
+    [
+      const TextWithCount('VeryLongImageFavoriteTag', 1234),
+      const TextWithCount('AnotherTag', 999),
+    ],
     const [],
     const [],
     1234,
@@ -179,6 +182,10 @@ void main() {
       expect(
         tester.getRect(find.text('1234').last).height,
         lessThanOrEqualTo(30),
+      );
+      expect(
+        tester.getRect(find.text('1234').last).width,
+        closeTo(tester.getRect(find.text('999')).width, 1.0),
       );
       expect(tester.takeException(), isNull);
     });
