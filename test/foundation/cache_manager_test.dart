@@ -230,7 +230,7 @@ void main() {
       final f = fixture(scanner: (_, _) => gate.future);
       final scanning = f.manager.start();
       final backing = Uint8List.fromList([7, 8, 9]);
-      final view = UnmodifiableUint8ListView(backing);
+      final view = backing.asUnmodifiableView();
       final writing = f.manager.writeCache('view', view);
       backing[0] = 0;
       gate.complete(const CacheScanResult(0, []));
