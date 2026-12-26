@@ -183,10 +183,45 @@ void main() {
         tester.getRect(find.text('1234').last).height,
         lessThanOrEqualTo(30),
       );
+      final countColumn = find
+          .ancestor(
+            of: find.text('1234').last,
+            matching: find.byType(SizedBox),
+          )
+          .first;
+      final otherCountColumn = find
+          .ancestor(of: find.text('999'), matching: find.byType(SizedBox))
+          .first;
       expect(
-        tester.getRect(find.text('1234').last).width,
-        closeTo(tester.getRect(find.text('999')).width, 1.0),
+        tester.getRect(countColumn).width,
+        closeTo(tester.getRect(otherCountColumn).width, 1.0),
       );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('image favorites chart label tap target fills 28dp at 1.0x', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                ImageFavoritesSummary(manager: _StubImageFavoritesManager()),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final labelTapTarget = find
+          .ancestor(
+            of: find.text('VeryLongImageFavoriteTag'),
+            matching: find.byType(ClickInkWell),
+          )
+          .first;
+      expect(tester.getRect(labelTapTarget).height, greaterThanOrEqualTo(28));
       expect(tester.takeException(), isNull);
     });
 
@@ -212,6 +247,106 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.getRect(find.byType(AppTabBar)).height, greaterThan(48));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('detailed comic tile tag capsule does not clip at 3.2x text', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: SizedBox(
+              height: 220,
+              child: ComicTile(
+                comic: const Comic(
+                  'Tag Test Comic',
+                  '',
+                  'id',
+                  null,
+                  ['group:longTagName'],
+                  '',
+                  'source',
+                  null,
+                  null,
+                ),
+                displayMode: ComicTileDisplayMode.detailed,
+              ),
+            ),
+          ),
+          textScale: 3.2,
+        ),
+      );
+      await tester.pump();
+      final capsule = find
+          .ancestor(
+            of: find.text('longTagName'),
+            matching: find.byType(Container),
+          )
+          .first;
+      expect(tester.getRect(capsule).height, greaterThanOrEqualTo(51));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('image favorites header grows past 56dp at 3.2x text', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(360, 640));
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                ImageFavoritesSummary(manager: _StubImageFavoritesManager()),
+              ],
+            ),
+          ),
+          textScale: 3.2,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final header = find
+          .ancestor(
+            of: find.text('Image Favorites'.tl),
+            matching: find.byType(Row),
+          )
+          .first;
+      expect(tester.getRect(header).height, greaterThanOrEqualTo(70));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('comment preview keeps body space at 3.2x text', (
+      tester,
+    ) async {
+      _setViewport(tester, const Size(320, 568));
+      const body = 'Long comment body for narrow viewport';
+      await tester.pumpWidget(
+        _app(
+          Scaffold(
+            body: CustomScrollView(
+              slivers: [
+                ComicCommentsPreview(
+                  comments: [
+                    Comment.fromJson({
+                      'userName': 'Commenter',
+                      'content': body,
+                      'time': '2026-12-26 12:34',
+                    }),
+                  ],
+                  showMore: () {},
+                ),
+              ],
+            ),
+          ),
+          textScale: 3.2,
+        ),
+      );
+      await tester.pump();
+      expect(
+        tester.getRect(find.byType(ListView)).height,
+        greaterThanOrEqualTo(260),
+      );
       expect(tester.takeException(), isNull);
     });
   });

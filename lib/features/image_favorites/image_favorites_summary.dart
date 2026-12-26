@@ -91,8 +91,8 @@ class _ImageFavoritesSummaryState extends State<ImageFavoritesSummary> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                height: 56,
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 56),
                 child: Row(
                   children: [
                     Expanded(
@@ -286,9 +286,12 @@ class __ChartLineState extends State<_ChartLine>
     if (widget.enableTranslation && text.contains(':')) {
       text = text.split(':').last;
     }
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 28),
+    final rowHeight = (28 * (MediaQuery.textScalerOf(context).scale(12) / 12))
+        .clamp(28.0, 64.0);
+    return SizedBox(
+      height: rowHeight,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ClickInkWell(
             borderRadius: BorderRadius.circular(4),
@@ -329,11 +332,14 @@ class __ChartLineState extends State<_ChartLine>
           const SizedBox(width: 8),
           SizedBox(
             width: widget.countWidth,
-            child: Text(
-              widget.count.toString(),
-              style: ts.s12,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                widget.count.toString(),
+                style: ts.s12,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ],

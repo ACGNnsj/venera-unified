@@ -91,7 +91,9 @@ class _ComicCommentsPreviewState extends State<ComicCommentsPreview> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: 184 + (MediaQuery.textScalerOf(context).scale(14) - 14),
+                height:
+                    (184 * (MediaQuery.textScalerOf(context).scale(14) / 14))
+                        .clamp(184.0, 340.0),
                 child: MediaQuery.removePadding(
                   removeTop: true,
                   context: context,
