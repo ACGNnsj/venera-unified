@@ -190,6 +190,14 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
   static final Set<int> _probePending = {};
 
   static final Set<int> _probeFailed = {};
+  static (int, int) get cacheStats => (_cache.length, _probeFailed.length);
+  static const int _maxCacheEntries = 2048;
+  static void _putCachedSize(int key, Size size) {
+    if (_cache.length >= _maxCacheEntries && !_cache.containsKey(key)) {
+      _cache.remove(_cache.keys.first);
+    }
+    _cache[key] = size;
+  }
 
   static void clear() {
     _cache.clear();
@@ -225,7 +233,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
     }
     final source = _probeSourceFor(widget.image);
     if (source == null) {
-      _probeFailed.add(key);
+      if (_probeFailed.length < _maxCacheEntries) _probeFailed.add(key);
       return;
     }
     _probePending.add(key);
@@ -233,12 +241,12 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
       ImageSizeProbe.probe(source.url, headers: source.headers).then((size) {
         _probePending.remove(key);
         if (size == null) {
-          _probeFailed.add(key);
+          if (_probeFailed.length < _maxCacheEntries) _probeFailed.add(key);
           return;
         }
         // ponytail: decoded size overwrites this on frame arrival; no
         // invalidation needed since this widget rebuilds on its own stream.
-        _cache[key] = size;
+        _putCachedSize(key, size);
         if (mounted && widget.image.hashCode == key) {
           setState(() {});
           // The placeholder just changed height: let scroll selection
@@ -640,9 +648,12 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
         if (_imageInfo != null) {
           // Record the height and the width of the image
-          _cache[widget.image.hashCode] = Size(
-            _imageInfo!.image.width.toDouble(),
-            _imageInfo!.image.height.toDouble(),
+          _putCachedSize(
+            widget.image.hashCode,
+            Size(
+              _imageInfo!.image.width.toDouble(),
+              _imageInfo!.image.height.toDouble(),
+            ),
           );
         }
 

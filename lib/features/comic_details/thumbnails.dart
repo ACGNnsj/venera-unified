@@ -193,6 +193,13 @@ class _ComicThumbnailsState extends State<ComicThumbnails> {
                           width: double.infinity,
                           height: double.infinity,
                           part: part,
+                          cacheWidth: part == null
+                              ? coverCacheWidth(
+                                  logicalWidth: 200,
+                                  devicePixelRatio:
+                                      MediaQuery.devicePixelRatioOf(context),
+                                )
+                              : null,
                         ),
                       ),
                     ),

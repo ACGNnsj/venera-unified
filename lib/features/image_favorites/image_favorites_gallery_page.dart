@@ -229,7 +229,7 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
       );
     }
 
-    Widget buildGridItem(int index) {
+    Widget buildGridItem(int index, double tileWidth) {
       var image = imgList[index];
       bool isSelected = selectedImages[image] ?? false;
 
@@ -279,6 +279,10 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
                     height: double.infinity,
                     fit: BoxFit.cover,
                     filterQuality: FilterQuality.medium,
+                    cacheWidth: coverCacheWidth(
+                      logicalWidth: tileWidth,
+                      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                    ),
                   ),
                 ),
               ),
@@ -349,11 +353,16 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
                   (itemWidth + spacing);
               return calculated < 1 ? 1 : calculated;
             })();
+            final tileWidth =
+                (constraints.crossAxisExtent -
+                    16 -
+                    (crossCount - 1) * spacing) /
+                crossCount;
             return SliverPadding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               sliver: SliverGrid(
                 delegate: SliverChildBuilderDelegate(
-                  (context, index) => buildGridItem(index),
+                  (context, index) => buildGridItem(index, tileWidth),
                   childCount: imgList.length,
                 ),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
