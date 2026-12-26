@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/appbar.dart';
+import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/features/comic_details/comments_preview.dart';
 import 'package:venera_unified/features/comic_source/models.dart';
 import 'package:venera_unified/features/comic_widgets/comic_list.dart';
@@ -168,6 +169,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('1234').last, findsOneWidget);
+      final labelTapTarget = find
+          .ancestor(
+            of: find.text('VeryLongImageFavoriteTag'),
+            matching: find.byType(ClickInkWell),
+          )
+          .first;
+      expect(tester.getRect(labelTapTarget).height, greaterThanOrEqualTo(28));
       expect(
         tester.getRect(find.text('1234').last).height,
         lessThanOrEqualTo(30),
