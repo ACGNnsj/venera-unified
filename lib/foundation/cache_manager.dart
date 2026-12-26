@@ -163,11 +163,7 @@ class CacheManager {
     int? duration,
     bool copy = true,
   ]) {
-    final bytes = (!copy && data is Uint8List)
-        ? data
-        : (data is UnmodifiableUint8ListView
-              ? data
-              : Uint8List.fromList(data));
+    final bytes = !copy && data is Uint8List ? data : Uint8List.fromList(data);
     return _enqueue(() => _writeCache(key, bytes, duration));
   }
 

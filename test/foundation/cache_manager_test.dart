@@ -223,18 +223,31 @@ void main() {
     expect(f.manager.currentSize, 0);
   });
 
-  test('writeCache supports unmodifiable view and copy: false', () async {
-    final f = fixture();
-    final view = UnmodifiableUint8ListView(Uint8List.fromList([7, 8, 9]));
-    await f.manager.writeCache('view', view);
-    expect(await (await f.manager.findCache('view'))!.readAsBytes(), [7, 8, 9]);
+  test(
+    'writeCache copies unmodifiable views by default and honors copy: false',
+    () async {
+      final gate = Completer<CacheScanResult>();
+      final f = fixture(scanner: (_, _) => gate.future);
+      final scanning = f.manager.start();
+      final backing = Uint8List.fromList([7, 8, 9]);
+      final view = UnmodifiableUint8ListView(backing);
+      final writing = f.manager.writeCache('view', view);
+      backing[0] = 0;
+      gate.complete(const CacheScanResult(0, []));
+      await Future.wait([scanning, writing]);
+      expect(await (await f.manager.findCache('view'))!.readAsBytes(), [
+        7,
+        8,
+        9,
+      ]);
 
-    final owned = Uint8List.fromList([4, 5, 6]);
-    await f.manager.writeCache('owned', owned, null, false);
-    expect(await (await f.manager.findCache('owned'))!.readAsBytes(), [
-      4,
-      5,
-      6,
-    ]);
-  });
+      final owned = Uint8List.fromList([4, 5, 6]);
+      await f.manager.writeCache('owned', owned, null, false);
+      expect(await (await f.manager.findCache('owned'))!.readAsBytes(), [
+        4,
+        5,
+        6,
+      ]);
+    },
+  );
 }
