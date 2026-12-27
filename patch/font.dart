@@ -25,8 +25,8 @@ void main() async {
     mainDart = mainDart.replaceFirst("Noto Sans CJK", "HarmonyOS Sans");
     await File("lib/main.dart").writeAsString(mainDart);
 
-    print("Successfully patched font.");
+    stdout.writeln("Successfully patched font.");
   } catch (e) {
-    print("Font patch skipped: $e");
+    stdout.writeln("Font patch skipped: $e");
   }
 }
