@@ -143,21 +143,4 @@ extension _GalleryViewPrecache on GalleryModeState {
     _precacheDirection = direction;
     _schedulePrecache(target);
   }
-
-  void _downloadPage(int page) {
-    if (page < 1 || page > totalPages || isChapterCommentsPage(page)) return;
-    var (startIndex, endIndex) = getPageImagesRange(page);
-    for (int i = startIndex; i < endIndex; i++) {
-      _measureImage(i);
-      final key = data.images[i];
-      if (!key.startsWith('file://')) {
-        _imageDownloads.preload(
-          key,
-          data.sourceKey,
-          data.comicId,
-          data.chapterId,
-        );
-      }
-    }
-  }
 }

@@ -17,8 +17,10 @@ import 'gallery_data.dart';
 import 'display_image_provider.dart';
 import 'image_dimensions.dart';
 import 'image_position.dart';
+import 'image_retry.dart';
 import 'image_read.dart';
 import 'reader_controller.dart';
+import 'reader_tap_scope.dart';
 import 'reader_viewport.dart';
 
 part 'gallery_view_precache.dart';
@@ -98,13 +100,19 @@ class _GalleryPhotoPage extends StatefulWidget {
   final ValueNotifier<int> activePage;
   final int index;
   final void Function(PhotoViewController, bool) onController;
-  final Widget Function(BuildContext, PhotoViewController) builder;
+  final Widget Function(BuildContext, _GalleryPhotoPageState) builder;
   @override
   State<_GalleryPhotoPage> createState() => _GalleryPhotoPageState();
 }
 
-class _GalleryPhotoPageState extends State<_GalleryPhotoPage> {
+class _GalleryPhotoPageState extends State<_GalleryPhotoPage>
+    with ReaderImageRetry<_GalleryPhotoPage> {
   final controller = PhotoViewController();
+  int attempt = 0;
+
+  @override
+  void retryImage() => setState(() => attempt++);
+
   @override
   void initState() {
     super.initState();
@@ -127,7 +135,7 @@ class _GalleryPhotoPageState extends State<_GalleryPhotoPage> {
 
   @override
   Widget build(BuildContext context) =>
-      ClipRect(child: widget.builder(context, controller));
+      ClipRect(child: widget.builder(context, this));
   @override
   void dispose() {
     widget.activePage.removeListener(_onActivePageChanged);
@@ -142,7 +150,11 @@ class GalleryModeState extends State<ReaderGalleryView>
         ReaderImageViewController,
         AutoReadingViewport,
         AutoReadingImageViewport {
-  late var _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
+  // Reserve two slots for nearby decoded pages and one for distant downloads.
+  late var _imageDownloads = ReaderImageDownloads(
+    work: widget.imageWork,
+    maximumConcurrent: 1,
+  );
 
   late var _imagePrecache = ReaderImagePrecache(
     work: widget.imageWork,
@@ -261,7 +273,10 @@ class GalleryModeState extends State<ReaderGalleryView>
       _bindPrecacheResume();
       unawaited(_imageDownloads.dispose());
       unawaited(_imagePrecache.dispose());
-      _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
+      _imageDownloads = ReaderImageDownloads(
+        work: widget.imageWork,
+        maximumConcurrent: 1,
+      );
       _imagePrecache = ReaderImagePrecache(
         work: widget.imageWork,
         maximumConcurrent: 2,
@@ -464,9 +479,23 @@ class GalleryModeState extends State<ReaderGalleryView>
       addPage(adjacent, decoded);
     }
     _imagePrecache.replace(decoded, configuration, retain: retained);
+    final ahead = <ReaderImageProvider>[];
     for (var distance = 2; distance <= preCacheCount; distance++) {
-      _downloadPage(startPage + _precacheDirection * distance);
+      final target = startPage + _precacheDirection * distance;
+      if (target >= 1 &&
+          target <= totalPages &&
+          !isChapterCommentsPage(target)) {
+        final (startIndex, endIndex) = getPageImagesRange(target);
+        _measureImages(startIndex, endIndex);
+      }
+      addPage(target, ahead);
     }
+    ReaderDownloadKey address(ReaderImageProvider image) =>
+        (image.imageKey, image.sourceKey, image.cid, image.eid);
+    _imageDownloads.replace(
+      ahead.map(address),
+      retain: {...retained.map(address), ...decoded.map(address)},
+    );
   }
 
   @override

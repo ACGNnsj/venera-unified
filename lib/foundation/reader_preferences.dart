@@ -146,7 +146,7 @@ abstract final class ReaderPreferences {
     'preloadImageCount',
     4,
     min: 1,
-    max: 16,
+    max: 20,
     step: 1,
     integer: true,
   );

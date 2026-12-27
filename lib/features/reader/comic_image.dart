@@ -15,6 +15,7 @@ import 'package:venera_unified/foundation/image_provider/reader_image.dart';
 import 'package:venera_unified/foundation/image_size_probe.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'image_dimensions.dart';
+import 'image_retry.dart';
 import 'anime4k_shader.dart';
 import 'auto_reading.dart';
 import 'white_border_crop.dart';
@@ -117,7 +118,8 @@ class ComicImage extends StatefulWidget {
   State<ComicImage> createState() => ComicImageState();
 }
 
-class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
+class ComicImageState extends State<ComicImage>
+    with WidgetsBindingObserver, ReaderImageRetry<ComicImage> {
   ImageStream? _imageStream;
 
   ImageInfo? _imageInfo;
@@ -152,7 +154,8 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
   bool _cropPending = false;
 
-  AutoReadingImageState get autoReadingImageState => _lastException != null
+  AutoReadingImageState get autoReadingImageState =>
+      _lastException != null && !awaitingRetry
       ? AutoReadingImageState.failed
       : _imageInfo != null && _frameNumber != null
       ? AutoReadingImageState.ready
@@ -284,23 +287,23 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
   @override
   void didChangeDependencies() {
+    super.didChangeDependencies();
     _updateInvertColors();
     _scheduleSizeProbe();
-    _resolveImage();
+    if (_lastException == null) _resolveImage();
 
     if (TickerMode.valuesOf(context).enabled) {
       _listenToStream();
     } else {
       _stopListeningToStream(keepStreamAlive: true);
     }
-
-    super.didChangeDependencies();
   }
 
   @override
   void didUpdateWidget(ComicImage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.image != oldWidget.image) {
+      imageResolved();
       _resolveImage();
     }
     if (widget.whiteBorderCrop != oldWidget.whiteBorderCrop ||
@@ -361,6 +364,17 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
   ImageStreamListener? _imageStreamListener;
 
+  @override
+  void retryImage() {
+    if (_lastException == null) {
+      imageResolved();
+      return;
+    }
+    final previous = _imageStream?.key;
+    _resolveImage();
+    if (_imageStream?.key == previous) imageFailed(_lastException!);
+  }
+
   ImageStreamListener _getListener({bool recreateListener = false}) {
     if (_imageStreamListener == null || recreateListener) {
       _lastException = null;
@@ -374,6 +388,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
           setState(() {
             _lastException = error;
           });
+          imageFailed(error);
           if (wasLoading) widget.onLoadSettled?.call();
         },
       );
@@ -383,6 +398,7 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
 
   void _handleImageFrame(ImageInfo imageInfo, bool synchronousCall) {
     final wasLoading = autoReadingImageState == AutoReadingImageState.loading;
+    if (_frameNumber == null || _lastException != null) imageResolved();
     _cancelProgressUpdate();
     setState(() {
       _replaceImage(info: imageInfo);
@@ -605,32 +621,20 @@ class ComicImageState extends State<ComicImage> with WidgetsBindingObserver {
               children: [
                 Expanded(
                   child: Center(
-                    child: Text(_lastException.toString(), maxLines: 3),
+                    child: Text(retryMessage(_lastException!), maxLines: 3),
                   ),
                 ),
                 const SizedBox(height: 4),
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: Listener(
-                    onPointerDown: (details) {
-                      ReaderTapScope.maybeOf(context)?.ignoreNextTap();
-                      _cancelProgressUpdate();
-                      setState(() {
-                        _loadingProgress = null;
-                        _lastException = null;
-                      });
-                      _resolveImage();
-                    },
-                    child: SizedBox(
-                      width: 84,
-                      height: 36,
-                      child: Center(
-                        child: Text(
-                          "Retry".tl,
-                          style: TextStyle(color: Colors.blue),
-                        ),
-                      ),
+                Listener(
+                  onPointerDown: (_) =>
+                      ReaderTapScope.maybeOf(context)?.ignoreNextTap(),
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(96, 48),
                     ),
+                    onPressed: requestImageRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: Text('Retry'.tl),
                   ),
                 ),
                 const SizedBox(height: 16),

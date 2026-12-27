@@ -160,6 +160,7 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
     return ReaderSettingsRequest(
       comicId: comic,
       sourceKey: sourceKey,
+      sourceName: comicType == ComicType.local ? null : source?.name,
       isCurrent: () =>
           mounted &&
           !readerSessionFrozen &&

@@ -19,6 +19,7 @@ class ReaderSettings {
     required Map global,
     Map? device,
     Map? comic,
+    int? sourcePreloadCount,
     ComicLayout layout = ComicLayout.unknown,
     bool tvLowMemory = false,
   }) {
@@ -29,7 +30,11 @@ class ReaderSettings {
     final values = <String, Object?>{};
     for (final entry in _fields.entries) {
       final raw =
-          (comicEnabled ? comic![entry.key] : null) ?? deviceValue(entry.key);
+          (comicEnabled ? comic![entry.key] : null) ??
+          (entry.key == ReaderPreferences.preloadImageCount.key
+              ? sourcePreloadCount
+              : null) ??
+          deviceValue(entry.key);
       values[entry.key] = entry.value.normalize(raw);
     }
 
