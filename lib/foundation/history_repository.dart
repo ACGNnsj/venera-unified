@@ -51,6 +51,14 @@ class HistoryRepository {
         db.execute('alter table $_table add column $name text;');
       }
     }
+    db.execute(
+      'create index if not exists $_schema."idx_history_time" '
+      'on "history" (time desc);',
+    );
+    db.execute(
+      'create index if not exists $_schema."idx_history_read_duration" '
+      'on "history" (read_duration_ms desc, time desc);',
+    );
   }
 
   String _excludeTypesClause(Set<int> types) => types.isEmpty

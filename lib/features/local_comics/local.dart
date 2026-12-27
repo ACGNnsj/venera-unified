@@ -198,11 +198,11 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     _storageAccess.check();
   }
 
-  void _checkNoMedia() {
+  Future<void> _checkNoMedia() async {
     if (App.isAndroid) {
       var file = File(FilePath.join(path, '.nomedia'));
-      if (!file.existsSync()) {
-        file.createSync();
+      if (!await file.exists()) {
+        await file.create();
       }
     }
   }
@@ -242,8 +242,8 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
       }
     } else if (App.isIOS) {
       var oldPath = FilePath.join(App.dataPath, 'local');
-      if (Directory(oldPath).existsSync() &&
-          Directory(oldPath).listSync().isNotEmpty) {
+      var oldDir = Directory(oldPath);
+      if (await oldDir.exists() && !await oldDir.list().isEmpty) {
         return oldPath;
       } else {
         var directory = await getApplicationDocumentsDirectory();
@@ -289,9 +289,9 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     await _deletionJournal.recover();
     if (relocatedPath != null) {
       path = relocatedPath;
-    } else if (_libraryPathFile.existsSync()) {
-      path = _libraryPathFile.readAsStringSync();
-      if (!directory.existsSync()) {
+    } else if (await _libraryPathFile.exists()) {
+      path = await _libraryPathFile.readAsString();
+      if (!await directory.exists()) {
         path = await findDefaultPath();
       }
     } else {
@@ -299,7 +299,7 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     }
     _checkNotDisposed();
     try {
-      if (!directory.existsSync()) {
+      if (!await directory.exists()) {
         await directory.create();
       }
     } catch (e, s) {
@@ -308,7 +308,7 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     _checkNotDisposed();
     await _checkPathValidation(allowFallback: relocatedPath == null);
     _checkNotDisposed();
-    _checkNoMedia();
+    await _checkNoMedia();
     if (_initializeSources != null) {
       await _initializeSources();
     } else {

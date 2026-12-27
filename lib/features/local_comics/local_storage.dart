@@ -41,7 +41,7 @@ extension LocalStorageMigrationHelpers on LocalManager {
       );
       if (result != null) return result;
       try {
-        _checkNoMedia();
+        await _checkNoMedia();
       } catch (error, stack) {
         Log.error('IO', error, stack);
       }

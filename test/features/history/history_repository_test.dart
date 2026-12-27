@@ -417,4 +417,27 @@ void main() {
       expect(restored.readDurationMs, 50);
     },
   );
+
+  test('initialize creates secondary indexes on main and attached schemas', () {
+    repository.initialize();
+    final mainIndexes = db
+        .select("SELECT name FROM sqlite_master WHERE type = 'index'")
+        .map((row) => row['name'] as String)
+        .toSet();
+    expect(
+      mainIndexes,
+      containsAll(['idx_history_time', 'idx_history_read_duration']),
+    );
+
+    db.execute("ATTACH DATABASE ':memory:' AS extra");
+    HistoryRepository(db, schema: 'extra').initialize();
+    final extraIndexes = db
+        .select("SELECT name FROM extra.sqlite_master WHERE type = 'index'")
+        .map((row) => row['name'] as String)
+        .toSet();
+    expect(
+      extraIndexes,
+      containsAll(['idx_history_time', 'idx_history_read_duration']),
+    );
+  });
 }
