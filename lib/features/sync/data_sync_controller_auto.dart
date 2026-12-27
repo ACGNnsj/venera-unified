@@ -3,6 +3,7 @@ part of 'data_sync_controller.dart';
 extension DataSyncControllerAuto on DataSyncController {
   Future<void> _checkAutomaticContent() async {
     _checkingContent = true;
+    final generation = _changeGeneration;
     final config = _syncPreferences.configuration;
     final connection = config.connection!;
     final values = [connection.url, connection.user, connection.password];
@@ -35,7 +36,9 @@ extension DataSyncControllerAuto on DataSyncController {
       if (state == DataSyncContentState.unknown) {
         throw const DataSyncBaselineUnavailable();
       }
-      _syncPreferences.pending = state == DataSyncContentState.changed;
+      _syncPreferences.pending =
+          state == DataSyncContentState.changed ||
+          _changeGeneration != generation;
       // The synchronous _startTask call takes over admission immediately. Its
       // completion may schedule another check for edits made during transfer.
       _checkingContent = false;

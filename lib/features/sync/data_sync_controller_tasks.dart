@@ -6,20 +6,29 @@ extension _DataSyncControllerTasks on DataSyncController {
     bool force = false,
   }) {
     if (_pendingTask != null) {
+      if (_pendingTaskType == task && force) {
+        _pendingTaskForce = true;
+        return _pendingTask!;
+      }
       return Future.value(const Res(true));
     }
     var activeTask = _activeTask!;
     _pendingTaskType = task;
+    _pendingTaskForce = force;
     var pendingTask = activeTask.then(
       (_) {
+        final effectiveForce = _pendingTaskForce;
         _pendingTask = null;
         _pendingTaskType = null;
-        return _startTask(task, force: force);
+        _pendingTaskForce = false;
+        return _startTask(task, force: effectiveForce);
       },
       onError: (_) {
+        final effectiveForce = _pendingTaskForce;
         _pendingTask = null;
         _pendingTaskType = null;
-        return _startTask(task, force: force);
+        _pendingTaskForce = false;
+        return _startTask(task, force: effectiveForce);
       },
     );
     _pendingTask = pendingTask;
@@ -40,37 +49,45 @@ extension _DataSyncControllerTasks on DataSyncController {
       return Future.value(Res.failure(failure));
     }
     late Future<Res<bool>> activeTask;
+    var taskSucceeded = false;
     activeTask =
         _runTask(
-          task,
-          force: force,
-          saveConfiguration: saveConfiguration,
-          previousConfiguration: previousConfiguration,
-          automatic: automatic,
-        ).whenComplete(() {
-          if (identical(_activeTask, activeTask)) {
-            _activeTask = null;
-            if (currentMode == DataSyncMode.scheduled && _pendingTask == null) {
-              checkForAutomaticSync();
-            } else if (_started &&
-                !_disposed &&
-                !_configuring &&
-                !_exitHeld &&
-                currentMode == DataSyncMode.realtime &&
-                _pendingTask == null &&
-                _completion == null &&
-                _lastCommitState == DataSyncCommitState.applied &&
-                hasPendingChanges) {
+              task,
+              force: force,
+              saveConfiguration: saveConfiguration,
+              previousConfiguration: previousConfiguration,
+              automatic: automatic,
+            )
+            .then((result) {
+              taskSucceeded = !result.error;
+              return result;
+            })
+            .whenComplete(() {
+              if (identical(_activeTask, activeTask)) {
+                _activeTask = null;
+                if (currentMode == DataSyncMode.scheduled &&
+                    _pendingTask == null) {
+                  checkForAutomaticSync();
+                } else if (_started &&
+                    !_disposed &&
+                    !_configuring &&
+                    !_exitHeld &&
+                    currentMode == DataSyncMode.realtime &&
+                    _pendingTask == null &&
+                    _completion == null &&
+                    taskSucceeded &&
+                    _lastCommitState == DataSyncCommitState.applied &&
+                    hasPendingChanges) {
               // A queued local edit may have joined the old receipt's retry.
               // Its new generation still needs an upload of its own.
-              if (_content == null && !_useV117WebDav) {
-                unawaited(uploadData());
-              } else {
-                checkForAutomaticSync(startup: true);
+                  if (_content == null && !_useV117WebDav) {
+                    unawaited(uploadData());
+                  } else {
+                    checkForAutomaticSync(startup: true);
+                  }
+                }
               }
-            }
-          }
-        });
+            });
     _activeTask = activeTask;
     return activeTask;
   }
@@ -280,6 +297,9 @@ extension _DataSyncControllerTasks on DataSyncController {
         // failed; keep that baseline so the next check does not conflict.
         _syncPreferences.snapshot = error.snapshot.toJson();
         _lastCommitState = DataSyncCommitState.applied;
+        if (hasConfiguration && generation == _changeGeneration) {
+          _syncPreferences.pending = false;
+        }
         if (hasConfiguration && !_configuring && !_disposed) {
           try {
             await Future<void>.sync(_persistState);

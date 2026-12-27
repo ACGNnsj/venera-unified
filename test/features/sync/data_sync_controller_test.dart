@@ -4,7 +4,10 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/sync/data_sync_commit.dart';
+import 'package:venera_unified/features/sync/data_sync_content.dart';
 import 'package:venera_unified/features/sync/data_sync_controller.dart';
+import 'package:venera_unified/features/sync/data_sync_operation.dart';
+import 'package:venera_unified/features/sync/data_sync_snapshot.dart';
 import 'package:venera_unified/features/sync/data_sync_transfer.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
 import 'package:venera_unified/foundation/sync_preference_store.dart';
@@ -239,9 +242,82 @@ void main() {
       expect(fixture.controller.hasPendingChanges, isTrue);
     },
   );
+
+  test(
+    'snapshot preservation failure clears pending state without realtime loop',
+    () async {
+      final v117 = _V117Transfer()
+        ..error = SnapshotPreservationFailure(
+          const SyncSnapshot('endpoint', 'v1', 'digest', 'local', 1),
+          StateError('prune failed'),
+          StackTrace.current,
+        );
+      final fixture = _Fixture(transferOverride: v117, useV117WebDav: true);
+      addTearDown(fixture.controller.dispose);
+      fixture.preferences.setSchedule(DataSyncMode.realtime, 30);
+      fixture.controller.start();
+      fixture.preferences.pending = true;
+
+      final result = await fixture.controller.uploadData();
+      await pumpEventQueue();
+
+      expect(result.error, isTrue);
+      expect(fixture.controller.hasPendingChanges, isFalse);
+      expect(v117.syncCalls, 1);
+    },
+  );
+
+  test(
+    'local edit during automatic content check preserves pending upload',
+    () async {
+      final inspectGate = Completer<DataSyncContentState>();
+      final content = _Content(inspectGate.future);
+      final fixture = _Fixture(content: content);
+      addTearDown(fixture.controller.dispose);
+      fixture.preferences.setSchedule(DataSyncMode.realtime, 30);
+      fixture.controller.start();
+
+      fixture.controller.checkForAutomaticSync(startup: true);
+      await pumpEventQueue();
+      fixture.changed();
+      inspectGate.complete(DataSyncContentState.clean);
+      await pumpEventQueue();
+      await fixture.controller.waitForUpload();
+
+      expect(fixture.transfer.uploads, 1);
+      expect(fixture.transfer.downloads, 0);
+    },
+  );
+
+  test(
+    'pending download escalates to force when a forced download is requested',
+    () async {
+      final fixture = _Fixture();
+      addTearDown(fixture.controller.dispose);
+      final gate = Completer<void>();
+      fixture.transfer.uploadGate = gate.future;
+
+      final upload = fixture.controller.uploadData();
+      await pumpEventQueue();
+      final queued = fixture.controller.downloadData(force: false);
+      final escalated = fixture.controller.downloadData(force: true);
+      expect(identical(queued, escalated), isTrue);
+
+      gate.complete();
+      await upload;
+      expect((await escalated).success, isTrue);
+      expect(fixture.transfer.downloadForces, [true]);
+    },
+  );
 }
 
 class _Fixture {
+  _Fixture({this.transferOverride, this.content, this.useV117WebDav = false});
+
+  final DataSyncTransfer? transferOverride;
+  final DataSyncContent? content;
+  final bool useV117WebDav;
+
   final settings = <String, Object?>{
     'webdav': ['https://example.com', '', ''],
     'disableSyncFields': 'old-field',
@@ -271,7 +347,9 @@ class _Fixture {
   );
   late final controller = DataSyncController(
     preferences: preferences,
-    transfer: () => transfer,
+    transfer: () => transferOverride ?? transfer,
+    content: content,
+    useV117WebDav: useV117WebDav,
     saveSettings: () async {
       saveCount++;
       if (saveFailures > 0) {
@@ -324,6 +402,8 @@ class _Fixture {
 
 class _Transfer implements DataSyncTransfer {
   int downloads = 0;
+  int uploads = 0;
+  final downloadForces = <bool>[];
   Object? uploadError;
   Future<void>? uploadGate;
   RequestScope? uploadScope;
@@ -336,6 +416,7 @@ class _Transfer implements DataSyncTransfer {
     String? syncOperationId,
   }) async {
     downloads++;
+    downloadForces.add(force);
     return false;
   }
 
@@ -346,6 +427,7 @@ class _Transfer implements DataSyncTransfer {
     required RequestScope scope,
     String? syncOperationId,
   }) async {
+    uploads++;
     uploadScope = scope;
     await uploadGate;
     scope.check();
@@ -370,4 +452,77 @@ class _Timer implements Timer {
     tick++;
     callback();
   }
+}
+
+class _V117Transfer implements V117WebDavDataSyncTransfer {
+  int syncCalls = 0;
+  Object? error;
+
+  @override
+  Future<bool> download(
+    WebDavEndpoint connection, {
+    required RequestScope scope,
+    bool force = false,
+    void Function(void Function())? publishImported,
+    String? syncOperationId,
+  }) async => false;
+
+  @override
+  Future<void> upload(
+    WebDavEndpoint connection, {
+    required bool excludeFields,
+    required RequestScope scope,
+    String? syncOperationId,
+  }) async {}
+
+  @override
+  Future<SyncSnapshot?> synchronize(
+    WebDavEndpoint connection, {
+    required RequestScope scope,
+    required SnapshotIntent intent,
+    String exclusions = '',
+    bool excludeFields = false,
+    Object? previous,
+    void Function()? checkLocal,
+    void Function(SyncPhase)? onPhase,
+    void Function(void Function())? publishImported,
+  }) async {
+    syncCalls++;
+    final err = error;
+    if (err != null) throw err;
+    return null;
+  }
+}
+
+class _Content implements DataSyncContent {
+  _Content(this._inspectFuture);
+
+  final Future<DataSyncContentState> _inspectFuture;
+
+  @override
+  Future<bool> recover(DataSyncOperation? activeOperation) async => false;
+
+  @override
+  Future<DataSyncContentState> inspect(
+    List<String> connection,
+    String excludedFields,
+  ) => _inspectFuture;
+
+  @override
+  Future<void> prepare(
+    DataSyncOperation operation, {
+    required bool automatic,
+  }) async {}
+
+  @override
+  Future<DataSyncContentState> finish(
+    DataSyncOperation operation,
+    DataSyncCommitState state,
+  ) async => DataSyncContentState.clean;
+
+  @override
+  Future<void> acknowledge(String operationId) async {}
+
+  @override
+  Future<void> close() async {}
 }
