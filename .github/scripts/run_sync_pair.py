@@ -1,10 +1,10 @@
 """Run two Flutter hosts together, then reopen both stores in fresh processes."""
 
 import os
-from pathlib import Path
 import shutil
 import subprocess  # nosec B404
 import tempfile
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 ENTRIES = [f"test/fixtures/sync_pair/{name}.dart" for name in ("desktop", "phone")]
