@@ -133,14 +133,16 @@ void main() {
       },
     );
 
-    test('HTML nodes convert only element nodes in the bundled script', () async {
-      final engine = JsEngine.create(
-        loadInitScript: () => File('assets/init.js').readAsBytes(),
-      );
-      addTearDown(engine.closeAndWait);
-      await engine.init();
-      expect(
-        engine.runCode('''
+    test(
+      'HTML nodes convert only element nodes in the bundled script',
+      () async {
+        final engine = JsEngine.create(
+          loadInitScript: () => File('assets/init.js').readAsBytes(),
+        );
+        addTearDown(engine.closeAndWait);
+        await engine.init();
+        expect(
+          engine.runCode('''
             (() => {
               const doc = new HtmlDocument('<p>text<a href="/book">Book</a><!--note--></p>');
               try {
@@ -153,9 +155,10 @@ void main() {
               }
             })()
           '''),
-        [true, '/book', 'Book', true],
-      );
-    });
+          [true, '/book', 'Book', true],
+        );
+      },
+    );
 
     test('retry cannot query HTML left by a failed initialization', () async {
       var firstAttempt = true;
@@ -180,10 +183,7 @@ void main() {
       );
       await engine.retryInit();
       const query = {'function': 'querySelector', 'key': 0, 'query': 'p'};
-      expect(
-        () => engine.handleHtmlCallback(query),
-        throwsA(isA<TypeError>()),
-      );
+      expect(() => engine.handleHtmlCallback(query), throwsA(isA<TypeError>()));
       engine.runCode(
         "sendMessage({method:'html', function:'parse', key:0, data:'<p>new</p>'})",
       );
