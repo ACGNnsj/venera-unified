@@ -22,8 +22,6 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
-      GlobalPreferenceStore(
-      ).read(DiscoveryPreferences.searchSources) ??
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
 import 'package:venera_unified/features/comic_source/source.dart';
