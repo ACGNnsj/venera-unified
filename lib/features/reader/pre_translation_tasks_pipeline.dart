@@ -185,8 +185,7 @@ extension _PreTranslationPipeline on PreTranslationTaskManager {
           comicCover: task.cover,
           chapterTitle: chapter.title,
         ),
-        shouldCancel: () =>
-            _canceledIds.contains(task.id) || chapter.canceled,
+        shouldCancel: () => _canceledIds.contains(task.id) || chapter.canceled,
         onStage: (stage, completed) {
           activity.stage = stage;
           // The service scores only the pages it was handed, on the same scale.

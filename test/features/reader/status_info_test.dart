@@ -119,7 +119,7 @@ void main() {
         now: () => DateTime(2026, 10, 1, 10),
         onChanged: () => throw StateError('listener disposed'),
       );
-      addTearDown(polling.close);
+      addTearDown(polling.closeAndWait);
 
       polling.setActive(true);
       pending.complete(const ReaderBatterySnapshot(80, charging: false));
