@@ -11,8 +11,6 @@ import 'package:enough_convert/enough_convert.dart';
 import 'package:flutter/foundation.dart'
     show FlutterError, FlutterErrorDetails, protected, visibleForTesting;
 import 'package:flutter/services.dart';
-import 'package:html/parser.dart' as html;
-import 'package:html/dom.dart' as dom;
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:pointycastle/api.dart';
 import 'package:pointycastle/asn1/asn1_parser.dart';
@@ -40,6 +38,7 @@ import 'package:venera_unified/foundation/init.dart';
 
 import 'consts.dart';
 import 'js_crypto_native.dart';
+import 'js_html_documents.dart';
 import 'log.dart';
 
 import 'js_types.dart';
@@ -149,6 +148,7 @@ class JsEngine with _JSEngineApi, Init {
   Future<void>? _closeFuture;
   final _pendingResults = <Completer<dynamic>>{};
   final _ownedReferences = Set<_OwnedJsReference>.identity();
+  final _htmlDocuments = JsHtmlDocuments(logWarning: Log.warning);
   final _ownedByRawReference = Expando<_OwnedJsReference>();
   final _callbackInvocations = <_JsCallbackInvocation>{};
 
@@ -219,6 +219,11 @@ class JsEngine with _JSEngineApi, Init {
 
   void _checkActive() {
     if (_disposed) throw StateError('JS engine is disposed');
+  }
+
+  Object? handleHtmlCallback(Map<String, dynamic> data) {
+    _checkActive();
+    return _htmlDocuments.handleMessage(data);
   }
 
   @override

@@ -302,6 +302,7 @@ extension _JsEngineLifecycle on JsEngine {
   }
 
   void _releaseResources() {
+    _htmlDocuments.clear();
     for (final entry in _delays.entries) {
       entry.key.cancel();
       entry.value.completeError(JsDisposedError('JavaScript timer is closed'));
