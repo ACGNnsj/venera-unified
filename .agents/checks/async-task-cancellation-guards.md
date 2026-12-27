@@ -15,10 +15,13 @@ files:
 
 ## 要求
 
-在这些文件中，每个 `await`（以及会同步回调外部代码的调用，如 `_notify()`、`canAdvance()`、`advance()`、`_onChanged?.call()`）之后，只要接下来会产生副作用，就必须先重新检查该状态机自己的令牌，失效时直接返回或抛出取消：
+在这些文件中，每个 `await`（以及会同步回调外部代码的调用，如 `_notify()`、`canAdvance()`、`advance()`、`_onChanged?.call()`）之后，只要接下来会产生副作用，就必须先重新检查该状态机自己的令牌，失效时直接返回或抛出取消（预翻译的单章节取消例外，见下）：
 
 - `ImagesDownloadTask`：`_isCurrentRun(generation)`；页面下载器：`isCancelled`。
-- 预翻译：`_canceledIds.contains(task.id)` 以及 `chapter.canceled`，两者都要检查。
+- 预翻译：区分整个任务取消和单个章节取消。
+  - 涉及某个章节的副作用（写该章节的计数、提交分组结果、启动该章节的下一组）前，`_canceledIds.contains(task.id)` 和 `chapter.canceled` 两者都要检查。
+  - 任务级操作（`_run` 的章节循环、`_waitWhilePaused()` 之后、失败重试、最终状态）只检查 `_canceledIds.contains(task.id)`。
+  - 仅章节被取消时（`cancelChapter()` 在仍有其他未完成章节时不会取消整个任务），不能让整个任务返回或抛出。当前章节应停止启动新工作，等待已启动的工作排空（如 `await Future.wait(active)`），然后用 `continue` 继续处理其余章节。
 - `AutoReadingController._tick()`：`!isActive || _pauses.isNotEmpty`。
 - `DataSyncController`：在 `await` 之前捕获 `_changeGeneration`，之后与当前值比较；不相等时不能用旧结果覆盖 `pending` 等状态，也要重新确认 `_disposed`、配置是否变化等条件。
 
@@ -63,12 +66,31 @@ final state = await _content!.inspect(values, config.excludedFields);
 _syncPreferences.pending = state == DataSyncContentState.changed;
 ```
 
-正确：
+正确：等待后先重新确认准入条件，并确认配置（端点、排除字段、模式）没有变化，再用代次比较决定 `pending`。`_changeGeneration` 只跟踪本地修改，不能代替配置检查，否则旧端点的“无变化”结果会清掉新配置的 `pending`。
 
 ```dart
 final generation = _changeGeneration;
+final config = _syncPreferences.configuration;
+final connection = config.connection!;
+final values = [connection.url, connection.user, connection.password];
 final state = await _content!.inspect(values, config.excludedFields);
-if (_disposed || !_started) return;
+if (_disposed ||
+    !_started ||
+    !isEnabled ||
+    _exitHeld ||
+    _configuring ||
+    _activeTask != null ||
+    _pendingTask != null) {
+  return;
+}
+final current = _syncPreferences.configuration;
+final endpoint = current.connection;
+if (endpoint == null ||
+    !listEquals(values, [endpoint.url, endpoint.user, endpoint.password]) ||
+    current.excludedFields != config.excludedFields ||
+    current.mode != config.mode) {
+  return;
+}
 _syncPreferences.pending =
     state == DataSyncContentState.changed || _changeGeneration != generation;
 ```
