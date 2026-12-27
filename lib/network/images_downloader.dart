@@ -653,27 +653,37 @@ abstract class ImageDownloader {
           await for (final event in http.run<ImageDownloadProgress>((
             dio,
           ) async* {
-            var req = await dio.request<ResponseBody>(
-              configs['url'] ?? imageKey,
-              data: configs['data'],
-              cancelToken: scope?.cancelToken,
-            );
-            scope?.check();
-            var stream =
-                req.data?.stream ??
-                (throw OperationFailure.message("Error: Empty response body."));
-            int? expectedBytes = req.data!.contentLength;
-            if (expectedBytes == -1) {
-              expectedBytes = null;
-            }
             final buffer = BytesBuilder();
-            await for (var data in stream) {
-              scope?.check();
-              buffer.add(data);
-              yield ImageDownloadProgress(
-                currentBytes: buffer.length,
-                totalBytes: expectedBytes,
+            final trace = ImageRequestTrace(cacheKey);
+            try {
+              final req = await dio.request<ResponseBody>(
+                configs['url'] ?? imageKey,
+                data: configs['data'],
+                cancelToken: scope?.cancelToken,
               );
+              trace.receivedHeaders();
+              scope?.check();
+              var stream =
+                  req.data?.stream ??
+                  (throw OperationFailure.message(
+                    "Error: Empty response body.",
+                  ));
+              int? expectedBytes = req.data!.contentLength;
+              if (expectedBytes == -1) {
+                expectedBytes = null;
+              }
+              await for (var data in stream) {
+                scope?.check();
+                buffer.add(data);
+                yield ImageDownloadProgress(
+                  currentBytes: buffer.length,
+                  totalBytes: expectedBytes,
+                );
+              }
+              trace.succeeded();
+            } catch (error) {
+              if (scope?.isCancelled != true) trace.failed(error);
+              rethrow;
             }
 
             var data = buffer.takeBytes();
@@ -753,40 +763,6 @@ abstract class ImageDownloader {
       Error.throwWithStackTrace(result.error, result.stack);
     } finally {
       owner.dispose(cause: failure, stackTrace: failureStack);
-    }
-  }
-
-  static Future<Map<String, dynamic>> _resolveImageConfig(
-    Future<Map<String, dynamic>> Function() resolve,
-    RequestScope? scope,
-  ) async {
-    if (scope == null) return resolve();
-    Future<Map<String, dynamic>>? resolving;
-    try {
-      return await scope.run(() => resolving = resolve());
-    } catch (_) {
-      if (scope.isCancelled && resolving != null) {
-        Map<String, dynamic>? discarded;
-        try {
-          // The cancellation race only ends the caller's wait. Keep ownership
-          // of the actual configuration Promise until its result is released.
-          discarded = await resolving;
-        } catch (error, stack) {
-          if (error is ImageLoadingConfigFailure ||
-              error is ImageLoadingConfigCleanupFailure) {
-            // The parser already released its rejected graph. Its cleanup
-            // diagnostics must remain visible to the cancellation waiter.
-            rethrow;
-          }
-          // Custom resolvers can reject with raw reference containers too.
-          // Suppress the source failure only after those references are freed.
-          ImageLoadingConfigOwner(
-            error,
-          ).dispose(cause: error, stackTrace: stack);
-        }
-        discardImageLoadingConfig(discarded);
-      }
-      rethrow;
     }
   }
 }

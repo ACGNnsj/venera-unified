@@ -1352,6 +1352,7 @@
     "network/image_http3_fallback.dart",
     "network/image_http_client.dart",
     "network/image_loading_config.dart",
+    "network/image_request_trace.dart",
     "network/image_stream.dart",
     "network/images.dart",
     "network/images_downloader.dart",

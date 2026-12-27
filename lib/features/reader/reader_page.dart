@@ -95,6 +95,9 @@ class ReaderState extends State<Reader>
 
   @override
   void initState() {
+    readerImageRetrySource = type.sourceKey;
+    syncImageRetry();
+    appdata.settings.addListener(syncImageRetry);
     page = widget.initialPage ?? 1;
     if (page < 1) {
       page = 1;
@@ -258,6 +261,10 @@ class ReaderState extends State<Reader>
   void didUpdateWidget(covariant Reader oldWidget) {
     super.didUpdateWidget(oldWidget);
     readerDiagnosticsRequest++;
+    if (oldWidget.type != widget.type) {
+      readerImageRetrySource = type.sourceKey;
+      syncImageRetry();
+    }
     if (oldWidget.cid != widget.cid || oldWidget.type != widget.type) {
       readerDiagnostics.stop(ReaderDiagnosticStop.interrupted);
     }
@@ -268,6 +275,8 @@ class ReaderState extends State<Reader>
   void dispose() {
     readerStateDisposed = true;
     readerPublishedViewport = null;
+    appdata.settings.removeListener(syncImageRetry);
+    readerAutomaticImageRetry.dispose();
     readerDiagnostics.dispose();
     readerTargetValidity.value++;
     viewportBinding.dispose();

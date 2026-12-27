@@ -15,6 +15,7 @@ import 'package:venera_unified/foundation/image_processing.dart';
 import 'app_dio.dart';
 import 'image_http_client.dart';
 import 'image_loading_config.dart';
+import 'image_request_trace.dart';
 import 'request_scope.dart';
 import 'shared_image_requests.dart';
 
@@ -60,4 +61,36 @@ class ImageDownloadProgress {
     required this.totalBytes,
     this.imageBytes,
   });
+}
+
+Future<Map<String, dynamic>> _resolveImageConfig(
+  Future<Map<String, dynamic>> Function() resolve,
+  RequestScope? scope,
+) async {
+  if (scope == null) return resolve();
+  Future<Map<String, dynamic>>? resolving;
+  try {
+    return await scope.run(() => resolving = resolve());
+  } catch (_) {
+    if (scope.isCancelled && resolving != null) {
+      Map<String, dynamic>? discarded;
+      try {
+        // The cancellation race only ends the caller's wait. Keep ownership
+        // of the actual configuration Promise until its result is released.
+        discarded = await resolving;
+      } catch (error, stack) {
+        if (error is ImageLoadingConfigFailure ||
+            error is ImageLoadingConfigCleanupFailure) {
+          // The parser already released its rejected graph. Its cleanup
+          // diagnostics must remain visible to the cancellation waiter.
+          rethrow;
+        }
+        // Custom resolvers can reject with raw reference containers too.
+        // Suppress the source failure only after those references are freed.
+        ImageLoadingConfigOwner(error).dispose(cause: error, stackTrace: stack);
+      }
+      discardImageLoadingConfig(discarded);
+    }
+    rethrow;
+  }
 }

@@ -155,7 +155,7 @@ class ComicImageState extends State<ComicImage>
   bool _cropPending = false;
 
   AutoReadingImageState get autoReadingImageState =>
-      _lastException != null && !awaitingRetry
+      _lastException != null && !retryPending
       ? AutoReadingImageState.failed
       : _imageInfo != null && _frameNumber != null
       ? AutoReadingImageState.ready
@@ -291,7 +291,7 @@ class ComicImageState extends State<ComicImage>
     super.didChangeDependencies();
     _updateInvertColors();
     _scheduleSizeProbe();
-    if (_lastException == null) _resolveImage();
+    if (_lastException == null && !retrying) _resolveImage();
 
     if (TickerMode.valuesOf(context).enabled) {
       _listenToStream();
@@ -373,7 +373,10 @@ class ComicImageState extends State<ComicImage>
     }
     final previous = _imageStream?.key;
     _resolveImage();
-    if (_imageStream?.key == previous) imageFailed(_lastException!);
+    if (_imageStream?.key == previous) {
+      imageFailed(_lastException!);
+      setState(() {});
+    }
   }
 
   ImageStreamListener _getListener({bool recreateListener = false}) {
@@ -615,7 +618,7 @@ class ComicImageState extends State<ComicImage>
         width: widget.width,
         height: widget.height,
         message: retryMessage(_lastException!),
-        onRetry: requestImageRetry,
+        onRetry: retryQueued ? null : requestImageRetry,
       );
     }
 
@@ -733,25 +736,40 @@ class ComicImageState extends State<ComicImage>
               : result;
         } else {
           // build progress
+          final progress = SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              backgroundColor: context.colorScheme.surfaceContainer,
+              value:
+                  (_loadingProgress != null &&
+                      _loadingProgress!.expectedTotalBytes != null &&
+                      _loadingProgress!.expectedTotalBytes! != 0)
+                  ? _loadingProgress!.cumulativeBytesLoaded /
+                        _loadingProgress!.expectedTotalBytes!
+                  : 0,
+            ),
+          );
+          final message = retryProgressMessage;
           return SizedBox(
             width: width,
             height: height,
             child: Center(
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(
-                  strokeWidth: 3,
-                  backgroundColor: context.colorScheme.surfaceContainer,
-                  value:
-                      (_loadingProgress != null &&
-                          _loadingProgress!.expectedTotalBytes != null &&
-                          _loadingProgress!.expectedTotalBytes! != 0)
-                      ? _loadingProgress!.cumulativeBytesLoaded /
-                            _loadingProgress!.expectedTotalBytes!
-                      : 0,
-                ),
-              ),
+              child: message == null
+                  ? progress
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        progress,
+                        const SizedBox(height: 8),
+                        Text(
+                          message,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
             ),
           );
         }

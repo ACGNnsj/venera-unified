@@ -29,7 +29,9 @@ class ReaderImageDownloads {
     loader,
   }) : assert(maximumConcurrent > 0 && maximumConcurrent <= 3),
        _work = work,
-       _loader = loader ?? ImageDownloader.loadComicImage;
+       _loader = loader ?? ImageDownloader.loadComicImage {
+    _work.automaticImageRetry?.addListener(_automaticRetryChanged);
+  }
 
   final ImageWork _work;
   final int maximumConcurrent;
@@ -41,11 +43,22 @@ class ReaderImageDownloads {
   Future<void>? _disposal;
   void Function()? _removeResume;
 
-  /// Keep only the next few pages, nearest first. A promoted page may still
-  /// share a live download with the display, but never its speculative timer.
+  void _automaticRetryChanged() {
+    if (_work.automaticImageRetry?.value != false) return;
+    for (final slot in _window.values) {
+      if (slot.timer == null) continue;
+      slot.timer!.cancel();
+      slot.timer = null;
+      // The timer may have fired while all download slots were occupied.
+      slot.started = true;
+    }
+  }
+
   bool isDownloadStarted(String imageKey) =>
       _window.entries.any((e) => e.key.$1 == imageKey && e.value.started);
 
+  /// Keep only the next few pages, nearest first. A promoted page may still
+  /// share a live download with the display, but never its speculative timer.
   void replace(
     Iterable<ReaderDownloadKey> keys, {
     Set<ReaderDownloadKey> retain = const {},
@@ -95,6 +108,8 @@ class ReaderImageDownloads {
     final download = (task: task, scope: scope);
     _pending[key] = download;
     final slot = _window[key];
+    slot?.timer?.cancel();
+    slot?.timer = null;
     slot?.started = true;
     unawaited(_download(key, download, slot));
   }
@@ -126,8 +141,14 @@ class ReaderImageDownloads {
         download.task.recordFailure(error, stack);
       } else {
         Log.error('Reader preload', error, stack);
-        if (slot != null && identical(_window[key], slot) && !slot.retried) {
-          final delay = readerImageRetryDelay(error, 0, preload: true);
+        if (slot != null &&
+            identical(_window[key], slot) &&
+            _work.automaticImageRetry?.value != false) {
+          final delay = readerImageRetryDelay(
+            error,
+            slot.retried ? 1 : 0,
+            preload: true,
+          );
           if (delay != null) {
             slot.retried = true;
             slot.timer = Timer(delay, () {
@@ -151,6 +172,7 @@ class ReaderImageDownloads {
     final pending = _pending.values.toList();
     final completion = Completer<void>();
     _disposal = completion.future;
+    _work.automaticImageRetry?.removeListener(_automaticRetryChanged);
     _removeResume?.call();
     for (final slot in _window.values) {
       slot.timer?.cancel();
