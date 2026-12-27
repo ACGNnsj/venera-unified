@@ -4,7 +4,7 @@ import 'dart:io';
 import 'dart:ui' show Rect;
 
 import 'package:flutter/material.dart' show Colors, Size;
-import 'package:screen_retriever/screen_retriever.dart';
+import 'package:screen_retriever/legacy.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/window_manager_seam.dart';
 import 'package:venera_unified/foundation/window_placement.dart';

@@ -9,7 +9,7 @@ import 'package:window_manager/legacy.dart' as legacy_wm;
 import 'package:flutter_test/flutter_test.dart';
 // window_manager already owns this display API; keep the manifest unchanged.
 // ignore: depend_on_referenced_packages
-import 'package:screen_retriever/screen_retriever.dart';
+import 'package:screen_retriever/legacy.dart';
 import 'package:venera_unified/app_runtime/window_placement.dart';
 import 'package:venera_unified/foundation/window_manager_seam.dart';
 import 'package:venera_unified/foundation/window_placement.dart';
