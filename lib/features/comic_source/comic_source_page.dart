@@ -20,8 +20,10 @@ import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
-import 'package:venera_unified/foundation/discovery_preferences.dart';
-import 'package:venera_unified/foundation/preference_store.dart';
+import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/global_preference_store.dart';
+      GlobalPreferenceStore(
+      ).read(DiscoveryPreferences.searchSources) ??
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
 import 'package:venera_unified/features/comic_source/source.dart';
@@ -105,8 +107,7 @@ List<ComicSource> orderedInstalledSources(List<ComicSource> installed) {
   final seen = <String>{};
   final ordered = [
     for (final key in configured)
-      if (seen.add(key))
-        if (byKey[key] case final source?) source,
+      if (seen.add(key)) ?byKey[key],
   ];
   final enabled = ordered.toSet();
   var index = 0;
