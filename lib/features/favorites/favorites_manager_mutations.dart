@@ -451,28 +451,3 @@ extension LocalFavoritesManagerMutations on LocalFavoritesManager {
     _notify();
   }
 }
-
-Future<List<FavoriteItem>> _getFolderComicsAsync(String folder, String dbPath) {
-  return Isolate.run(() {
-    var db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-    try {
-      return FavoritesRepository(db).getFolderComics(folder);
-    } finally {
-      db.close();
-    }
-  });
-}
-
-Future<List<FavoriteItem>> _getAllComicsAsync(
-  List<String> folders,
-  String dbPath,
-) {
-  return Isolate.run(() {
-    var db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-    try {
-      return FavoritesRepository(db).getAllComics(folders);
-    } finally {
-      db.close();
-    }
-  });
-}
