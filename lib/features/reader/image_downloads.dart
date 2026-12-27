@@ -43,6 +43,9 @@ class ReaderImageDownloads {
 
   /// Keep only the next few pages, nearest first. A promoted page may still
   /// share a live download with the display, but never its speculative timer.
+  bool isDownloadStarted(String imageKey) =>
+      _window.entries.any((e) => e.key.$1 == imageKey && e.value.started);
+
   void replace(
     Iterable<ReaderDownloadKey> keys, {
     Set<ReaderDownloadKey> retain = const {},

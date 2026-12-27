@@ -217,14 +217,14 @@ void main() {
       final state = fixture.state(tester);
       // The initial cache pass ran inside the hold: admissions were
       // refused, so the encoded lookahead pages stay unmarked.
-      expect(state.cached[4], isFalse);
-      expect(state.cached[5], isFalse);
+      expect(state.isPreloadStarted(4), isFalse);
+      expect(state.isPreloadStarted(5), isFalse);
       releaseHold();
       releaseHold = null;
       // Resume listeners run synchronously on release; no scroll (and no
       // frame) has happened yet, so only a resume retry can mark these.
-      expect(state.cached[4], isTrue);
-      expect(state.cached[5], isTrue);
+      expect(state.isPreloadStarted(4), isTrue);
+      expect(state.isPreloadStarted(5), isTrue);
       await tester.pump();
       await fixture.settle(tester);
       expect(tester.takeException(), isNull);

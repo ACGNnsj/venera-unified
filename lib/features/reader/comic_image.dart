@@ -170,6 +170,7 @@ class ComicImageState extends State<ComicImage>
   bool get hasKnownImageSize =>
       _imageInfo != null || _cache.containsKey(widget.image.hashCode);
 
+  @override
   bool get visibleInReader {
     if (!mounted) return false;
     final box = context.findRenderObject();

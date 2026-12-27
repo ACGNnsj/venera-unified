@@ -253,7 +253,6 @@ void main() {
         final fixture = _Fixture(
           initialPage: 3,
           vertical: vertical,
-          crossChapter: vertical,
           reverse: !vertical,
         );
         try {

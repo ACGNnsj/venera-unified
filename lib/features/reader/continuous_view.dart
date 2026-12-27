@@ -294,10 +294,19 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   void onPositionChanged() => _onPositionChanged();
 
+  @visibleForTesting
+  bool isPreloadStarted(int page) {
+    final ref = _imageRefAt(page);
+    return ref != null && _imageDownloads.isDownloadStarted(ref.imageKey);
+  }
+
   void _bindCacheResume() {
     _removeCacheResumeListener?.call();
     _removeCacheResumeListener = widget.imageWork.addResumeListener(() {
-      if (mounted && !_disposed) cacheImages(currentPage, currentPage);
+      if (mounted && !_disposed) {
+        _lastPreload = null;
+        cacheImages(currentPage, currentPage);
+      }
     });
   }
 
