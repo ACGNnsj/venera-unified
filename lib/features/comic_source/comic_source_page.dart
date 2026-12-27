@@ -98,6 +98,7 @@ List<ComicSource> orderedInstalledSources(List<ComicSource> installed) {
         appdata.settings,
       ).read(DiscoveryPreferences.searchSources) ??
       const <String>[];
+  if (configured.isEmpty) return List<ComicSource>.of(installed);
   final byKey = {
     for (final source in installed)
       if (source.searchPageData != null) source.key: source,

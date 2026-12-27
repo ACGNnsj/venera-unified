@@ -46,6 +46,8 @@ class _ToolsSource extends Fake implements ComicSource {
   @override
   AccountConfig? get account => null;
   @override
+  SearchPageData? get searchPageData => null;
+  @override
   Map<String, Map<String, String>>? get translations => null;
   @override
   void bindDataOwner() {}
