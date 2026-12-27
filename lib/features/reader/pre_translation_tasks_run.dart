@@ -113,7 +113,9 @@ extension _PreTranslationRun on PreTranslationTaskManager {
       pageKeys = await _resolvePageKeys(task, chapter);
     } catch (e, s) {
       Log.error('Pre-translation', 'Failed to list pages: $e', s);
-      chapter.failed = chapter.total == 0 ? 1 : chapter.total - chapter.done;
+      if (chapter.total == 0) {
+        chapter.failed = 1;
+      }
       _saveActiveThrottled();
       _notify();
       return;

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:venera_unified/foundation/log.dart';
+
 class ReaderBatterySnapshot {
   const ReaderBatterySnapshot(this.level, {required this.charging});
   final int level;
@@ -85,7 +87,11 @@ class ReaderStatusPolling {
             if (_battery?.level != next?.level ||
                 _battery?.charging != next?.charging) {
               _battery = next;
-              _onChanged?.call();
+              try {
+                _onChanged?.call();
+              } catch (error, stack) {
+                Log.error('ReaderStatusPolling', error, stack);
+              }
             }
           } finally {
             _pending = null;
