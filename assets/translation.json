@@ -1682,7 +1682,10 @@
     "Retrying image.": "正在重试加载图片。",
     "Retrying images (@count)": "正在重试加载图片（@count）",
     "Automatically retry failed images for @source": "为 @source 自动重试加载失败的图片",
-    "Includes preloaded images. You can still retry manually.": "也适用于预加载图片。关闭后仍可手动重试。"
+    "Includes preloaded images. You can still retry manually.": "也适用于预加载图片。关闭后仍可手动重试。",
+    "Search filenames": "搜索文件名",
+    "Clear search": "清除搜索",
+    "No matching archives": "没有匹配的归档"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3367,6 +3370,9 @@
     "Retrying image.": "正在重試載入圖片。",
     "Retrying images (@count)": "正在重試載入圖片（@count）",
     "Automatically retry failed images for @source": "為 @source 自動重試載入失敗的圖片",
-    "Includes preloaded images. You can still retry manually.": "也適用於預載入圖片。關閉後仍可手動重試。"
+    "Includes preloaded images. You can still retry manually.": "也適用於預載入圖片。關閉後仍可手動重試。",
+    "Search filenames": "搜尋檔案名稱",
+    "Clear search": "清除搜尋",
+    "No matching archives": "沒有符合的封存檔"
   }
 }
