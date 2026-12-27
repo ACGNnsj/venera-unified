@@ -598,6 +598,8 @@ class DataSyncController with ChangeNotifier {
 
   _DataSyncTask? _pendingTaskType;
 
+  bool _pendingTaskForce = false;
+
   String? _lastError;
 
   SyncPhase? _phase;
