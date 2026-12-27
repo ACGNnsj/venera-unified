@@ -24,8 +24,16 @@ class _FakeTimer implements Timer {
 }
 
 class _Task implements FollowUpdateTask {
+  _Task() {
+    addTearDown(dispose);
+  }
+
   final controller = StreamController<int>();
   final finished = Completer<void>();
+
+  void dispose() {
+    unawaited(controller.close());
+  }
 
   @override
   Stream<int> get updatedCounts => controller.stream;

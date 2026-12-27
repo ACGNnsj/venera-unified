@@ -47,6 +47,10 @@ class _Job extends Fake implements FollowUpdateJob {
   void cancel() {
     cancelled = true;
   }
+
+  void dispose() {
+    unawaited(events.close());
+  }
 }
 
 Future<void> _flush(WidgetTester tester, Future<void> work) async {
@@ -135,7 +139,7 @@ _prepare(WidgetTester tester) async {
     _gates.clear();
     for (final job in _jobs) {
       if (!job.completed.isCompleted) job.completed.complete();
-      unawaited(job.events.close());
+      job.dispose();
     }
     _jobs.clear();
     await tester.pumpWidget(const SizedBox());
