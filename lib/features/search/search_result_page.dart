@@ -1,6 +1,7 @@
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
@@ -196,7 +197,7 @@ class _SearchResultPageState extends State<SearchResultPage> {
     }
     final query = SearchQuery.parse(text);
     return ComicList(
-      key: Key(text + options.toString() + sourceKey),
+      key: ValueKey((sourceKey, text, jsonEncode(options))),
       initialPage: _initialPage,
       onPageChanged: (page) {
         _initialPage = page;

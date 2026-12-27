@@ -1688,7 +1688,14 @@
     "No matching archives": "没有匹配的归档",
     "No matching files": "没有匹配的文件",
     "Selected files: @count": "已选择 @count 个文件",
-    "Selected: @count (@hidden hidden) · Clear filter": "已选 @count 个，含 @hidden 个隐藏项 · 清除筛选"
+    "Selected: @count (@hidden hidden) · Clear filter": "已选 @count 个，含 @hidden 个隐藏项 · 清除筛选",
+    "Select this page": "本页全选",
+    "Deselect this page": "取消本页选择",
+    "Invert this page": "本页反选",
+    "Clear all pages": "清空所有页的选择",
+    "Selected: @c · Pages: @p": "已选 @c 本 · 共 @p 页",
+    "Select the end of the range": "请选择区间终点",
+    "Select range": "区间选择"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3379,6 +3386,13 @@
     "No matching archives": "沒有符合的封存檔",
     "No matching files": "沒有符合的檔案",
     "Selected files: @count": "已選擇 @count 個檔案",
-    "Selected: @count (@hidden hidden) · Clear filter": "已選 @count 個，含 @hidden 個隱藏項目 · 清除篩選"
+    "Selected: @count (@hidden hidden) · Clear filter": "已選 @count 個，含 @hidden 個隱藏項目 · 清除篩選",
+    "Select this page": "本頁全選",
+    "Deselect this page": "取消本頁選取",
+    "Invert this page": "本頁反選",
+    "Clear all pages": "清除所有頁面的選取",
+    "Selected: @c · Pages: @p": "已選 @c 本 · 共 @p 頁",
+    "Select the end of the range": "請選擇區間終點",
+    "Select range": "區間選取"
   }
 }

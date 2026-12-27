@@ -1,25 +1,124 @@
 part of 'comic_list.dart';
 
+enum _SelectionAction { all, none, invert, clear, range }
+
+class _SearchSelection {
+  // Comic equality is (sourceKey, id). A repeated result counts only once,
+  // on the page where it was first selected.
+  final items = <Comic, int>{};
+  Comic? anchor;
+  bool pickingEnd = false;
+
+  void resetRange() {
+    anchor = null;
+    pickingEnd = false;
+  }
+
+  void apply(_SelectionAction action, List<Comic> visible, int page) {
+    switch (action) {
+      case _SelectionAction.all:
+        for (final comic in visible) {
+          items.putIfAbsent(comic, () => page);
+        }
+      case _SelectionAction.none:
+        visible.forEach(items.remove);
+      case _SelectionAction.invert:
+        for (final comic in visible.toSet()) {
+          if (items.remove(comic) == null) items[comic] = page;
+        }
+      case _SelectionAction.clear:
+        items.clear();
+      case _SelectionAction.range:
+        pickingEnd = anchor != null && !pickingEnd;
+        return;
+    }
+    resetRange();
+  }
+
+  void select(
+    Comic comic,
+    List<Comic> visible,
+    int page, {
+    required bool extend,
+  }) {
+    final from = anchor;
+    final start = from != null && (extend || pickingEnd)
+        ? visible.indexOf(from)
+        : -1;
+    if (start >= 0) {
+      final end = visible.indexOf(comic);
+      if (end < 0) return;
+      final first = start < end ? start : end;
+      final last = start > end ? start : end;
+      for (var i = first; i <= last; i++) {
+        items.putIfAbsent(visible[i], () => page);
+      }
+    } else if (items.remove(comic) == null) {
+      items[comic] = page;
+    }
+    if (items.containsKey(comic)) {
+      anchor = comic;
+    } else if (anchor == comic) {
+      anchor = null;
+    }
+    pickingEnd = false;
+  }
+}
+
 extension _ComicListSelection on ComicListState {
+  void _onSearchSettingsChanged() {
+    if (widget.buildFavoriteSelectionLeading == null) return;
+    final selection = _favoriteSelection;
+    _setState(() {
+      if (selection == null) return;
+      final visible = _visibleComics(selection.items.keys.toList());
+      if (visible.length != selection.items.length) {
+        final kept = visible.toSet();
+        selection.items.removeWhere((comic, _) => !kept.contains(comic));
+        selection.resetRange();
+      }
+    });
+  }
+
   List<Comic> _visibleComics(List<Comic> comics) =>
       comicsVisibleByKeyword(comics, widget.keywordScope);
 
-  List<Comic> _selectedComics(List<Comic> visible) {
-    final selection = _favoriteSelection;
-    if (selection == null) return const [];
-    return visible.where(selection.contains).toSet().toList();
-  }
-
   void _stopFavoriteSelection() {
-    _setState(() => _favoriteSelection = null);
+    _setState(() {
+      if (_favoriteSelection?.pickingEnd == true) {
+        _favoriteSelection!.pickingEnd = false;
+      } else {
+        _favoriteSelection = null;
+      }
+    });
   }
 
   void _showPage(int page) {
     _setState(() {
-      if (_page != page) _favoriteSelection = null;
+      if (_page != page) _favoriteSelection?.resetRange();
       _error = null;
       _page = page;
     });
+  }
+
+  Widget _pagingStatus(Widget body, {bool showPages = false}) {
+    // Previous pages remain actionable while the next page is unavailable.
+    if (_favoriteSelection != null) {
+      return SmoothCustomScrollView(
+        slivers: [
+          ?_buildResultsLeading(const []),
+          if (showPages) _buildSliverPageSelector(),
+          SliverFillRemaining(hasScrollBody: false, child: body),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        ?widget.errorLeading,
+        if (showPages) _buildPageSelector(),
+        Expanded(child: body),
+      ],
+    );
   }
 
   Future<void> _addFavoriteSelection(List<Comic> comics) async {
@@ -27,12 +126,7 @@ extension _ComicListSelection on ComicListState {
     if (selection == null || _addingFavorites || comics.isEmpty) return;
     bool isCurrent() {
       if (!mounted || !identical(_favoriteSelection, selection)) return false;
-      final loaded = _isPaging
-          ? _data[_page] ?? const <Comic>[]
-          : _data.values.expand((page) => page).toList();
-      return _selectedComics(
-        _visibleComics(loaded),
-      ).toSet().containsAll(comics);
+      return listEquals(_visibleComics(selection.items.keys.toList()), comics);
     }
 
     if (!isCurrent()) return;
@@ -66,11 +160,37 @@ extension _ComicListSelection on ComicListState {
       return buildSelectionLeading(
         visible.isEmpty || _addingFavorites
             ? null
-            : () => _setState(() => _favoriteSelection = <Comic>{}),
+            : () => _setState(() => _favoriteSelection = _SearchSelection()),
       );
     }
-    final selected = _selectedComics(visible);
-    final allSelected = visible.isNotEmpty && visible.every(selection.contains);
+    final page = _page;
+    final selected = selection.items;
+    final pages = selected.values.toSet().length;
+    final paging = _isPaging;
+    final hasSelection = visible.any(selected.containsKey);
+    final allSelected = hasSelection && visible.every(selected.containsKey);
+    final selectAll = paging ? 'Select this page'.tl : 'Select all'.tl;
+    final deselect = paging ? 'Deselect this page'.tl : 'Deselect all'.tl;
+    final rangeLabel = selection.pickingEnd ? 'Cancel'.tl : 'Select range'.tl;
+    final inlineRange = MediaQuery.sizeOf(context).width >= 380;
+    void apply(_SelectionAction action) {
+      if (!mounted ||
+          _favoriteSelection != selection ||
+          _addingFavorites ||
+          page != _page) {
+        return;
+      }
+      _setState(() => selection.apply(action, _visibleComics(visible), page));
+    }
+
+    final title = selection.pickingEnd
+        ? 'Select the end of the range'.tl
+        : paging && pages > 1
+        ? 'Selected: @c · Pages: @p'.tlParams({
+            'c': selected.length,
+            'p': pages,
+          })
+        : 'Selected @c comics'.tlParams({'c': selected.length});
     return SliverAppbar(
       leading: IconButton(
         autofocus: true,
@@ -81,31 +201,63 @@ extension _ComicListSelection on ComicListState {
       title: FittedBox(
         fit: BoxFit.scaleDown,
         alignment: AlignmentDirectional.centerStart,
-        child: Semantics(
-          liveRegion: true,
-          child: Text('Selected @c comics'.tlParams({'c': selected.length})),
-        ),
+        child: Semantics(liveRegion: true, child: Text(title)),
       ),
       actions: [
         IconButton(
-          tooltip: (allSelected ? 'Deselect all' : 'Select all').tl,
+          tooltip: allSelected ? deselect : selectAll,
           icon: Icon(allSelected ? Icons.deselect : Icons.select_all),
           onPressed: _addingFavorites || visible.isEmpty
               ? null
-              : () => _setState(() {
-                  if (allSelected) {
-                    selection.clear();
-                  } else {
-                    selection.addAll(visible);
-                  }
-                }),
+              : () => apply(
+                  allSelected ? _SelectionAction.none : _SelectionAction.all,
+                ),
         ),
+        if (selection.anchor != null && inlineRange)
+          IconButton(
+            tooltip: rangeLabel,
+            isSelected: selection.pickingEnd,
+            icon: const Icon(Icons.linear_scale),
+            onPressed: _addingFavorites
+                ? null
+                : () => apply(_SelectionAction.range),
+          ),
         IconButton(
           tooltip: 'Add to favorites'.tl,
           icon: const Icon(Icons.favorite_border),
-          onPressed: _addingFavorites || selected.isEmpty
+          onPressed:
+              _addingFavorites || selected.isEmpty || selection.pickingEnd
               ? null
-              : () => _addFavoriteSelection(selected),
+              : () => _addFavoriteSelection(selected.keys.toList()),
+        ),
+        PopupMenuButton<_SelectionAction>(
+          enabled: !_addingFavorites,
+          onSelected: apply,
+          itemBuilder: (_) => [
+            if (selection.anchor != null && !inlineRange)
+              PopupMenuItem(
+                value: _SelectionAction.range,
+                child: Text(rangeLabel),
+              ),
+            if (hasSelection && !allSelected)
+              PopupMenuItem(
+                value: _SelectionAction.none,
+                child: Text(deselect),
+              ),
+            PopupMenuItem(
+              value: _SelectionAction.invert,
+              enabled: visible.isNotEmpty,
+              child: Text(
+                paging ? 'Invert this page'.tl : 'Invert Selection'.tl,
+              ),
+            ),
+            if (paging)
+              PopupMenuItem(
+                value: _SelectionAction.clear,
+                enabled: selected.isNotEmpty,
+                child: Text('Clear all pages'.tl),
+              ),
+          ],
         ),
       ],
     );
@@ -117,6 +269,17 @@ extension _ComicListSelection on ComicListState {
     VoidCallback? onLastItemBuild,
   }) {
     final selection = _favoriteSelection;
+    final page = _page;
+    void select(Comic comic, {required bool extend}) {
+      if (selection == null ||
+          _favoriteSelection != selection ||
+          _addingFavorites ||
+          page != _page) {
+        return;
+      }
+      _setState(() => selection.select(comic, visible!, page, extend: extend));
+    }
+
     return SliverGridComics(
       comics: comics,
       visibleComics: visible,
@@ -126,16 +289,15 @@ extension _ComicListSelection on ComicListState {
       onLastItemBuild: onLastItemBuild,
       selections: selection == null
           ? null
-          : {for (final c in selection) c: true},
+          : {for (final c in visible!) c: selection.items.containsKey(c)},
       showSelectionIndicator: selection != null,
       onTap: selection == null
           ? null
-          : (comic, _) {
-              if (_addingFavorites) return;
-              _setState(() {
-                if (!selection.remove(comic)) selection.add(comic);
-              });
-            },
+          : (comic, _) =>
+                select(comic, extend: HardwareKeyboard.instance.isShiftPressed),
+      onLongPressed: selection == null
+          ? null
+          : (comic, _) => select(comic, extend: true),
     );
   }
 
