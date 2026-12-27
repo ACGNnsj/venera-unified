@@ -11,7 +11,6 @@ import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/features/reader/image_cache_policy.dart';
 import 'package:venera_unified/features/reader/reader_session.dart';
-import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
 
