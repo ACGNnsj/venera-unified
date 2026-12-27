@@ -91,18 +91,22 @@ Future<void> init(CoreBootstrap core) async {
     ),
   );
   if (App.isAndroid) {
-    try {
-      await FlutterDisplayMode.setHighRefreshRate();
-    } catch (e) {
-      Log.error("Display Mode", "Failed to set high refresh rate: $e");
-    }
-    // Probe the iReader ripple panel once; the reader and settings page read
-    // the cached result. Fire-and-forget, never blocks startup.
+    // Request high refresh rate and probe the iReader ripple panel without
+    // blocking the first frame.
+    unawaited(_setHighRefreshRate());
     unawaited(EinkPanel.probeRipple());
   }
   FlutterError.onError = (details) {
     Log.error("Unhandled Exception", "${details.exception}\n${details.stack}");
   };
+}
+
+Future<void> _setHighRefreshRate() async {
+  try {
+    await FlutterDisplayMode.setHighRefreshRate();
+  } catch (e) {
+    Log.error("Display Mode", "Failed to set high refresh rate: $e");
+  }
 }
 
 ComicTileState _resolveComicTileState(Comic comic) {

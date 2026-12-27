@@ -402,4 +402,26 @@ void main() {
       db.close();
     }
   });
+
+  test('initialize creates secondary indexes on comics table', () {
+    final db = sqlite3.openInMemory();
+    try {
+      final repository = LocalRepository(db)..initialize();
+      repository.initialize();
+      final indexes = db
+          .select("SELECT name FROM sqlite_master WHERE type = 'index'")
+          .map((row) => row['name'] as String)
+          .toSet();
+      expect(
+        indexes,
+        containsAll([
+          'idx_comics_created_at',
+          'idx_comics_directory',
+          'idx_comics_comic_type',
+        ]),
+      );
+    } finally {
+      db.close();
+    }
+  });
 }

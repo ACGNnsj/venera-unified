@@ -53,6 +53,17 @@ class LocalRepository {
         PRIMARY KEY (id, comic_type)
       );
     ''');
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_comics_created_at '
+      'ON comics (created_at DESC);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_comics_directory ON comics (directory);',
+    );
+    db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_comics_comic_type '
+      'ON comics (comic_type);',
+    );
   });
 
   LocalPageMigration? findPageMigration(String id, ComicType type) {
