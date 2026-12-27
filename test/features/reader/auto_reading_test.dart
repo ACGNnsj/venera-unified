@@ -149,4 +149,43 @@ void main() {
       reader.stop();
     },
   );
+
+  testWidgets('re-entrant stop or pause in tick callbacks is not overwritten', (
+    tester,
+  ) async {
+    late AutoReadingController reader;
+    var stopInAdvance = false;
+    var pauseInCanAdvance = false;
+    reader = AutoReadingController(
+      settings: () => const AutoReadingSettings(pixelsPerSecond: 100),
+      canAdvance: () {
+        if (pauseInCanAdvance) {
+          reader.pause('touch', true);
+          return false;
+        }
+        return true;
+      },
+      advance: (_) {
+        if (stopInAdvance) {
+          reader.stop();
+        }
+        return AutoReadingStep.advanced;
+      },
+    );
+    addTearDown(reader.dispose);
+
+    reader.start();
+    await tester.pump();
+    pauseInCanAdvance = true;
+    await frames(tester, 1);
+    expect(reader.status, AutoReadingStatus.paused);
+
+    pauseInCanAdvance = false;
+    reader.pause('touch', false);
+    await tester.pump();
+    stopInAdvance = true;
+    await frames(tester, 1);
+    expect(reader.isActive, isFalse);
+    expect(reader.status, AutoReadingStatus.stopped);
+  });
 }

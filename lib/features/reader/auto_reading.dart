@@ -171,7 +171,7 @@ class AutoReadingController extends ChangeNotifier {
   void _tick(Duration elapsed) {
     final previous = _previous;
     _previous = elapsed;
-    if (_pauses.isNotEmpty) return;
+    if (!isActive || _pauses.isNotEmpty) return;
     final seconds = previous == null
         ? 0.0
         : (elapsed - previous).inMicroseconds / Duration.microsecondsPerSecond;
@@ -179,7 +179,10 @@ class AutoReadingController extends ChangeNotifier {
     final delta = seconds.clamp(0.0, 0.1);
     final config = settings();
     final allowed = canAdvance();
-    if (!allowed || !_imagesReady(config, delta)) {
+    if (!isActive || _pauses.isNotEmpty) return;
+    final ready = allowed && _imagesReady(config, delta);
+    if (!isActive || _pauses.isNotEmpty) return;
+    if (!ready) {
       if (!allowed) _resetImageWait();
       _accumulated = 0;
       _setStatus(AutoReadingStatus.waiting);
@@ -201,7 +204,9 @@ class AutoReadingController extends ChangeNotifier {
     } else {
       distance = config.pixelsPerSecond.clamp(10.0, 1000.0) * delta;
     }
-    switch (advance(distance)) {
+    final step = advance(distance);
+    if (!isActive || _pauses.isNotEmpty) return;
+    switch (step) {
       case AutoReadingStep.advanced:
         _setStatus(AutoReadingStatus.running);
       case AutoReadingStep.waiting:

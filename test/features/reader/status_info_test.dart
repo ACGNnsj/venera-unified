@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/reader/status_info.dart';
+import 'package:venera_unified/features/reader/status_polling.dart';
 
 void main() {
   testWidgets(
@@ -108,4 +109,22 @@ void main() {
     await tester.pump();
     expect(tester.takeException(), isNull);
   });
+
+  test(
+    'throwing onChanged callback during battery sample drains cleanly',
+    () async {
+      final pending = Completer<ReaderBatterySnapshot?>();
+      final polling = ReaderStatusPolling(
+        readBattery: () => pending.future,
+        now: () => DateTime(2026, 10, 1, 10),
+        onChanged: () => throw StateError('listener disposed'),
+      );
+      addTearDown(polling.closeAndWait);
+
+      polling.setActive(true);
+      pending.complete(const ReaderBatterySnapshot(80, charging: false));
+      await polling.drain();
+      expect(polling.battery?.level, 80);
+    },
+  );
 }

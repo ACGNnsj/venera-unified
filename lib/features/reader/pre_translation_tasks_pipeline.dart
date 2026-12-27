@@ -57,8 +57,10 @@ extension _PreTranslationPipeline on PreTranslationTaskManager {
             ..sort();
       for (var g = 0; g < targets.length; g += groupSize) {
         if (_canceledIds.contains(task.id)) return;
+        if (chapter.canceled) break;
         await _waitWhilePaused(task);
         if (_canceledIds.contains(task.id)) return;
+        if (chapter.canceled) break;
         var slice = targets.sublist(
           g,
           (g + groupSize).clamp(0, targets.length),
@@ -123,7 +125,7 @@ extension _PreTranslationPipeline on PreTranslationTaskManager {
     }
 
     for (var i in indices) {
-      if (_canceledIds.contains(task.id)) return;
+      if (_canceledIds.contains(task.id) || chapter.canceled) return;
       var imageKey = pageKeys[i];
       var cacheKey = ImageTranslationService.cacheKeyFor(
         task.sourceKey,
@@ -183,7 +185,7 @@ extension _PreTranslationPipeline on PreTranslationTaskManager {
           comicCover: task.cover,
           chapterTitle: chapter.title,
         ),
-        shouldCancel: () => _canceledIds.contains(task.id),
+        shouldCancel: () => _canceledIds.contains(task.id) || chapter.canceled,
         onStage: (stage, completed) {
           activity.stage = stage;
           // The service scores only the pages it was handed, on the same scale.
@@ -265,7 +267,7 @@ extension _PreTranslationPipeline on PreTranslationTaskManager {
       // the chapter counters at the group's start boundary and a resume redoes
       // the whole group. Every page is idempotent (rendered ones skip via
       // hasRenderedPage), so nothing is double-counted or skipped.
-      if (_canceledIds.contains(task.id)) return null;
+      if (_canceledIds.contains(task.id) || chapter.canceled) return null;
       var imageKey = pageKeys[i];
       var cacheKey = ImageTranslationService.cacheKeyFor(
         task.sourceKey,
@@ -326,7 +328,8 @@ extension _PreTranslationPipeline on PreTranslationTaskManager {
             comicCover: task.cover,
             chapterTitle: chapter.title,
           ),
-          shouldCancel: () => _canceledIds.contains(task.id),
+          shouldCancel: () =>
+              _canceledIds.contains(task.id) || chapter.canceled,
           onStage: (stage, completed) {
             activity.stage = stage;
             // The service scores only the pages it was handed, on the same
