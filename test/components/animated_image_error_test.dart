@@ -17,10 +17,11 @@ class _Thumbnail extends CachedImageProvider {
   void fail() {
     final request = RequestOptions(path: url);
     pending.completeError(
-      DioException.badResponse(
-        statusCode: 403,
+      DioException(
         requestOptions: request,
         response: Response(requestOptions: request, statusCode: 403),
+        type: DioExceptionType.badResponse,
+        message: 'Invalid Status Code: 403',
       ),
     );
   }

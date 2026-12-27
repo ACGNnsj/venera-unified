@@ -21,6 +21,8 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_source/search_sources.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/discovery_preferences.dart';
+import 'package:venera_unified/foundation/preference_store.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
 import 'package:venera_unified/features/comic_source/source.dart';
@@ -92,10 +94,21 @@ class _Body extends StatefulWidget {
 /// Reorders only enabled search slots into the configured search order;
 /// disabled and non-search sources keep their installation positions.
 List<ComicSource> orderedInstalledSources(List<ComicSource> installed) {
-  final ordered = enabledSearchSources()
-      .where(installed.contains)
-      .toSet()
-      .toList();
+  final configured =
+      GlobalPreferenceStore(
+        appdata.settings,
+      ).read(DiscoveryPreferences.searchSources) ??
+      const <String>[];
+  final byKey = {
+    for (final source in installed)
+      if (source.searchPageData != null) source.key: source,
+  };
+  final seen = <String>{};
+  final ordered = [
+    for (final key in configured)
+      if (seen.add(key))
+        if (byKey[key] case final source?) source,
+  ];
   final enabled = ordered.toSet();
   var index = 0;
   return [
