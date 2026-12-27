@@ -247,4 +247,3 @@ mixin class _JSEngineApi {
     return (min + (max - min) * math.Random().nextDouble()).toInt();
   }
 }
-
