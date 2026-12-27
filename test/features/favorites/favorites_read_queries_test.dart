@@ -40,7 +40,7 @@ void main() {
         ..initializeHierarchy();
       build(repository);
     } finally {
-      db.dispose();
+      db.close();
     }
   }
 
@@ -149,7 +149,7 @@ void main() {
         );
         expect(File(path).readAsBytesSync(), before);
       } finally {
-        db.dispose();
+        db.close();
       }
     },
     skip: skip,

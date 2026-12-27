@@ -43,7 +43,7 @@ class FavoritesReadQueries {
     try {
       return query(FavoritesRepository(db));
     } finally {
-      db.dispose();
+      db.close();
     }
   });
 }
