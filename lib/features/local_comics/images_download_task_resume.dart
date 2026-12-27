@@ -59,10 +59,7 @@ extension _ImagesDownloadResume on ImagesDownloadTask {
   }
 
   Future<void> _resume(int generation) async {
-    _isError = false;
-    _message = "Resuming...".tl;
-    _isRunning = true;
-    _notify();
+    if (!_isCurrentRun(generation)) return;
     final stopped = _pendingStops;
     if (stopped != null) {
       await stopped;
@@ -136,6 +133,8 @@ extension _ImagesDownloadResume on ImagesDownloadTask {
         if (data == null) {
           throw OperationFailure.message("Failed to download cover");
         }
+        final outputPath = path;
+        if (outputPath == null) return null;
         var coverBytes = await upscaleIfEnabled(
           data,
           cacheKey: 'dl:$comicId:cover',
@@ -143,8 +142,9 @@ extension _ImagesDownloadResume on ImagesDownloadTask {
             appdata.settings,
           ).read(ReaderPreferences.upscaleApplyToDownloads),
         );
+        if (!_isCurrentRun(generation)) return null;
         var fileType = detectFileType(coverBytes);
-        var file = File(FilePath.join(path!, "cover${fileType.ext}"));
+        var file = File(FilePath.join(outputPath, "cover${fileType.ext}"));
         file.writeAsBytesSync(coverBytes);
         return "file://${file.path}";
       });
@@ -173,6 +173,12 @@ extension _ImagesDownloadResume on ImagesDownloadTask {
             chapters: _filterChapters,
             isCancelled: () => !_isCurrentRun(generation),
           );
+          if (!_isCurrentRun(generation)) {
+            throw OperationFailure.message(
+              'Canceled',
+              kind: FailureKind.cancelled,
+            );
+          }
           comic = expansion.comic;
           _activeChapters = expansion.chapters;
         });
