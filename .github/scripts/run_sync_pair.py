@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 import shutil
-import subprocess
+import subprocess  # nosec B404
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,6 +14,7 @@ def main():
     flutter = shutil.which("flutter")
     if not flutter:
         raise SystemExit("Flutter SDK not found")
+    cmd = [flutter, "test", "--no-pub", "--reporter=expanded", "--concurrency=2", *ENTRIES]
     with tempfile.TemporaryDirectory(prefix="venera-sync-pair-") as directory:
         env = {**os.environ, "VENERA_REQUIRE_NATIVE_TEST_LIBRARIES": "1",
                "VENERA_PAIR_DIRECTORY": directory}
@@ -21,10 +22,7 @@ def main():
             env["PATH"] = env["VENERA_NATIVE_TEST_DIRECTORY"] + os.pathsep + env["PATH"]
         for phase in ("sync", "reopen"):
             env["VENERA_PAIR_PHASE"] = phase
-            subprocess.run(
-                [flutter, "test", "--no-pub", "--reporter=expanded", "--concurrency=2", *ENTRIES],
-                cwd=ROOT, env=env, check=True,
-            )
+            subprocess.run(cmd, cwd=ROOT, env=env, check=True)  # nosec B603  # nosemgrep
             # A successful command with an excluded or skipped participant is not a pass.
             for device in ("desktop", "phone"):
                 if not (Path(directory) / f"{phase}-{device}").is_file():
