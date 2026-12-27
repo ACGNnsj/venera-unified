@@ -87,64 +87,6 @@ class ReaderGalleryView extends StatefulWidget {
   State<ReaderGalleryView> createState() => GalleryModeState();
 }
 
-/// Keep a loaded neighbour's image mounted when it becomes active. Its zoom
-/// resets in place, and its controller is released only on actual unmount.
-class _GalleryPhotoPage extends StatefulWidget {
-  const _GalleryPhotoPage({
-    super.key,
-    required this.activePage,
-    required this.index,
-    required this.onController,
-    required this.builder,
-  });
-  final ValueNotifier<int> activePage;
-  final int index;
-  final void Function(PhotoViewController, bool) onController;
-  final Widget Function(BuildContext, _GalleryPhotoPageState) builder;
-  @override
-  State<_GalleryPhotoPage> createState() => _GalleryPhotoPageState();
-}
-
-class _GalleryPhotoPageState extends State<_GalleryPhotoPage>
-    with ReaderImageRetry<_GalleryPhotoPage> {
-  final controller = PhotoViewController();
-  int attempt = 0;
-
-  @override
-  void retryImage() => setState(() => attempt++);
-
-  @override
-  void initState() {
-    super.initState();
-    widget.onController(controller, true);
-    widget.activePage.addListener(_onActivePageChanged);
-  }
-
-  void _onActivePageChanged() {
-    if (widget.activePage.value == widget.index) controller.reset();
-  }
-
-  @override
-  void didUpdateWidget(covariant _GalleryPhotoPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.activePage != widget.activePage) {
-      oldWidget.activePage.removeListener(_onActivePageChanged);
-      widget.activePage.addListener(_onActivePageChanged);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      ClipRect(child: widget.builder(context, this));
-  @override
-  void dispose() {
-    widget.activePage.removeListener(_onActivePageChanged);
-    widget.onController(controller, false);
-    controller.dispose();
-    super.dispose();
-  }
-}
-
 class GalleryModeState extends State<ReaderGalleryView>
     implements
         ReaderImageViewController,

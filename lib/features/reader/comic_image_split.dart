@@ -229,3 +229,49 @@ class _SplitWideImagePainter extends CustomPainter {
         oldDelegate.splitInvert != splitInvert;
   }
 }
+
+class _ComicImageErrorView extends StatelessWidget {
+  const _ComicImageErrorView({
+    required this.width,
+    required this.height,
+    required this.message,
+    required this.onRetry,
+  });
+
+  final double? width;
+  final double? height;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: height == null ? 300 : null,
+      width: width == null ? 300 : null,
+      child: Center(
+        child: SizedBox(
+          height: 300,
+          child: Column(
+            children: [
+              Expanded(child: Center(child: Text(message, maxLines: 3))),
+              const SizedBox(height: 4),
+              Listener(
+                onPointerDown: (_) =>
+                    ReaderTapScope.maybeOf(context)?.ignoreNextTap(),
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(96, 48),
+                  ),
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: Text('Retry'.tl),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

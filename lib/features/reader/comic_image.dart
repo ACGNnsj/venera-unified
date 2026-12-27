@@ -610,38 +610,11 @@ class ComicImageState extends State<ComicImage>
   @override
   Widget build(BuildContext context) {
     if (_lastException != null) {
-      // display error and retry button on screen
-      return SizedBox(
-        height: widget.height == null ? 300 : null,
-        width: widget.width == null ? 300 : null,
-        child: Center(
-          child: SizedBox(
-            height: 300,
-            child: Column(
-              children: [
-                Expanded(
-                  child: Center(
-                    child: Text(retryMessage(_lastException!), maxLines: 3),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Listener(
-                  onPointerDown: (_) =>
-                      ReaderTapScope.maybeOf(context)?.ignoreNextTap(),
-                  child: FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(96, 48),
-                    ),
-                    onPressed: requestImageRetry,
-                    icon: const Icon(Icons.refresh),
-                    label: Text('Retry'.tl),
-                  ),
-                ),
-                const SizedBox(height: 16),
-              ],
-            ),
-          ),
-        ),
+      return _ComicImageErrorView(
+        width: widget.width,
+        height: widget.height,
+        message: retryMessage(_lastException!),
+        onRetry: requestImageRetry,
       );
     }
 
