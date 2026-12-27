@@ -1687,7 +1687,8 @@
     "Clear search": "清除搜索",
     "No matching archives": "没有匹配的归档",
     "No matching files": "没有匹配的文件",
-    "Selected files: @count": "已选择 @count 个文件"
+    "Selected files: @count": "已选择 @count 个文件",
+    "Selected: @count (@hidden hidden) · Clear filter": "已选 @count 个，含 @hidden 个隐藏项 · 清除筛选"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3377,6 +3378,7 @@
     "Clear search": "清除搜尋",
     "No matching archives": "沒有符合的封存檔",
     "No matching files": "沒有符合的檔案",
-    "Selected files: @count": "已選擇 @count 個檔案"
+    "Selected files: @count": "已選擇 @count 個檔案",
+    "Selected: @count (@hidden hidden) · Clear filter": "已選 @count 個，含 @hidden 個隱藏項目 · 清除篩選"
   }
 }
