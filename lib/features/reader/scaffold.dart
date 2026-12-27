@@ -15,6 +15,7 @@ import 'package:venera_unified/features/reader/sidebar_binding.dart';
 import 'package:venera_unified/features/history/history_api.dart'
     show ImageFavoriteResult;
 import 'package:venera_unified/features/reader/image_favorite_controller.dart';
+import 'package:venera_unified/features/reader/image_retry.dart';
 import 'package:venera_unified/features/reader/brightness.dart';
 import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/features/reader/chapter_comments.dart';
@@ -177,6 +178,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   bool _isMenuLocked = false;
 
   final _menuLockKey = GlobalKey<ReaderMenuLockControlState>();
+  final _imageRetries = ReaderImageRetries();
 
   bool _brightnessPanelOpen = false;
 
@@ -252,6 +254,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     _imagePicker.dispose();
     _selectionOverlay.dispose();
     _eInkRefreshController.dispose();
+    _imageRetries.dispose();
     _pageTurnFlashController.dispose();
     super.dispose();
   }
@@ -434,7 +437,10 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
               absorbing: widget.data.animating,
               child: ExcludeFocus(
                 excluding: _isOpen && TvNavigation.enabledOf(context),
-                child: widget.child,
+                child: ReaderImageRetryScope(
+                  retries: _imageRetries,
+                  child: widget.child,
+                ),
               ),
             ),
           ),

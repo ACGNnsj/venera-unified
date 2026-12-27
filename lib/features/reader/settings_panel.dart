@@ -31,6 +31,7 @@ class ReaderSettingsPanel extends StatelessWidget {
     child: ReaderSettings(
       comicId: request.comicId,
       comicSource: request.sourceKey,
+      sourceName: request.sourceName,
       pageImage: request.currentPageImage,
       onConfigureMenuLock: request.configureMenuLock,
       editManualCrop: request.editManualCrop,

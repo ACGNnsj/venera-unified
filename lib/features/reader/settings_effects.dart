@@ -30,6 +30,7 @@ class ReaderSettingsRequest {
   ReaderSettingsRequest({
     required this.comicId,
     required this.sourceKey,
+    this.sourceName,
     required this.isCurrent,
     required String Function() currentMode,
     required bool Function() isDetectingLayout,
@@ -48,6 +49,7 @@ class ReaderSettingsRequest {
 
   final String comicId;
   final String sourceKey;
+  final String? sourceName;
   final bool Function() isCurrent;
 
   /// Decoded page under the screen center for the upscaling preview; null

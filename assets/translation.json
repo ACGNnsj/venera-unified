@@ -1115,7 +1115,6 @@
     "Missed check-in": "未签到",
     "No check-in data": "暂无记录",
     "Upcoming": "尚未到来",
-    "Today": "今天",
     "Invalid input": "输入无效",
     "Fetching comic info...": "正在获取漫画信息...",
     "Resuming...": "正在恢复...",
@@ -1672,7 +1671,13 @@
     "Off keeps them in the list with a blur until tapped.": "关闭时保留在列表中，模糊显示，点击后可见。",
     "Artist": "作者",
     "Comic id": "漫画 ID",
-    "View More": "查看更多"
+    "View More": "查看更多",
+    "Retry failed images (@count)": "重试加载失败的图片（@count）",
+    "Image failed to load. Retrying automatically.": "图片加载失败，将自动重试。",
+    "Default number of images preloaded": "默认预加载图片数量",
+    "Images preloaded on this device": "此设备预加载图片数量",
+    "Images preloaded for this comic": "本书预加载图片数量",
+    "Customize preloading for @source": "为 @source 单独设置预加载数量"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -2790,7 +2795,6 @@
     "Missed check-in": "未簽到",
     "No check-in data": "沒有記錄",
     "Upcoming": "尚未到來",
-    "Today": "今天",
     "Invalid input": "輸入無效",
     "Fetching comic info...": "正在取得漫畫資訊...",
     "Resuming...": "正在恢復...",
@@ -3347,6 +3351,12 @@
     "Off keeps them in the list with a blur until tapped.": "關閉時保留在清單中，模糊顯示，點擊後可見。",
     "Artist": "作者",
     "Comic id": "漫畫 ID",
-    "View More": "查看更多"
+    "View More": "查看更多",
+    "Retry failed images (@count)": "重試載入失敗的圖片（@count）",
+    "Image failed to load. Retrying automatically.": "圖片載入失敗，將自動重試。",
+    "Default number of images preloaded": "預設預載入圖片數量",
+    "Images preloaded on this device": "此裝置預載入圖片數量",
+    "Images preloaded for this comic": "本書預載入圖片數量",
+    "Customize preloading for @source": "為 @source 單獨設定預載入數量"
   }
 }

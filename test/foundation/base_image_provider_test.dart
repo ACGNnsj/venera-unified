@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
@@ -10,11 +11,13 @@ import 'package:venera_unified/foundation/log.dart';
 class _TestImage extends BaseImageProvider<_TestImage> {
   _TestImage({
     this.emptyCount = 1,
+    this.error,
     this.enableResize = false,
     this.maxDecodeWidth,
     this.maxDecodeHeight,
     String? key,
   }) : _fixedKey = key;
+  final Object? error;
   final int emptyCount;
   @override
   final bool enableResize;
@@ -32,6 +35,7 @@ class _TestImage extends BaseImageProvider<_TestImage> {
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
     attempts++;
+    if (error case final failure?) throw failure;
     if (attempts <= emptyCount) return Uint8List(0);
     return base64Decode(
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==',
@@ -56,11 +60,50 @@ void main() {
     );
     stream.addListener(listener);
     try {
-      return await result.future.timeout(const Duration(seconds: 5));
+      return await result.future.timeout(const Duration(seconds: 20));
     } finally {
       stream.removeListener(listener);
       await provider.evict();
     }
+  }
+
+  testWidgets('transient image failures stop after the 2, 4, 8 second waits', (
+    tester,
+  ) async {
+    final failure = TimeoutException('interrupted');
+    final provider = _TestImage(error: failure);
+    final result = resolveImage(provider);
+    await tester.pump();
+    expect(provider.attempts, 1);
+    for (final (index, seconds) in [2, 4, 8].indexed) {
+      await tester.pump(Duration(milliseconds: seconds * 1000 - 1));
+      expect(provider.attempts, index + 1);
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(provider.attempts, index + 2);
+    }
+    expect(await result, same(failure));
+    await tester.pump(const Duration(minutes: 1));
+    expect(provider.attempts, 4);
+  });
+
+  for (final status in [403, 404]) {
+    testWidgets(
+      'HTTP $status does not depend on a localized exception message',
+      (tester) async {
+        final request = RequestOptions(path: '/image');
+        final failure = DioException.badResponse(
+          statusCode: status,
+          requestOptions: request,
+          response: Response(requestOptions: request, statusCode: status),
+        );
+        final provider = _TestImage(error: failure);
+        final result = resolveImage(provider);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 15));
+        expect(provider.attempts, 1);
+        expect(await result, same(failure));
+      },
+    );
   }
 
   test('empty bytes retry automatically and eventually decode', () async {

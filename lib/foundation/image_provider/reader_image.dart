@@ -29,6 +29,7 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
     this.eid,
     this.page, {
     this.enableResize = false,
+    this.retryLoadErrors = true,
     this.decodePixelBudget,
     this.diagnostics,
     this.translationKey,
@@ -52,6 +53,9 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
 
   @override
   final bool enableResize;
+
+  @override
+  final bool retryLoadErrors;
 
   final int? decodePixelBudget;
 
@@ -84,7 +88,7 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
   /// own gating. Legacy image-key lookups are intentionally left null: the
   /// pipeline migrates those copies to the ordinal key on sync.
   static ({String? key, TranslationConfig? config, bool translated})
-      translationFor({
+  translationFor({
     required String? sourceKey,
     required String cid,
     required String? eid,
@@ -184,8 +188,8 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
       rethrow;
     }
     if (translationKey != null) {
-      final translationConfig = this.translationConfig ??
-          TranslationConfig.of(cid, sourceKey);
+      final translationConfig =
+          this.translationConfig ?? TranslationConfig.of(cid, sourceKey);
       final chapter = ImageTranslationService.chapterIdentity(
         cid: cid,
         sourceKey: sourceKey,

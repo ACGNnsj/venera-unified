@@ -17,8 +17,10 @@ import 'gallery_data.dart';
 import 'display_image_provider.dart';
 import 'image_dimensions.dart';
 import 'image_position.dart';
+import 'image_retry.dart';
 import 'image_read.dart';
 import 'reader_controller.dart';
+import 'reader_tap_scope.dart';
 import 'reader_viewport.dart';
 
 part 'gallery_view_precache.dart';
@@ -85,64 +87,16 @@ class ReaderGalleryView extends StatefulWidget {
   State<ReaderGalleryView> createState() => GalleryModeState();
 }
 
-/// Keep a loaded neighbour's image mounted when it becomes active. Its zoom
-/// resets in place, and its controller is released only on actual unmount.
-class _GalleryPhotoPage extends StatefulWidget {
-  const _GalleryPhotoPage({
-    super.key,
-    required this.activePage,
-    required this.index,
-    required this.onController,
-    required this.builder,
-  });
-  final ValueNotifier<int> activePage;
-  final int index;
-  final void Function(PhotoViewController, bool) onController;
-  final Widget Function(BuildContext, PhotoViewController) builder;
-  @override
-  State<_GalleryPhotoPage> createState() => _GalleryPhotoPageState();
-}
-
-class _GalleryPhotoPageState extends State<_GalleryPhotoPage> {
-  final controller = PhotoViewController();
-  @override
-  void initState() {
-    super.initState();
-    widget.onController(controller, true);
-    widget.activePage.addListener(_onActivePageChanged);
-  }
-
-  void _onActivePageChanged() {
-    if (widget.activePage.value == widget.index) controller.reset();
-  }
-
-  @override
-  void didUpdateWidget(covariant _GalleryPhotoPage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.activePage != widget.activePage) {
-      oldWidget.activePage.removeListener(_onActivePageChanged);
-      widget.activePage.addListener(_onActivePageChanged);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      ClipRect(child: widget.builder(context, controller));
-  @override
-  void dispose() {
-    widget.activePage.removeListener(_onActivePageChanged);
-    widget.onController(controller, false);
-    controller.dispose();
-    super.dispose();
-  }
-}
-
 class GalleryModeState extends State<ReaderGalleryView>
     implements
         ReaderImageViewController,
         AutoReadingViewport,
         AutoReadingImageViewport {
-  late var _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
+  // Reserve two slots for nearby decoded pages and one for distant downloads.
+  late var _imageDownloads = ReaderImageDownloads(
+    work: widget.imageWork,
+    maximumConcurrent: 1,
+  );
 
   late var _imagePrecache = ReaderImagePrecache(
     work: widget.imageWork,
@@ -261,7 +215,10 @@ class GalleryModeState extends State<ReaderGalleryView>
       _bindPrecacheResume();
       unawaited(_imageDownloads.dispose());
       unawaited(_imagePrecache.dispose());
-      _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
+      _imageDownloads = ReaderImageDownloads(
+        work: widget.imageWork,
+        maximumConcurrent: 1,
+      );
       _imagePrecache = ReaderImagePrecache(
         work: widget.imageWork,
         maximumConcurrent: 2,
@@ -464,9 +421,23 @@ class GalleryModeState extends State<ReaderGalleryView>
       addPage(adjacent, decoded);
     }
     _imagePrecache.replace(decoded, configuration, retain: retained);
+    final ahead = <ReaderImageProvider>[];
     for (var distance = 2; distance <= preCacheCount; distance++) {
-      _downloadPage(startPage + _precacheDirection * distance);
+      final target = startPage + _precacheDirection * distance;
+      if (target >= 1 &&
+          target <= totalPages &&
+          !isChapterCommentsPage(target)) {
+        final (startIndex, endIndex) = getPageImagesRange(target);
+        _measureImages(startIndex, endIndex);
+      }
+      addPage(target, ahead);
     }
+    ReaderDownloadKey address(ReaderImageProvider image) =>
+        (image.imageKey, image.sourceKey, image.cid, image.eid);
+    _imageDownloads.replace(
+      ahead.map(address),
+      retain: {...retained.map(address), ...decoded.map(address)},
+    );
   }
 
   @override

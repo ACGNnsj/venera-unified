@@ -17,6 +17,7 @@ extension _GalleryViewBuild on GalleryModeState {
       data.chapterId,
       page,
       enableResize: true,
+      retryLoadErrors: false,
       decodePixelBudget: data.decodePixelBudget,
       diagnostics: widget.imageWork.diagnostics,
       translationKey: translation.key,
@@ -73,32 +74,52 @@ extension _GalleryViewBuild on GalleryModeState {
           photoViewControllers.remove(index);
         }
       },
-      builder: (context, controller) {
+      builder: (context, photoPage) {
+        final controller = photoPage.controller;
         if (data.layout.imagesPerPage == 1 || images.length == 1) {
           final image = _displayImage(data.images[images[0]]);
-          Widget photo([VoidCallback? reload]) => PhotoView(
+          final photo = PhotoView(
             backgroundDecoration: decoration,
             filterQuality: FilterQuality.medium,
             controller: controller,
             imageProvider: image,
             fit: BoxFit.contain,
             loadingBuilder: _buildLoading,
-            errorBuilder: (_, error, stack, retry) => NetworkError(
-              message: error.toString(),
-              retry: () {
-                _lastPrecache = null;
-                _imagePrecache.replace(const [], ImageConfiguration.empty);
-                _schedulePrecache(index);
-                retry();
-                reload?.call();
-              },
-            ),
+            errorBuilder: (_, error, stack, retry) {
+              photoPage.imageFailed(error);
+              if (photoPage.awaitingRetry &&
+                  identical(originalContent, data.content) &&
+                  identical(originalWork, widget.imageWork)) {
+                _singleImageStates[index] = AutoReadingImageState.loading;
+              }
+              return Center(
+                child: SingleChildScrollView(
+                  child: Listener(
+                    onPointerDown: (_) =>
+                        ReaderTapScope.maybeOf(context)?.ignoreNextTap(),
+                    child: NetworkError(
+                      withAppbar: false,
+                      message: photoPage.retryMessage(error),
+                      retry: photoPage.requestImageRetry,
+                    ),
+                  ),
+                ),
+              );
+            },
           );
-          return data.showImageDimensions || data.observeImageReadiness
+          // On explicit retry rebind only the failed photo and its size probe.
+          // Both share one display stream, including the first frame/error.
+          return data.showImageDimensions ||
+                  data.observeImageReadiness ||
+                  photoPage.attempt > 0
               ? ReaderImageDimensions(
+                  key: ValueKey(photoPage.attempt),
                   image: image,
                   showDimensions: data.showImageDimensions,
                   onLoadState: (state) {
+                    if (state == AutoReadingImageState.ready) {
+                      photoPage.imageResolved();
+                    }
                     if (mounted &&
                         !_disposed &&
                         identical(originalContent, data.content) &&
@@ -106,9 +127,9 @@ extension _GalleryViewBuild on GalleryModeState {
                       _singleImageStates[index] = state;
                     }
                   },
-                  builder: photo,
+                  child: photo,
                 )
-              : photo();
+              : photo;
         }
         return PhotoView.customChild(
           backgroundDecoration: decoration,
@@ -204,5 +225,63 @@ extension _GalleryViewBuild on GalleryModeState {
     return axis == Axis.vertical
         ? Column(children: imageWidgets)
         : Row(children: imageWidgets);
+  }
+}
+
+/// Keep a loaded neighbour's image mounted when it becomes active. Its zoom
+/// resets in place, and its controller is released only on actual unmount.
+class _GalleryPhotoPage extends StatefulWidget {
+  const _GalleryPhotoPage({
+    super.key,
+    required this.activePage,
+    required this.index,
+    required this.onController,
+    required this.builder,
+  });
+  final ValueNotifier<int> activePage;
+  final int index;
+  final void Function(PhotoViewController, bool) onController;
+  final Widget Function(BuildContext, _GalleryPhotoPageState) builder;
+  @override
+  State<_GalleryPhotoPage> createState() => _GalleryPhotoPageState();
+}
+
+class _GalleryPhotoPageState extends State<_GalleryPhotoPage>
+    with ReaderImageRetry<_GalleryPhotoPage> {
+  final controller = PhotoViewController();
+  int attempt = 0;
+
+  @override
+  void retryImage() => setState(() => attempt++);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.onController(controller, true);
+    widget.activePage.addListener(_onActivePageChanged);
+  }
+
+  void _onActivePageChanged() {
+    if (widget.activePage.value == widget.index) controller.reset();
+  }
+
+  @override
+  void didUpdateWidget(covariant _GalleryPhotoPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.activePage != widget.activePage) {
+      oldWidget.activePage.removeListener(_onActivePageChanged);
+      widget.activePage.addListener(_onActivePageChanged);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ClipRect(child: widget.builder(context, this));
+  @override
+  void dispose() {
+    widget.activePage.removeListener(_onActivePageChanged);
+    widget.onController(controller, false);
+    controller.dispose();
+    super.dispose();
   }
 }

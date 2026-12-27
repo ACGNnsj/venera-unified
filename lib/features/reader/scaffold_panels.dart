@@ -110,6 +110,7 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
       chapterTitle: widget.data.chapterTitle,
       onBack: () => unawaited(widget.onExit()),
       actions: [
+        ReaderRetryImagesButton(retries: _imageRetries),
         if (widget.onDiagnostics != null &&
             widget.imageWork.diagnostics != null)
           ListenableBuilder(

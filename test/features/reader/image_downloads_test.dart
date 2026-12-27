@@ -16,6 +16,75 @@ void main() {
     return owner;
   }
 
+  ReaderDownloadKey page(String name) => (name, 'source', 'comic', 'chapter');
+
+  test(
+    '20-page window limits concurrency and promotes shared requests',
+    () async {
+      final requested = <String>[];
+      final cancelled = <String>[];
+      final owner = ReaderImageDownloads(
+        work: work(),
+        loader: (image, _, _, _) {
+          requested.add(image);
+          return StreamController<ImageDownloadProgress>(
+            onCancel: () => cancelled.add(image),
+          ).stream;
+        },
+      );
+      owner.replace(List.generate(20, (i) => page('p$i')));
+      expect(requested, ['p0', 'p1']);
+      owner.replace([page('next')], retain: {page('p0')});
+      await pumpEventQueue();
+      expect(cancelled, ['p1']);
+      expect(requested, ['p0', 'p1', 'next']);
+      await owner.dispose();
+      expect(cancelled, containsAll(['next', 'p0']));
+    },
+  );
+
+  test(
+    'failed preloads retry once without blocking new pages or reloading successful ones',
+    () async {
+      final requested = <String>[];
+      final retried = Completer<void>();
+      final owner = ReaderImageDownloads(
+        work: work(),
+        maximumConcurrent: 1,
+        loader: (image, _, _, _) {
+          requested.add(image);
+          if (image == 'late' && requested.length > 1) retried.complete();
+          if (image == 'ok') {
+            return Stream.value(
+              ImageDownloadProgress(
+                currentBytes: 1,
+                totalBytes: 1,
+                imageBytes: Uint8List(1),
+              ),
+            );
+          }
+          return Stream.error(TimeoutException('offline'));
+        },
+      );
+      final keys = [page('late'), page('ok'), page('obsolete')];
+      owner.replace(keys);
+      await pumpEventQueue();
+      expect(requested, ['late', 'ok', 'obsolete']);
+      owner.replace(keys.take(2));
+      await retried.future.timeout(const Duration(seconds: 5));
+      await pumpEventQueue();
+      expect(requested, ['late', 'ok', 'obsolete', 'late']);
+      owner.replace(keys.take(2));
+      await pumpEventQueue();
+      expect(requested, hasLength(4));
+      owner.replace([page('close')]);
+      await pumpEventQueue();
+      await owner.dispose();
+      await pumpEventQueue();
+      expect(requested, hasLength(5));
+    },
+  );
+
   test('deduplicates locally and preserves other shared consumers', () async {
     final requests = SharedImageRequests<ImageDownloadProgress>();
     addTearDown(requests.cancelAll);
@@ -73,17 +142,12 @@ void main() {
         },
       );
       final release = session.holdForExit();
-      expect(owner.preload('image', null, 'comic', 'chapter'), isFalse);
+      owner.preload('image', null, 'comic', 'chapter');
       expect(loads, 0);
       release();
-      expect(
-        owner.preload('file://local.png', null, 'comic', 'chapter'),
-        isTrue,
-      );
+      owner.preload('file://local.png', null, 'comic', 'chapter');
       expect(loads, 0);
-      expect(owner.preload('image', null, 'comic', 'chapter'), isTrue);
-      expect(loads, 1);
-      expect(owner.preload('image', null, 'comic', 'chapter'), isTrue);
+      owner.preload('image', null, 'comic', 'chapter');
       expect(loads, 1);
       final closing = owner.dispose();
       expect(owner.dispose(), same(closing));
@@ -98,77 +162,6 @@ void main() {
       }
     },
   );
-
-  test('completion outcome reaches the preload owner', () async {
-    final session = work();
-    final streams = <String, StreamController<ImageDownloadProgress>>{};
-    final owner = ReaderImageDownloads(
-      work: session,
-      loader: (image, _, _, _) {
-        if (image == 'syncbad') throw StateError('sync offline');
-        final stream = StreamController<ImageDownloadProgress>();
-        addTearDown(stream.close);
-        streams[image] = stream;
-        return stream.stream;
-      },
-    );
-    final okOutcomes = <bool>[];
-    expect(
-      owner.preload('ok', null, 'comic', 'chapter', onDone: okOutcomes.add),
-      isTrue,
-    );
-    streams['ok']!.add(
-      ImageDownloadProgress(
-        currentBytes: 1,
-        totalBytes: 1,
-        imageBytes: Uint8List(1),
-      ),
-    );
-    await streams['ok']!.close();
-    await pumpEventQueue();
-    expect(okOutcomes, [true]);
-
-    final badOutcomes = <bool>[];
-    expect(
-      owner.preload('bad', null, 'comic', 'chapter', onDone: badOutcomes.add),
-      isTrue,
-    );
-    streams['bad']!.addError(StateError('offline'));
-    await pumpEventQueue();
-    expect(badOutcomes, [false]);
-
-    final heldOutcomes = <bool>[];
-    expect(
-      owner.preload('held', null, 'comic', 'chapter', onDone: heldOutcomes.add),
-      isTrue,
-    );
-    final release = session.holdForExit();
-    await pumpEventQueue();
-    expect(heldOutcomes, [false]);
-    release();
-
-    final syncOutcomes = <bool>[];
-    expect(
-      owner.preload(
-        'syncbad',
-        null,
-        'comic',
-        'chapter',
-        onDone: syncOutcomes.add,
-      ),
-      isTrue,
-    );
-    // A synchronous loader failure must not invoke onDone before preload
-    // returns and the caller records the scheduled mark.
-    expect(syncOutcomes, isEmpty);
-    await pumpEventQueue();
-    expect(syncOutcomes, [false]);
-
-    await owner.dispose();
-    for (final stream in streams.values) {
-      await stream.close();
-    }
-  });
 
   test(
     'session and view both wait for the last subscription cleanup',

@@ -124,6 +124,7 @@ extension _ContinuousBuild on ContinuousModeState {
       imageRef.position.chapterId,
       imageRef.position.imageNumber,
       enableResize: true,
+      retryLoadErrors: false,
       decodePixelBudget: data.decodePixelBudget,
       diagnostics: widget.imageWork.diagnostics,
       translationKey: translation.key,

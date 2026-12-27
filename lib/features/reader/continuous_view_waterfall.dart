@@ -268,20 +268,6 @@ extension _ContinuousWaterfall on ContinuousModeState {
     });
   }
 
-  bool _predownload(
-    WaterfallImageRef image, {
-    void Function(bool success)? onDone,
-  }) {
-    if (image.imageKey.startsWith('file://')) return true;
-    return _imageDownloads.preload(
-      image.imageKey,
-      data.sourceKey,
-      data.comicId,
-      image.position.chapterId,
-      onDone: onDone,
-    );
-  }
-
   /// Decoded-image lookahead, decoupled from the encoded prefetch count.
   /// TV low memory arrives as a decode budget (see images_host) and only
   /// precaches a single neighbour; regular devices take two. Zero disables
@@ -315,6 +301,7 @@ extension _ContinuousWaterfall on ContinuousModeState {
       image.position.chapterId,
       image.position.imageNumber,
       enableResize: true,
+      retryLoadErrors: false,
       decodePixelBudget: data.decodePixelBudget,
       diagnostics: widget.imageWork.diagnostics,
       translationKey: translation.key,
@@ -353,44 +340,44 @@ extension _ContinuousWaterfall on ContinuousModeState {
   }
 
   void _cacheImages(int firstVisible, int lastVisible) {
-    if (!mounted) return;
+    if (_disposed || !mounted) return;
+    _initialCacheTimer?.cancel();
     for (int i = firstVisible - _decodedAhead; i < firstVisible; i++) {
       _precacheNeighbour(i);
     }
     for (int i = lastVisible + 1; i <= lastVisible + _decodedAhead; i++) {
       _precacheNeighbour(i);
     }
-    for (
-      int i = lastVisible + _decodedAhead + 1;
-      i <= lastVisible + preCacheCount;
-      i++
-    ) {
-      if (crossChapter) {
-        var imageRef = _imageRefAt(i);
-        if (imageRef == null) continue;
-        var segment = _segmentOfChapter(imageRef.position.chapter);
-        if (segment != null &&
-            !segment.cached.contains(imageRef.position.imageNumber) &&
-            _predownload(
-              imageRef,
-              onDone: (success) {
-                if (!success) {
-                  segment.cached.remove(imageRef.position.imageNumber);
-                }
-              },
-            )) {
-          segment.cached.add(imageRef.position.imageNumber);
-        }
-      } else if (i <= maxPage &&
-          !cached[i] &&
-          _predownload(
-            _imageRefAt(i)!,
-            onDone: (success) {
-              if (!success && i < cached.length) cached[i] = false;
-            },
-          )) {
-        cached[i] = true;
-      }
-    }
+    final window = (
+      firstVisible,
+      lastVisible,
+      preCacheCount,
+      currentChapter,
+      navigation.content,
+      _waterfall.revision,
+      _flowImageCount,
+    );
+    if (window == _lastPreload) return;
+    _lastPreload = window;
+    ReaderDownloadKey address(WaterfallImageRef image) => (
+      image.imageKey,
+      data.sourceKey,
+      data.comicId,
+      image.position.chapterId,
+    );
+    _imageDownloads.replace(
+      [
+        for (
+          var i = lastVisible + _decodedAhead + 1;
+          i <= lastVisible + preCacheCount;
+          i++
+        )
+          if (_imageRefAt(i) case final image?) address(image),
+      ],
+      retain: {
+        for (var i = firstVisible; i <= lastVisible + _decodedAhead; i++)
+          if (_imageRefAt(i) case final image?) address(image),
+      },
+    );
   }
 }

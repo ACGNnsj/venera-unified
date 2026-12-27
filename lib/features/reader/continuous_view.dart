@@ -158,7 +158,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   bool disableScroll = false;
 
-  late List<bool> cached;
+  Object? _lastPreload;
 
   late var _waterfall = _createWaterfall();
 
@@ -220,7 +220,6 @@ class ContinuousModeState extends State<ReaderContinuousView>
     _photoPositionSubscription = photoViewController.outputStateStream.listen(
       (_) => _schedulePositionUpdate(),
     );
-    cached = List.filled(maxPage + 2, false);
     _initialCacheTimer = Timer(
       const Duration(milliseconds: 100),
       () => cacheImages(currentPage, currentPage),
@@ -238,6 +237,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       unawaited(_imageDownloads.dispose());
       unawaited(_imagePrecache.dispose());
       _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
+      _lastPreload = null;
       _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
       _bindCacheResume();
       _borderCrop = data.borderCrop;
@@ -263,6 +263,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       oldWidget.onViewportChanged(this, false);
       widget.onViewportChanged(this, true);
     }
+    if (oldWidget.data.preloadCount != preCacheCount) _schedulePositionUpdate();
   }
 
   @override
@@ -293,10 +294,19 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   void onPositionChanged() => _onPositionChanged();
 
+  @visibleForTesting
+  bool isPreloadStarted(int page) {
+    final ref = _imageRefAt(page);
+    return ref != null && _imageDownloads.isDownloadStarted(ref.imageKey);
+  }
+
   void _bindCacheResume() {
     _removeCacheResumeListener?.call();
     _removeCacheResumeListener = widget.imageWork.addResumeListener(() {
-      if (mounted && !_disposed) cacheImages(currentPage, currentPage);
+      if (mounted && !_disposed) {
+        _lastPreload = null;
+        cacheImages(currentPage, currentPage);
+      }
     });
   }
 
