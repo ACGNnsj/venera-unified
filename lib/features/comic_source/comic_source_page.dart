@@ -91,7 +91,7 @@ class _Body extends StatefulWidget {
 
 /// Reorders only enabled search slots into the configured search order;
 /// disabled and non-search sources keep their installation positions.
-List<ComicSource> _orderedInstalledSources(List<ComicSource> installed) {
+List<ComicSource> orderedInstalledSources(List<ComicSource> installed) {
   final ordered = enabledSearchSources()
       .where(installed.contains)
       .toSet()
@@ -174,7 +174,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final sources = widget.manager.isClosing
         ? <ComicSource>[]
-        : _orderedInstalledSources(widget.manager.all());
+        : orderedInstalledSources(widget.manager.all());
     return Column(
       children: [
         _sourceAppbar(context, 'Comic Source'.tl),
