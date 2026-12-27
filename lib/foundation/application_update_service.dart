@@ -226,6 +226,8 @@ class ApplicationUpdateService {
     final adapter = dio.httpClientAdapter;
     Object? cause;
     StackTrace? causeStack;
+    var cancelled = false;
+    final failures = <({Object error, StackTrace stack})>[];
     InstallableApplicationRelease? installable;
     try {
       scope.check();
@@ -293,17 +295,8 @@ class ApplicationUpdateService {
     } catch (error, stack) {
       cause = error;
       causeStack = stack;
-      if (scope.isCancelled) throw const RequestCancelled();
-      Error.throwWithStackTrace(
-        OperationFailure(
-          message: 'Failed to check application updates',
-          cause: error,
-          stackTrace: stack,
-        ),
-        stack,
-      );
+      cancelled = scope.isCancelled;
     } finally {
-      final failures = <({Object error, StackTrace stack})>[];
       Future<void> release(FutureOr<void> Function() action) async {
         try {
           await action();
@@ -314,15 +307,26 @@ class ApplicationUpdateService {
 
       await release(() => dio.close(force: true));
       if (adapter is RHttpAdapter) await release(adapter.waitForIdle);
-      if (failures.isNotEmpty) {
-        final failure = ApplicationUpdateCleanupFailure(
-          failures,
+    }
+    if (failures.isNotEmpty) {
+      final failure = ApplicationUpdateCleanupFailure(
+        failures,
+        cause: cause,
+        stackTrace: causeStack,
+      );
+      _cleanupFailures.add(failure);
+      throw failure;
+    }
+    if (cancelled) throw const RequestCancelled();
+    if (cause != null) {
+      Error.throwWithStackTrace(
+        OperationFailure(
+          message: 'Failed to check application updates',
           cause: cause,
-          stackTrace: causeStack,
-        );
-        _cleanupFailures.add(failure);
-        throw failure;
-      }
+          stackTrace: causeStack!,
+        ),
+        causeStack,
+      );
     }
     scope.check();
     return installable;

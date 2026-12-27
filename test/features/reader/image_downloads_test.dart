@@ -107,6 +107,7 @@ void main() {
       loader: (image, _, _, _) {
         if (image == 'syncbad') throw StateError('sync offline');
         final stream = StreamController<ImageDownloadProgress>();
+        addTearDown(stream.close);
         streams[image] = stream;
         return stream.stream;
       },

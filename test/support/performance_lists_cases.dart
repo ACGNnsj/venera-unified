@@ -120,6 +120,7 @@ void registerListPerformanceTests({bool device = false}) {
         }
         expect(manager.find('$deleteCount', type), isNotNull);
         expect(manager.find('${total - 1}', type), isNotNull);
+        // ignore: avoid_print
         print(
           'LIST_PERFORMANCE_SAMPLE ${jsonEncode({'operation': 'history_delete', 'mode': 'individual', 'round': round, 'total': total, 'deleted': deleteCount, 'elapsed_us': stopwatch.elapsedMicroseconds, 'list_refreshes': refreshes, 'remaining': manager.length})}',
         );
@@ -134,6 +135,7 @@ void registerListPerformanceTests({bool device = false}) {
         }
         stopwatch.stop();
         expect(found, total);
+        // ignore: avoid_print
         print(
           'LIST_PERFORMANCE_SAMPLE ${jsonEncode({'operation': 'all_favorites_removed_history_lookups', 'round': round, 'lookups': total, 'elapsed_us': stopwatch.elapsedMicroseconds})}',
         );

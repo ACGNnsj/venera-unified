@@ -24,7 +24,15 @@ class _FakeTimer implements Timer {
 }
 
 class _Task implements FollowUpdateTask {
+  _Task() {
+    addTearDown(dispose);
+  }
+
   final controller = StreamController<int>();
+
+  void dispose() {
+    unawaited(controller.close());
+  }
   final finished = Completer<void>();
 
   @override
