@@ -329,7 +329,13 @@ class ComicPageLoadingPlaceHolder extends StatelessWidget {
     Widget child;
     if (cover?.trim().isNotEmpty == true) {
       child = AnimatedImage(
-        image: CachedImageProvider(cover!, sourceKey: sourceKey, cid: cid),
+        image: CachedImageProvider(
+          cover!,
+          sourceKey: sourceKey,
+          cid: cid,
+          maxWidth: 360,
+          maxHeight: 480,
+        ),
         width: double.infinity,
         height: double.infinity,
         fit: BoxFit.cover,

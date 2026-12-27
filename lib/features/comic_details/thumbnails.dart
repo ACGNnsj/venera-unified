@@ -188,6 +188,7 @@ class _ComicThumbnailsState extends State<ComicThumbnails> {
                           image: CachedImageProvider(
                             url,
                             sourceKey: widget.sourceKey,
+                            maxWidth: part == null ? 600 : null,
                           ),
                           fit: BoxFit.contain,
                           width: double.infinity,

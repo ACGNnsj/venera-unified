@@ -725,13 +725,11 @@ class _CollectionTargetTile extends StatelessWidget {
                     child: cover.isEmpty
                         ? placeholder
                         : Image(
-                            image: ResizeImage(
-                              CachedImageProvider(
-                                cover,
-                                sourceKey: collection!.sourceKey,
-                                cid: collection.id,
-                              ),
-                              width:
+                            image: CachedImageProvider(
+                              cover,
+                              sourceKey: collection!.sourceKey,
+                              cid: collection.id,
+                              maxWidth:
                                   (44 * MediaQuery.devicePixelRatioOf(context))
                                       .ceil(),
                             ),

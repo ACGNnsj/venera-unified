@@ -512,6 +512,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                           _cover!,
                           sourceKey: comic.sourceKey,
                           cid: comic.id,
+                          maxWidth: 360,
+                          maxHeight: 480,
                         ),
                         builder: (image) => AnimatedImage(
                           image: image,

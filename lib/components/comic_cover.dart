@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/comic_cover.dart';
+import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 
 CachedImageProvider? validatedComicCoverProvider(
   ComicCoverManager? manager,
   ComicCoverIdentity identity,
-  ComicCoverSnapshot? snapshot,
-) {
+  ComicCoverSnapshot? snapshot, {
+  int? maxWidth,
+  int? maxHeight,
+}) {
   final key = snapshot?.cacheKey;
   if (manager == null || snapshot == null || key == null) return null;
   return CachedImageProvider(
@@ -15,6 +18,8 @@ CachedImageProvider? validatedComicCoverProvider(
     cid: identity.id,
     cacheKey: key,
     onVersionMissing: () => manager.reportMissingVersion(identity, key),
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
   );
 }
 
@@ -142,13 +147,18 @@ class _ComicCoverImageState extends State<ComicCoverImage>
   @override
   Widget build(BuildContext context) {
     _schedule();
+    final source = widget.image;
     final image =
         validatedComicCoverProvider(
           widget.manager ?? ComicCoverManager.instance,
           widget.identity,
           _snapshot,
+          maxWidth: source is BaseImageProvider ? source.maxDecodeWidth : null,
+          maxHeight: source is BaseImageProvider
+              ? source.maxDecodeHeight
+              : null,
         ) ??
-        widget.image;
+        source;
     return KeyedSubtree(
       key: ValueKey(widget.identity),
       child: widget.builder(image),

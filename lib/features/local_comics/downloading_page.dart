@@ -417,7 +417,10 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
               child: widget.task.cover == null
                   ? null
                   : Image(
-                      image: CachedImageProvider(widget.task.cover!),
+                      image: CachedImageProvider(
+                        widget.task.cover!,
+                        maxWidth: 256,
+                      ),
                       filterQuality: FilterQuality.medium,
                       fit: BoxFit.cover,
                     ),
