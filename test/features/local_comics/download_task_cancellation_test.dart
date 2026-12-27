@@ -862,14 +862,10 @@ void main() {
       final manager = LocalManager();
       await manager.init();
       final source = ComicSource.find(slotSourceKey)!;
-      final tasks = List.generate(
-        4,
-        (i) => ImagesDownloadTask(
-          storage: manager,
-          source: source,
-          comicId: '$i',
-        ),
-      );
+      final tasks = [
+        for (var i = 0; i < 4; i++)
+          ImagesDownloadTask(storage: manager, source: source, comicId: '$i'),
+      ];
       addTearDown(() async {
         for (final task in tasks) {
           task.pause();
