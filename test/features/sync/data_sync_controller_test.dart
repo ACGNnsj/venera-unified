@@ -276,6 +276,7 @@ void main() {
       final fixture = _Fixture(
         content: content,
         importRecovery: _ImportRecovery(),
+        uploadRecovery: _UploadRecovery(),
       );
       addTearDown(fixture.controller.dispose);
       fixture.preferences.setSchedule(DataSyncMode.realtime, 30);
@@ -320,12 +321,14 @@ class _Fixture {
     this.transferOverride,
     this.content,
     this.importRecovery,
+    this.uploadRecovery,
     this.useV117WebDav = false,
   });
 
   final DataSyncTransfer? transferOverride;
   final DataSyncContent? content;
   final DataSyncImportRecovery? importRecovery;
+  final DataSyncUploadRecovery? uploadRecovery;
   final bool useV117WebDav;
 
   final settings = <String, Object?>{
@@ -360,6 +363,7 @@ class _Fixture {
     transfer: () => transferOverride ?? transfer,
     content: content,
     importRecovery: importRecovery,
+    uploadRecovery: uploadRecovery,
     useV117WebDav: useV117WebDav,
     saveSettings: () async {
       saveCount++;
@@ -550,4 +554,25 @@ class _ImportRecovery implements DataSyncImportRecovery {
 
   @override
   Future<void> recordSyncTime(int milliseconds) async {}
+}
+
+class _UploadRecovery implements DataSyncUploadRecovery {
+  @override
+  Future<DataSyncCommitState> recoverUpload(
+    WebDavEndpoint connection, {
+    required String syncOperationId,
+    required RequestScope scope,
+  }) async => DataSyncCommitState.applied;
+
+  @override
+  Future<DataSyncCommitState?> readTerminalUploadReceipt(
+    WebDavEndpoint connection,
+    String syncOperationId,
+  ) async => DataSyncCommitState.applied;
+
+  @override
+  Future<List<String>> listTerminalUploadOperations() async => const [];
+
+  @override
+  Future<void> acknowledgeUpload(String syncOperationId) async {}
 }
