@@ -29,11 +29,11 @@ class _Task implements FollowUpdateTask {
   }
 
   final controller = StreamController<int>();
+  final finished = Completer<void>();
 
   void dispose() {
     unawaited(controller.close());
   }
-  final finished = Completer<void>();
 
   @override
   Stream<int> get updatedCounts => controller.stream;

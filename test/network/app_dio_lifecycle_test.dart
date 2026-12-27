@@ -627,6 +627,7 @@ class _HeldCall {
   _HeldCall({this.cancelError}) {
     addTearDown(dispose);
   }
+
   final Object? cancelError;
   final started = Completer<void>();
   final cancelled = Completer<void>();
