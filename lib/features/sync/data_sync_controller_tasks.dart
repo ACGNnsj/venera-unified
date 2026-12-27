@@ -78,8 +78,8 @@ extension _DataSyncControllerTasks on DataSyncController {
                     taskSucceeded &&
                     _lastCommitState == DataSyncCommitState.applied &&
                     hasPendingChanges) {
-              // A queued local edit may have joined the old receipt's retry.
-              // Its new generation still needs an upload of its own.
+                  // A queued local edit may have joined the old receipt retry.
+                  // Its new generation still needs an upload of its own.
                   if (_content == null && !_useV117WebDav) {
                     unawaited(uploadData());
                   } else {

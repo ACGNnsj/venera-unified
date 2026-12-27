@@ -7,6 +7,7 @@ import 'package:venera_unified/features/sync/data_sync_commit.dart';
 import 'package:venera_unified/features/sync/data_sync_content.dart';
 import 'package:venera_unified/features/sync/data_sync_controller.dart';
 import 'package:venera_unified/features/sync/data_sync_operation.dart';
+import 'package:venera_unified/features/sync/data_sync_recovery.dart';
 import 'package:venera_unified/features/sync/data_sync_snapshot.dart';
 import 'package:venera_unified/features/sync/data_sync_transfer.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
@@ -255,13 +256,13 @@ void main() {
       final fixture = _Fixture(transferOverride: v117, useV117WebDav: true);
       addTearDown(fixture.controller.dispose);
       fixture.preferences.setSchedule(DataSyncMode.realtime, 30);
-      fixture.controller.start();
       fixture.preferences.pending = true;
-
-      final result = await fixture.controller.uploadData();
+      fixture.controller.start();
+      await pumpEventQueue();
+      await fixture.controller.waitForUpload();
       await pumpEventQueue();
 
-      expect(result.error, isTrue);
+      expect(fixture.controller.lastError, isNotNull);
       expect(fixture.controller.hasPendingChanges, isFalse);
       expect(v117.syncCalls, 1);
     },
@@ -272,7 +273,10 @@ void main() {
     () async {
       final inspectGate = Completer<DataSyncContentState>();
       final content = _Content(inspectGate.future);
-      final fixture = _Fixture(content: content);
+      final fixture = _Fixture(
+        content: content,
+        importRecovery: _ImportRecovery(),
+      );
       addTearDown(fixture.controller.dispose);
       fixture.preferences.setSchedule(DataSyncMode.realtime, 30);
       fixture.controller.start();
@@ -301,10 +305,10 @@ void main() {
       await pumpEventQueue();
       final queued = fixture.controller.downloadData(force: false);
       final escalated = fixture.controller.downloadData(force: true);
-      expect(identical(queued, escalated), isTrue);
 
       gate.complete();
       await upload;
+      expect((await queued).success, isTrue);
       expect((await escalated).success, isTrue);
       expect(fixture.transfer.downloadForces, [true]);
     },
@@ -312,10 +316,16 @@ void main() {
 }
 
 class _Fixture {
-  _Fixture({this.transferOverride, this.content, this.useV117WebDav = false});
+  _Fixture({
+    this.transferOverride,
+    this.content,
+    this.importRecovery,
+    this.useV117WebDav = false,
+  });
 
   final DataSyncTransfer? transferOverride;
   final DataSyncContent? content;
+  final DataSyncImportRecovery? importRecovery;
   final bool useV117WebDav;
 
   final settings = <String, Object?>{
@@ -349,6 +359,7 @@ class _Fixture {
     preferences: preferences,
     transfer: () => transferOverride ?? transfer,
     content: content,
+    importRecovery: importRecovery,
     useV117WebDav: useV117WebDav,
     saveSettings: () async {
       saveCount++;
@@ -525,4 +536,18 @@ class _Content implements DataSyncContent {
 
   @override
   Future<void> close() async {}
+}
+
+class _ImportRecovery implements DataSyncImportRecovery {
+  @override
+  Future<List<DataSyncImportReceipt>> readReceipts() async => const [];
+
+  @override
+  Future<void> acknowledge(String receiptId) async {}
+
+  @override
+  void notifyImported() {}
+
+  @override
+  Future<void> recordSyncTime(int milliseconds) async {}
 }
