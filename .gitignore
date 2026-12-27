@@ -52,7 +52,9 @@ app.*.map.json
 .claude/
 .opencode/
 .codex/
-.agents/
+.agents/*
+# HeyDeer 仓库检查需要提交
+!.agents/checks/
 
 # FVM 本地版本目录（.fvmrc 需要提交）
 .fvm/
