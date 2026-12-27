@@ -148,6 +148,7 @@ class JsEngine with _JSEngineApi, Init {
   Future<void>? _closeFuture;
   final _pendingResults = <Completer<dynamic>>{};
   final _ownedReferences = Set<_OwnedJsReference>.identity();
+  final _htmlDocuments = JsHtmlDocuments(logWarning: Log.warning);
   final _ownedByRawReference = Expando<_OwnedJsReference>();
   final _callbackInvocations = <_JsCallbackInvocation>{};
 
@@ -218,6 +219,11 @@ class JsEngine with _JSEngineApi, Init {
 
   void _checkActive() {
     if (_disposed) throw StateError('JS engine is disposed');
+  }
+
+  Object? handleHtmlCallback(Map<String, dynamic> data) {
+    _checkActive();
+    return _htmlDocuments.handleMessage(data);
   }
 
   @override

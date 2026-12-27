@@ -1,11 +1,6 @@
 part of 'js_engine.dart';
 
 mixin class _JSEngineApi {
-  final _htmlDocuments = JsHtmlDocuments(logWarning: Log.warning);
-
-  Object? handleHtmlCallback(Map<String, dynamic> data) =>
-      _htmlDocuments.handleMessage(data);
-
   dynamic handleCookieCallback(Map<String, dynamic> data) =>
       AppDataOperations.instance.accessSync(() {
         final cookieJar =
