@@ -170,6 +170,7 @@ ImageProvider? _resolveComicTileImageProvider(Comic comic) {
     fallback: comic is FavoriteItem
         ? () => _loadLocalCoverFallback(comic.sourceKey, comic.id)
         : null,
+    maxWidth: 600,
   );
 }
 

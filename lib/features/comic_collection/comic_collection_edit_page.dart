@@ -518,6 +518,8 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
         cover,
         sourceKey: member.sourceKey,
         cid: member.comicId,
+        maxWidth: 240,
+        maxHeight: 320,
       );
     }
     if (provider == null) {
@@ -554,7 +556,13 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
       child: Image(
         // Loaded through the collection's own source so a borrowed cover picks
         // up the owning member's auth headers.
-        image: CachedImageProvider(cover, sourceKey: c.sourceKey, cid: c.id),
+        image: CachedImageProvider(
+          cover,
+          sourceKey: c.sourceKey,
+          cid: c.id,
+          maxWidth: 240,
+          maxHeight: 320,
+        ),
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => placeholder,
       ),

@@ -316,6 +316,7 @@ ImageProvider? _findImageProvider(Comic comic) {
       cover,
       sourceKey: collection?.sourceKey ?? comic.sourceKey,
       cid: comic.id,
+      maxWidth: 600,
     );
   }
   return _comicTileImageProviderResolver?.call(comic);

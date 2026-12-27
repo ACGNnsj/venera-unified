@@ -690,6 +690,8 @@ class _MigrationSearchResultTile extends StatelessWidget {
               comic.cover,
               sourceKey: comic.sourceKey,
               cid: comic.id,
+              maxWidth: 144,
+              maxHeight: 192,
             ),
             fit: BoxFit.cover,
           ),
