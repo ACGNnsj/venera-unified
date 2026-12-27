@@ -241,7 +241,9 @@ extension LocalFavoritesManagerLifecycle on LocalFavoritesManager {
           _identityIndex.completeRefresh(generation, {});
           return;
         }
-        final value = await _startRead((path) => _initHashedIds(folders, path));
+        final value = await _startRead(
+          (path) => FavoritesReadQueries.identityCounts(folders, path),
+        );
         if (_isClosed || !_identityIndex.completeRefresh(generation, value)) {
           return;
         }
@@ -455,25 +457,4 @@ extension LocalFavoritesManagerLifecycle on LocalFavoritesManager {
     _database = null;
     database?.close();
   }
-}
-
-Future<Map<(String, int), int>> _initHashedIds(
-  List<String> folders,
-  String dbPath,
-) {
-  return Isolate.run(() {
-    var db = sqlite3.open(dbPath, mode: OpenMode.readOnly);
-    try {
-      var identities = <(String, int), int>{};
-      for (var folder in folders) {
-        for (final (id, type) in FavoritesRepository(db).identities(folder)) {
-          final identity = (id, type);
-          identities[identity] = (identities[identity] ?? 0) + 1;
-        }
-      }
-      return identities;
-    } finally {
-      db.close();
-    }
-  });
 }
