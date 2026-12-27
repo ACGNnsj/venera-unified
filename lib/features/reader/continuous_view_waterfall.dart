@@ -302,6 +302,7 @@ extension _ContinuousWaterfall on ContinuousModeState {
       image.position.imageNumber,
       enableResize: true,
       retryLoadErrors: false,
+      automaticImageRetry: widget.imageWork.automaticImageRetry,
       decodePixelBudget: data.decodePixelBudget,
       diagnostics: widget.imageWork.diagnostics,
       translationKey: translation.key,

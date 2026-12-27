@@ -72,6 +72,7 @@ class Settings with ChangeNotifier implements ReaderPreferenceSettings {
     'comicSourceSelfhostMigrated': false,
     'comicSpecificSettings': <String, Map<String, dynamic>>{},
     'sourcePreloadImageCounts': <String, int>{},
+    'sourceImageAutoRetry': <String, bool>{},
     'deviceSpecificSettings': <String, Map<String, dynamic>>{},
     'deviceId': '',
     // Launcher icon preset id (see LauncherIconPreset): the alias enabled on
@@ -196,6 +197,23 @@ class Settings with ChangeNotifier implements ReaderPreferenceSettings {
           .toInt();
     }
     this['sourcePreloadImageCounts'] = counts;
+  }
+
+  bool sourceImageAutoRetry(String sourceKey) {
+    if (sourceKey.isEmpty || sourceKey == 'local') return true;
+    final values = _data['sourceImageAutoRetry'];
+    return values is! Map || values[sourceKey] != false;
+  }
+
+  void setSourceImageAutoRetry(String sourceKey, bool enabled) {
+    if (sourceKey.isEmpty || sourceKey == 'local') return;
+    final values = _copyScopeContainer('sourceImageAutoRetry');
+    if (enabled) {
+      values.remove(sourceKey);
+    } else {
+      values[sourceKey] = false;
+    }
+    this['sourceImageAutoRetry'] = values;
   }
 
   /// A mode override is independent of the switch for other comic settings.

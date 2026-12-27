@@ -1677,7 +1677,12 @@
     "Default number of images preloaded": "默认预加载图片数量",
     "Images preloaded on this device": "此设备预加载图片数量",
     "Images preloaded for this comic": "本书预加载图片数量",
-    "Customize preloading for @source": "为 @source 单独设置预加载数量"
+    "Customize preloading for @source": "为 @source 单独设置预加载数量",
+    "Retry queued.": "重试已排队。",
+    "Retrying image.": "正在重试加载图片。",
+    "Retrying images (@count)": "正在重试加载图片（@count）",
+    "Automatically retry failed images for @source": "为 @source 自动重试加载失败的图片",
+    "Includes preloaded images. You can still retry manually.": "也适用于预加载图片。关闭后仍可手动重试。"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3357,6 +3362,11 @@
     "Default number of images preloaded": "預設預載入圖片數量",
     "Images preloaded on this device": "此裝置預載入圖片數量",
     "Images preloaded for this comic": "本書預載入圖片數量",
-    "Customize preloading for @source": "為 @source 單獨設定預載入數量"
+    "Customize preloading for @source": "為 @source 單獨設定預載入數量",
+    "Retry queued.": "重試已排隊。",
+    "Retrying image.": "正在重試載入圖片。",
+    "Retrying images (@count)": "正在重試載入圖片（@count）",
+    "Automatically retry failed images for @source": "為 @source 自動重試載入失敗的圖片",
+    "Includes preloaded images. You can still retry manually.": "也適用於預載入圖片。關閉後仍可手動重試。"
   }
 }

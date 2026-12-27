@@ -241,7 +241,7 @@ class _ComicImageErrorView extends StatelessWidget {
   final double? width;
   final double? height;
   final String message;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {

@@ -18,6 +18,7 @@ extension _GalleryViewBuild on GalleryModeState {
       page,
       enableResize: true,
       retryLoadErrors: false,
+      automaticImageRetry: widget.imageWork.automaticImageRetry,
       decodePixelBudget: data.decodePixelBudget,
       diagnostics: widget.imageWork.diagnostics,
       translationKey: translation.key,
@@ -84,13 +85,18 @@ extension _GalleryViewBuild on GalleryModeState {
             controller: controller,
             imageProvider: image,
             fit: BoxFit.contain,
-            loadingBuilder: _buildLoading,
+            loadingBuilder: (context, event) => _buildLoading(
+              context,
+              event,
+              message: photoPage.retryProgressMessage,
+            ),
             errorBuilder: (_, error, stack, retry) {
               photoPage.imageFailed(error);
-              if (photoPage.awaitingRetry &&
-                  identical(originalContent, data.content) &&
+              if (identical(originalContent, data.content) &&
                   identical(originalWork, widget.imageWork)) {
-                _singleImageStates[index] = AutoReadingImageState.loading;
+                _singleImageStates[index] = photoPage.retryPending
+                    ? AutoReadingImageState.loading
+                    : AutoReadingImageState.failed;
               }
               return Center(
                 child: SingleChildScrollView(
@@ -100,7 +106,9 @@ extension _GalleryViewBuild on GalleryModeState {
                     child: NetworkError(
                       withAppbar: false,
                       message: photoPage.retryMessage(error),
-                      retry: photoPage.requestImageRetry,
+                      retry: photoPage.retryQueued
+                          ? null
+                          : photoPage.requestImageRetry,
                     ),
                   ),
                 ),
@@ -124,7 +132,11 @@ extension _GalleryViewBuild on GalleryModeState {
                         !_disposed &&
                         identical(originalContent, data.content) &&
                         identical(originalWork, widget.imageWork)) {
-                      _singleImageStates[index] = state;
+                      _singleImageStates[index] =
+                          state == AutoReadingImageState.failed &&
+                              (photoPage.awaitingRetry || photoPage.retryQueued)
+                          ? AutoReadingImageState.loading
+                          : state;
                     }
                   },
                   child: photo,
@@ -143,7 +155,21 @@ extension _GalleryViewBuild on GalleryModeState {
     );
   }
 
-  Widget _buildLoading(BuildContext context, ImageChunkEvent? event) {
+  Widget _buildLoading(
+    BuildContext context,
+    ImageChunkEvent? event, {
+    String? message,
+  }) {
+    final indicator = SizedBox(
+      width: 20.0,
+      height: 20.0,
+      child: CircularProgressIndicator(
+        backgroundColor: context.colorScheme.surfaceContainerHigh,
+        value: event == null || event.expectedTotalBytes == null
+            ? null
+            : event.cumulativeBytesLoaded / event.expectedTotalBytes!,
+      ),
+    );
     return PhotoView.customChild(
       childSize: MediaQuery.of(context).size,
       initialScale: PhotoViewComputedScale.contained,
@@ -151,16 +177,16 @@ extension _GalleryViewBuild on GalleryModeState {
       maxScale: PhotoViewComputedScale.covered * 10.0,
       backgroundDecoration: BoxDecoration(color: context.colorScheme.surface),
       child: Center(
-        child: SizedBox(
-          width: 20.0,
-          height: 20.0,
-          child: CircularProgressIndicator(
-            backgroundColor: context.colorScheme.surfaceContainerHigh,
-            value: event == null || event.expectedTotalBytes == null
-                ? null
-                : event.cumulativeBytesLoaded / event.expectedTotalBytes!,
-          ),
-        ),
+        child: message == null
+            ? indicator
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  indicator,
+                  const SizedBox(height: 12),
+                  Text(message, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
       ),
     );
   }

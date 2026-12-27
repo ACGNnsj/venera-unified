@@ -38,7 +38,23 @@ mixin ReaderStateFields<S extends ReaderStateHost>
     on State<S>, WidgetsBindingObserver, ReaderStateContract<S> {
   final readerDiagnostics = ReaderDiagnostics();
 
-  late final imageWork = ImageWork(diagnostics: readerDiagnostics);
+  @protected
+  late String readerImageRetrySource;
+
+  @protected
+  final readerAutomaticImageRetry = ValueNotifier(true);
+
+  late final imageWork = ImageWork(
+    diagnostics: readerDiagnostics,
+    automaticImageRetry: readerAutomaticImageRetry,
+  );
+
+  @protected
+  void syncImageRetry() {
+    readerAutomaticImageRetry.value = appdata.settings.sourceImageAutoRetry(
+      readerImageRetrySource,
+    );
+  }
 
   late final imageFavorites = HistoryScope.readImages(context);
 
