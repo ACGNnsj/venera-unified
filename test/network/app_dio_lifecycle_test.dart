@@ -46,95 +46,99 @@ void main() {
   );
 
   for (final duringCleanup in [false, true]) {
-    test('Dio partial response cancellation keeps cleanup errors on idle only; '
-        'cleanup already started=$duringCleanup', () async {
-      final nativeFailure = StateError('native completion failed');
-      final uploadFailure = StateError('upload release failed');
-      final responseFailure = StateError('response release failed');
-      final failures = <RHttpCleanupError>[
-        (
-          stage: 'await native completion',
-          error: nativeFailure,
-          stack: StackTrace.current,
-        ),
-        (
-          stage: 'release upload sender',
-          error: uploadFailure,
-          stack: StackTrace.current,
-        ),
-        (
-          stage: 'release response subscription',
-          error: responseFailure,
-          stack: StackTrace.current,
-        ),
-      ];
-      final native = _HeldCall();
-      final responseCancelling = Completer<void>();
-      final responseReleased = Completer<void>();
-      native.body.onCancel = () {
-        responseCancelling.complete();
-        return responseReleased.future;
-      };
-      final adapter = _Adapter(start: native.start);
-      final dio = Dio()..httpClientAdapter = adapter;
-      final token = CancelToken();
-      final received = Completer<void>();
-      final request = dio.get<List<int>>(
-        'http://example.test',
-        options: Options(responseType: ResponseType.bytes),
-        cancelToken: token,
-        onReceiveProgress: (_, _) {
-          if (!received.isCompleted) received.complete();
-        },
-      );
-      final cancelled = expectLater(
-        request,
-        throwsA(
-          isA<DioException>().having(
-            (error) => error.type,
-            'type',
-            DioExceptionType.cancel,
+    test(
+      'Dio partial response cancellation keeps cleanup errors on idle only; '
+      'cleanup already started=$duringCleanup',
+      () async {
+        final nativeFailure = StateError('native completion failed');
+        final uploadFailure = StateError('upload release failed');
+        final responseFailure = StateError('response release failed');
+        final failures = <RHttpCleanupError>[
+          (
+            stage: 'await native completion',
+            error: nativeFailure,
+            stack: StackTrace.current,
           ),
-        ),
-      );
-      await native.started.future;
-      native.respond();
-      native.body.add(Uint8List.fromList([1]));
-      await received.future;
-      void finishNative() =>
-          native.finished.completeError(RHttpCleanupFailure(failures.take(2)));
-      if (duringCleanup) {
-        finishNative();
-        await responseCancelling.future;
-      }
-      token.cancel();
-      await cancelled;
-      if (!duringCleanup) {
-        await native.cancelled.future;
-        finishNative();
-        await responseCancelling.future;
-      }
-      final retained = isA<RHttpCleanupFailure>().having(
-        (error) => error.failures,
-        'original cleanup errors and stacks',
-        unorderedEquals(failures),
-      );
-      var idle = false;
-      final waiting = expectLater(
-        adapter.waitForIdle().whenComplete(() => idle = true),
-        throwsA(retained),
-      );
-      await pumpEventQueue();
-      expect(idle, isFalse);
-      responseReleased.completeError(responseFailure, failures.last.stack);
-      await waiting;
-      await expectLater(adapter.waitForIdle(), throwsA(retained));
-      // Dio discards responseSubscription.cancel()'s Future. Its cancellation
-      // branch must not report the same failures outside the owning idle wait.
-      await pumpEventQueue();
-      dio.close(force: true);
-      unawaited(native.body.close());
-    });
+          (
+            stage: 'release upload sender',
+            error: uploadFailure,
+            stack: StackTrace.current,
+          ),
+          (
+            stage: 'release response subscription',
+            error: responseFailure,
+            stack: StackTrace.current,
+          ),
+        ];
+        final native = _HeldCall();
+        final responseCancelling = Completer<void>();
+        final responseReleased = Completer<void>();
+        native.body.onCancel = () {
+          responseCancelling.complete();
+          return responseReleased.future;
+        };
+        final adapter = _Adapter(start: native.start);
+        final dio = Dio()..httpClientAdapter = adapter;
+        final token = CancelToken();
+        final received = Completer<void>();
+        final request = dio.get<List<int>>(
+          'http://example.test',
+          options: Options(responseType: ResponseType.bytes),
+          cancelToken: token,
+          onReceiveProgress: (_, _) {
+            if (!received.isCompleted) received.complete();
+          },
+        );
+        final cancelled = expectLater(
+          request,
+          throwsA(
+            isA<DioException>().having(
+              (error) => error.type,
+              'type',
+              DioExceptionType.cancel,
+            ),
+          ),
+        );
+        await native.started.future;
+        native.respond();
+        native.body.add(Uint8List.fromList([1]));
+        await received.future;
+        void finishNative() => native.finished.completeError(
+          RHttpCleanupFailure(failures.take(2)),
+        );
+        if (duringCleanup) {
+          finishNative();
+          await responseCancelling.future;
+        }
+        token.cancel();
+        await cancelled;
+        if (!duringCleanup) {
+          await native.cancelled.future;
+          finishNative();
+          await responseCancelling.future;
+        }
+        final retained = isA<RHttpCleanupFailure>().having(
+          (error) => error.failures,
+          'original cleanup errors and stacks',
+          unorderedEquals(failures),
+        );
+        var idle = false;
+        final waiting = expectLater(
+          adapter.waitForIdle().whenComplete(() => idle = true),
+          throwsA(retained),
+        );
+        await pumpEventQueue();
+        expect(idle, isFalse);
+        responseReleased.completeError(responseFailure, failures.last.stack);
+        await waiting;
+        await expectLater(adapter.waitForIdle(), throwsA(retained));
+        // Dio discards responseSubscription.cancel()'s Future. Its cancellation
+        // branch must not report the same failures outside the owning idle wait.
+        await pumpEventQueue();
+        dio.close(force: true);
+        unawaited(native.body.close());
+      },
+    );
   }
 
   test(
@@ -169,80 +173,86 @@ void main() {
   );
 
   for (final duringCleanup in [false, true]) {
-    test('consumer cancel joins failed cleanup and preserves done; '
-        'cleanup already started=$duringCleanup', () async {
-      final native = _HeldCall();
-      final responseCancelling = Completer<void>();
-      final responseReleased = Completer<void>();
-      final failures = <RHttpCleanupError>[
-        (
-          stage: 'finish native request',
-          error: StateError('native completion failed'),
-          stack: StackTrace.current,
-        ),
-        (
-          stage: 'release response subscription',
-          error: StateError('response release failed'),
-          stack: StackTrace.current,
-        ),
-      ];
-      native.body.onCancel = () {
-        responseCancelling.complete();
-        return responseReleased.future;
-      };
-      final request = RHttpStreamRequest(
-        options: RequestOptions(path: 'http://example.test'),
-        settings: Future.value(_settings),
-        upload: null,
-        statusMessage: (_) => 'OK',
-        start: native.start,
-      );
-      final retained = isA<RHttpCleanupFailure>().having(
-        (error) => error.failures,
-        'original cleanup errors and stacks',
-        unorderedEquals(failures),
-      );
-      var done = false;
-      final completed = expectLater(
-        request.done.whenComplete(() => done = true),
-        throwsA(retained),
-      );
-      await native.started.future;
-      native.respond();
-      final received = Completer<void>();
-      final subscription = (await request.response).stream.listen((_) {
-        if (!received.isCompleted) received.complete();
-      });
-      native.body.add(Uint8List.fromList([1]));
-      await received.future;
-      void finishNative() => native.finished.completeError(
-        failures.first.error,
-        failures.first.stack,
-      );
-      if (duringCleanup) {
-        finishNative();
-        await responseCancelling.future;
-      }
-      var cancelled = false;
-      final cancelling = subscription.cancel().then((_) => cancelled = true);
-      await pumpEventQueue();
-      expect(cancelled, isFalse);
-      expect(done, isFalse);
-      if (!duringCleanup) {
-        await native.cancelled.future;
-        finishNative();
-        await responseCancelling.future;
-      }
-      await pumpEventQueue();
-      expect(cancelled, isFalse);
-      expect(done, isFalse);
-      responseReleased.completeError(failures.last.error, failures.last.stack);
-      await cancelling;
-      await completed;
-      expect(done, isTrue);
-      await expectLater(request.done, throwsA(retained));
-      unawaited(native.body.close());
-    });
+    test(
+      'consumer cancel joins failed cleanup and preserves done; '
+      'cleanup already started=$duringCleanup',
+      () async {
+        final native = _HeldCall();
+        final responseCancelling = Completer<void>();
+        final responseReleased = Completer<void>();
+        final failures = <RHttpCleanupError>[
+          (
+            stage: 'finish native request',
+            error: StateError('native completion failed'),
+            stack: StackTrace.current,
+          ),
+          (
+            stage: 'release response subscription',
+            error: StateError('response release failed'),
+            stack: StackTrace.current,
+          ),
+        ];
+        native.body.onCancel = () {
+          responseCancelling.complete();
+          return responseReleased.future;
+        };
+        final request = RHttpStreamRequest(
+          options: RequestOptions(path: 'http://example.test'),
+          settings: Future.value(_settings),
+          upload: null,
+          statusMessage: (_) => 'OK',
+          start: native.start,
+        );
+        final retained = isA<RHttpCleanupFailure>().having(
+          (error) => error.failures,
+          'original cleanup errors and stacks',
+          unorderedEquals(failures),
+        );
+        var done = false;
+        final completed = expectLater(
+          request.done.whenComplete(() => done = true),
+          throwsA(retained),
+        );
+        await native.started.future;
+        native.respond();
+        final received = Completer<void>();
+        final subscription = (await request.response).stream.listen((_) {
+          if (!received.isCompleted) received.complete();
+        });
+        native.body.add(Uint8List.fromList([1]));
+        await received.future;
+        void finishNative() => native.finished.completeError(
+          failures.first.error,
+          failures.first.stack,
+        );
+        if (duringCleanup) {
+          finishNative();
+          await responseCancelling.future;
+        }
+        var cancelled = false;
+        final cancelling = subscription.cancel().then((_) => cancelled = true);
+        await pumpEventQueue();
+        expect(cancelled, isFalse);
+        expect(done, isFalse);
+        if (!duringCleanup) {
+          await native.cancelled.future;
+          finishNative();
+          await responseCancelling.future;
+        }
+        await pumpEventQueue();
+        expect(cancelled, isFalse);
+        expect(done, isFalse);
+        responseReleased.completeError(
+          failures.last.error,
+          failures.last.stack,
+        );
+        await cancelling;
+        await completed;
+        expect(done, isTrue);
+        await expectLater(request.done, throwsA(retained));
+        unawaited(native.body.close());
+      },
+    );
   }
 
   for (final paused in [false, true]) {
