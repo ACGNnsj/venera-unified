@@ -18,9 +18,10 @@ import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/scroll.dart';
-import 'package:venera_unified/features/comic_source/search_sources.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
 import 'package:venera_unified/features/comic_source/source.dart';
@@ -91,11 +92,22 @@ class _Body extends StatefulWidget {
 
 /// Reorders only enabled search slots into the configured search order;
 /// disabled and non-search sources keep their installation positions.
-List<ComicSource> _orderedInstalledSources(List<ComicSource> installed) {
-  final ordered = enabledSearchSources()
-      .where(installed.contains)
-      .toSet()
-      .toList();
+List<ComicSource> orderedInstalledSources(List<ComicSource> installed) {
+  final configured =
+      GlobalPreferenceStore(
+        appdata.settings,
+      ).read(DiscoveryPreferences.searchSources) ??
+      const <String>[];
+  if (configured.isEmpty) return List<ComicSource>.of(installed);
+  final byKey = {
+    for (final source in installed)
+      if (source.searchPageData != null) source.key: source,
+  };
+  final seen = <String>{};
+  final ordered = [
+    for (final key in configured)
+      if (seen.add(key)) ?byKey[key],
+  ];
   final enabled = ordered.toSet();
   var index = 0;
   return [
@@ -174,7 +186,7 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final sources = widget.manager.isClosing
         ? <ComicSource>[]
-        : _orderedInstalledSources(widget.manager.all());
+        : orderedInstalledSources(widget.manager.all());
     return Column(
       children: [
         _sourceAppbar(context, 'Comic Source'.tl),

@@ -6,6 +6,7 @@ import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/routing/page_jump_target.dart';
 import 'comic_source_manager.dart';
+import 'comic_source_page.dart';
 import 'source_summary_snapshot.dart';
 
 /// Where tapping a source name should land.
@@ -37,7 +38,7 @@ class ComicSourceSummary extends StatelessWidget {
     return ListenableBuilder(
       listenable: owner,
       builder: (context, _) {
-        final sources = owner.all();
+        final sources = orderedInstalledSources(owner.all());
         final exploreTitles = <String, List<String>>{
           for (final source in sources)
             source.name: source.explorePages.map((page) => page.title).toList(),
