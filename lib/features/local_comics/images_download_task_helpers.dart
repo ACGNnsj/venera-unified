@@ -95,6 +95,7 @@ class _ImageDownloadWrapper {
               appdata.settings,
             ).read(ReaderPreferences.upscaleApplyToDownloads),
           );
+          if (isCancelled) return;
           if (bytes.isEmpty) {
             throw OperationFailure.message(
               "Downloaded image is empty",
@@ -122,6 +123,7 @@ class _ImageDownloadWrapper {
             unsupportedReason = 'undecodable';
             continue;
           }
+          if (isCancelled) return;
           var file = saveTo.joinFile(fileName);
           final activeWrite = file.writeAsBytes(bytes).then<void>((_) {});
           _activeWrite = activeWrite;

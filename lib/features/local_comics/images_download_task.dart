@@ -357,6 +357,9 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
   void resume() {
     if (_isRunning) return;
     _awaitingMissingPages = false;
+    _isError = false;
+    _message = "Resuming...".tl;
+    _isRunning = true;
     final generation = ++_runGeneration;
     _retry = DownloadRetry(
       isActive: () => _isCurrentRun(generation),
@@ -364,6 +367,7 @@ class ImagesDownloadTask extends DownloadTask with _TransferSpeedMixin {
         if (_isCurrentRun(generation)) notifyListeners();
       },
     );
+    _notify();
     _resumeFuture = _downloadTaskSlots
         .withPermit(() => _resume(generation))
         .catchError((Object error, StackTrace stack) {

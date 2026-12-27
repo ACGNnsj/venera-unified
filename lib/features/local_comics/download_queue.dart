@@ -303,7 +303,16 @@ class DownloadQueue {
         ),
       );
     } catch (error, stack) {
-      scheduleMicrotask(() => finish(error, stack));
+      if (previous == null) {
+        scheduleMicrotask(() => finish(error, stack));
+      } else {
+        unawaited(
+          previous.then<void>(
+            (_) => finish(error, stack),
+            onError: (_, _) => finish(error, stack),
+          ),
+        );
+      }
     }
     return stopped;
   }

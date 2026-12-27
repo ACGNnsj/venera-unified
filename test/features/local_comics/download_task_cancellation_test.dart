@@ -834,4 +834,70 @@ void main() {
       expect(manager.find(task.id, task.comicType), isNotNull);
     },
   );
+
+  test(
+    'pausing a task queued for a download slot prevents it from starting',
+    () async {
+      final gates = List.generate(3, (_) => Completer<Res<ComicDetails>>());
+      final started = <String>[];
+      const slotSourceKey = 'download_slot_queue_test_source';
+      ComicSourceManager().remove(slotSourceKey);
+      ComicSourceManager().add(
+        downloadFixtureSource(
+          slotSourceKey,
+          loadComicInfo: (id) {
+            started.add(id);
+            final index = int.tryParse(id);
+            if (index != null && index < gates.length) {
+              return gates[index].future;
+            }
+            return Future.value(const Res.error('unexpected'));
+          },
+        ),
+      );
+      final root = Directory.systemTemp.createTempSync('slot-pause-');
+      App.dataPath = root.path;
+      App.cachePath = root.path;
+      LocalManager(initializeSources: () async {});
+      final manager = LocalManager();
+      await manager.init();
+      final source = ComicSource.find(slotSourceKey)!;
+      final tasks = [
+        for (var i = 0; i < 4; i++)
+          ImagesDownloadTask(storage: manager, source: source, comicId: '$i'),
+      ];
+      addTearDown(() async {
+        for (final task in tasks) {
+          task.pause();
+        }
+        for (final gate in gates) {
+          if (!gate.isCompleted) gate.complete(const Res.error('done'));
+        }
+        for (final task in tasks) {
+          await task.debugResumeFuture;
+        }
+        ComicSourceManager().remove(slotSourceKey);
+        LocalManager.current?.dispose();
+        root.deleteSync(recursive: true);
+      });
+
+      for (var i = 0; i < 3; i++) {
+        tasks[i].resume();
+      }
+      await waitForDownloadTask(() => started.length == 3);
+
+      tasks[3].resume();
+      expect(tasks[3].isPaused, isFalse);
+      tasks[3].pause();
+      expect(tasks[3].isPaused, isTrue);
+
+      tasks[0].pause();
+      gates[0].complete(const Res.error('released'));
+      await tasks[0].debugResumeFuture;
+      await tasks[3].debugResumeFuture;
+
+      expect(tasks[3].isPaused, isTrue);
+      expect(started, isNot(contains('3')));
+    },
+  );
 }
