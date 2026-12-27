@@ -11,8 +11,6 @@ import 'package:enough_convert/enough_convert.dart';
 import 'package:flutter/foundation.dart'
     show FlutterError, FlutterErrorDetails, protected, visibleForTesting;
 import 'package:flutter/services.dart';
-import 'package:html/parser.dart' as html;
-import 'package:html/dom.dart' as dom;
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:pointycastle/api.dart';
 import 'package:pointycastle/asn1/asn1_parser.dart';
@@ -40,6 +38,7 @@ import 'package:venera_unified/foundation/init.dart';
 
 import 'consts.dart';
 import 'js_crypto_native.dart';
+import 'js_html_documents.dart';
 import 'log.dart';
 
 import 'js_types.dart';
