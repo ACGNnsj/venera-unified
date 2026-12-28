@@ -19,6 +19,8 @@ import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
+import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
@@ -49,6 +51,7 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
   void initState() {
     super.initState();
     SourceVisibility.instance.addListener(updateCount);
+    appdata.settings.addListener(updateCount);
   }
 
   @override
@@ -106,9 +109,13 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
         });
       }
     } else {
-      previewComics = getFollowUpdatesPreviewComics(
+      final raw = getFollowUpdatesPreviewComics(
         folder!,
         manager: FavoritesScope.read(context),
+      );
+      previewComics = comicsVisibleByKeyword(
+        _filterAllowedFollowComics(raw),
+        ComicKeywordScope.personal,
       );
       _count = previewComics.where((comic) => comic.hasNewUpdate).length;
     }
@@ -125,6 +132,7 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
   @override
   void dispose() {
     SourceVisibility.instance.removeListener(updateCount);
+    appdata.settings.removeListener(updateCount);
     _history?.removeListener(_progressChanged);
     _runtime?.changes.removeListener(updateCount);
     super.dispose();
@@ -229,6 +237,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
   void initState() {
     super.initState();
     SourceVisibility.instance.addListener(updateComics);
+    appdata.settings.addListener(updateComics);
   }
 
   @override
@@ -286,6 +295,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
   @override
   void dispose() {
     SourceVisibility.instance.removeListener(updateComics);
+    appdata.settings.removeListener(updateComics);
     _runtime?.changes.removeListener(updateComics);
     _retireSelector();
     super.dispose();
@@ -393,7 +403,12 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     final store = FavoritesScope.capture(context);
     final target = _listTarget;
     final shown = updatedComics;
-    final items = shown.map((comic) => comic.detached()).toList();
+    final visibleUpdated = comicsVisibleByKeyword(
+      shown,
+      ComicKeywordScope.personal,
+    );
+    final hasHiddenUpdates = visibleUpdated.length < shown.length;
+    final items = visibleUpdated.map((comic) => comic.detached()).toList();
     final runtime = _runtime;
     final owner = WindowSelectionTask(pageContext);
     bool isCurrent() =>
@@ -425,7 +440,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
                 const SizedBox(width: 8),
                 Text("Updates".tl, style: ts.s18),
                 const Spacer(),
-                if (updatedComics.isNotEmpty && target != null)
+                if (visibleUpdated.isNotEmpty && target != null)
                   IconButton(
                     icon: Icon(Icons.clear_all),
                     onPressed: () {
@@ -435,7 +450,10 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
                         manager: target.manager,
                         folder: target.folder,
                         title: "Mark all as read".tl,
-                        content: "Do you want to mark all as read?".tl,
+                        content: hasHiddenUpdates
+                            ? "Mark all visible updates as read? Hidden updates will be kept."
+                                  .tl
+                            : "Do you want to mark all as read?".tl,
                         isCurrent: isCurrent,
                         mutate: () =>
                             target.manager.markAllAsRead(target.folder, items),
@@ -447,7 +465,7 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
             ),
           ),
         ),
-        if (updatedComics.isNotEmpty)
+        if (visibleUpdated.isNotEmpty)
           SliverToBoxAdapter(
             child: Text(
               "The comic will be marked as no updates as soon as you read it."
@@ -601,9 +619,8 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     }
     final manager = FavoritesScope.read(context);
     setState(() {
-      allComics = getFollowUpdatesPreviewComics(
-        selectedFolder,
-        manager: manager,
+      allComics = _filterAllowedFollowComics(
+        getFollowUpdatesPreviewComics(selectedFolder, manager: manager),
       );
       _listTarget = (
         manager: manager,
@@ -615,4 +632,12 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
       updatedComics = allComics.where((c) => c.hasNewUpdate).toList();
     });
   }
+}
+
+List<FavoriteItemWithUpdateInfo> _filterAllowedFollowComics(
+  List<FavoriteItemWithUpdateInfo> comics,
+) {
+  final guard = ContentGuard();
+  if (guard.strength != ContentMaskStrength.hide) return comics;
+  return comics.where((comic) => !guard.shouldMask(comic.sourceKey)).toList();
 }
