@@ -8,3 +8,9 @@ abstract interface class FollowUpdateTask {
 
   void cancel();
 }
+
+/// Task capability for checks that distinguish committed updates from visible
+/// updates counted for user-facing notifications.
+abstract interface class FollowUpdateCommitTask implements FollowUpdateTask {
+  bool get hasCommittedUpdates;
+}

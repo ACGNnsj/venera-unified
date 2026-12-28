@@ -589,19 +589,19 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
       message: "Updating comics...".tl,
     );
 
-    int updated = 0;
+    int committedUpdates = 0;
 
     try {
       await for (var progress in job.progress) {
         loadingController.setProgress(progress.fraction);
-        updated = progress.updated;
+        committedUpdates = progress.committedUpdates;
       }
     } catch (error) {
       if (mounted) context.showMessage(message: error.toString());
     } finally {
       loadingController.close();
     }
-    if (updated > 0 && mounted) {
+    if (committedUpdates > 0 && mounted) {
       _runtime!.notifyChanged();
     }
   }

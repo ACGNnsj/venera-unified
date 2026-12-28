@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/comic_widgets/keyword_hidden_notice.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
@@ -38,7 +42,7 @@ class _FakeFavorites extends Fake implements LocalFavoritesManager {
             comic,
             comic.updateTime,
             false,
-            comic.lastCheckTime,
+            comic.lastCheckTime?.millisecondsSinceEpoch,
           )
         else
           comic,
@@ -51,6 +55,7 @@ FavoriteItemWithUpdateInfo _comic(
   String title, {
   bool hasNewUpdate = true,
   List<String> tags = const [],
+  String? updateTime = '2026-12-28',
 }) => FavoriteItemWithUpdateInfo(
   FavoriteItem(
     id: id,
@@ -60,7 +65,7 @@ FavoriteItemWithUpdateInfo _comic(
     type: ComicType.local,
     tags: tags,
   ),
-  '2026-12-28',
+  updateTime,
   hasNewUpdate,
   null,
 );
@@ -82,6 +87,7 @@ void main() {
   late dynamic previousMaskStrength;
 
   setUp(() {
+    App.dataPath = Directory.systemTemp.path;
     previousFolder = appdata.settings['followUpdatesFolder'];
     previousFilterPersonal = appdata.settings['filterPersonalComicLists'];
     previousBlockedWords = appdata.settings['blockedWords'];
@@ -115,6 +121,12 @@ void main() {
         'spoiler': {'action': KeywordRuleAction.blur.name},
       };
       expect(debugIsFollowUpdateItemVisible(hidden), isTrue);
+
+      // Source-qualified exactId rules match `${sourceKey}@${id}`.
+      appdata.settings['blockedWords'] = <String>['exactId:local@1'];
+      appdata.settings['blockedComicKeywordRules'] = <String, dynamic>{};
+      expect(debugIsFollowUpdateItemVisible(visible), isFalse);
+      expect(debugIsFollowUpdateItemVisible(hidden), isTrue);
     },
   );
 
@@ -144,8 +156,12 @@ void main() {
       await tester.pump();
 
       expect(find.text('1 updates'), findsOneWidget);
-      expect(find.text('Visible Update'), findsOneWidget);
-      expect(find.text('Hidden spoiler Update'), findsNothing);
+      expect(
+        tester
+            .widgetList<SimpleComicTile>(find.byType(SimpleComicTile))
+            .map((tile) => tile.comic.id),
+        ['1'],
+      );
 
       // Disabling personal list filtering immediately restores the hidden update.
       appdata.settings['filterPersonalComicLists'] = false;
@@ -153,7 +169,12 @@ void main() {
       await tester.pump();
 
       expect(find.text('2 updates'), findsOneWidget);
-      expect(find.text('Hidden spoiler Update'), findsOneWidget);
+      expect(
+        tester
+            .widgetList<SimpleComicTile>(find.byType(SimpleComicTile))
+            .map((tile) => tile.comic.id),
+        ['1', '2'],
+      );
     },
   );
 

@@ -54,7 +54,7 @@ bool _isFollowUpdateItemVisible(FavoriteItem item) {
     subtitle: item.author,
     description: item.description,
     tags: item.tags,
-    comicId: item.id,
+    comicId: '${item.sourceKey}@${item.id}',
   );
   return match == null || match.rule.action != KeywordRuleAction.hide;
 }
@@ -107,8 +107,7 @@ Future<ComicUpdateResult> updateComic(
       id: comic.id,
       name: info.title,
       coverPath: info.cover,
-      author:
-          info.subTitle ?? info.tags['author']?.firstOrNull ?? comic.author,
+      author: info.subTitle ?? info.tags['author']?.firstOrNull ?? comic.author,
       type: comic.type,
       tags: tags,
     );
@@ -120,11 +119,17 @@ Future<ComicUpdateResult> updateComic(
       checkActive: request.check,
       chapterCount: info.chapters?.length,
     );
-    return ComicUpdateResult(
-      updated,
-      null,
-      updatedItem: updated ? updatedItem : null,
-    );
+    FavoriteItem? committedItem;
+    if (updated) {
+      committedItem = updatedItem;
+      for (final entry in favorites.getComicsWithUpdatesInfo(folder)) {
+        if (entry.id == comic.id && entry.type == comic.type) {
+          committedItem = entry;
+          break;
+        }
+      }
+    }
+    return ComicUpdateResult(updated, null, updatedItem: committedItem);
   } catch (error, stack) {
     if (scope?.isCancelled == true || error is RequestCancelled) {
       return ComicUpdateResult(false, null, cancelled: true);
@@ -143,6 +148,7 @@ class UpdateProgress {
   final int current;
   final int errors;
   final int updated;
+  final int committedUpdates;
   final FavoriteItemWithUpdateInfo? comic;
   final String? errorMessage;
   UpdateProgress(
@@ -152,12 +158,13 @@ class UpdateProgress {
     this.updated, [
     this.comic,
     this.errorMessage,
-  ]);
+    int? committedUpdates,
+  ]) : committedUpdates = committedUpdates ?? updated;
   double get fraction => total == 0 ? 1 : current / total;
 }
 
 /// One application-wide check. Replacing a job cancels its queue and writes.
-class FollowUpdateJob implements FollowUpdateTask {
+class FollowUpdateJob implements FollowUpdateCommitTask {
   FollowUpdateJob(
     this.folder,
     this.ignoreCheckTime, {
@@ -222,10 +229,13 @@ class FollowUpdateJob implements FollowUpdateTask {
   final _done = Completer<void>();
   bool _started = false;
   bool _finished = false;
+  bool _hasCommittedUpdates = false;
   late final StreamController<UpdateProgress> _controller;
   Stream<UpdateProgress> get progress => _controller.stream;
   @override
   Stream<int> get updatedCounts => progress.map((value) => value.updated);
+  @override
+  bool get hasCommittedUpdates => _hasCommittedUpdates;
   @override
   Future<void> get done => _done.future;
   bool get isCancelled => _scope.isCancelled;
@@ -267,7 +277,7 @@ class FollowUpdateJob implements FollowUpdateTask {
     var current = 0;
     var errors = 0;
     var updated = 0;
-    var anyUpdated = false;
+    var committedUpdates = 0;
     final pending = <Future<void>>[];
     Object? failure;
     StackTrace? failureStack;
@@ -293,6 +303,7 @@ class FollowUpdateJob implements FollowUpdateTask {
               updated,
               comic,
               error,
+              committedUpdates,
             ),
           );
         }
@@ -315,7 +326,8 @@ class FollowUpdateJob implements FollowUpdateTask {
             if (isCancelled || result.cancelled) return;
             current++;
             if (result.updated) {
-              anyUpdated = true;
+              committedUpdates++;
+              _hasCommittedUpdates = true;
               final item = result.updatedItem ?? comic;
               if (_isFollowUpdateItemVisible(item)) updated++;
             }
@@ -341,7 +353,7 @@ class FollowUpdateJob implements FollowUpdateTask {
         failureStack ??= stack;
       }
       try {
-        if (anyUpdated) _favorites.notifyChanges();
+        if (committedUpdates > 0) _favorites.notifyChanges();
       } catch (error, stack) {
         failure ??= error;
         failureStack ??= stack;
