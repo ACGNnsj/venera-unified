@@ -211,6 +211,12 @@ extension _ComicImportRegistration on ComicImportOperation {
     final chapters = layout.useChapterDirectories
         ? layout.chapters.map((chapter) => chapter.title).toList()
         : const <String>[];
+    final chapterNames = layout.useChapterDirectories
+        ? await readLocalChapterNames(directory)
+        : const <String, String>{};
+    if (chapterNames.isNotEmpty) {
+      sortChapterNamesBy(chapters, (chapter) => chapter, chapterNames);
+    }
     final coverPath = layout.relativePath(cover);
     var directoryPath = useRelativePath ? directory.name : directory.path;
     return LocalComic(
@@ -220,7 +226,10 @@ extension _ComicImportRegistration on ComicImportOperation {
       tags: tags ?? [],
       directory: directoryPath,
       chapters: layout.useChapterDirectories
-          ? ComicChapters(Map.fromIterables(chapters, chapters))
+          ? ComicChapters({
+              for (final dirName in chapters)
+                dirName: chapterNames[dirName] ?? dirName,
+            })
           : null,
       cover: coverPath,
       comicType: ComicType.local,

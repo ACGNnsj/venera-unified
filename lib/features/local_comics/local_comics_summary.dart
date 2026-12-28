@@ -56,12 +56,14 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
     local = LocalManager().getRecent();
     count = LocalManager().count;
     LocalManager().addListener(onLocalComicsChange);
+    LocalManager.historyChanges?.addListener(onLocalComicsChange);
     super.initState();
   }
 
   @override
   void dispose() {
     LocalManager().removeListener(onLocalComicsChange);
+    LocalManager.historyChanges?.removeListener(onLocalComicsChange);
     super.dispose();
   }
 

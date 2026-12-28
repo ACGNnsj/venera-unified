@@ -604,6 +604,8 @@ class HistoryManager with ChangeNotifier implements HistoryCompletionStore {
       .toSet();
 
   List<History> getAll() => _repository.getAll(excludeTypes: _hiddenTypes);
+  Map<(String, int), DateTime> getAllTimes() =>
+      isInitialized ? _repository.getAllTimes() : const {};
   List<History> readRange(int offset, int limit) =>
       _repository.readRange(offset, limit, excludeTypes: _hiddenTypes);
   List<History> getRecent() =>

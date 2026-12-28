@@ -16,6 +16,7 @@ import 'package:venera_unified/foundation/sqlite_transaction.dart';
 import 'download_task_store.dart';
 import 'download_directory_allocator.dart';
 import 'local_sort_type.dart';
+export 'local_chapter_storage.dart';
 export 'local_sort_type.dart';
 export 'local_comic_model.dart';
 
@@ -98,6 +99,58 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   void _notify() => notifyListeners();
 
   static LocalManager? _instance;
+
+  static Map<(String, int), DateTime> Function()? _historyTimesReader;
+  static Listenable? _historyChanges;
+
+  /// Injects reading-history timestamps and change notifications from runtime
+  /// wiring so local comics stays decoupled from the history feature.
+  static void configureHistoryTimes({
+    Map<(String, int), DateTime> Function()? readHistoryTimes,
+    Listenable? historyChanges,
+  }) {
+    _historyTimesReader = readHistoryTimes;
+    _historyChanges = historyChanges;
+  }
+
+  static Listenable? get historyChanges => _historyChanges;
+
+  static Map<(String, int), DateTime> readHistoryTimes() =>
+      _historyTimesReader?.call() ?? const {};
+
+  static DateTime effectiveDisplayTime(
+    LocalComic comic,
+    Map<(String, int), DateTime> historyTimes,
+  ) => historyTimes[(comic.id, comic.comicType.value)] ?? comic.createdAt;
+
+  static List<LocalComic> sortComicsByDisplayTime(
+    List<LocalComic> comics, {
+    required bool descending,
+    Map<(String, int), DateTime>? historyTimes,
+  }) {
+    final times = historyTimes ?? readHistoryTimes();
+    final sorted = List<LocalComic>.of(comics);
+    sorted.sort((a, b) {
+      final aTime = effectiveDisplayTime(a, times);
+      final bTime = effectiveDisplayTime(b, times);
+      var cmp = descending ? bTime.compareTo(aTime) : aTime.compareTo(bTime);
+      if (cmp != 0) return cmp;
+      cmp = descending
+          ? b.createdAt.compareTo(a.createdAt)
+          : a.createdAt.compareTo(b.createdAt);
+      if (cmp != 0) return cmp;
+      if (a.comicType == ComicType.local && b.comicType == ComicType.local) {
+        final aNum = int.tryParse(a.id);
+        final bNum = int.tryParse(b.id);
+        if (aNum != null && bNum != null) {
+          cmp = descending ? bNum.compareTo(aNum) : aNum.compareTo(bNum);
+          if (cmp != 0) return cmp;
+        }
+      }
+      return a.title.compareTo(b.title);
+    });
+    return sorted;
+  }
 
   /// The live default owner, without creating a replacement during shutdown.
   static LocalManager? get current => _instance;
@@ -323,6 +376,14 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   Future<void> add(LocalComic comic, [String? id]) async {
     LocalComicStorageGuard.instance.write(() => _repository.add(comic, id));
     _rememberComic(comic, id: id);
+    if (comic.hasChapters && comic.downloadedChapters.isNotEmpty) {
+      unawaited(
+        writeLocalChapterNames(
+          comic,
+          baseDir: _resolveComicDirectory(comic.directory, path),
+        ),
+      );
+    }
     notifyListeners();
   }
 
@@ -355,6 +416,14 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
       failure = error;
     }
     _rememberComic(comic, id: id);
+    if (comic.hasChapters && comic.downloadedChapters.isNotEmpty) {
+      unawaited(
+        writeLocalChapterNames(
+          comic,
+          baseDir: _resolveComicDirectory(comic.directory, path),
+        ),
+      );
+    }
     try {
       notifyListeners();
     } catch (error, stack) {
@@ -384,8 +453,18 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
 
   LocalRepository get _repository => LocalRepository(_db);
 
-  List<LocalComic> getComics(LocalSortType sortType) =>
-      _repository.getComics(sortType).map(_rememberComic).toList();
+  List<LocalComic> getComics(
+    LocalSortType sortType, {
+    Map<(String, int), DateTime>? historyTimes,
+  }) {
+    final comics = _repository.getComics(sortType).map(_rememberComic).toList();
+    if (sortType == LocalSortType.name) return comics;
+    return sortComicsByDisplayTime(
+      comics,
+      descending: sortType == LocalSortType.timeDesc,
+      historyTimes: historyTimes,
+    );
+  }
 
   /// Bounded window read in newest-first order.
   List<LocalComic> readRange(int offset, int limit) =>
@@ -439,8 +518,11 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     return comic == null ? null : _rememberComic(comic);
   }
 
-  List<LocalComic> getRecent() =>
-      _repository.getRecent().map(_rememberComic).toList();
+  List<LocalComic> getRecent({Map<(String, int), DateTime>? historyTimes}) =>
+      getComics(
+        LocalSortType.timeDesc,
+        historyTimes: historyTimes,
+      ).take(20).toList();
 
   int get count => _repository.count;
 
@@ -449,8 +531,22 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     return comic == null ? null : _rememberComic(comic);
   }
 
-  List<LocalComic> search(String keyword) =>
-      _repository.search(keyword).map(_rememberComic).toList();
+  List<LocalComic> search(
+    String keyword, {
+    LocalSortType sortType = LocalSortType.timeDesc,
+    Map<(String, int), DateTime>? historyTimes,
+  }) {
+    final comics = _repository.search(keyword).map(_rememberComic).toList();
+    if (sortType == LocalSortType.name) {
+      comics.sort((a, b) => a.title.compareTo(b.title));
+      return comics;
+    }
+    return sortComicsByDisplayTime(
+      comics,
+      descending: sortType == LocalSortType.timeDesc,
+      historyTimes: historyTimes,
+    );
+  }
 
   @override
   void dispose() {
@@ -520,7 +616,16 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   }
 
   late final _downloadQueue = DownloadQueue(
-    commitComic: (comic) => _repository.add(comic),
+    commitComic: (comic) {
+      _repository.add(comic);
+      final saved = find(comic.id, comic.comicType) ?? comic;
+      unawaited(
+        writeLocalChapterNames(
+          saved,
+          baseDir: _resolveComicDirectory(saved.directory, path),
+        ),
+      );
+    },
     notifyChanged: notifyListeners,
     requestSave: saveCurrentDownloadingTasks,
     reportError: (error, stack) => Log.error('DownloadQueue', error, stack),

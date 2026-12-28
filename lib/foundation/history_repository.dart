@@ -73,6 +73,25 @@ class HistoryRepository {
     return res.map((element) => historyFromRow(element)).toList();
   }
 
+  /// Returns the latest recorded reading timestamp keyed by `(id, type)`.
+  Map<(String, int), DateTime> getAllTimes() {
+    final rows = db.select('select id, type, time from $_table;');
+    final times = <(String, int), DateTime>{};
+    for (final row in rows) {
+      final id = row['id'] as String?;
+      final type = row['type'] as int?;
+      final ms = row['time'] as int?;
+      if (id == null || type == null || ms == null) continue;
+      final time = DateTime.fromMillisecondsSinceEpoch(ms);
+      final key = (id, type);
+      final existing = times[key];
+      if (existing == null || time.isAfter(existing)) {
+        times[key] = time;
+      }
+    }
+    return times;
+  }
+
   /// Bounded window read in history-page order (newest first).
   List<History> readRange(
     int offset,

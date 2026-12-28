@@ -48,6 +48,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
 
   late LocalSortType sortType;
 
+  Map<(String, int), DateTime> _historyTimes = const {};
+
   String keyword = "";
 
   bool searchMode = false;
@@ -83,23 +85,33 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     if (mounted) setState(reconcileSelection);
   }
 
-  void update() {
+  void _onHistoryChanged() => update(clearSizes: false);
+
+  void update({bool clearSizes = true}) {
     if (!mounted) return;
     setState(() {
+      _historyTimes = LocalManager.readHistoryTimes();
       comics = keyword.isEmpty
-          ? LocalManager().getComics(sortType)
-          : LocalManager().search(keyword);
+          ? LocalManager().getComics(sortType, historyTimes: _historyTimes)
+          : LocalManager().search(
+              keyword,
+              sortType: sortType,
+              historyTimes: _historyTimes,
+            );
       reconcileSelection();
-      _sizes.clear();
+      if (clearSizes) _sizes.clear();
     });
   }
 
   @override
   void initState() {
-    var sort = appdata.implicitData["local_sort"] ?? "name";
+    var sort =
+        appdata.implicitData["local_sort"] ?? LocalSortType.timeDesc.value;
     sortType = LocalSortType.fromString(sort);
-    comics = LocalManager().getComics(sortType);
+    _historyTimes = LocalManager.readHistoryTimes();
+    comics = LocalManager().getComics(sortType, historyTimes: _historyTimes);
     LocalManager().addListener(update);
+    LocalManager.historyChanges?.addListener(_onHistoryChanged);
     appdata.settings.addListener(onSettingsChanged);
     super.initState();
   }
@@ -107,6 +119,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   @override
   void dispose() {
     LocalManager().removeListener(update);
+    LocalManager.historyChanges?.removeListener(_onHistoryChanged);
     appdata.settings.removeListener(onSettingsChanged);
     super.dispose();
   }
@@ -129,16 +142,16 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                 child: Column(
                   children: [
                     RadioListTile<LocalSortType>(
-                      title: Text("Name".tl),
-                      value: LocalSortType.name,
+                      title: Text("Date Desc".tl),
+                      value: LocalSortType.timeDesc,
                     ),
                     RadioListTile<LocalSortType>(
                       title: Text("Date".tl),
                       value: LocalSortType.timeAsc,
                     ),
                     RadioListTile<LocalSortType>(
-                      title: Text("Date Desc".tl),
-                      value: LocalSortType.timeDesc,
+                      title: Text("Name".tl),
+                      value: LocalSortType.name,
                     ),
                   ],
                 ),
@@ -381,6 +394,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             comics: comics,
             itemWrapper: (c, child) {
               final comic = c as LocalComic;
+              final timeText = formatLocalComicTime(
+                LocalManager.effectiveDisplayTime(comic, _historyTimes),
+              );
               return Column(
                 children: [
                   Expanded(child: child),
@@ -389,16 +405,19 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                       comic.baseDir,
                       () => localComicDirectorySize(comic),
                     ),
-                    builder: (context, snapshot) => Text(
-                      '${"Local".tl} · ${snapshot.hasData
+                    builder: (context, snapshot) {
+                      final sizeText = snapshot.hasData
                           ? bytesToReadableString(snapshot.data!)
                           : snapshot.hasError
                           ? "Unavailable".tl
-                          : "…"}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall,
-                    ),
+                          : "…";
+                      return Text(
+                        '$timeText · $sizeText',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      );
+                    },
                   ),
                 ],
               );
