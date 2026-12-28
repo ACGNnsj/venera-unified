@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/scroll.dart';
@@ -50,6 +51,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
       ).read(AppearancePreferences.customThemeColor).toInt(),
     );
     return SmoothCustomScrollView(
+      cacheExtent: SettingsSearchScope.cacheExtentOf(context),
       slivers: [
         SliverAppbar(title: Text("Appearance".tl)),
         SelectSetting.preference(
@@ -104,7 +106,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
         ).toSliver(),
         ListTile(
           leading: CircleAvatar(radius: 14, backgroundColor: customColor),
-          title: Text('Custom theme color'.tl),
+          title: SettingsHighlightedText(text: 'Custom theme color'.tl),
           subtitle: Text(themeColorHex(customColor)),
           trailing: const Icon(Icons.chevron_right),
           onTap: editColor,
@@ -135,7 +137,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
           },
         ).toSliver(),
         ListTile(
-          title: Text("Home Page Layout".tl),
+          title: SettingsHighlightedText(text: "Home Page Layout".tl),
           subtitle: Text("Long press and drag to reorder.".tl),
           leading: const Icon(Icons.dashboard_outlined),
           trailing: const Icon(Icons.arrow_right),

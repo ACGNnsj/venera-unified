@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -14,9 +15,12 @@ class SmoothCustomScrollView extends StatelessWidget {
     super.key,
     required this.slivers,
     this.controller,
+    this.cacheExtent,
   });
 
   final ScrollController? controller;
+
+  final double? cacheExtent;
 
   final List<Widget> slivers;
 
@@ -28,6 +32,9 @@ class SmoothCustomScrollView extends StatelessWidget {
         return CustomScrollView(
           controller: controller,
           physics: physics,
+          scrollCacheExtent: cacheExtent == null
+              ? null
+              : ScrollCacheExtent.pixels(cacheExtent!),
           slivers: [
             ...slivers,
             SliverPadding(

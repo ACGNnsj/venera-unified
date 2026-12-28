@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
@@ -314,6 +315,7 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
 
     return protectSettings(
       SmoothCustomScrollView(
+        cacheExtent: SettingsSearchScope.cacheExtentOf(context),
         slivers: [
           SliverAppbar(title: Text("Reading".tl)),
           settingsSaveStatus.toSliver(),

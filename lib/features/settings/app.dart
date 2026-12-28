@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/app_language.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:venera_unified/foundation/app_sync_preferences.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'dart:async';
@@ -47,12 +48,13 @@ class _AppSettingsState extends State<AppSettings> {
   Widget build(BuildContext context) {
     final hotkey = WindowHotkeyScope.maybeOf(context);
     return SmoothCustomScrollView(
+      cacheExtent: SettingsSearchScope.cacheExtentOf(context),
       slivers: [
         SliverAppbar(title: Text("App".tl)),
         SettingPartTitle(title: "Data".tl, icon: Icons.storage),
         const LocalStorageSettings().toSliver(),
         ListTile(
-          title: Text("Cache Size".tl),
+          title: SettingsHighlightedText(text: "Cache Size".tl),
           subtitle: Text(bytesToReadableString(CacheManager().currentSize)),
         ).toSliver(),
         CallbackSetting(
@@ -199,7 +201,7 @@ class _AppSettingsState extends State<AppSettings> {
               preference: AppPreferences.minimizeToTray,
             ).toSliver(),
           ListTile(
-            title: Text("Keyboard shortcuts".tl),
+            title: SettingsHighlightedText(text: "Keyboard shortcuts".tl),
             subtitle: Text("Fullscreen, page turning and the reader menu".tl),
             leading: const Icon(Icons.keyboard_outlined),
             trailing: const Icon(Icons.arrow_right),
@@ -210,7 +212,7 @@ class _AppSettingsState extends State<AppSettings> {
         ],
         if (LauncherIconService.isSupported)
           ListTile(
-            title: Text("App Icon".tl),
+            title: SettingsHighlightedText(text: "App Icon".tl),
             subtitle: Text(
               LauncherIconService.isWindowIconOnly
                   ? "Choose the window and taskbar icon".tl

@@ -1,4 +1,5 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/features/favorites/favorite_folder_browser.dart';
@@ -30,6 +31,7 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
       builder: (context, _) {
         final tree = manager.folderTree;
         return SmoothCustomScrollView(
+          cacheExtent: SettingsSearchScope.cacheExtentOf(context),
           slivers: [
             SliverAppbar(title: Text("Local Favorites".tl)),
             SwitchSetting.preference(

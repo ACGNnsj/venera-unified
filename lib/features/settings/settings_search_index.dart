@@ -262,7 +262,11 @@ final settingsSearchIndex = <SettingsSearchEntry>[
     keywords: const ['upscale'],
     visible: () => App.isAndroid,
   ),
-  const SettingsSearchEntry('Image Translation', 1, keywords: ['translation']),
+  const SettingsSearchEntry(
+    'Image Translation (Dynamic)',
+    1,
+    keywords: ['Image Translation', 'translation'],
+  ),
   const SettingsSearchEntry(
     'Translation providers',
     1,

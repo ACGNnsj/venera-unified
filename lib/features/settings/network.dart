@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/proxy_configuration.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:flutter/material.dart';
@@ -26,6 +27,7 @@ class _NetworkSettingsState extends State<NetworkSettings> {
   @override
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
+      cacheExtent: SettingsSearchScope.cacheExtentOf(context),
       slivers: [
         SliverAppbar(title: Text("Network".tl)),
         PopupWindowSetting(
