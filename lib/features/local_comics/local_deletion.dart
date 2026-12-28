@@ -64,6 +64,10 @@ extension LocalDeletion on LocalManager {
         markCommitted();
       });
     });
+    final updated = find(c.id, c.comicType);
+    if (updated != null) {
+      await writeLocalChapterNames(updated, baseDir: updated.baseDir);
+    }
     _notify();
   }
 

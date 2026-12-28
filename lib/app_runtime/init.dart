@@ -34,6 +34,10 @@ Future<void> init(CoreBootstrap core) async {
   await core.start();
   await applySecureWindow();
   configureLocalImageReader(createManagedLocalImageReader());
+  LocalManager.configureHistoryTimes(
+    readHistoryTimes: () => HistoryManager().getAllTimes(),
+    historyChanges: HistoryManager(),
+  );
   configureComicWidgets(
     comicPageBuilder:
         ({
