@@ -299,6 +299,8 @@ Future<ui.Codec?> decodeAndroidAvifOffUiThread(
   }
   final raw = await ui.ImmutableBuffer.fromUint8List(page.pixels);
   ui.ImageDescriptor? descriptor;
+  ui.Codec? codec;
+  var transferred = false;
   try {
     if (isCancelled()) return null;
     descriptor = ui.ImageDescriptor.raw(
@@ -316,12 +318,50 @@ Future<ui.Codec?> decodeAndroidAvifOffUiThread(
     final targetHeight = size.height != null && size.height! < page.height
         ? size.height
         : null;
-    return await descriptor.instantiateCodec(
+    codec = await descriptor.instantiateCodec(
       targetWidth: targetWidth,
       targetHeight: targetHeight,
     );
+    transferred = true;
+    return _RawBackedCodec(codec, descriptor, raw);
   } finally {
-    descriptor?.dispose();
-    raw.dispose();
+    if (!transferred) {
+      codec?.dispose();
+      descriptor?.dispose();
+      raw.dispose();
+    }
+  }
+}
+
+class _RawBackedCodec implements ui.Codec {
+  _RawBackedCodec(this._inner, this._descriptor, this._raw);
+
+  final ui.Codec _inner;
+  final ui.ImageDescriptor _descriptor;
+  final ui.ImmutableBuffer _raw;
+  bool _disposed = false;
+
+  @override
+  int get frameCount => _inner.frameCount;
+
+  @override
+  int get repetitionCount => _inner.repetitionCount;
+
+  @override
+  Future<ui.FrameInfo> getNextFrame() => _inner.getNextFrame();
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    try {
+      _inner.dispose();
+    } finally {
+      try {
+        _descriptor.dispose();
+      } finally {
+        _raw.dispose();
+      }
+    }
   }
 }
