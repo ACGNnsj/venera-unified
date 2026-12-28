@@ -443,6 +443,11 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   const SettingsSearchEntry('Reload Configs', 8),
   const SettingsSearchEntry('Open Log', 8, keywords: ['log', 'logs']),
   const SettingsSearchEntry(
+    'Crashes & unexpected exits',
+    8,
+    keywords: ['crash', 'exit', 'diagnostics', 'report', 'anr', 'oom'],
+  ),
+  const SettingsSearchEntry(
     'Ignore Certificate Errors',
     8,
     keywords: ['ssl', 'tls'],

@@ -7,6 +7,7 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/settings/debug_evaluator.dart';
 import 'package:venera_unified/features/settings/debug_evaluator_runtime.dart';
+import 'package:venera_unified/features/settings/crash_history_page.dart';
 import 'package:venera_unified/features/settings/logs.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
@@ -445,6 +446,13 @@ class DebugPageState extends State<DebugPage> {
           title: "Open Log".tl,
           callback: () {
             context.to(() => const LogsPage());
+          },
+          actionTitle: 'Open'.tl,
+        ).toSliver(),
+        CallbackSetting(
+          title: "Crashes & unexpected exits".tl,
+          callback: () {
+            context.to(() => const CrashHistoryPage());
           },
           actionTitle: 'Open'.tl,
         ).toSliver(),
