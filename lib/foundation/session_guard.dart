@@ -280,13 +280,9 @@ class SessionGuard {
     buf.writeln('Finding: ${report.finding.label}');
     buf.writeln('Version: v${report.version}');
     buf.writeln('Platform: ${report.platform}');
-    buf.writeln(
-      'Started: ${DateTime.fromMillisecondsSinceEpoch(report.startedAt).toUtc().toIso8601String()}',
-    );
+    buf.writeln('Started: ${_isoUtc(report.startedAt)}');
     if (report.endedAt != null) {
-      buf.writeln(
-        'Ended: ${DateTime.fromMillisecondsSinceEpoch(report.endedAt!).toUtc().toIso8601String()}',
-      );
+      buf.writeln('Ended: ${_isoUtc(report.endedAt!)}');
     }
     final exit = report.exitEvidence;
     if (exit != null) {
