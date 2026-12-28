@@ -1,9 +1,16 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/io.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/operation_failure.dart';
+import 'package:venera_unified/network/app_dio.dart';
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/network/shared_image_requests.dart';
 
@@ -308,5 +315,112 @@ void main() {
 
     await sourceCanceled.future.timeout(const Duration(seconds: 1));
     await subscription.cancel();
+  });
+
+  group('Unknown source key cache guard', () {
+    final testPng = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=',
+    );
+    late Directory tempDir;
+    late CacheManager cache;
+    CacheManager? previousCache;
+    dynamic previousProxy;
+    late HttpServer server;
+    late StreamSubscription<HttpRequest> serverSub;
+    late int requestCount;
+
+    setUp(() async {
+      tempDir = await Directory.systemTemp.createTemp('unknown-src-cache-');
+      previousCache = CacheManager.instance;
+      cache = CacheManager.open(
+        dataPath: tempDir.path,
+        cacheRoot: tempDir.path,
+        openDatabase: (_) => sqlite3.openInMemory(),
+      );
+      CacheManager.instance = cache;
+      previousProxy = appdata.settings['proxy'];
+      appdata.settings['proxy'] = 'direct';
+      AppDio.debugHttpClientAdapterFactory = (_) => IOHttpClientAdapter();
+      requestCount = 0;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      serverSub = server.listen((request) async {
+        requestCount++;
+        request.response.add(testPng);
+        await request.response.close();
+      });
+    });
+
+    tearDown(() async {
+      await ImageDownloader.cancelAllLoadingImages();
+      await serverSub.cancel();
+      await server.close(force: true);
+      AppDio.debugHttpClientAdapterFactory = null;
+      appdata.settings['proxy'] = previousProxy;
+      CacheManager.instance = previousCache;
+      await cache.dispose();
+      await tempDir.delete(recursive: true);
+    });
+
+    test(
+      'loadThumbnail skips reading and writing cache for Unknown:<hash>',
+      () async {
+        const unknownKey = 'Unknown:123456789';
+        final url = 'http://127.0.0.1:${server.port}/thumb.png';
+        final cacheKey = '$url@$unknownKey@c1';
+        await cache.writeCache(cacheKey, Uint8List.fromList([9, 8, 7]));
+
+        final events = await ImageDownloader.loadThumbnail(
+          url,
+          unknownKey,
+          'c1',
+        ).toList();
+
+        expect(requestCount, 1);
+        expect(events.where((e) => e.imageBytes != null).length, 1);
+        expect(events.last.imageBytes, testPng);
+        final stored = await cache.findCache(cacheKey);
+        expect(await stored?.readAsBytes(), Uint8List.fromList([9, 8, 7]));
+      },
+    );
+
+    test(
+      'loadComicImageUnwrapped skips reading and writing cache for Unknown:<hash>',
+      () async {
+        const unknownKey = 'Unknown:987654321';
+        final url = 'http://127.0.0.1:${server.port}/page.png';
+        final cacheKey = '$url@$unknownKey@c2@e1';
+        await cache.writeCache(cacheKey, Uint8List.fromList([4, 5, 6]));
+
+        final events = await ImageDownloader.loadComicImageUnwrapped(
+          url,
+          unknownKey,
+          'c2',
+          'e1',
+        ).toList();
+
+        expect(requestCount, 1);
+        expect(events.last.imageBytes, testPng);
+        final stored = await cache.findCache(cacheKey);
+        expect(await stored?.readAsBytes(), Uint8List.fromList([4, 5, 6]));
+      },
+    );
+
+    test('loadComicImageUnwrapped still caches resolved source keys', () async {
+      const sourceKey = 'resolved-source';
+      final url = 'http://127.0.0.1:${server.port}/resolved.png';
+      final cacheKey = '$url@$sourceKey@c3@e1';
+
+      final events = await ImageDownloader.loadComicImageUnwrapped(
+        url,
+        sourceKey,
+        'c3',
+        'e1',
+      ).toList();
+
+      expect(requestCount, 1);
+      expect(events.last.imageBytes, testPng);
+      final stored = await cache.findCache(cacheKey);
+      expect(await stored?.readAsBytes(), testPng);
+    });
   });
 }
