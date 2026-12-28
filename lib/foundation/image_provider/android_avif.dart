@@ -337,9 +337,10 @@ class _RawBackedCodec implements ui.Codec {
   _RawBackedCodec(this._inner, this._descriptor, this._raw);
 
   final ui.Codec _inner;
-  final ui.ImageDescriptor _descriptor;
-  final ui.ImmutableBuffer _raw;
+  ui.ImageDescriptor? _descriptor;
+  ui.ImmutableBuffer? _raw;
   bool _disposed = false;
+  bool _inFlight = false;
 
   @override
   int get frameCount => _inner.frameCount;
@@ -348,7 +349,25 @@ class _RawBackedCodec implements ui.Codec {
   int get repetitionCount => _inner.repetitionCount;
 
   @override
-  Future<ui.FrameInfo> getNextFrame() => _inner.getNextFrame();
+  Future<ui.FrameInfo> getNextFrame() {
+    _inFlight = true;
+    return _inner.getNextFrame().whenComplete(() {
+      _inFlight = false;
+      _releaseBacking();
+    });
+  }
+
+  void _releaseBacking() {
+    final descriptor = _descriptor;
+    final raw = _raw;
+    _descriptor = null;
+    _raw = null;
+    try {
+      descriptor?.dispose();
+    } finally {
+      raw?.dispose();
+    }
+  }
 
   @override
   void dispose() {
@@ -357,10 +376,8 @@ class _RawBackedCodec implements ui.Codec {
     try {
       _inner.dispose();
     } finally {
-      try {
-        _descriptor.dispose();
-      } finally {
-        _raw.dispose();
+      if (!_inFlight) {
+        _releaseBacking();
       }
     }
   }
