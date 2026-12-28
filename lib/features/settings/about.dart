@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'dart:math' as math;
 import 'package:venera_unified/foundation/application_preferences.dart';
 
@@ -71,6 +72,7 @@ class _AboutSettingsState extends State<AboutSettings> {
   @override
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
+      cacheExtent: SettingsSearchScope.cacheExtentOf(context),
       slivers: [
         SliverAppbar(title: Text("About".tl)),
         SizedBox(

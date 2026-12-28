@@ -321,7 +321,11 @@ class _SliderSettingState extends _SettingState<SliderSetting, num> {
     final value = currentValue!.toDouble();
     return withSaveStatus(
       ListTile(
-        title: Text(widget.title, softWrap: true, maxLines: 2),
+        title: SettingsHighlightedText(
+          text: widget.title,
+          softWrap: true,
+          maxLines: 2,
+        ),
         trailing: Text(
           widget.valueFormatter?.call(value) ?? value.toString(),
           style: ts.s12,
@@ -352,7 +356,7 @@ class PopupWindowSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      title: Text(title),
+      title: SettingsHighlightedText(text: title),
       trailing: const Icon(Icons.arrow_right),
       onTap: () {
         showPopUpWidget(appNavigation.rootContext, builder());
@@ -400,7 +404,7 @@ class CallbackSetting extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(
-      title: Text(title),
+      title: SettingsHighlightedText(text: title),
       subtitle: subtitle == null ? null : Text(subtitle!),
       trailing: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 36, maxWidth: 160),

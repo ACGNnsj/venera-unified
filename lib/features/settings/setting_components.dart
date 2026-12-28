@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:venera_unified/foundation/preferences.dart';
 import 'setting_field.dart';
+import 'settings_search_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_reorderable_grid_view/widgets/reorderable_builder.dart';
 import 'package:venera_unified/components/button.dart';
@@ -186,7 +187,7 @@ class _SwitchSettingState extends _SettingState<SwitchSetting, bool> {
     final value = currentValue;
     return withSaveStatus(
       ListTile(
-        title: Text(widget.title),
+        title: SettingsHighlightedText(text: widget.title),
         subtitle: widget.subtitle == null ? null : Text(widget.subtitle!),
         trailing: Switch(value: value!, onChanged: change),
       ),
@@ -216,7 +217,7 @@ class _DoubleLineSelectSettingsState
       ListTile(
         title: Row(
           children: [
-            Expanded(child: Text(widget.title)),
+            Expanded(child: SettingsHighlightedText(text: widget.title)),
             const SizedBox(width: 4),
             if (widget.help != null)
               Button.icon(
@@ -325,7 +326,7 @@ class _EndSelectorSelectSettingState
       ListTile(
         title: Row(
           children: [
-            Expanded(child: Text(widget.title)),
+            Expanded(child: SettingsHighlightedText(text: widget.title)),
             const SizedBox(width: 4),
             if (widget.help != null)
               Button.icon(

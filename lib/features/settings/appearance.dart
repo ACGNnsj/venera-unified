@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/scroll.dart';
@@ -50,6 +51,7 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
       ).read(AppearancePreferences.customThemeColor).toInt(),
     );
     return SmoothCustomScrollView(
+      cacheExtent: SettingsSearchScope.cacheExtentOf(context),
       slivers: [
         SliverAppbar(title: Text("Appearance".tl)),
         SelectSetting.preference(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/layout.dart';
+import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -14,6 +15,7 @@ import 'package:venera_unified/features/settings/explore_settings.dart';
 import 'package:venera_unified/features/settings/app.dart';
 import 'package:venera_unified/features/settings/reader.dart';
 import 'package:venera_unified/features/settings/settings_search_index.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 
 class SettingsPage extends StatefulWidget {
   const SettingsPage({this.initialPage = -1, super.key});
@@ -29,6 +31,49 @@ class _SettingsPageState extends State<SettingsPage> {
 
   final _searchController = TextEditingController();
   String _searchQuery = '';
+  String _cachedSearchLocale = '';
+  String _cachedSearchQuery = '';
+  List<SettingsSearchEntry> _cachedSearchResults = const [];
+  Map<int, Set<String>> _cachedAliasMatchedTitles = const {};
+  int _searchJumpToken = 0;
+  SettingsSearchTarget? _searchTarget;
+
+  String _currentSearchLocaleKey() {
+    final locale = Localizations.maybeLocaleOf(context)?.toLanguageTag() ?? '';
+    final appLang = appdata.settings['language']?.toString() ?? '';
+    return '$locale|$appLang';
+  }
+
+  void _ensureSearchCache() {
+    final localeKey = _currentSearchLocaleKey();
+    if (_cachedSearchLocale == localeKey &&
+        _cachedSearchQuery == _searchQuery) {
+      return;
+    }
+    _cachedSearchLocale = localeKey;
+    _cachedSearchQuery = _searchQuery;
+    if (_searchQuery.trim().isEmpty) {
+      _cachedSearchResults = const [];
+      _cachedAliasMatchedTitles = const {};
+      return;
+    }
+    _cachedSearchResults = matchSettingsSearch(_searchQuery);
+    _cachedAliasMatchedTitles = collectAliasMatchedTitles(
+      _cachedSearchResults,
+      _searchQuery,
+    );
+  }
+
+  void _scheduleTargetExpire(SettingsSearchTarget target, int remainingFrames) {
+    if (target.isHandled) return;
+    if (remainingFrames <= 0) {
+      target.expire();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduleTargetExpire(target, remainingFrames - 1);
+    });
+  }
 
   ColorScheme get colors => Theme.of(context).colorScheme;
 
@@ -76,6 +121,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget buildBody() {
+    _ensureSearchCache();
     if (enableTwoViews) {
       return Row(
         children: [
@@ -92,36 +138,41 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
           ),
           Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (child, animation) {
-                return LayoutBuilder(
-                  builder: (context, constrains) {
-                    return AnimatedBuilder(
-                      animation: animation,
-                      builder: (context, _) {
-                        var width = constrains.maxWidth;
-                        var value = animation.isForwardOrCompleted
-                            ? 1 - animation.value
-                            : 1;
-                        var left = width * value;
-                        return Stack(
-                          children: [
-                            Positioned(
-                              top: 0,
-                              bottom: 0,
-                              left: left,
-                              width: width,
-                              child: child,
-                            ),
-                          ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-              child: buildRight(),
+            child: SettingsSearchScope(
+              query: _searchQuery,
+              target: _searchTarget,
+              aliasMatchedTitles: _cachedAliasMatchedTitles,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 200),
+                transitionBuilder: (child, animation) {
+                  return LayoutBuilder(
+                    builder: (context, constrains) {
+                      return AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, _) {
+                          var width = constrains.maxWidth;
+                          var value = animation.isForwardOrCompleted
+                              ? 1 - animation.value
+                              : 1;
+                          var left = width * value;
+                          return Stack(
+                            children: [
+                              Positioned(
+                                top: 0,
+                                bottom: 0,
+                                left: left,
+                                width: width,
+                                child: child,
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+                child: buildRight(),
+              ),
             ),
           ),
         ],
@@ -135,7 +186,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Material(
       child: Column(
         children: [
-          SizedBox(height: MediaQuery.of(context).padding.top),
+          SizedBox(height: MediaQuery.paddingOf(context).top),
           SizedBox(
             height: 56,
             child: Row(
@@ -187,7 +238,10 @@ class _SettingsPageState extends State<SettingsPage> {
                   icon: const Icon(Icons.clear),
                   onPressed: () {
                     _searchController.clear();
-                    setState(() => _searchQuery = '');
+                    setState(() {
+                      _searchQuery = '';
+                      _searchTarget = null;
+                    });
                   },
                 ),
         ),
@@ -196,7 +250,7 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget buildSearchResults() {
-    final results = matchSettingsSearch(_searchQuery);
+    final results = _cachedSearchResults;
     if (results.isEmpty) {
       return Center(
         child: Text("No matching settings".tl, style: ts.s14),
@@ -207,11 +261,22 @@ class _SettingsPageState extends State<SettingsPage> {
       itemCount: results.length,
       itemBuilder: (context, index) {
         final e = results[index];
+        final localizedTitle = e.title.tl;
+        final isAliasOnly =
+            _cachedAliasMatchedTitles[e.category]?.contains(localizedTitle) ??
+            false;
         return ListTile(
           key: ValueKey('settings-result-${e.title}'),
           leading: Icon(icons[e.category]),
-          title: Text(e.title.tl),
-          subtitle: Text(categories[e.category].tl),
+          title: SettingsHighlightedText(
+            text: localizedTitle,
+            query: _searchQuery,
+            highlightAll: isAliasOnly,
+          ),
+          subtitle: SettingsHighlightedText(
+            text: categories[e.category].tl,
+            query: _searchQuery,
+          ),
           onTap: () => _openSettingsResult(e),
         );
       },
@@ -219,10 +284,27 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _openSettingsResult(SettingsSearchEntry entry) {
+    final target = SettingsSearchTarget(
+      categoryIndex: entry.category,
+      titleKey: entry.title,
+      token: ++_searchJumpToken,
+    );
+    _scheduleTargetExpire(target, 4);
     if (enableTwoViews) {
-      setState(() => currentPage = entry.category);
+      setState(() {
+        currentPage = entry.category;
+        _searchTarget = target;
+      });
     } else {
-      context.to(() => _SettingsDetailPage(pageIndex: entry.category));
+      FocusManager.instance.primaryFocus?.unfocus();
+      context.to(
+        () => _SettingsDetailPage(
+          pageIndex: entry.category,
+          searchQuery: _searchQuery,
+          searchTarget: target,
+          aliasMatchedTitles: _cachedAliasMatchedTitles,
+        ),
+      );
     }
   }
 
@@ -311,43 +393,51 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   Widget _buildSettingsContent(int pageIndex) {
-    return switch (pageIndex) {
-      0 => const ExploreSettings(),
-      1 => const ReaderSettings(),
-      2 => const ReadingStatsPage(),
-      3 => const AppearanceSettings(),
-      4 => const LocalFavoritesSettings(),
-      5 => const AppSettings(),
-      6 => const NetworkSettings(),
-      7 => const AboutSettings(),
-      8 => const DebugPage(),
-      _ => throw UnimplementedError(),
-    };
+    return SettingsCategoryScope(
+      categoryIndex: pageIndex,
+      child: _settingsCategoryPage(pageIndex),
+    );
   }
 }
 
+Widget _settingsCategoryPage(int pageIndex) {
+  return switch (pageIndex) {
+    0 => const ExploreSettings(),
+    1 => const ReaderSettings(),
+    2 => const ReadingStatsPage(),
+    3 => const AppearanceSettings(),
+    4 => const LocalFavoritesSettings(),
+    5 => const AppSettings(),
+    6 => const NetworkSettings(),
+    7 => const AboutSettings(),
+    8 => const DebugPage(),
+    _ => throw UnimplementedError(),
+  };
+}
+
 class _SettingsDetailPage extends StatelessWidget {
-  const _SettingsDetailPage({required this.pageIndex});
+  const _SettingsDetailPage({
+    required this.pageIndex,
+    this.searchQuery = '',
+    this.searchTarget,
+    this.aliasMatchedTitles = const {},
+  });
 
   final int pageIndex;
+  final String searchQuery;
+  final SettingsSearchTarget? searchTarget;
+  final Map<int, Set<String>> aliasMatchedTitles;
 
   @override
   Widget build(BuildContext context) {
-    return Material(child: _buildPage());
-  }
-
-  Widget _buildPage() {
-    return switch (pageIndex) {
-      0 => const ExploreSettings(),
-      1 => const ReaderSettings(),
-      2 => const ReadingStatsPage(),
-      3 => const AppearanceSettings(),
-      4 => const LocalFavoritesSettings(),
-      5 => const AppSettings(),
-      6 => const NetworkSettings(),
-      7 => const AboutSettings(),
-      8 => const DebugPage(),
-      _ => throw UnimplementedError(),
-    };
+    return SettingsSearchScope(
+      query: searchQuery,
+      target: searchTarget,
+      aliasMatchedTitles: aliasMatchedTitles,
+      child: SettingsCategoryScope(
+        categoryIndex: pageIndex,
+        child: Material(child: _settingsCategoryPage(pageIndex)),
+      ),
+    );
   }
 }

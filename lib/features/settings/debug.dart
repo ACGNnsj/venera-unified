@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
@@ -88,6 +89,7 @@ class DebugPageState extends State<DebugPage> {
   @override
   Widget build(BuildContext context) {
     return SmoothCustomScrollView(
+      cacheExtent: SettingsSearchScope.cacheExtentOf(context),
       slivers: [
         SliverAppbar(title: Text("Debug".tl)),
         CallbackSetting(
