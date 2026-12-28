@@ -1,9 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites_api.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
+import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
+import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/network/request_scope.dart';
 
@@ -14,7 +19,44 @@ class ComicUpdateResult {
   final bool updated;
   final String? errorMessage;
   final bool cancelled;
-  ComicUpdateResult(this.updated, this.errorMessage, {this.cancelled = false});
+  final FavoriteItem? updatedItem;
+  ComicUpdateResult(
+    this.updated,
+    this.errorMessage, {
+    this.cancelled = false,
+    this.updatedItem,
+  });
+}
+
+@visibleForTesting
+bool debugIsFollowUpdateItemVisible(FavoriteItem item) =>
+    _isFollowUpdateItemVisible(item);
+
+bool _isFollowUpdateItemVisible(FavoriteItem item) {
+  if (ComicSource.fromIntKey(item.type.value)?.hidden == true) {
+    return false;
+  }
+  final guard = ContentGuard();
+  if (guard.strength == ContentMaskStrength.hide &&
+      guard.shouldMask(item.sourceKey)) {
+    return false;
+  }
+  if (!comicKeywordFilteringEnabled(
+    appdata.settings,
+    ComicKeywordScope.personal,
+  )) {
+    return true;
+  }
+  final filter = KeywordFilter.fromSettings(appdata.settings);
+  if (filter.rules.isEmpty) return true;
+  final match = filter.comicMatch(
+    title: item.name,
+    subtitle: item.author,
+    description: item.description,
+    tags: item.tags,
+    comicId: '${item.sourceKey}@${item.id}',
+  );
+  return match == null || match.rule.action != KeywordRuleAction.hide;
 }
 
 Future<ComicUpdateResult> updateComic(
@@ -61,23 +103,32 @@ Future<ComicUpdateResult> updateComic(
       tags.addAll(entry.value.map((tag) => '${entry.key}:$tag'));
     }
     request.check();
+    final updatedItem = FavoriteItem(
+      id: comic.id,
+      name: info.title,
+      coverPath: info.cover,
+      author: info.subTitle ?? info.tags['author']?.firstOrNull ?? comic.author,
+      type: comic.type,
+      tags: tags,
+    );
+    final updateTime = info.findUpdateTime();
     final updated = await favorites.applyFollowUpdate(
       folder,
-      FavoriteItem(
-        id: comic.id,
-        name: info.title,
-        coverPath: info.cover,
-        author:
-            info.subTitle ?? info.tags['author']?.firstOrNull ?? comic.author,
-        type: comic.type,
-        tags: tags,
-      ),
-      info.findUpdateTime(),
+      updatedItem,
+      updateTime,
       generation: sourceGeneration,
       checkActive: request.check,
       chapterCount: info.chapters?.length,
     );
-    return ComicUpdateResult(updated, null);
+    final committedItem = updated
+        ? FavoriteItemWithUpdateInfo(
+            updatedItem,
+            updateTime ?? comic.updateTime,
+            true,
+            null,
+          )
+        : null;
+    return ComicUpdateResult(updated, null, updatedItem: committedItem);
   } catch (error, stack) {
     if (scope?.isCancelled == true || error is RequestCancelled) {
       return ComicUpdateResult(false, null, cancelled: true);
@@ -96,6 +147,7 @@ class UpdateProgress {
   final int current;
   final int errors;
   final int updated;
+  final int committedUpdates;
   final FavoriteItemWithUpdateInfo? comic;
   final String? errorMessage;
   UpdateProgress(
@@ -105,12 +157,13 @@ class UpdateProgress {
     this.updated, [
     this.comic,
     this.errorMessage,
-  ]);
+    int? committedUpdates,
+  ]) : committedUpdates = committedUpdates ?? updated;
   double get fraction => total == 0 ? 1 : current / total;
 }
 
 /// One application-wide check. Replacing a job cancels its queue and writes.
-class FollowUpdateJob implements FollowUpdateTask {
+class FollowUpdateJob implements FollowUpdateCommitTask {
   FollowUpdateJob(
     this.folder,
     this.ignoreCheckTime, {
@@ -175,10 +228,13 @@ class FollowUpdateJob implements FollowUpdateTask {
   final _done = Completer<void>();
   bool _started = false;
   bool _finished = false;
+  bool _hasCommittedUpdates = false;
   late final StreamController<UpdateProgress> _controller;
   Stream<UpdateProgress> get progress => _controller.stream;
   @override
   Stream<int> get updatedCounts => progress.map((value) => value.updated);
+  @override
+  bool get hasCommittedUpdates => _hasCommittedUpdates;
   @override
   Future<void> get done => _done.future;
   bool get isCancelled => _scope.isCancelled;
@@ -220,6 +276,7 @@ class FollowUpdateJob implements FollowUpdateTask {
     var current = 0;
     var errors = 0;
     var updated = 0;
+    var committedUpdates = 0;
     final pending = <Future<void>>[];
     Object? failure;
     StackTrace? failureStack;
@@ -245,6 +302,7 @@ class FollowUpdateJob implements FollowUpdateTask {
               updated,
               comic,
               error,
+              committedUpdates,
             ),
           );
         }
@@ -266,7 +324,12 @@ class FollowUpdateJob implements FollowUpdateTask {
             );
             if (isCancelled || result.cancelled) return;
             current++;
-            if (result.updated) updated++;
+            if (result.updated) {
+              committedUpdates++;
+              _hasCommittedUpdates = true;
+              final item = result.updatedItem ?? comic;
+              if (_isFollowUpdateItemVisible(item)) updated++;
+            }
             if (result.errorMessage != null) errors++;
             emit(comic, result.errorMessage);
           }();
@@ -289,7 +352,7 @@ class FollowUpdateJob implements FollowUpdateTask {
         failureStack ??= stack;
       }
       try {
-        if (updated > 0) _favorites.notifyChanges();
+        if (committedUpdates > 0) _favorites.notifyChanges();
       } catch (error, stack) {
         failure ??= error;
         failureStack ??= stack;

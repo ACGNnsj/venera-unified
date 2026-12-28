@@ -163,7 +163,11 @@ class FollowUpdatesService {
         final failure = run.failure;
         if (failure != null) onError(failure.error, failure.stack);
         _updatedCount = updated;
-        if (updated > 0) onUpdated();
+        final task = run.task;
+        if (updated > 0 ||
+            (task is FollowUpdateCommitTask && task.hasCommittedUpdates)) {
+          onUpdated();
+        }
       }
     }
   }
