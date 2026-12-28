@@ -75,33 +75,29 @@ void main() {
       ))!;
       addTearDown(() => tester.runAsync(() => dir.delete(recursive: true)));
 
-      Directory('${dir.path}/cache/0').createSync(recursive: true);
-      File('${dir.path}/cache/0/img1').writeAsBytesSync(List.filled(100, 1));
-      File('${dir.path}/cache/0/img2').writeAsBytesSync(List.filled(200, 2));
-      Directory('${dir.path}/archive-download-abc').createSync(recursive: true);
-      File(
-        '${dir.path}/archive-download-abc/download.zip',
-      ).writeAsBytesSync(List.filled(300, 3));
-      Directory('${dir.path}/oat_primary/arm64').createSync(recursive: true);
-      File(
-        '${dir.path}/oat_primary/arm64/base.art',
-      ).writeAsBytesSync(List.filled(400, 4));
-      Directory('${dir.path}/image_favorites').createSync(recursive: true);
-      File(
-        '${dir.path}/image_favorites/fav1',
-      ).writeAsBytesSync(List.filled(150, 5));
+      void writeSample(String relativePath, int length, int fill) {
+        final file = File('${dir.path}/$relativePath');
+        file.parent.createSync(recursive: true);
+        file.writeAsBytesSync(List.filled(length, fill));
+      }
+
+      writeSample('cache/0/img1', 100, 1);
+      writeSample('cache/0/img2', 200, 2);
+      writeSample('archive-download-abc/download.zip', 300, 3);
+      writeSample('oat_primary/arm64/base.art', 400, 4);
+      writeSample('image_favorites/fav1', 150, 5);
 
       String? copiedText;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
-            if (call.method == 'Clipboard.setData') {
-              copiedText = (call.arguments as Map)['text'] as String?;
-            }
-            return null;
-          });
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      });
       addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(SystemChannels.platform, null);
+        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
       });
 
       await tester.pumpWidget(
