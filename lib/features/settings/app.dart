@@ -16,6 +16,8 @@ import 'package:venera_unified/features/settings/keyboard_shortcuts_settings.dar
 import 'package:venera_unified/features/settings/launcher_icon_settings.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/app_controls.dart';
+import 'package:venera_unified/features/local_comics/local_comic_size_cache.dart';
+import 'package:venera_unified/features/local_comics/local_cover_cache.dart';
 import 'package:venera_unified/features/settings/local_storage_settings.dart';
 import 'package:venera_unified/features/settings/settings_task_presenter.dart';
 import 'package:venera_unified/features/settings/data_sync_schedule_fields.dart';
@@ -65,6 +67,8 @@ class _AppSettingsState extends State<AppSettings> {
               context,
               task: (_) async {
                 await CacheManager().clear();
+                await LocalComicSizeCache.instance.clear();
+                await LocalCoverCache.instance.clear();
                 // Also drop decoded in-memory images so corrupted/black GPU
                 // textures are not reused until process restart.
                 PaintingBinding.instance.imageCache.clear();

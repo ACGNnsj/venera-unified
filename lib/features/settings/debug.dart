@@ -160,6 +160,12 @@ String describeOtherCacheEntry(String name) {
   if (name == 'source_edit') {
     return "Source script editor temp".tl;
   }
+  if (name == 'local_cover_cache') {
+    return "Local cover cache".tl;
+  }
+  if (name == 'local_comic_sizes.json') {
+    return "Local comic size cache".tl;
+  }
   return name;
 }
 

@@ -24,6 +24,8 @@ extension LocalDeletion on LocalManager {
         expectedSnapshot: snapshot,
       ),
     );
+    LocalComicSizeCache.instance.invalidate(c.baseDir);
+    unawaited(LocalCoverCache.instance.evict(c));
     _notify();
   }
 
@@ -64,6 +66,8 @@ extension LocalDeletion on LocalManager {
         markCommitted();
       });
     });
+    LocalComicSizeCache.instance.invalidate(c.baseDir);
+    unawaited(LocalCoverCache.instance.evict(c));
     final updated = find(c.id, c.comicType);
     if (updated != null) {
       await writeLocalChapterNames(updated, baseDir: updated.baseDir);

@@ -4,6 +4,8 @@ import 'package:venera_unified/foundation/missing_download_page.dart';
 import 'local_comic_model.dart';
 import 'local_repository.dart';
 import 'local_chapter_storage.dart';
+import 'local_comic_size_cache.dart';
+import 'local_cover_cache.dart';
 import 'local_deletion_paths.dart';
 import 'local_related_data.dart';
 import 'local_deletion_journal.dart';
@@ -619,12 +621,10 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     commitComic: (comic) {
       _repository.add(comic);
       final saved = find(comic.id, comic.comicType) ?? comic;
-      unawaited(
-        writeLocalChapterNames(
-          saved,
-          baseDir: _resolveComicDirectory(saved.directory, path),
-        ),
-      );
+      final savedDir = _resolveComicDirectory(saved.directory, path);
+      LocalComicSizeCache.instance.invalidate(savedDir);
+      unawaited(LocalCoverCache.instance.evict(saved));
+      unawaited(writeLocalChapterNames(saved, baseDir: savedDir));
     },
     notifyChanged: notifyListeners,
     requestSave: saveCurrentDownloadingTasks,
