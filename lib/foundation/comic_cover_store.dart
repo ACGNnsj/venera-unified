@@ -263,19 +263,11 @@ abstract final class ComicCoverStore {
       maxHeight: maxDimension,
     );
     if (avifCodec != null) return avifCodec;
-    final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    ui.ImageDescriptor? descriptor;
-    try {
-      descriptor = await ui.ImageDescriptor.encoded(buffer);
-      final target = getTargetSize?.call(descriptor.width, descriptor.height);
-      return await descriptor.instantiateCodec(
-        targetWidth: target?.width,
-        targetHeight: target?.height,
-      );
-    } finally {
-      descriptor?.dispose();
-      buffer.dispose();
-    }
+    return ui.instantiateImageCodec(
+      bytes,
+      targetWidth: maxDimension,
+      targetHeight: maxDimension,
+    );
   }
 
   static Future<void> _deleteIfUnreferenced(String ref) async {
