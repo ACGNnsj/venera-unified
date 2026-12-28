@@ -164,12 +164,7 @@ String describeOtherCacheEntry(String name) {
 }
 
 class DebugPage extends StatefulWidget {
-  const DebugPage({
-    super.key,
-    this.evaluate,
-    this.cachePath,
-    this.measureDisk,
-  });
+  const DebugPage({super.key, this.evaluate, this.cachePath, this.measureDisk});
 
   final FutureOr<Object?> Function(String code)? evaluate;
   final String? cachePath;

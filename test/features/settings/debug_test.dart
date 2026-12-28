@@ -105,9 +105,7 @@ void main() {
       });
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(body: DebugPage(cachePath: dir.path)),
-        ),
+        MaterialApp(home: Scaffold(body: DebugPage(cachePath: dir.path))),
       );
       await tester.pump();
 
@@ -162,7 +160,10 @@ void main() {
       await tester.tap(copyBtn);
       await tester.pump();
       expect(copiedText, isNotNull);
-      expect(copiedText, contains('Browsing Disk Cache (cache/): 2 files, 300 B'));
+      expect(
+        copiedText,
+        contains('Browsing Disk Cache (cache/): 2 files, 300 B'),
+      );
       expect(copiedText, contains('Download Staging: 1 files, 300 B'));
       expect(copiedText, contains('oat_primary: 1 files, 400 B'));
       expect(copiedText, contains('Cache Folder Total: 5 files, 1.12 KB'));
