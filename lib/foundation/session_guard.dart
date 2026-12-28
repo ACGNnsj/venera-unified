@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-
 import 'diagnostic_redactor.dart';
 import 'native_diagnostics.dart';
 import 'run_snapshots.dart';
+
+typedef NativeExitLoader =
+    Future<ProcessExitEvidence?> Function({bool withTrace, int? expectedAt});
 
 enum ExitFinding {
   nativeCrash('Native crash'),
@@ -154,11 +156,7 @@ class SessionGuard {
   static RunSnapshots? _snapshots;
   static Future<void>? _archiving;
   static List<CrashReport> _reports = [];
-  static Future<ProcessExitEvidence?> Function({
-    bool withTrace,
-    int? expectedAt,
-  })
-  _nativeExitLoader = NativeDiagnostics.lastProcessExit;
+  static NativeExitLoader _nativeExitLoader = NativeDiagnostics.lastProcessExit;
   static DateTime Function() _clock = DateTime.now;
 
   static RunSnapshots? get snapshots => _snapshots;
@@ -175,8 +173,7 @@ class SessionGuard {
     required String dataPath,
     required String version,
     String? platform,
-    Future<ProcessExitEvidence?> Function({bool withTrace, int? expectedAt})?
-    nativeExitLoader,
+    NativeExitLoader? nativeExitLoader,
     DateTime Function()? clock,
   }) async {
     _nativeExitLoader = nativeExitLoader ?? NativeDiagnostics.lastProcessExit;
@@ -329,6 +326,9 @@ class SessionGuard {
       buf.writeln(redactor.redact(exit.tracePreview!));
     }
   }
+
+  static String _isoUtc(int ms) =>
+      DateTime.fromMillisecondsSinceEpoch(ms).toUtc().toIso8601String();
 
   static void _appendSamples(StringBuffer buf, List<RunSample> samples) {
     buf.writeln('');
