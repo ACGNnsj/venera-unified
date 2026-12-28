@@ -374,6 +374,7 @@ class ComicTile extends StatelessWidget {
     this.onBlocked,
     this.heroID,
     this.displayMode,
+    this.galleryProgress,
   });
 
   final Comic comic;
@@ -395,6 +396,13 @@ class ComicTile extends StatelessWidget {
   final int? heroID;
 
   final ComicTileDisplayMode? displayMode;
+
+  final String? galleryProgress;
+
+  // Allow two lines of progress, matching the badge padding. Compact columns
+  // can shrink the badge to their width without taking space from the cover.
+  static double galleryProgressHeight(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(12).clamp(10, 20) * 2.8 + 6;
 
   bool get _isCollection => isComicCollectionSourceKey(comic.sourceKey);
 
