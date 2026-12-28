@@ -334,5 +334,5 @@ String formatUserError(Object error) {
       return _withRawDetail(classified, rawText);
     }
   }
-  return rawText;
+  return rawText.replaceAll(_urlCredentials, '://***@');
 }
