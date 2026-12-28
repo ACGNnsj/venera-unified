@@ -6,6 +6,7 @@ from difflib import SequenceMatcher
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +14,20 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 RULES = ("avoid_void_async", "unawaited_futures", "discarded_futures")
+_SAFE_REF_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._/@~^-]*$")
+
+
+def _validate_revision(ref: str) -> str:
+    if not _SAFE_REF_RE.fullmatch(ref) or ".." in ref:
+        raise ValueError(f"Invalid git revision: {ref}")
+    return ref
+
+
+def _resolve_output_path(raw: Path) -> Path:
+    resolved = (ROOT / raw).resolve() if not raw.is_absolute() else raw.resolve()
+    if not resolved.is_relative_to(ROOT):
+        raise ValueError(f"Output path must stay inside repository root: {raw}")
+    return resolved
 
 
 def _safe_extract_zip(snapshot: zipfile.ZipFile, directory: Path) -> None:
@@ -31,8 +46,9 @@ def _safe_extract_zip(snapshot: zipfile.ZipFile, directory: Path) -> None:
 
 def analyze(revision: str, directory: Path) -> set[tuple[str, int, int, str]]:
     # Include relative imports from packages/ and tool/; only lib and test are scored.
+    safe_revision = _validate_revision(revision)
     data = subprocess.check_output(
-        ["git", "archive", "--format=zip", revision, "--", "*.dart", "pubspec.yaml"], cwd=ROOT,
+        ["git", "archive", "--format=zip", safe_revision, "--", "*.dart", "pubspec.yaml"], cwd=ROOT,
     )
     with zipfile.ZipFile(io.BytesIO(data)) as snapshot:
         _safe_extract_zip(snapshot, directory)
@@ -46,12 +62,12 @@ def analyze(revision: str, directory: Path) -> set[tuple[str, int, int, str]]:
         cwd=directory, stdout=subprocess.PIPE, encoding="utf-8",
     )
     if result.returncode not in (0, 1, 2):
-        raise RuntimeError(f"Dart could not analyze {revision} with the current dependencies")
+        raise RuntimeError(f"Dart could not analyze {safe_revision} with the current dependencies")
     diagnostics = json.loads(result.stdout)["diagnostics"]
     findings = set()
     for issue in diagnostics:
         if issue["severity"].lower() == "error":
-            raise RuntimeError(f"Analysis of {revision} failed: {issue['code']}")
+            raise RuntimeError(f"Analysis of {safe_revision} failed: {issue['code']}")
         code = issue["code"].lower()
         if code in RULES:
             loc = issue["location"]
@@ -85,8 +101,10 @@ def main():
     parser.add_argument("--base", required=True)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()
+    safe_base = _validate_revision(args.base)
+    output_path = _resolve_output_path(args.output)
     base = subprocess.check_output(
-        ["git", "rev-parse", "--verify", "--end-of-options", args.base + "^{commit}"],
+        ["git", "rev-parse", "--verify", "--end-of-options", safe_base + "^{commit}"],
         cwd=ROOT, text=True,
     ).strip()
     with tempfile.TemporaryDirectory(prefix="async-lints-") as tmp:
@@ -95,8 +113,8 @@ def main():
         after = analyze("HEAD", new)
         added = added_lints(before, after, old, new)
     counts = [Counter(row[3] for row in rows) for rows in (before, after, added)]
-    args.output.parent.mkdir(exist_ok=True, parents=True)
-    args.output.write_text("".join(f"{path}:{line}:{column} {rule}\n" for path, line, column, rule in added), encoding="utf-8")
+    output_path.parent.mkdir(exist_ok=True, parents=True)
+    output_path.write_text("".join(f"{path}:{line}:{column} {rule}\n" for path, line, column, rule in added), encoding="utf-8")
     print("### 异步调用检查（仅供审阅）\n\n| 规则 | 基准 | 当前 | 新增位置 |\n|---|---:|---:|---:|")
     for rule in RULES:
         print(f"| {rule} | {counts[0][rule]} | {counts[1][rule]} | {counts[2][rule]} |")
