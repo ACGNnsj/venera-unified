@@ -209,9 +209,9 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
     ComicKeywordScope.personal,
   );
   late var _blockDisplayMode = appdata.settings['comicDisplayMode'];
-  late var _contentMaskStrength =
+  var _contentMaskStrength =
       appdata.settings[AppPreferences.contentMaskStrength.key];
-  late var _sourceContentLevels = _snapshotSourceLevels();
+  var _sourceContentLevels = _snapshotSourceLevels();
   final _blockedCache = Map<FavoriteItem, bool>.identity();
 
   static Map<Object?, Object?> _snapshotSourceLevels() {

@@ -59,6 +59,7 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
       target.onFolderSelected(false, parent.name);
     }
 
+    final displayedComics = _displayedComics;
     final allowedComics = _allowedComics;
     final visibleComics = _visibleComics;
     _prepareComicGrid(allowedComics, visibleComics);
@@ -586,7 +587,7 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
           _comicGrid ??= _buildComicGrid(
             context,
             target,
-            displayedComics,
+            allowedComics,
             visibleComics,
           ),
         ],

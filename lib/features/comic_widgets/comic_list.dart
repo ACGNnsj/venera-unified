@@ -785,7 +785,8 @@ class ComicListState extends State<ComicList> {
               ],
             ).paddingHorizontal(16).paddingVertical(8),
           )
-        else if (_maxPage == null || _data.length < _maxPage!)
+        else if ((_maxPage == null || _data.length < _maxPage!) &&
+            (visible == null || visible.isNotEmpty))
           const SliverListLoadingIndicator(),
         if (widget.trailingSliver != null) widget.trailingSliver!,
       ],
