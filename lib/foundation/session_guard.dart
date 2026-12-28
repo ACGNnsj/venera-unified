@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'diagnostic_redactor.dart';
 import 'native_diagnostics.dart';
@@ -294,23 +293,7 @@ class SessionGuard {
     }
     final exit = report.exitEvidence;
     if (exit != null) {
-      buf.writeln('');
-      buf.writeln('--- Platform Exit Evidence ---');
-      buf.writeln(
-        'Reason: ${exit.name} (code=${exit.reason}, status=${exit.status})',
-      );
-      if (exit.pssKb != null || exit.rssKb != null) {
-        buf.writeln(
-          'Memory: PSS=${exit.pssKb ?? 0} KiB, RSS=${exit.rssKb ?? 0} KiB',
-        );
-      }
-      if (exit.description.isNotEmpty) {
-        buf.writeln('Description: ${redactor.redact(exit.description)}');
-      }
-      if (exit.tracePreview != null && exit.tracePreview!.isNotEmpty) {
-        buf.writeln('Trace:');
-        buf.writeln(redactor.redact(exit.tracePreview!));
-      }
+      _appendExitEvidence(buf, exit, redactor);
     }
     if (report.lastError != null && report.lastError!.isNotEmpty) {
       buf.writeln('');
@@ -318,21 +301,47 @@ class SessionGuard {
       buf.writeln(redactor.redact(report.lastError!));
     }
     if (report.samples.isNotEmpty) {
-      buf.writeln('');
-      buf.writeln(
-        '--- Recent Foreground Samples () ---',
-      );
-      final tail = report.samples.length > 10
-          ? report.samples.sublist(report.samples.length - 10)
-          : report.samples;
-      for (final sample in tail) {
-        final ts = DateTime.fromMillisecondsSinceEpoch(
-          sample.at,
-        ).toUtc().toIso8601String();
-        buf.writeln('$ts ${jsonEncode(sample.values)}');
-      }
+      _appendSamples(buf, report.samples);
     }
     return buf.toString().trimRight();
+  }
+
+  static void _appendExitEvidence(
+    StringBuffer buf,
+    ProcessExitEvidence exit,
+    DiagnosticRedactor redactor,
+  ) {
+    buf.writeln('');
+    buf.writeln('--- Platform Exit Evidence ---');
+    buf.writeln(
+      'Reason: ${exit.name} (code=${exit.reason}, status=${exit.status})',
+    );
+    if (exit.pssKb != null || exit.rssKb != null) {
+      buf.writeln(
+        'Memory: PSS=${exit.pssKb ?? 0} KiB, RSS=${exit.rssKb ?? 0} KiB',
+      );
+    }
+    if (exit.description.isNotEmpty) {
+      buf.writeln('Description: ${redactor.redact(exit.description)}');
+    }
+    if (exit.tracePreview != null && exit.tracePreview!.isNotEmpty) {
+      buf.writeln('Trace:');
+      buf.writeln(redactor.redact(exit.tracePreview!));
+    }
+  }
+
+  static void _appendSamples(StringBuffer buf, List<RunSample> samples) {
+    buf.writeln('');
+    buf.writeln('--- Recent Foreground Samples (${samples.length}) ---');
+    final tail = samples.length > 10
+        ? samples.sublist(samples.length - 10)
+        : samples;
+    for (final sample in tail) {
+      final ts = DateTime.fromMillisecondsSinceEpoch(
+        sample.at,
+      ).toUtc().toIso8601String();
+      buf.writeln('$ts ${jsonEncode(sample.values)}');
+    }
   }
 
   static int _nextSessionId(int nowMs, int? previousId) {
@@ -494,8 +503,7 @@ class SessionGuard {
     } catch (_) {}
   }
 
-  @visibleForTesting
-  static void resetForTesting() {
+  static void dispose() {
     _snapshots?.dispose();
     _snapshots = null;
     _dir = null;

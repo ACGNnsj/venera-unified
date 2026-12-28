@@ -6,7 +6,7 @@ import 'package:venera_unified/features/settings/crash_history_page.dart';
 import 'package:venera_unified/foundation/session_guard.dart';
 
 void main() {
-  tearDown(SessionGuard.resetForTesting);
+  tearDown(SessionGuard.dispose);
 
   testWidgets('CrashHistoryPage shows empty state when no crashes recorded', (
     tester,

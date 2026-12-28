@@ -7,7 +7,7 @@ import 'package:venera_unified/foundation/run_snapshots.dart';
 import 'package:venera_unified/foundation/session_guard.dart';
 
 void main() {
-  tearDown(SessionGuard.resetForTesting);
+  tearDown(SessionGuard.dispose);
 
   test('DiagnosticRedactor hides secrets, escaped fields, URLs, paths', () {
     final redactor = DiagnosticRedactor(
