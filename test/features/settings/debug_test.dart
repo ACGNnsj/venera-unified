@@ -90,15 +90,14 @@ void main() {
       String? copiedText;
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      const channel = SystemChannels.platform;
+      messenger.setMockMethodCallHandler(channel, (call) async {
         if (call.method == 'Clipboard.setData') {
           copiedText = (call.arguments as Map)['text'] as String?;
         }
         return null;
       });
-      addTearDown(() {
-        messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
       await tester.pumpWidget(
         MaterialApp(home: Scaffold(body: DebugPage(cachePath: dir.path))),
