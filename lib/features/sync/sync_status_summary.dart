@@ -3,6 +3,7 @@ import 'package:sliver_tools/sliver_tools.dart';
 import 'package:venera_unified/components/gesture.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/error_message.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
@@ -160,7 +161,7 @@ class SyncStatusSummary extends StatelessWidget {
                       showDialogMessage(
                         context,
                         'Error'.tl,
-                        syncStatus.lastError!.tl,
+                        formatUserError(syncStatus.lastError!).tl,
                       );
                     },
                     child: Container(
@@ -216,7 +217,7 @@ class SyncStatusSummary extends StatelessWidget {
     if (status.isUploading) return 'Uploading data...'.tl;
     if (status.isDownloading) return 'Downloading data...'.tl;
     if (status.lastError != null) {
-      return '${'Last sync failed'.tl}: ${status.lastError}';
+      return '${'Last sync failed'.tl}: ${formatUserError(status.lastError!)}';
     }
     if (status.lastSyncTime <= 0) return 'Not synced yet'.tl;
     return '${'Last synced'.tl}: ${status.formattedLastSyncTime}';
