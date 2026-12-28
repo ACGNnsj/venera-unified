@@ -16,6 +16,7 @@ import 'package:venera_unified/network/image_loading_config.dart';
 import 'package:venera_unified/network/image_http_client.dart';
 import 'package:venera_unified/network/image_stream.dart';
 
+import 'android_avif.dart';
 import 'image_provider_lifecycle.dart';
 import '../reader_diagnostics.dart';
 
@@ -394,6 +395,24 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
       ReaderDiagnosticStage.codecInitWait,
     );
     try {
+      TargetImageSize resolveTargetSize(int width, int height) {
+        dimensions.size = Size(width.toDouble(), height.toDouble());
+        return targetSizeForImage(width, height);
+      }
+
+      final androidAvifCodec = await decodeAndroidAvifOffUiThread(
+        bytes,
+        getTargetSize: resolveTargetSize,
+        isCancelled: () => attempt.isCancelled,
+      );
+      if (attempt.isCancelled) {
+        androidAvifCodec?.dispose();
+        attempt.check();
+      }
+      if (androidAvifCodec != null) {
+        diagnostic?.finish(bytes: bytes.length);
+        return androidAvifCodec;
+      }
       final buffer = await ImmutableBuffer.fromUint8List(bytes);
       if (attempt.isCancelled) {
         buffer.dispose();
@@ -401,13 +420,7 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
       }
       // Flutter's decoder takes ownership on invocation. Only a buffer which
       // never reaches decode above belongs to this provider for disposal.
-      final codec = await decode(
-        buffer,
-        getTargetSize: (width, height) {
-          dimensions.size = Size(width.toDouble(), height.toDouble());
-          return targetSizeForImage(width, height);
-        },
-      );
+      final codec = await decode(buffer, getTargetSize: resolveTargetSize);
       diagnostic?.finish(bytes: bytes.length);
       return codec;
     } catch (error) {

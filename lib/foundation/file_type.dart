@@ -47,6 +47,9 @@ int _uint32(List<int> data, int offset) =>
 String _fourcc(List<int> data, int offset) =>
     String.fromCharCodes(data.getRange(offset, offset + 4));
 
+/// Whether [data] has an ISO BMFF `ftyp` box declaring an AVIF/AVIS brand.
+bool isAvifImage(List<int> data) => _isAvif(data);
+
 bool _isAvif(List<int> data) {
   var offset = 0;
   // Inspect top-level file type metadata, never strings inside media payloads.
