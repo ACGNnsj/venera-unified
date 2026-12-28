@@ -524,6 +524,8 @@ class ComicListState extends State<ComicList> {
 
   late bool enablePageStorage = widget.enablePageStorage;
 
+  void _onSearchSettingsChanged() => _handleSearchSettingsChanged();
+
   @override
   void initState() {
     super.initState();

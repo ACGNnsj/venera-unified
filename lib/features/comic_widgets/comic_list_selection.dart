@@ -66,8 +66,8 @@ class _SearchSelection {
 }
 
 extension _ComicListSelection on ComicListState {
-  void _onSearchSettingsChanged() {
-    if (widget.buildFavoriteSelectionLeading == null) return;
+  void _handleSearchSettingsChanged() {
+    if (!mounted || widget.buildFavoriteSelectionLeading == null) return;
     final selection = _favoriteSelection;
     _setState(() {
       if (selection == null) return;

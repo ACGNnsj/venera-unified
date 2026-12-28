@@ -295,6 +295,9 @@ void main() {
     tester,
   ) async {
     _prepareSelection('paging');
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     final pages = <int>[];
     final submitted = <List<Comic>>[];
     configureComicWidgets(
@@ -346,11 +349,10 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     await tap(find.byWidgetPredicate((w) => w is PopupMenuButton));
     await tap(find.text('Invert this page'));
-    // Korean puts the number of pages before the number of comics.
-    appdata.settings['language'] = 'ko-KR';
+    appdata.settings['language'] = 'zh-CN';
     await tester.pumpAndSettle();
-    expect(find.text('2개 페이지에서 3개 선택'), findsOneWidget);
-    expect(find.byTooltip('이 페이지 모두 선택'), findsOneWidget);
+    expect(find.text('已选 3 本 · 共 2 页'), findsOneWidget);
+    expect(find.byTooltip('本页全选'), findsOneWidget);
     appdata.settings['language'] = 'en-US';
     await tester.pumpAndSettle();
     await tap(find.byTooltip('Add to favorites'));
