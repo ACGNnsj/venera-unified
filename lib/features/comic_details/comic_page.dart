@@ -716,13 +716,16 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     }
     final identity = _coverIdentity;
     final manager = ComicCoverManager.instance;
-    final imageProvider = customFile != null
-        ? CachedImageProvider(
-            'file://${customFile.path}',
-            sourceKey: comic.sourceKey,
-            cid: comic.id,
-          )
-        : validatedComicCoverProvider(
+    final ImageProvider imageProvider;
+    if (customFile != null) {
+      imageProvider = CachedImageProvider(
+        'file://${customFile.path}',
+        sourceKey: comic.sourceKey,
+        cid: comic.id,
+      );
+    } else {
+      imageProvider =
+          validatedComicCoverProvider(
             manager,
             identity,
             manager?.snapshotFor(identity),
@@ -732,6 +735,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             sourceKey: comic.sourceKey,
             cid: comic.id,
           );
+    }
 
     context.to(
       () => ComicCoverViewer(

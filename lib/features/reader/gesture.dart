@@ -523,15 +523,15 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
             ),
           ),
         if (request.canUseImage &&
-            selection?.sourceKey != null &&
-            !isComicCollectionSourceKey(selection!.sourceKey))
+            selection?.resolvedCoverSourceKey != null &&
+            !isComicCollectionSourceKey(selection!.resolvedCoverSourceKey))
           MenuEntry(
             icon: Icons.photo_album_outlined,
             text: 'Set as cover'.tl,
             onClick: () => unawaited(
               _useImage(request, image, selection, (exported) async {
                 await ComicCoverStore.setBytes(
-                  selection.sourceKey!,
+                  selection.resolvedCoverSourceKey!,
                   selection.comicId,
                   exported.bytes,
                 );

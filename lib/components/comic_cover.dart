@@ -167,15 +167,18 @@ class _ComicCoverImageState extends State<ComicCoverImage>
       widget.sourceKey,
       widget.id,
     );
-    final image = customFile != null
-        ? CachedImageProvider(
-            'file://${customFile.path}',
-            sourceKey: widget.sourceKey,
-            cid: widget.id,
-            maxWidth: maxWidth,
-            maxHeight: maxHeight,
-          )
-        : validatedComicCoverProvider(
+    final ImageProvider image;
+    if (customFile != null) {
+      image = CachedImageProvider(
+        'file://${customFile.path}',
+        sourceKey: widget.sourceKey,
+        cid: widget.id,
+        maxWidth: maxWidth,
+        maxHeight: maxHeight,
+      );
+    } else {
+      image =
+          validatedComicCoverProvider(
             widget.manager ?? ComicCoverManager.instance,
             widget.identity,
             _snapshot,
@@ -183,6 +186,7 @@ class _ComicCoverImageState extends State<ComicCoverImage>
             maxHeight: maxHeight,
           ) ??
           source;
+    }
     return KeyedSubtree(
       key: ValueKey(widget.identity),
       child: widget.builder(image),

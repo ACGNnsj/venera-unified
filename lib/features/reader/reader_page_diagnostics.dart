@@ -394,6 +394,7 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
         return ReaderImageSelection(
           imageKey: address.imageKey,
           sourceKey: address.sourceKey,
+          coverSourceKey: comicType.sourceKey,
           comicId: comic,
           chapterId: address.chapterId,
           title: bookTitle,

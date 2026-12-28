@@ -625,12 +625,12 @@ abstract mixin class ComicPageActions {
       final file = await selected.prepare();
       final bytes = await file.readAsBytes();
       await ComicCoverStore.setBytes(target.sourceKey, target.id, bytes);
-      if (mounted && isComicActive(target)) {
+      if (owner.mounted && isComicActive(target)) {
         context.showMessage(message: 'Cover updated'.tl);
       }
     } catch (e, s) {
       Log.error('ComicCover', e, s);
-      if (mounted) {
+      if (owner.mounted) {
         context.showMessage(message: 'Failed to set the cover'.tl);
       }
     } finally {
@@ -641,12 +641,12 @@ abstract mixin class ComicPageActions {
   Future<void> _resetCustomCover(ComicDetails target) async {
     try {
       await ComicCoverStore.reset(target.sourceKey, target.id);
-      if (mounted && isComicActive(target)) {
+      if (owner.mounted && isComicActive(target)) {
         context.showMessage(message: 'Cover updated'.tl);
       }
     } catch (e, s) {
       Log.error('ComicCover', e, s);
-      if (mounted) {
+      if (owner.mounted) {
         context.showMessage(message: 'Failed to set the cover'.tl);
       }
     }

@@ -214,10 +214,6 @@ Future<DataSyncCommitState> _importAppData(
     final importedSettingsMap = importedSettings is Map
         ? Map<String, dynamic>.from(importedSettings)
         : null;
-    final referencedCovers = {
-      ...ComicCollectionStore.referencedCoverFileNames(importedSettingsMap),
-      ...ComicCoverStore.referencedFileNames(importedSettingsMap),
-    };
     if (checkVersion && !force && importedAppdata != null) {
       var importedSettings = importedAppdata["settings"];
       var version = importedSettings is Map
@@ -306,21 +302,59 @@ Future<DataSyncCommitState> _importAppData(
     );
     final coverDirectory = Directory(coverDir);
     var hasCovers = false;
-    // The local exclusion policy owns the collection field, so the local
-    // covers must survive: the archive's copies never replace them.
-    final keepsLocalCovers = appdata
+    // Collection covers and custom comic covers share collection_covers/.
+    // Determine imported vs. locally retained references independently so
+    // replacing the directory keeps covers for excluded or omitted keys.
+    final excludedFields = appdata
         .splitField(
           SyncConfiguration.readExcludedFields(
             appdata.settings['disableSyncFields'],
           ),
         )
-        .contains(ComicCollectionStore.settingsKey);
-    if (!keepsLocalCovers &&
-        coverDirectory.existsSync() &&
-        referencedCovers.isNotEmpty) {
+        .toSet();
+    final importsCollections =
+        !excludedFields.contains(ComicCollectionStore.settingsKey) &&
+        importedSettingsMap != null &&
+        importedSettingsMap.containsKey(ComicCollectionStore.settingsKey);
+    final importsCustomCovers =
+        !excludedFields.contains(ComicCoverStore.settingsKey) &&
+        importedSettingsMap != null &&
+        importedSettingsMap.containsKey(ComicCoverStore.settingsKey);
+    final importedCovers = <String>{
+      if (importsCollections)
+        ...ComicCollectionStore.referencedCoverFileNames(importedSettingsMap),
+      if (importsCustomCovers)
+        ...ComicCoverStore.referencedFileNames(importedSettingsMap),
+    };
+    final retainedLocalCovers = <String>{
+      if (!importsCollections)
+        ...ComicCollectionStore.referencedCoverFileNames({
+          ComicCollectionStore.settingsKey:
+              appdata.settings[ComicCollectionStore.settingsKey],
+        }),
+      if (!importsCustomCovers)
+        ...ComicCoverStore.referencedFileNames({
+          ComicCoverStore.settingsKey:
+              appdata.settings[ComicCoverStore.settingsKey],
+        }),
+    };
+    if (coverDirectory.existsSync() && importedCovers.isNotEmpty) {
       for (final entity in coverDirectory.listSync()) {
-        if (entity is! File || !referencedCovers.contains(entity.name)) {
+        if (entity is! File || !importedCovers.contains(entity.name)) {
           await entity.deleteIgnoreError(recursive: true);
+        }
+      }
+      final localCoverDir = Directory(
+        FilePath.join(App.dataPath, ComicCollectionStore.coverDirName),
+      );
+      if (localCoverDir.existsSync()) {
+        for (final name in retainedLocalCovers) {
+          final target = File(FilePath.join(coverDir, name));
+          if (target.existsSync()) continue;
+          final source = File(FilePath.join(localCoverDir.path, name));
+          if (source.existsSync()) {
+            await source.copy(target.path);
+          }
         }
       }
       hasCovers = coverDirectory.listSync().isNotEmpty;

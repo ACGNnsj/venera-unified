@@ -28,10 +28,13 @@ abstract final class ComicCoverStore {
   );
 
   static final changes = ValueNotifier<int>(0);
+  static final _fileCache = <String, File?>{};
+  static String? _cachedDataPath;
 
   static String localCoverRef(String fileName) => '$localCoverScheme$fileName';
 
   static void notifyChanged() {
+    _fileCache.clear();
     changes.value++;
   }
 
@@ -64,11 +67,18 @@ abstract final class ComicCoverStore {
   /// Returns the existing custom cover file for `(sourceKey, comicId)`, or null
   /// when no custom cover is set or the file is absent on disk.
   static File? fileForComic(String sourceKey, String comicId) {
+    if (sourceKey.isEmpty || comicId.isEmpty) return null;
     final ref = reference(sourceKey, comicId);
     if (ref == null) return null;
-    final file = fileFor(ref);
-    if (file == null || !file.existsSync()) return null;
-    return file;
+    final dataPath = App.dataPath;
+    if (_cachedDataPath != dataPath) {
+      _fileCache.clear();
+      _cachedDataPath = dataPath;
+    }
+    return _fileCache.putIfAbsent(ref, () {
+      final file = fileFor(ref);
+      return file != null && file.existsSync() ? file : null;
+    });
   }
 
   /// All valid custom cover file names referenced in [settings].
@@ -153,7 +163,12 @@ abstract final class ComicCoverStore {
       'page$ext',
       (path) => File(path).writeAsBytes(bytes),
     );
-    await setReference(sourceKey, comicId, ref);
+    try {
+      await setReference(sourceKey, comicId, ref);
+    } catch (_) {
+      await fileFor(ref)?.deleteIgnoreError();
+      rethrow;
+    }
   }
 
   /// Removes the custom cover for `(sourceKey, comicId)` and restores default.
@@ -189,9 +204,15 @@ abstract final class ComicCoverStore {
     } else {
       sources[resolvedSource] = comics;
     }
+    final previousSettings = appdata.settings[settingsKey];
     appdata.settings[settingsKey] = sources;
+    try {
+      await appdata.saveData();
+    } catch (_) {
+      appdata.settings[settingsKey] = previousSettings;
+      rethrow;
+    }
     notifyChanged();
-    await appdata.saveData();
     if (previousRef != null && previousRef != ref) {
       await _deleteIfUnreferenced(previousRef);
     }

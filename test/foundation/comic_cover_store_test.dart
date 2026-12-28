@@ -123,17 +123,14 @@ void main() {
 
     test('replacing a cover deletes the previous unreferenced file', () async {
       await ComicCoverStore.setBytes('demo_source', 'comic-5', _validPng);
-      final firstFile = ComicCoverStore.fileForComic('demo_source', 'comic-5')!;
-      expect(firstFile.existsSync(), isTrue);
+      final first = ComicCoverStore.fileForComic('demo_source', 'comic-5')!;
+      expect(first.existsSync(), isTrue);
 
       await ComicCoverStore.setBytes('demo_source', 'comic-5', _validPng);
-      final secondFile = ComicCoverStore.fileForComic(
-        'demo_source',
-        'comic-5',
-      )!;
-      expect(secondFile.path, isNot(equals(firstFile.path)));
-      expect(secondFile.existsSync(), isTrue);
-      expect(firstFile.existsSync(), isFalse);
+      final second = ComicCoverStore.fileForComic('demo_source', 'comic-5')!;
+      expect(second.path, isNot(equals(first.path)));
+      expect(second.existsSync(), isTrue);
+      expect(first.existsSync(), isFalse);
     });
 
     test('referencedFileNames filters malformed or traversal refs', () {
@@ -178,13 +175,13 @@ void main() {
       );
       expect(rendered, same(originalProvider));
 
-      await tester.runAsync(
-        () => ComicCoverStore.setBytes(
+      await tester.runAsync(() {
+        return ComicCoverStore.setBytes(
           'demo_source',
           'widget-comic',
           _validPng,
-        ),
-      );
+        );
+      });
       await tester.pump();
 
       expect(rendered, isA<CachedImageProvider>());
