@@ -452,6 +452,11 @@ final settingsSearchIndex = <SettingsSearchEntry>[
     8,
     keywords: ['javascript', 'js', 'eval'],
   ),
+  const SettingsSearchEntry(
+    'Disk cache',
+    8,
+    keywords: ['cache', 'disk', 'storage', 'memory'],
+  ),
 ];
 
 /// Returns the entries matching [query] (case-insensitive substring over the
