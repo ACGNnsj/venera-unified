@@ -59,7 +59,7 @@ class _SearchSelection {
                   fromIndex < visible.length &&
                   visible[fromIndex] == from
               ? fromIndex
-              : visible.indexOf(from))
+              : -1)
         : -1;
     if (start >= 0) {
       if (end < 0) return;
@@ -88,17 +88,23 @@ extension _ComicListSelection on ComicListState {
     final selection = _favoriteSelection;
     _setState(() {
       if (selection == null) return;
+      selection.resetRange();
       final visible = _visibleComics(selection.items.keys.toList());
       if (visible.length != selection.items.length) {
         final kept = visible.toSet();
         selection.items.removeWhere((comic, _) => !kept.contains(comic));
-        selection.resetRange();
       }
     });
   }
 
+  List<Comic> _allowedComics(List<Comic> comics) {
+    final guard = ContentGuard();
+    if (guard.strength != ContentMaskStrength.hide) return comics;
+    return comics.where((c) => !guard.shouldMask(c.sourceKey)).toList();
+  }
+
   List<Comic> _visibleComics(List<Comic> comics) =>
-      comicsVisibleByKeyword(comics, widget.keywordScope);
+      comicsVisibleByKeyword(_allowedComics(comics), widget.keywordScope);
 
   void _stopFavoriteSelection() {
     _setState(() {
@@ -306,7 +312,7 @@ extension _ComicListSelection on ComicListState {
     }
 
     return SliverGridComics(
-      comics: comics,
+      comics: visible != null ? _allowedComics(comics) : comics,
       visibleComics: visible,
       keywordScope: widget.keywordScope,
       menuBuilder: widget.menuBuilder,
