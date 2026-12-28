@@ -96,7 +96,7 @@ void main() {
     appdata.settings['followUpdatesFolder'] = 'following';
     appdata.settings['filterPersonalComicLists'] = true;
     appdata.settings['blockedWords'] = <String>['spoiler'];
-    appdata.settings['blockedWordRules'] = <String, dynamic>{};
+    appdata.settings['blockedWordRules'] = <String, String>{};
     appdata.settings['contentMaskStrength'] = 'off';
   });
 
@@ -117,14 +117,14 @@ void main() {
       expect(debugIsFollowUpdateItemVisible(hidden), isFalse);
 
       // Blur rules keep the comic visible in update counts and notifications.
-      appdata.settings['blockedWordRules'] = {
-        'spoiler': {'action': KeywordRuleAction.blur.name},
+      appdata.settings['blockedWordRules'] = <String, String>{
+        'spoiler': 'contains:insensitive:blur',
       };
       expect(debugIsFollowUpdateItemVisible(hidden), isTrue);
 
       // Source-qualified exactId rules match `${sourceKey}@${id}`.
       appdata.settings['blockedWords'] = <String>['exactId:local@1'];
-      appdata.settings['blockedWordRules'] = <String, dynamic>{};
+      appdata.settings['blockedWordRules'] = <String, String>{};
       expect(debugIsFollowUpdateItemVisible(visible), isFalse);
       expect(debugIsFollowUpdateItemVisible(hidden), isTrue);
     },
