@@ -20,7 +20,6 @@ import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/content_guard.dart';
-import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';

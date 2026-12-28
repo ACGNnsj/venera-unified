@@ -111,24 +111,23 @@ Future<ComicUpdateResult> updateComic(
       type: comic.type,
       tags: tags,
     );
+    final updateTime = info.findUpdateTime();
     final updated = await favorites.applyFollowUpdate(
       folder,
       updatedItem,
-      info.findUpdateTime(),
+      updateTime,
       generation: sourceGeneration,
       checkActive: request.check,
       chapterCount: info.chapters?.length,
     );
-    FavoriteItem? committedItem;
-    if (updated) {
-      committedItem = updatedItem;
-      for (final entry in favorites.getComicsWithUpdatesInfo(folder)) {
-        if (entry.id == comic.id && entry.type == comic.type) {
-          committedItem = entry;
-          break;
-        }
-      }
-    }
+    final committedItem = updated
+        ? FavoriteItemWithUpdateInfo(
+            updatedItem,
+            updateTime ?? comic.updateTime,
+            true,
+            null,
+          )
+        : null;
     return ComicUpdateResult(updated, null, updatedItem: committedItem);
   } catch (error, stack) {
     if (scope?.isCancelled == true || error is RequestCancelled) {
