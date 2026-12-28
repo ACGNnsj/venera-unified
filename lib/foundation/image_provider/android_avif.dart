@@ -10,22 +10,82 @@ import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, visibleForTesting;
 import 'package:venera_unified/foundation/file_type.dart';
+import 'package:venera_unified/foundation/tv_reader_policy.dart';
 
-typedef AndroidAvifPixels = ({int width, int height, Uint8List pixels});
+typedef AndroidAvifPixels = ({
+  int width,
+  int height,
+  int originalWidth,
+  int originalHeight,
+  Uint8List pixels,
+});
+
+typedef AndroidAvifDecodeCallback =
+    AndroidAvifPixels? Function(
+      Uint8List bytes, {
+      int? maxWidth,
+      int? maxHeight,
+      int? pixelBudget,
+    });
 
 const maxAndroidAvifPixels = 32 * 1024 * 1024;
 
-/// Test seam for overriding Android native AVIF decoding on host platforms.
+/// Test seam for overriding Android native AVIF decoding inside [Isolate.run].
+/// Must be a top-level or static function so it can cross isolate boundaries.
 @visibleForTesting
-AndroidAvifPixels? Function(Uint8List bytes, {required bool headerOnly})?
-androidAvifDecoderForTesting;
+AndroidAvifDecodeCallback? androidAvifDecoderForTesting;
+
+/// Computes the native decode target size before allocating RGBA pixels.
+@visibleForTesting
+({int width, int height}) computeAndroidAvifDecodeSize(
+  int width,
+  int height, {
+  int? maxWidth,
+  int? maxHeight,
+  int? pixelBudget,
+}) {
+  if (width <= 0 || height <= 0) return (width: width, height: height);
+  var targetWidth = width;
+  var targetHeight = height;
+  if (pixelBudget != null && pixelBudget > 0) {
+    final sized = TvReaderPolicy.decodeSize(
+      targetWidth,
+      targetHeight,
+      pixelBudget: pixelBudget,
+    );
+    targetWidth = sized.width;
+    targetHeight = sized.height;
+  } else if (maxWidth != null || maxHeight != null) {
+    var scale = 1.0;
+    if (maxWidth != null && maxWidth > 0 && targetWidth > maxWidth) {
+      scale = math.min(scale, maxWidth / targetWidth);
+    }
+    if (maxHeight != null && maxHeight > 0 && targetHeight > maxHeight) {
+      scale = math.min(scale, maxHeight / targetHeight);
+    }
+    if (scale < 1.0) {
+      targetWidth = math.max(1, (targetWidth * scale).round());
+      targetHeight = math.max(1, (targetHeight * scale).round());
+    }
+  }
+  if (targetWidth * targetHeight > maxAndroidAvifPixels) {
+    final scale = math.sqrt(
+      maxAndroidAvifPixels / (targetWidth * targetHeight),
+    );
+    targetWidth = math.max(1, (targetWidth * scale).floor());
+    targetHeight = math.max(1, (targetHeight * scale).floor());
+  }
+  return (width: targetWidth, height: targetHeight);
+}
 
 /// Worker isolate only. Even opening the Android decoder can block on a codec.
-/// Older Android versions and unsupported AVIF profiles fall back to Flutter's
-/// default decoder.
+/// Older Android versions, animated AVIFs, and unsupported AVIF profiles fall
+/// back to Flutter's default decoder.
 AndroidAvifPixels? decodeAndroidAvif(
   Uint8List bytes, {
-  required bool headerOnly,
+  int? maxWidth,
+  int? maxHeight,
+  int? pixelBudget,
 }) {
   if (!Platform.isAndroid) return null;
   DynamicLibrary? library;
@@ -51,6 +111,14 @@ AndroidAvifPixels? decodeAndroidAvif(
       }
       final decoder = out.value;
       try {
+        if (lib.providesSymbol('AImageDecoder_isAnimated')) {
+          final isAnimated = lib
+              .lookupFunction<
+                Bool Function(Pointer<Void>),
+                bool Function(Pointer<Void>)
+              >('AImageDecoder_isAnimated');
+          if (isAnimated(decoder)) return null;
+        }
         final header = lib
             .lookupFunction<
               Pointer<Void> Function(Pointer<Void>),
@@ -61,13 +129,10 @@ AndroidAvifPixels? decodeAndroidAvif(
               Int32 Function(Pointer<Void>),
               int Function(Pointer<Void>)
             >('AImageDecoderHeaderInfo_get$name')(header);
-        var width = dimension('Width');
-        var height = dimension('Height');
-        if (width <= 0 || height <= 0) {
+        final originalWidth = dimension('Width');
+        final originalHeight = dimension('Height');
+        if (originalWidth <= 0 || originalHeight <= 0) {
           throw const FormatException('Invalid AVIF dimensions');
-        }
-        if (headerOnly) {
-          return (width: width, height: height, pixels: Uint8List(0));
         }
 
         int set(String name, int value) =>
@@ -75,22 +140,27 @@ AndroidAvifPixels? decodeAndroidAvif(
               Int32 Function(Pointer<Void>, Int32),
               int Function(Pointer<Void>, int)
             >('AImageDecoder_set$name')(decoder, value);
-        // Request straight RGBA_8888 in ADATASPACE_SRGB, then premultiply
-        // inside the worker isolate for ui.ImageDescriptor.raw.
-        final straight = lib
-            .lookupFunction<
-              Int32 Function(Pointer<Void>, Bool),
-              int Function(Pointer<Void>, bool)
-            >('AImageDecoder_setUnpremultipliedRequired');
-        if (set('AndroidBitmapFormat', 1) != 0 ||
-            set('DataSpace', 142671872) != 0 ||
-            straight(decoder, true) != 0) {
+        // Request premultiplied RGBA_8888 (the NDK default) so ui.ImageDescriptor.raw
+        // consumes the pixels directly and AImageDecoder_setTargetSize works on
+        // images with alpha. AImageDecoder_setDataSpace was added in API 31.
+        if (set('AndroidBitmapFormat', 1) != 0) {
           return null;
         }
-        if (width * height > maxAndroidAvifPixels) {
-          final scale = math.sqrt(maxAndroidAvifPixels / (width * height));
-          width = math.max(1, (width * scale).floor());
-          height = math.max(1, (height * scale).floor());
+        if (lib.providesSymbol('AImageDecoder_setDataSpace') &&
+            set('DataSpace', 142671872) != 0) {
+          return null;
+        }
+
+        final target = computeAndroidAvifDecodeSize(
+          originalWidth,
+          originalHeight,
+          maxWidth: maxWidth,
+          maxHeight: maxHeight,
+          pixelBudget: pixelBudget,
+        );
+        final width = target.width;
+        final height = target.height;
+        if (width != originalWidth || height != originalHeight) {
           final resize = lib
               .lookupFunction<
                 Int32 Function(Pointer<Void>, Int32, Int32),
@@ -113,6 +183,8 @@ AndroidAvifPixels? decodeAndroidAvif(
         return (
           width: width,
           height: height,
+          originalWidth: originalWidth,
+          originalHeight: originalHeight,
           pixels: Uint8List.fromList(pixels.asTypedList(length)),
         );
       } finally {
@@ -120,22 +192,10 @@ AndroidAvifPixels? decodeAndroidAvif(
       }
     });
   } on ArgumentError {
-    // The NDK image decoder API was added in Android 11.
+    // The NDK image decoder API was added in Android 11 (API 30).
     return null;
   } finally {
     library?.close();
-  }
-}
-
-/// Premultiplies straight RGBA pixels in place for [ui.ImageDescriptor.raw].
-@visibleForTesting
-void premultiplyRgba(Uint8List pixels) {
-  for (var i = 0; i + 3 < pixels.length; i += 4) {
-    final alpha = pixels[i + 3];
-    if (alpha == 255) continue;
-    for (var channel = i; channel < i + 3; channel++) {
-      pixels[channel] = (pixels[channel] * alpha + 127) ~/ 255;
-    }
   }
 }
 
@@ -146,6 +206,9 @@ bool _nativeBusy = false;
 
 Future<AndroidAvifPixels?> _decodeAndroidAvifQueued(
   Uint8List bytes, {
+  int? maxWidth,
+  int? maxHeight,
+  int? pixelBudget,
   required bool Function() isCancelled,
 }) async {
   final previous = _androidAvifQueue;
@@ -154,20 +217,16 @@ Future<AndroidAvifPixels?> _decodeAndroidAvifQueued(
   await previous;
   try {
     if (isCancelled() || _nativeBusy) return null;
-    final override = androidAvifDecoderForTesting;
-    if (override != null) {
-      final decoded = override(bytes, headerOnly: false);
-      if (decoded == null) return null;
-      final copy = Uint8List.fromList(decoded.pixels);
-      premultiplyRgba(copy);
-      return (width: decoded.width, height: decoded.height, pixels: copy);
-    }
+    final decoder = androidAvifDecoderForTesting ?? decodeAndroidAvif;
     _nativeBusy = true;
-    return await Isolate.run(() {
-          final decoded = decodeAndroidAvif(bytes, headerOnly: false);
-          if (decoded != null) premultiplyRgba(decoded.pixels);
-          return decoded;
-        })
+    return await Isolate.run(
+          () => decoder(
+            bytes,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+            pixelBudget: pixelBudget,
+          ),
+        )
         .whenComplete(() => _nativeBusy = false)
         .timeout(const Duration(seconds: 5), onTimeout: () => null);
   } finally {
@@ -175,24 +234,36 @@ Future<AndroidAvifPixels?> _decodeAndroidAvifQueued(
   }
 }
 
-/// Decodes AVIF images off the UI thread on Android using NDK AImageDecoder.
+/// Decodes still AVIF images off the UI thread on Android using NDK AImageDecoder.
 ///
 /// Flutter's AndroidImageGenerator blocks the UI thread while probing headers
-/// on the IO thread. Returns null on non-Android platforms, non-AVIF payloads,
-/// cancellation, or unsupported Android/AVIF combinations so callers can fall
-/// back to Flutter's standard decoder.
+/// on the IO thread. Returns null on non-Android platforms, non-still-AVIF
+/// payloads (including animated `avis` sequences), cancellation, or unsupported
+/// Android/AVIF combinations so callers can fall back to Flutter's decoder.
 Future<ui.Codec?> decodeAndroidAvifOffUiThread(
   Uint8List bytes, {
   required ui.TargetImageSizeCallback getTargetSize,
   required bool Function() isCancelled,
+  int? maxWidth,
+  int? maxHeight,
+  int? pixelBudget,
 }) async {
-  if (defaultTargetPlatform != TargetPlatform.android || !isAvifImage(bytes)) {
+  if (defaultTargetPlatform != TargetPlatform.android ||
+      !isStillAvifImage(bytes)) {
     return null;
   }
-  final page = await _decodeAndroidAvifQueued(bytes, isCancelled: isCancelled);
+  final page = await _decodeAndroidAvifQueued(
+    bytes,
+    maxWidth: maxWidth,
+    maxHeight: maxHeight,
+    pixelBudget: pixelBudget,
+    isCancelled: isCancelled,
+  );
   if (page == null || isCancelled()) return null;
   if (page.width <= 0 ||
       page.height <= 0 ||
+      page.originalWidth <= 0 ||
+      page.originalHeight <= 0 ||
       page.pixels.length != page.width * page.height * 4) {
     throw const FormatException('Invalid AVIF dimensions');
   }
@@ -206,10 +277,18 @@ Future<ui.Codec?> decodeAndroidAvifOffUiThread(
       height: page.height,
       pixelFormat: ui.PixelFormat.rgba8888,
     );
-    final size = getTargetSize(page.width, page.height);
+    // Report the encoded source dimensions so OriginalImageSize stays accurate
+    // even when the native worker downscaled an oversized AVIF.
+    final size = getTargetSize(page.originalWidth, page.originalHeight);
+    final targetWidth = size.width != null && size.width! < page.width
+        ? size.width
+        : null;
+    final targetHeight = size.height != null && size.height! < page.height
+        ? size.height
+        : null;
     return await descriptor.instantiateCodec(
-      targetWidth: size.width,
-      targetHeight: size.height,
+      targetWidth: targetWidth,
+      targetHeight: targetHeight,
     );
   } finally {
     descriptor?.dispose();

@@ -50,7 +50,10 @@ String _fourcc(List<int> data, int offset) =>
 /// Whether [data] has an ISO BMFF `ftyp` box declaring an AVIF/AVIS brand.
 bool isAvifImage(List<int> data) => _isAvif(data);
 
-bool _isAvif(List<int> data) {
+/// Whether [data] is a still AVIF image (`avif` brand without `avis` sequence).
+bool isStillAvifImage(List<int> data) => _isAvif(data, allowAnimated: false);
+
+bool _isAvif(List<int> data, {bool allowAnimated = true}) {
   var offset = 0;
   // Inspect top-level file type metadata, never strings inside media payloads.
   while (offset + 8 <= data.length) {
@@ -69,12 +72,19 @@ bool _isAvif(List<int> data) {
     if (size < header || size > data.length - offset) return false;
     if (type == 'ftyp') {
       if (size < header + 8 || (size - header) % 4 != 0) return false;
-      bool avif(int at) => const ['avif', 'avis'].contains(_fourcc(data, at));
-      if (avif(offset + header)) return true;
-      for (var at = offset + header + 8; at + 4 <= offset + size; at += 4) {
-        if (avif(at)) return true;
+      var hasAvif = false;
+      var hasAvis = false;
+      void checkBrand(int at) {
+        final brand = _fourcc(data, at);
+        if (brand == 'avif') hasAvif = true;
+        if (brand == 'avis') hasAvis = true;
       }
-      return false;
+      checkBrand(offset + header);
+      for (var at = offset + header + 8; at + 4 <= offset + size; at += 4) {
+        checkBrand(at);
+      }
+      if (hasAvis) return allowAnimated;
+      return hasAvif;
     }
     if (type != 'free' && type != 'skip' && type != 'wide') return false;
     offset += size;

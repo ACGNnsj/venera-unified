@@ -404,6 +404,9 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         bytes,
         getTargetSize: resolveTargetSize,
         isCancelled: () => attempt.isCancelled,
+        maxWidth: maxDecodeWidth,
+        maxHeight: maxDecodeHeight,
+        pixelBudget: decodePixelBudgetLimit,
       );
       if (attempt.isCancelled) {
         androidAvifCodec?.dispose();
@@ -465,6 +468,9 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
   }
 
   bool get enableResize => false;
+
+  @protected
+  int? get decodePixelBudgetLimit => null;
 
   /// A reader page owns its backoff so it can offer an immediate manual retry.
   bool get retryLoadErrors => true;
