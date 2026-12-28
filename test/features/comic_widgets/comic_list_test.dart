@@ -450,6 +450,10 @@ void main() {
   testWidgets('range selection uses tapped position for repeated comics', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     _prepareSelection('paging');
     final repeated = _result('Alpha');
     await tester.pumpWidget(

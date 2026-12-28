@@ -94,7 +94,7 @@ void main() {
   testWidgets(
     'one folder receives only visible histories with their stored identities',
     (tester) async {
-      tester.view.physicalSize = const Size(320, 760);
+      tester.view.physicalSize = const Size(320, 1100);
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
       addTearDown(tester.view.resetPhysicalSize);
