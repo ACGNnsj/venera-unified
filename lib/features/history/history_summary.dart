@@ -19,6 +19,7 @@ class HistorySummary extends StatefulWidget {
     required this.manager,
     required this.favoriteChanges,
     this.favoritedIdentities,
+    this.showThumbnails = true,
   });
 
   final HistoryManager? manager;
@@ -26,6 +27,7 @@ class HistorySummary extends StatefulWidget {
 
   /// Forwarded to [HistoryPage]; see there for the null semantics.
   final Set<(String, int)> Function()? favoritedIdentities;
+  final bool showThumbnails;
 
   @override
   State<HistorySummary> createState() => _HistorySummaryState();
@@ -124,7 +126,7 @@ class _HistorySummaryState extends State<HistorySummary> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SummaryHeader(title: 'History'.tl, count: count),
-              if (history.isNotEmpty)
+              if (widget.showThumbnails && history.isNotEmpty)
                 SizedBox(
                   height: 136,
                   child: ListView.builder(

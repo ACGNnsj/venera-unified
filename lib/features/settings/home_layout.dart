@@ -37,6 +37,19 @@ class _HomeLayoutSettingsState extends State<HomeLayoutSettings> {
     _persist();
   }
 
+  void _toggleThumbnails(String id, bool showThumbnails) {
+    setState(() {
+      layout = [
+        for (var config in layout)
+          if (config.id == id)
+            config.copyWith(showThumbnails: showThumbnails)
+          else
+            config,
+      ];
+    });
+    _persist();
+  }
+
   void _reset() {
     setState(() => layout = defaultHomeLayout());
     _persist();
@@ -83,8 +96,11 @@ class _HomeLayoutSettingsState extends State<HomeLayoutSettings> {
                   key: ValueKey(config.id),
                   meta: meta,
                   visible: config.visible,
+                  showThumbnails: config.showThumbnails,
                   index: index,
                   onToggle: (visible) => _toggle(config.id, visible),
+                  onToggleThumbnails: (showThumbnails) =>
+                      _toggleThumbnails(config.id, showThumbnails),
                 );
               },
             ),
@@ -100,14 +116,18 @@ class _SectionTile extends StatelessWidget {
     super.key,
     required this.meta,
     required this.visible,
+    required this.showThumbnails,
     required this.index,
     required this.onToggle,
+    required this.onToggleThumbnails,
   });
 
   final HomeSectionMeta meta;
   final bool visible;
+  final bool showThumbnails;
   final int index;
   final ValueChanged<bool> onToggle;
+  final ValueChanged<bool> onToggleThumbnails;
 
   @override
   Widget build(BuildContext context) {
@@ -143,6 +163,20 @@ class _SectionTile extends StatelessWidget {
                 style: const TextStyle(fontSize: 16),
               ),
             ),
+            if (meta.supportsThumbnails)
+              Tooltip(
+                message: 'Show thumbnails'.tl,
+                child: IconButton(
+                  key: ValueKey('thumbnails-${meta.id}'),
+                  icon: Icon(
+                    showThumbnails
+                        ? Icons.photo_outlined
+                        : Icons.hide_image_outlined,
+                    color: showThumbnails ? null : context.colorScheme.outline,
+                  ),
+                  onPressed: () => onToggleThumbnails(!showThumbnails),
+                ),
+              ),
             Switch(value: visible, onChanged: onToggle),
             const SizedBox(width: 8),
           ],

@@ -30,7 +30,9 @@ import 'package:venera_unified/features/follow_updates/follow_updates_manager.da
 import 'package:venera_unified/features/comic_source/source_visibility.dart';
 
 class FollowUpdatesWidget extends StatefulWidget {
-  const FollowUpdatesWidget({super.key});
+  const FollowUpdatesWidget({super.key, this.showThumbnails = true});
+
+  final bool showThumbnails;
 
   @override
   State<FollowUpdatesWidget> createState() => _FollowUpdatesWidgetState();
@@ -185,7 +187,7 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
                   ],
                 ),
               ).paddingHorizontal(16),
-              if (previewComics.isNotEmpty)
+              if (widget.showThumbnails && previewComics.isNotEmpty)
                 SizedBox(
                   height: 136,
                   child: ListView.builder(

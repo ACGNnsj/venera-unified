@@ -30,7 +30,9 @@ import 'local.dart';
 import 'local_comics_page.dart';
 
 class LocalComicsSummary extends StatefulWidget {
-  const LocalComicsSummary({super.key});
+  const LocalComicsSummary({super.key, this.showThumbnails = true});
+
+  final bool showThumbnails;
 
   @override
   State<LocalComicsSummary> createState() => _LocalComicsSummaryState();
@@ -106,7 +108,7 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
                   ],
                 ),
               ).paddingHorizontal(16),
-              if (local.isNotEmpty)
+              if (widget.showThumbnails && local.isNotEmpty)
                 SizedBox(
                   height: 136,
                   child: ListView.builder(

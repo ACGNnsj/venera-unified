@@ -13,6 +13,7 @@ class HomeSectionMeta {
     required this.id,
     required this.titleKey,
     required this.icon,
+    this.supportsThumbnails = false,
   });
 
   /// Stable id persisted in the `homeSections` setting.
@@ -23,6 +24,10 @@ class HomeSectionMeta {
   final String titleKey;
 
   final IconData icon;
+
+  /// Whether the section renders a preview thumbnail strip that users can hide
+  /// independently from the section itself.
+  final bool supportsThumbnails;
 }
 
 /// Home sections in default display order. Must stay in sync with the home
@@ -31,17 +36,29 @@ const List<HomeSectionMeta> kHomeSections = [
   HomeSectionMeta(id: 'search', titleKey: 'Search', icon: Icons.search),
   HomeSectionMeta(id: 'sync', titleKey: 'Sync Data', icon: Icons.sync),
   HomeSectionMeta(id: 'random', titleKey: 'Random Comic', icon: Icons.shuffle),
-  HomeSectionMeta(id: 'history', titleKey: 'History', icon: Icons.history),
+  HomeSectionMeta(
+    id: 'history',
+    titleKey: 'History',
+    icon: Icons.history,
+    supportsThumbnails: true,
+  ),
   HomeSectionMeta(
     id: 'readLater',
     titleKey: 'Read later',
     icon: Icons.watch_later_outlined,
+    supportsThumbnails: true,
   ),
-  HomeSectionMeta(id: 'local', titleKey: 'Local', icon: Icons.folder_outlined),
+  HomeSectionMeta(
+    id: 'local',
+    titleKey: 'Local',
+    icon: Icons.folder_outlined,
+    supportsThumbnails: true,
+  ),
   HomeSectionMeta(
     id: 'followUpdates',
     titleKey: 'Follow Updates',
     icon: Icons.notifications_outlined,
+    supportsThumbnails: true,
   ),
   HomeSectionMeta(
     id: 'comicSource',
@@ -59,15 +76,38 @@ final Map<String, HomeSectionMeta> homeSectionMetaById = {
   for (var meta in kHomeSections) meta.id: meta,
 };
 
-/// One persisted home section entry: stable [id] plus visibility.
+/// One persisted home section entry: stable [id], visibility, and thumbnail
+/// preference. Hiding a section leaves its [showThumbnails] choice intact.
 class HomeSectionConfig {
-  const HomeSectionConfig({required this.id, required this.visible});
+  const HomeSectionConfig({
+    required this.id,
+    required this.visible,
+    this.showThumbnails = true,
+  });
+
+  HomeSectionConfig._fromStored(this.id, Map item)
+    : visible = item['visible'] != false,
+      showThumbnails = item['showThumbnails'] != false;
 
   final String id;
   final bool visible;
+  final bool showThumbnails;
 
-  HomeSectionConfig copyWith({String? id, bool? visible}) =>
-      HomeSectionConfig(id: id ?? this.id, visible: visible ?? this.visible);
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'visible': visible,
+    if (!showThumbnails) 'showThumbnails': false,
+  };
+
+  HomeSectionConfig copyWith({
+    String? id,
+    bool? visible,
+    bool? showThumbnails,
+  }) => HomeSectionConfig(
+    id: id ?? this.id,
+    visible: visible ?? this.visible,
+    showThumbnails: showThumbnails ?? this.showThumbnails,
+  );
 }
 
 /// Default layout: every known section, visible, in [kHomeSections] order.
@@ -89,7 +129,7 @@ List<HomeSectionConfig> normalizeHomeLayout() {
     var id = item['id'];
     if (id is! String || !homeSectionMetaById.containsKey(id)) continue;
     if (!seen.add(id)) continue;
-    layout.add(HomeSectionConfig(id: id, visible: item['visible'] != false));
+    layout.add(HomeSectionConfig._fromStored(id, item));
   }
   for (var meta in kHomeSections) {
     if (seen.add(meta.id)) {
@@ -103,7 +143,7 @@ List<HomeSectionConfig> normalizeHomeLayout() {
 /// synced from a newer version is not truncated by saving on this one.
 void saveHomeLayout(List<HomeSectionConfig> layout) {
   var records = <Map<String, Object?>>[
-    for (var config in layout) {'id': config.id, 'visible': config.visible},
+    for (var config in layout) config.toJson(),
   ];
   var stored = appdata.settings['homeSections'];
   if (stored is List) {
@@ -112,7 +152,7 @@ void saveHomeLayout(List<HomeSectionConfig> layout) {
       var id = item['id'];
       if (id is! String || homeSectionMetaById.containsKey(id)) continue;
       if (records.any((record) => record['id'] == id)) continue;
-      records.add({'id': id, 'visible': item['visible'] != false});
+      records.add(HomeSectionConfig._fromStored(id, item).toJson());
     }
   }
   appdata.settings['homeSections'] = records;

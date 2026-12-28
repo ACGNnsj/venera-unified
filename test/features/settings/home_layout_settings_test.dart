@@ -157,4 +157,37 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('toggling thumbnails persists independently and resets', (
+    tester,
+  ) async {
+    prepare();
+    await pumpSettings(tester);
+    final thumbToggle = find.byKey(const ValueKey('thumbnails-history'));
+    expect(thumbToggle, findsOneWidget);
+    expect(find.byKey(const ValueKey('thumbnails-search')), findsNothing);
+
+    await tap(tester, thumbToggle);
+    expect(
+      normalizeHomeLayout()
+          .firstWhere((config) => config.id == 'history')
+          .showThumbnails,
+      isFalse,
+    );
+
+    // Hiding the section keeps its thumbnail preference intact.
+    await tap(tester, switchOf('history'));
+    final hidden = normalizeHomeLayout().firstWhere(
+      (config) => config.id == 'history',
+    );
+    expect(hidden.visible, isFalse);
+    expect(hidden.showThumbnails, isFalse);
+
+    await tap(tester, find.byIcon(Icons.restart_alt));
+    final reset = normalizeHomeLayout().firstWhere(
+      (config) => config.id == 'history',
+    );
+    expect(reset.visible, isTrue);
+    expect(reset.showThumbnails, isTrue);
+  });
 }
