@@ -193,7 +193,19 @@ class SimpleComicTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget buildCover() {
-      var image = _findImageProvider(comic);
+      final customFile = ComicCoverStore.fileForComic(
+        comic.sourceKey,
+        comic.id,
+      );
+      final image = customFile != null
+          ? CachedImageProvider(
+              'file://${customFile.path}',
+              sourceKey: comic.sourceKey,
+              cid: comic.id,
+              maxWidth: 256,
+              maxHeight: 384,
+            )
+          : _findImageProvider(comic);
       if (image == null) {
         return const SizedBox();
       }
@@ -208,15 +220,16 @@ class SimpleComicTile extends StatelessWidget {
     }
 
     // A collection's cover arrives asynchronously the first time its members
-    // load, so this tile has to rebuild when the store fills it in.
-    Widget child =
+    // load, and a single comic's custom cover can change while tiles are shown.
+    final listenable =
         isComicCollectionSourceKey(comic.sourceKey) &&
             _comicCollectionChanges != null
-        ? ListenableBuilder(
-            listenable: _comicCollectionChanges!,
-            builder: (context, _) => buildCover(),
-          )
-        : buildCover();
+        ? Listenable.merge([_comicCollectionChanges!, ComicCoverStore.changes])
+        : ComicCoverStore.changes;
+    Widget child = ListenableBuilder(
+      listenable: listenable,
+      builder: (context, _) => buildCover(),
+    );
 
     child = Container(
       width: 98,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/comic_cover.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
 
@@ -74,6 +75,7 @@ class _ComicCoverImageState extends State<ComicCoverImage>
     final state = WidgetsBinding.instance.lifecycleState;
     _foreground = state == null || state == AppLifecycleState.resumed;
     WidgetsBinding.instance.addObserver(this);
+    ComicCoverStore.changes.addListener(_onCustomCoverChanged);
     _schedule();
   }
 
@@ -105,9 +107,16 @@ class _ComicCoverImageState extends State<ComicCoverImage>
     WidgetsBinding.instance.ensureVisualUpdate();
   }
 
+  void _onCustomCoverChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _schedule();
+  }
+
   void _sync() {
     final manager = widget.manager ?? ComicCoverManager.instance;
-    if (manager == null ||
+    if (ComicCoverStore.fileForComic(widget.sourceKey, widget.id) != null ||
+        manager == null ||
         manager.isClosed ||
         !widget.enabled ||
         !_foreground ||
@@ -140,6 +149,7 @@ class _ComicCoverImageState extends State<ComicCoverImage>
 
   @override
   void dispose() {
+    ComicCoverStore.changes.removeListener(_onCustomCoverChanged);
     _release();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -149,17 +159,30 @@ class _ComicCoverImageState extends State<ComicCoverImage>
   Widget build(BuildContext context) {
     _schedule();
     final source = widget.image;
-    final image =
-        validatedComicCoverProvider(
-          widget.manager ?? ComicCoverManager.instance,
-          widget.identity,
-          _snapshot,
-          maxWidth: source is BaseImageProvider ? source.maxDecodeWidth : null,
-          maxHeight: source is BaseImageProvider
-              ? source.maxDecodeHeight
-              : null,
-        ) ??
-        source;
+    final maxWidth = source is BaseImageProvider ? source.maxDecodeWidth : null;
+    final maxHeight = source is BaseImageProvider
+        ? source.maxDecodeHeight
+        : null;
+    final customFile = ComicCoverStore.fileForComic(
+      widget.sourceKey,
+      widget.id,
+    );
+    final image = customFile != null
+        ? CachedImageProvider(
+            'file://${customFile.path}',
+            sourceKey: widget.sourceKey,
+            cid: widget.id,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          )
+        : validatedComicCoverProvider(
+            widget.manager ?? ComicCoverManager.instance,
+            widget.identity,
+            _snapshot,
+            maxWidth: maxWidth,
+            maxHeight: maxHeight,
+          ) ??
+          source;
     return KeyedSubtree(
       key: ValueKey(widget.identity),
       child: widget.builder(image),

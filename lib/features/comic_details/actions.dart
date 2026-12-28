@@ -30,6 +30,7 @@ import 'package:venera_unified/features/search/search_shortcuts.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -565,7 +566,7 @@ abstract mixin class ComicPageActions {
             );
           },
         )
-      else
+      else ...[
         MenuEntry(
           icon: Icons.library_books_outlined,
           text: 'Add to collection'.tl,
@@ -585,6 +586,18 @@ abstract mixin class ComicPageActions {
             ]);
           },
         ),
+        MenuEntry(
+          icon: Icons.image_outlined,
+          text: 'Change cover'.tl,
+          onClick: () => unawaited(_pickCustomCover(target)),
+        ),
+        if (ComicCoverStore.reference(target.sourceKey, target.id) != null)
+          MenuEntry(
+            icon: Icons.restore_outlined,
+            text: 'Restore default cover'.tl,
+            onClick: () => unawaited(_resetCustomCover(target)),
+          ),
+      ],
       if (target.url != null)
         MenuEntry(
           icon: Icons.link,
@@ -603,6 +616,40 @@ abstract mixin class ComicPageActions {
           },
         ),
     ], isValid: () => isComicActive(target));
+  }
+
+  Future<void> _pickCustomCover(ComicDetails target) async {
+    final selected = await selectFile(ext: ComicCoverStore.imageExtensions);
+    if (selected == null) return;
+    try {
+      final file = await selected.prepare();
+      final bytes = await file.readAsBytes();
+      await ComicCoverStore.setBytes(target.sourceKey, target.id, bytes);
+      if (mounted && isComicActive(target)) {
+        context.showMessage(message: 'Cover updated'.tl);
+      }
+    } catch (e, s) {
+      Log.error('ComicCover', e, s);
+      if (mounted) {
+        context.showMessage(message: 'Failed to set the cover'.tl);
+      }
+    } finally {
+      await selected.dispose();
+    }
+  }
+
+  Future<void> _resetCustomCover(ComicDetails target) async {
+    try {
+      await ComicCoverStore.reset(target.sourceKey, target.id);
+      if (mounted && isComicActive(target)) {
+        context.showMessage(message: 'Cover updated'.tl);
+      }
+    } catch (e, s) {
+      Log.error('ComicCover', e, s);
+      if (mounted) {
+        context.showMessage(message: 'Failed to set the cover'.tl);
+      }
+    }
   }
 
   void showComments() {

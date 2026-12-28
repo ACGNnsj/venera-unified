@@ -16,6 +16,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_source/source_data_storage.dart';
 import 'package:venera_unified/features/comic_source/source_transaction_journal.dart';
@@ -210,11 +211,13 @@ Future<DataSyncCommitState> _importAppData(
     // The imported settings decide which covers are restored; an archive that
     // references no cover leaves the local ones untouched.
     final importedSettings = importedAppdata?['settings'];
-    final referencedCovers = ComicCollectionStore.referencedCoverFileNames(
-      importedSettings is Map
-          ? Map<String, dynamic>.from(importedSettings)
-          : null,
-    );
+    final importedSettingsMap = importedSettings is Map
+        ? Map<String, dynamic>.from(importedSettings)
+        : null;
+    final referencedCovers = {
+      ...ComicCollectionStore.referencedCoverFileNames(importedSettingsMap),
+      ...ComicCoverStore.referencedFileNames(importedSettingsMap),
+    };
     if (checkVersion && !force && importedAppdata != null) {
       var importedSettings = importedAppdata["settings"];
       var version = importedSettings is Map
@@ -385,6 +388,7 @@ Future<DataSyncCommitState> _importAppData(
 
     if (importedAppdata != null) {
       await appdata.syncData(importedAppdata);
+      ComicCoverStore.notifyChanged();
     } else {
       // Reopening a repository may have repaired metadata settings.
       await appdata.saveData(false);

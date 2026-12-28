@@ -1184,6 +1184,7 @@
     "foundation/category_descriptor.dart",
     "foundation/comic_archive_contract.dart",
     "foundation/comic_cover.dart",
+    "foundation/comic_cover_store.dart",
     "foundation/comic_descriptor.dart",
     "foundation/comic_layout.dart",
     "foundation/comic_type.dart",

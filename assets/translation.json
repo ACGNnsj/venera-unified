@@ -1735,7 +1735,11 @@
     "Request failed.": "请求失败。",
     "Invalid URL or corrupted data format.": "地址无效或数据格式损坏。",
     "Failed to read or write local file.": "读写本地文件失败。",
-    "Archive or backup file is corrupted or incomplete.": "压缩包或备份文件已损坏或不完整。"
+    "Archive or backup file is corrupted or incomplete.": "压缩包或备份文件已损坏或不完整。",
+    "Change cover": "更换封面",
+    "Set as cover": "设为封面",
+    "Cover updated": "已更新封面",
+    "Restore default cover": "恢复默认封面"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3473,6 +3477,10 @@
     "Request failed.": "請求失敗。",
     "Invalid URL or corrupted data format.": "位址無效或資料格式損毀。",
     "Failed to read or write local file.": "讀寫本機檔案失敗。",
-    "Archive or backup file is corrupted or incomplete.": "壓縮檔或備份檔已損毀或不完整。"
+    "Archive or backup file is corrupted or incomplete.": "壓縮檔或備份檔已損毀或不完整。",
+    "Change cover": "更換封面",
+    "Set as cover": "設為封面",
+    "Cover updated": "已更新封面",
+    "Restore default cover": "還原預設封面"
   }
 }
