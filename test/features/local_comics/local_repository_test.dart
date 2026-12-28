@@ -344,7 +344,7 @@ void main() {
           expect(repository.search(query).first.comicType.value, 24);
         }
         expect(repository.search("' OR 1=1 --"), isEmpty);
-        expect(LocalSortType.fromString('unknown'), LocalSortType.name);
+        expect(LocalSortType.fromString('unknown'), LocalSortType.timeDesc);
       } finally {
         db.close();
       }
