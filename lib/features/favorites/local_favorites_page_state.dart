@@ -121,12 +121,19 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
 
   void _reconcileSelection() {
     if (!_canRefresh || _isFiltering) return;
-    lastSelectedIndex = null;
-    if (selectedComics.isEmpty) return;
+    if (selectedComics.isEmpty) {
+      _resetRange();
+      return;
+    }
     selectedComics = {
       for (final comic in _visibleComics)
         if (selectedComics[comic] == true) comic: true,
     };
+    // Returning from a menu or refreshing covers does not change the anchor.
+    if (!selectedComics.containsKey(_rangeStart)) {
+      _pickingRangeEnd = false;
+      _rangeStart = selectedComics.keys.lastOrNull;
+    }
     if (selectedComics.isEmpty) multiSelectMode = false;
   }
 
@@ -363,19 +370,22 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
       return;
     }
     _setState(() {
-      for (final c in _visibleComics) {
-        if (selectedComics.containsKey(c)) {
-          selectedComics.remove(c);
-        } else {
-          selectedComics[c] = true;
-        }
-      }
+      selectedComics = {
+        for (final comic in _visibleComics)
+          if (selectedComics[comic] != true) comic: true,
+      };
+      _pickingRangeEnd = false;
+      _rangeStart = selectedComics.keys.lastOrNull;
     });
   }
 
   bool _dismissLocalMode() {
     if (!_canReadObservedFolder || _queryOwner?.canPresent != true) {
       return false;
+    }
+    if (_pickingRangeEnd) {
+      _setState(() => _pickingRangeEnd = false);
+      return true;
     }
     if (multiSelectMode) {
       _cancel();
@@ -446,18 +456,10 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
     );
   }
 
-  void _checkExitSelectMode() {
-    if (selectedComics.isEmpty) {
-      _setState(() {
-        multiSelectMode = false;
-      });
-    }
-  }
-
   void _cancel() {
     _setState(() {
       selectedComics.clear();
-      lastSelectedIndex = null;
+      _resetRange();
       multiSelectMode = false;
     });
   }

@@ -78,7 +78,7 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
       }
       _setState(() {
         selectedComics.clear();
-        lastSelectedIndex = null;
+        _resetRange();
         multiSelectMode = true;
       });
     }

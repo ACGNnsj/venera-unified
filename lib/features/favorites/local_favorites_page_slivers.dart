@@ -18,8 +18,27 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
         message: "Cancel".tl,
         child: IconButton(icon: const Icon(Icons.close), onPressed: _cancel),
       ),
-      title: Text("Selected @c comics".tlParams({"c": selectedComics.length})),
+      title: Text(
+        _pickingRangeEnd
+            ? 'Select the end of the range'.tl
+            : "Selected @c comics".tlParams({"c": selectedComics.length}),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       actions: [
+        if (_rangeStart != null && canSelect)
+          IconButton(
+            key: const ValueKey('favorites-select-range'),
+            tooltip: _pickingRangeEnd ? 'Cancel'.tl : 'Select range'.tl,
+            isSelected: _pickingRangeEnd,
+            icon: const Icon(Icons.linear_scale),
+            selectedIcon: Icon(
+              Icons.linear_scale,
+              color: context.colorScheme.primary,
+            ),
+            onPressed: () =>
+                _setState(() => _pickingRangeEnd = !_pickingRangeEnd),
+          ),
         if (inlineSelectionActions) ...[
           IconButton(
             key: const ValueKey('favorites-select-all'),
@@ -294,20 +313,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
           MenuEntry(
             icon: Icons.check,
             text: "Select".tl,
-            onClick: () {
-              _setState(() {
-                if (!multiSelectMode) {
-                  multiSelectMode = true;
-                }
-                if (selectedComics.containsKey(c as FavoriteItem)) {
-                  selectedComics.remove(c);
-                  _checkExitSelectMode();
-                } else {
-                  selectedComics[c] = true;
-                }
-                lastSelectedIndex = _visibleComics.indexOf(c);
-              });
-            },
+            onClick: () => _selectComic(c as FavoriteItem),
           ),
           if (widget.downloadToLocal != null)
             MenuEntry(
@@ -349,15 +355,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
       onTap: (c, heroID) {
         if (!_canUseGrid) return;
         if (multiSelectMode) {
-          _setState(() {
-            if (selectedComics.containsKey(c as FavoriteItem)) {
-              selectedComics.remove(c);
-              _checkExitSelectMode();
-            } else {
-              selectedComics[c] = true;
-            }
-            lastSelectedIndex = _visibleComics.indexOf(c);
-          });
+          _selectComic(c as FavoriteItem);
         } else if (GlobalPreferenceStore(
               appdata.settings,
             ).read(FavoritePreferences.onClickFavorite) ==
@@ -382,39 +380,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
       },
       onLongPressed: (c, heroID) {
         if (!_canUseGrid) return;
-        final visible = _visibleComics;
-        _setState(() {
-          if (!multiSelectMode) {
-            multiSelectMode = true;
-            if (!selectedComics.containsKey(c as FavoriteItem)) {
-              selectedComics[c] = true;
-            }
-            lastSelectedIndex = _visibleComics.indexOf(c);
-          } else {
-            if (lastSelectedIndex != null) {
-              int start = lastSelectedIndex!;
-              int end = visible.indexOf(c as FavoriteItem);
-              if (start > end) {
-                int temp = start;
-                start = end;
-                end = temp;
-              }
-
-              for (int i = start; i <= end; i++) {
-                if (i == lastSelectedIndex) continue;
-
-                var comic = visible[i];
-                if (selectedComics.containsKey(comic)) {
-                  selectedComics.remove(comic);
-                } else {
-                  selectedComics[comic] = true;
-                }
-              }
-            }
-            lastSelectedIndex = visible.indexOf(c as FavoriteItem);
-          }
-          _checkExitSelectMode();
-        });
+        _selectComic(c as FavoriteItem, extend: true);
       },
     );
   }

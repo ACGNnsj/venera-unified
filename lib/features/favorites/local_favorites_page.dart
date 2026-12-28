@@ -115,7 +115,45 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
 
   bool multiSelectMode = false;
 
-  int? lastSelectedIndex;
+  Comic? _rangeStart;
+  bool _pickingRangeEnd = false;
+
+  void _resetRange() {
+    _rangeStart = null;
+    _pickingRangeEnd = false;
+  }
+
+  void _selectComic(FavoriteItem comic, {bool extend = false}) {
+    if (!_canReadObservedFolder || isLoading || _isFiltering || _hasListError) {
+      return;
+    }
+    final visible = _visibleComics;
+    final index = visible.indexOf(comic);
+    if (index < 0) return;
+    final extendSelection =
+        extend || _pickingRangeEnd || HardwareKeyboard.instance.isShiftPressed;
+    final start = extendSelection && _rangeStart != null
+        ? visible.indexWhere((item) => item == _rangeStart)
+        : -1;
+    setState(() {
+      if (start >= 0) {
+        final first = start < index ? start : index;
+        final last = start > index ? start : index;
+        for (var i = first; i <= last; i++) {
+          selectedComics[visible[i]] = true;
+        }
+      } else if (selectedComics.remove(comic) == null) {
+        selectedComics[comic] = true;
+      }
+      multiSelectMode = selectedComics.isNotEmpty;
+      if (selectedComics.containsKey(comic)) {
+        _rangeStart = comic;
+      } else if (_rangeStart == comic) {
+        _rangeStart = selectedComics.keys.lastOrNull;
+      }
+      _pickingRangeEnd = false;
+    });
+  }
 
   late final FavoriteStoreBinding _store;
 
@@ -297,7 +335,7 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
       _cancelMetadataUpdates();
       _filterRequest++;
       selectedComics.clear();
-      lastSelectedIndex = null;
+      _resetRange();
       multiSelectMode = false;
       searchMode = false;
       keyword = '';
@@ -343,7 +381,8 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
     }
     setState(() {
       selectedComics = {for (final comic in _visibleComics) comic: true};
-      lastSelectedIndex = null;
+      _pickingRangeEnd = false;
+      _rangeStart = selectedComics.keys.lastOrNull;
     });
   }
 
