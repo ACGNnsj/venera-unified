@@ -15,13 +15,27 @@ ROOT = Path(__file__).resolve().parents[2]
 RULES = ("avoid_void_async", "unawaited_futures", "discarded_futures")
 
 
+def _safe_extract_zip(snapshot: zipfile.ZipFile, directory: Path) -> None:
+    root = directory.resolve()
+    root.mkdir(parents=True, exist_ok=True)
+    for info in snapshot.infolist():
+        if info.is_dir():
+            continue
+        target = (root / info.filename).resolve()
+        if not target.is_relative_to(root):
+            raise ValueError(f"Unsafe zip entry path: {info.filename}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with snapshot.open(info, "r") as src, target.open("wb") as dst:
+            shutil.copyfileobj(src, dst)
+
+
 def analyze(revision: str, directory: Path) -> set[tuple[str, int, int, str]]:
     # Include relative imports from packages/ and tool/; only lib and test are scored.
     data = subprocess.check_output(
         ["git", "archive", "--format=zip", revision, "--", "*.dart", "pubspec.yaml"], cwd=ROOT,
     )
     with zipfile.ZipFile(io.BytesIO(data)) as snapshot:
-        snapshot.extractall(directory)
+        _safe_extract_zip(snapshot, directory)
     (directory / ".dart_tool").mkdir(exist_ok=True)
     shutil.copyfile(ROOT / ".dart_tool/package_config.json", directory / ".dart_tool/package_config.json")
     (directory / "analysis_options.yaml").write_text(
