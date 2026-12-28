@@ -321,24 +321,32 @@ Future<void> _addFavorite(
         : 'Select a folder'.tl,
     content: '',
     contentBuilder: (dialogContext, enabled) => StatefulBuilder(
-      builder: (context, setState) => ListTile(
-        title: Text('Folder'.tl),
-        trailing: FavoriteFolderSelect(
-          menuOwnerContext: dialogContext,
-          tree: tree,
-          current: selectedFolder,
-          onChanged: !enabled
-              ? null
-              : (name) {
-                  if (!enabled ||
-                      !context.mounted ||
-                      !owner.active ||
-                      isCurrent?.call() == false ||
-                      !currentDatabase()) {
-                    return;
-                  }
-                  setState(() => selectedFolder = name);
-                },
+      builder: (context, setState) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(child: Text('Folder'.tl)),
+            const SizedBox(width: 12),
+            Flexible(
+              child: FavoriteFolderSelect(
+                menuOwnerContext: dialogContext,
+                tree: tree,
+                current: selectedFolder,
+                onChanged: !enabled
+                    ? null
+                    : (name) {
+                        if (!enabled ||
+                            !context.mounted ||
+                            !owner.active ||
+                            isCurrent?.call() == false ||
+                            !currentDatabase()) {
+                          return;
+                        }
+                        setState(() => selectedFolder = name);
+                      },
+              ),
+            ),
+          ],
         ),
       ),
     ),

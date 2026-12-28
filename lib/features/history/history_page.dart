@@ -111,12 +111,13 @@ class _HistoryPageState extends State<_HistoryView> {
   }
 
   void onUpdate() {
-    if (!mounted || !_manager.isInitialized) return;
+    if (!mounted) return;
     setState(() {
       if (_generation != _manager.connectionGeneration) {
         _generation = _manager.connectionGeneration;
         _clearSelection();
       }
+      if (!_manager.isInitialized) return;
       comics = _manager.getAll();
       _updateVisibility(_filterVisible(comics));
     });
