@@ -390,7 +390,7 @@ extension _ContinuousBuild on ContinuousModeState {
         backgroundDecoration: BoxDecoration(color: context.colorScheme.surface),
         childSize: Size(width, height),
         minScale: 1.0,
-        maxScale: 2.5,
+        maxScale: _maxScale,
         strictScale: true,
         controller: photoViewController,
         onScaleUpdate: onScaleUpdate,
