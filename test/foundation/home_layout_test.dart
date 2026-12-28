@@ -130,4 +130,33 @@ void main() {
     );
     expect(localRecord['visible'], isFalse);
   });
+
+  test('normalize and save preserve per-section showThumbnails', () async {
+    useTempDataPath();
+    useStored([
+      {'id': 'history', 'visible': false, 'showThumbnails': false},
+      {'id': 'local', 'visible': true, 'showThumbnails': false},
+      {'id': 'fromFutureVersion', 'visible': true, 'showThumbnails': false},
+    ]);
+    final layout = normalizeHomeLayout();
+    final history = layout.firstWhere((config) => config.id == 'history');
+    final local = layout.firstWhere((config) => config.id == 'local');
+    final readLater = layout.firstWhere((config) => config.id == 'readLater');
+    expect(history.visible, isFalse);
+    expect(history.showThumbnails, isFalse);
+    expect(local.showThumbnails, isFalse);
+    expect(readLater.showThumbnails, isTrue);
+
+    saveHomeLayout(layout);
+    await appdata.saveData(false);
+    final stored = (appdata.settings['homeSections'] as List).cast<Map>();
+    final future = stored.firstWhere(
+      (record) => record['id'] == 'fromFutureVersion',
+    );
+    expect(future['showThumbnails'], isFalse);
+    final readLaterStored = stored.firstWhere(
+      (record) => record['id'] == 'readLater',
+    );
+    expect(readLaterStored.containsKey('showThumbnails'), isFalse);
+  });
 }

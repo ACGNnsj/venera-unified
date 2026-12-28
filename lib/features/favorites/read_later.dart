@@ -57,7 +57,9 @@ class ReadLaterButton extends StatelessWidget {
 }
 
 class ReadLaterSummary extends StatefulWidget {
-  const ReadLaterSummary({super.key});
+  const ReadLaterSummary({super.key, this.showThumbnails = true});
+
+  final bool showThumbnails;
 
   @override
   State<ReadLaterSummary> createState() => _ReadLaterSummaryState();
@@ -107,7 +109,7 @@ class _ReadLaterSummaryState extends State<ReadLaterSummary> {
                           .tl,
                     ),
                   )
-                else
+                else if (widget.showThumbnails)
                   SizedBox(
                     height: 152,
                     child: ListView.builder(

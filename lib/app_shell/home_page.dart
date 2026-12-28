@@ -54,16 +54,20 @@ class _HomePageState extends State<HomePage> {
   ) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id || a[i].visible != b[i].visible) return false;
+      if (a[i].id != b[i].id ||
+          a[i].visible != b[i].visible ||
+          a[i].showThumbnails != b[i].showThumbnails) {
+        return false;
+      }
     }
     return true;
   }
 
-  /// Maps a section id to its sliver. Each gets a [ValueKey] so reordering
+  /// Maps a section config to its sliver. Each gets a [ValueKey] so reordering
   /// preserves the per-section [State]. Must stay in sync with
   /// [kHomeSections].
-  Widget _sectionWidget(String id) {
-    return switch (id) {
+  Widget _sectionWidget(HomeSectionConfig config) {
+    return switch (config.id) {
       'search' => const SearchEntry(key: ValueKey('search')),
       'sync' => const SyncStatusSummary(key: ValueKey('sync')),
       'random' => const RandomComicEntry(key: ValueKey('random')),
@@ -74,11 +78,19 @@ class _HomePageState extends State<HomePage> {
         favoritedIdentities: () => FavoritesScope.read(
           context,
         ).getAllComics().map((item) => (item.id, item.type.value)).toSet(),
+        showThumbnails: config.showThumbnails,
       ),
-      'readLater' => const ReadLaterSummary(key: ValueKey('readLater')),
-      'local' => const LocalComicsSummary(key: ValueKey('local')),
-      'followUpdates' => const FollowUpdatesWidget(
-        key: ValueKey('followUpdates'),
+      'readLater' => ReadLaterSummary(
+        key: const ValueKey('readLater'),
+        showThumbnails: config.showThumbnails,
+      ),
+      'local' => LocalComicsSummary(
+        key: const ValueKey('local'),
+        showThumbnails: config.showThumbnails,
+      ),
+      'followUpdates' => FollowUpdatesWidget(
+        key: const ValueKey('followUpdates'),
+        showThumbnails: config.showThumbnails,
       ),
       'comicSource' => ComicSourceSummary(
         key: const ValueKey('comicSource'),
@@ -97,7 +109,7 @@ class _HomePageState extends State<HomePage> {
       slivers: [
         SliverPadding(padding: EdgeInsets.only(top: context.padding.top)),
         for (var config in layout)
-          if (config.visible) _sectionWidget(config.id),
+          if (config.visible) _sectionWidget(config),
         SliverPadding(padding: EdgeInsets.only(top: context.padding.bottom)),
       ],
     );
