@@ -9,6 +9,7 @@ class ReaderImageSelection {
   const ReaderImageSelection({
     required this.imageKey,
     required this.sourceKey,
+    this.coverSourceKey,
     required this.comicId,
     required this.chapterId,
     required this.title,
@@ -17,11 +18,14 @@ class ReaderImageSelection {
   });
   final String imageKey;
   final String? sourceKey;
+  final String? coverSourceKey;
   final String comicId;
   final String chapterId;
   final String title;
   final int chapter;
   final int imageNumber;
+
+  String? get resolvedCoverSourceKey => coverSourceKey ?? sourceKey;
   ReaderImageAddress get address => ReaderImageAddress(
     imageKey: imageKey,
     sourceKey: sourceKey,

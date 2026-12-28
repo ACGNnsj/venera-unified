@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';

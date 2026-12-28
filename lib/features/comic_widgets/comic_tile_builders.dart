@@ -150,40 +150,64 @@ extension _ComicTileBuilders on ComicTile {
     ImageProvider? image,
     void Function(Object, StackTrace?)? onError,
   }) {
-    final provider = image ?? _findImageProvider(comic);
-    if (provider == null) {
-      return const SizedBox();
-    }
-    // Decode the cover at the tile's own size: a full-resolution bitmap
-    // per tile wastes memory, and the badges on top repaint on scroll.
-    return ComicCoverImage(
-      sourceKey: comic.sourceKey,
-      id: comic.id,
-      url: comic.cover,
-      image: provider,
-      enabled:
-          comic.sourceKey != 'local' &&
-          comic.cover.isNotEmpty &&
-          !comic.cover.startsWith('file://'),
-      useListCover: _comicCoverReuse(comic),
-      builder: (image) => RepaintBoundary(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final cacheWidth = coverCacheWidth(
-              logicalWidth: constraints.maxWidth,
-              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-            );
-            return AnimatedImage(
-              image: image,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
-              cacheWidth: cacheWidth,
-              onError: onError,
-            );
-          },
+    Widget renderCover(ImageProvider provider, String url) {
+      // Decode the cover at the tile's own size: a full-resolution bitmap
+      // per tile wastes memory, and the badges on top repaint on scroll.
+      return ComicCoverImage(
+        sourceKey: comic.sourceKey,
+        id: comic.id,
+        url: url,
+        image: provider,
+        enabled:
+            comic.sourceKey != 'local' &&
+            url.isNotEmpty &&
+            !url.startsWith('file://'),
+        useListCover: _comicCoverReuse(comic),
+        builder: (image) => RepaintBoundary(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cacheWidth = coverCacheWidth(
+                logicalWidth: constraints.maxWidth,
+                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+              );
+              return AnimatedImage(
+                image: image,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                cacheWidth: cacheWidth,
+                onError: onError,
+              );
+            },
+          ),
         ),
-      ),
+      );
+    }
+
+    final provider = image ?? _findImageProvider(comic);
+    if (provider != null) {
+      return renderCover(provider, comic.cover);
+    }
+    return ListenableBuilder(
+      listenable: ComicCoverStore.changes,
+      builder: (context, _) {
+        final customFile = ComicCoverStore.fileForComic(
+          comic.sourceKey,
+          comic.id,
+        );
+        if (customFile == null) {
+          return const SizedBox();
+        }
+        final fileUrl = 'file://${customFile.path}';
+        return renderCover(
+          CachedImageProvider(
+            fileUrl,
+            sourceKey: comic.sourceKey,
+            cid: comic.id,
+          ),
+          fileUrl,
+        );
+      },
     );
   }
 

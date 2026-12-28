@@ -16,6 +16,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_source/source_data_storage.dart';
 import 'package:venera_unified/features/comic_source/source_transaction_journal.dart';
@@ -210,11 +211,9 @@ Future<DataSyncCommitState> _importAppData(
     // The imported settings decide which covers are restored; an archive that
     // references no cover leaves the local ones untouched.
     final importedSettings = importedAppdata?['settings'];
-    final referencedCovers = ComicCollectionStore.referencedCoverFileNames(
-      importedSettings is Map
-          ? Map<String, dynamic>.from(importedSettings)
-          : null,
-    );
+    final importedSettingsMap = importedSettings is Map
+        ? Map<String, dynamic>.from(importedSettings)
+        : null;
     if (checkVersion && !force && importedAppdata != null) {
       var importedSettings = importedAppdata["settings"];
       var version = importedSettings is Map
@@ -303,21 +302,59 @@ Future<DataSyncCommitState> _importAppData(
     );
     final coverDirectory = Directory(coverDir);
     var hasCovers = false;
-    // The local exclusion policy owns the collection field, so the local
-    // covers must survive: the archive's copies never replace them.
-    final keepsLocalCovers = appdata
+    // Collection covers and custom comic covers share collection_covers/.
+    // Determine imported vs. locally retained references independently so
+    // replacing the directory keeps covers for excluded or omitted keys.
+    final excludedFields = appdata
         .splitField(
           SyncConfiguration.readExcludedFields(
             appdata.settings['disableSyncFields'],
           ),
         )
-        .contains(ComicCollectionStore.settingsKey);
-    if (!keepsLocalCovers &&
-        coverDirectory.existsSync() &&
-        referencedCovers.isNotEmpty) {
+        .toSet();
+    final importsCollections =
+        !excludedFields.contains(ComicCollectionStore.settingsKey) &&
+        importedSettingsMap != null &&
+        importedSettingsMap.containsKey(ComicCollectionStore.settingsKey);
+    final importsCustomCovers =
+        !excludedFields.contains(ComicCoverStore.settingsKey) &&
+        importedSettingsMap != null &&
+        importedSettingsMap.containsKey(ComicCoverStore.settingsKey);
+    final importedCovers = <String>{
+      if (importsCollections)
+        ...ComicCollectionStore.referencedCoverFileNames(importedSettingsMap),
+      if (importsCustomCovers)
+        ...ComicCoverStore.referencedFileNames(importedSettingsMap),
+    };
+    final retainedLocalCovers = <String>{
+      if (!importsCollections)
+        ...ComicCollectionStore.referencedCoverFileNames({
+          ComicCollectionStore.settingsKey:
+              appdata.settings[ComicCollectionStore.settingsKey],
+        }),
+      if (!importsCustomCovers)
+        ...ComicCoverStore.referencedFileNames({
+          ComicCoverStore.settingsKey:
+              appdata.settings[ComicCoverStore.settingsKey],
+        }),
+    };
+    if (coverDirectory.existsSync() && importedCovers.isNotEmpty) {
       for (final entity in coverDirectory.listSync()) {
-        if (entity is! File || !referencedCovers.contains(entity.name)) {
+        if (entity is! File || !importedCovers.contains(entity.name)) {
           await entity.deleteIgnoreError(recursive: true);
+        }
+      }
+      final localCoverDir = Directory(
+        FilePath.join(App.dataPath, ComicCollectionStore.coverDirName),
+      );
+      if (localCoverDir.existsSync()) {
+        for (final name in retainedLocalCovers) {
+          final target = File(FilePath.join(coverDir, name));
+          if (target.existsSync()) continue;
+          final source = File(FilePath.join(localCoverDir.path, name));
+          if (source.existsSync()) {
+            await source.copy(target.path);
+          }
         }
       }
       hasCovers = coverDirectory.listSync().isNotEmpty;
@@ -385,6 +422,7 @@ Future<DataSyncCommitState> _importAppData(
 
     if (importedAppdata != null) {
       await appdata.syncData(importedAppdata);
+      ComicCoverStore.notifyChanged();
     } else {
       // Reopening a repository may have repaired metadata settings.
       await appdata.saveData(false);

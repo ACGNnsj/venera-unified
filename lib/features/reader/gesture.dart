@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_work.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -517,6 +519,25 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
                   data: image.bytes,
                   chooseLocation: true,
                 );
+              }),
+            ),
+          ),
+        if (request.canUseImage &&
+            selection?.resolvedCoverSourceKey != null &&
+            !isComicCollectionSourceKey(selection!.resolvedCoverSourceKey))
+          MenuEntry(
+            icon: Icons.photo_album_outlined,
+            text: 'Set as cover'.tl,
+            onClick: () => unawaited(
+              _useImage(request, image, selection, (exported) async {
+                await ComicCoverStore.setBytes(
+                  selection.resolvedCoverSourceKey!,
+                  selection.comicId,
+                  exported.bytes,
+                );
+                if (mounted) {
+                  context.showMessage(message: 'Cover updated'.tl);
+                }
               }),
             ),
           ),

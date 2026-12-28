@@ -26,6 +26,7 @@ import 'package:venera_unified/features/comic_details/thumbnails.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/foundation/comic_cover.dart';
+import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/opencc.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -501,26 +502,37 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
                 height: 144,
                 width: 144 * 0.72,
                 clipBehavior: Clip.antiAlias,
-                child: _cover == null
-                    ? const SizedBox()
-                    : ComicCoverImage(
+                child: ListenableBuilder(
+                  listenable: ComicCoverStore.changes,
+                  builder: (context, _) {
+                    final customFile = ComicCoverStore.fileForComic(
+                      comic.sourceKey,
+                      comic.id,
+                    );
+                    if (_cover == null && customFile == null) {
+                      return const SizedBox();
+                    }
+                    final coverUrl = _cover ?? 'file://${customFile!.path}';
+                    return ComicCoverImage(
+                      sourceKey: comic.sourceKey,
+                      id: comic.id,
+                      url: coverUrl,
+                      useListCover: widget.useListCover,
+                      image: CachedImageProvider(
+                        coverUrl,
                         sourceKey: comic.sourceKey,
-                        id: comic.id,
-                        url: _cover!,
-                        useListCover: widget.useListCover,
-                        image: CachedImageProvider(
-                          _cover!,
-                          sourceKey: comic.sourceKey,
-                          cid: comic.id,
-                          maxWidth: 360,
-                          maxHeight: 480,
-                        ),
-                        builder: (image) => AnimatedImage(
-                          image: image,
-                          width: double.infinity,
-                          height: double.infinity,
-                        ),
+                        cid: comic.id,
+                        maxWidth: 360,
+                        maxHeight: 480,
                       ),
+                      builder: (image) => AnimatedImage(
+                        image: image,
+                        width: double.infinity,
+                        height: double.infinity,
+                      ),
+                    );
+                  },
+                ),
               ),
             ),
           ),
@@ -697,19 +709,33 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   void _viewCover(BuildContext context) {
+    final customFile = ComicCoverStore.fileForComic(comic.sourceKey, comic.id);
     final cover = _cover;
-    if (cover == null) {
+    if (customFile == null && cover == null) {
       return;
     }
     final identity = _coverIdentity;
     final manager = ComicCoverManager.instance;
-    final imageProvider =
-        validatedComicCoverProvider(
-          manager,
-          identity,
-          manager?.snapshotFor(identity),
-        ) ??
-        CachedImageProvider(cover, sourceKey: comic.sourceKey, cid: comic.id);
+    final ImageProvider imageProvider;
+    if (customFile != null) {
+      imageProvider = CachedImageProvider(
+        'file://${customFile.path}',
+        sourceKey: comic.sourceKey,
+        cid: comic.id,
+      );
+    } else {
+      imageProvider =
+          validatedComicCoverProvider(
+            manager,
+            identity,
+            manager?.snapshotFor(identity),
+          ) ??
+          CachedImageProvider(
+            cover!,
+            sourceKey: comic.sourceKey,
+            cid: comic.id,
+          );
+    }
 
     context.to(
       () => ComicCoverViewer(
@@ -721,10 +747,11 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   void _saveCover(BuildContext context) {
+    final customFile = ComicCoverStore.fileForComic(comic.sourceKey, comic.id);
     final cover = _cover;
-    if (cover == null) return;
+    if (customFile == null && cover == null) return;
     final provider = CachedImageProvider(
-      cover,
+      customFile != null ? 'file://${customFile.path}' : cover!,
       sourceKey: comic.sourceKey,
       cid: comic.id,
     );
