@@ -30,6 +30,8 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
 
   void _invalidateDisplay() {
     _displayedCache = null;
+    _allowedCache = null;
+    _allowedInput = null;
     _visibleCache = null;
     _visibleInput = null;
   }
@@ -82,16 +84,34 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
     _reconcileSelection();
   }
 
-  List<FavoriteItem> get _visibleComics {
+  List<FavoriteItem> get _allowedComics {
     final displayed = _displayedComics;
-    if (identical(_visibleInput, displayed) && _visibleCache != null) {
+    if (identical(_allowedInput, displayed) && _allowedCache != null) {
+      return _allowedCache!;
+    }
+    _allowedInput = displayed;
+    final guard = ContentGuard();
+    if (guard.strength != ContentMaskStrength.hide) {
+      return _allowedCache = displayed;
+    }
+    final allowed = displayed
+        .where((comic) => !guard.shouldMask(comic.sourceKey))
+        .toList();
+    return _allowedCache = allowed.length == displayed.length
+        ? displayed
+        : allowed;
+  }
+
+  List<FavoriteItem> get _visibleComics {
+    final allowed = _allowedComics;
+    if (identical(_visibleInput, allowed) && _visibleCache != null) {
       return _visibleCache!;
     }
-    _visibleInput = displayed;
+    _visibleInput = allowed;
     if (!_filterPersonalLists || _keywordFilter.rules.isEmpty) {
-      return _visibleCache = displayed;
+      return _visibleCache = allowed;
     }
-    final visible = displayed
+    final visible = allowed
         .where(
           (comic) => !_blockedCache.putIfAbsent(
             comic,
@@ -99,9 +119,7 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
           ),
         )
         .toList();
-    return _visibleCache = visible.length == displayed.length
-        ? displayed
-        : visible;
+    return _visibleCache = visible.length == allowed.length ? allowed : visible;
   }
 
   void _prepareComicGrid(List<FavoriteItem> input, List<FavoriteItem> visible) {

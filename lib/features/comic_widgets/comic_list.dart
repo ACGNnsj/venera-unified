@@ -46,6 +46,8 @@ class SliverGridComics extends StatefulWidget {
     this.menuBuilder,
     this.onTap,
     this.onLongPressed,
+    void Function(int index, Comic comic, int heroID)? onTapIndex,
+    void Function(int index, Comic comic, int heroID)? onLongPressedIndex,
     this.selections,
     this.showSelectionIndicator = false,
     this.selectionIndicatorEndInset,
@@ -55,7 +57,8 @@ class SliverGridComics extends StatefulWidget {
     this.galleryProgressBuilder,
     this.showHiddenCount = true,
     this.enableContextMenu = true,
-  });
+  }) : _onTapIndex = onTapIndex,
+       _onLongPressedIndex = onLongPressedIndex;
 
   final List<Comic> comics;
 
@@ -82,6 +85,10 @@ class SliverGridComics extends StatefulWidget {
   final void Function(Comic, int heroID)? onTap;
 
   final void Function(Comic, int heroID)? onLongPressed;
+
+  final void Function(int index, Comic comic, int heroID)? _onTapIndex;
+
+  final void Function(int index, Comic comic, int heroID)? _onLongPressedIndex;
 
   final bool useFavoriteDisplaySettings;
 
@@ -276,6 +283,8 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       enableContextMenu: widget.enableContextMenu,
       onTap: widget.onTap,
       onLongPressed: widget.onLongPressed,
+      onTapIndex: widget._onTapIndex,
+      onLongPressedIndex: widget._onLongPressedIndex,
       onBlocked: update,
       displayMode: displayMode,
       galleryColumns: galleryColumns,
@@ -308,6 +317,8 @@ class _SliverGridComics extends StatelessWidget {
     this.enableContextMenu = true,
     this.onTap,
     this.onLongPressed,
+    this.onTapIndex,
+    this.onLongPressedIndex,
     this.onBlocked,
     this.selection,
     required this.showSelectionIndicator,
@@ -339,6 +350,10 @@ class _SliverGridComics extends StatelessWidget {
 
   final void Function(Comic, int heroID)? onLongPressed;
 
+  final void Function(int index, Comic comic, int heroID)? onTapIndex;
+
+  final void Function(int index, Comic comic, int heroID)? onLongPressedIndex;
+
   final VoidCallback? onBlocked;
 
   final ComicTileDisplayMode? displayMode;
@@ -359,16 +374,23 @@ class _SliverGridComics extends StatelessWidget {
             : selection![comics[index]] ?? false;
         Widget comic = ComicTile(
           comic: comics[index],
-          enableLongPressed: !showSelectionIndicator || onLongPressed != null,
+          enableLongPressed:
+              !showSelectionIndicator ||
+              onLongPressed != null ||
+              onLongPressedIndex != null,
           enableContextMenu: enableContextMenu && !showSelectionIndicator,
           badge: badge,
           menuOptions: menuBuilder?.call(comics[index]),
-          onTap: onTap != null
-              ? () => onTap!(comics[index], heroIDs[index])
-              : null,
-          onLongPressed: onLongPressed != null
-              ? () => onLongPressed!(comics[index], heroIDs[index])
-              : null,
+          onTap: onTapIndex != null
+              ? () => onTapIndex!(index, comics[index], heroIDs[index])
+              : (onTap != null
+                    ? () => onTap!(comics[index], heroIDs[index])
+                    : null),
+          onLongPressed: onLongPressedIndex != null
+              ? () => onLongPressedIndex!(index, comics[index], heroIDs[index])
+              : (onLongPressed != null
+                    ? () => onLongPressed!(comics[index], heroIDs[index])
+                    : null),
           onBlocked: onBlocked,
           heroID: heroIDs[index],
           displayMode: displayMode,
@@ -763,7 +785,8 @@ class ComicListState extends State<ComicList> {
               ],
             ).paddingHorizontal(16).paddingVertical(8),
           )
-        else if (_maxPage == null || _data.length < _maxPage!)
+        else if ((_maxPage == null || _data.length < _maxPage!) &&
+            (visible == null || visible.isNotEmpty))
           const SliverListLoadingIndicator(),
         if (widget.trailingSliver != null) widget.trailingSliver!,
       ],

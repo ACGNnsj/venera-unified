@@ -17,6 +17,7 @@ import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -94,20 +95,27 @@ class _HistoryPageState extends State<_HistoryView> {
     super.dispose();
   }
 
+  List<History> _filterAllowed(List<History> source) {
+    final query = _query.trim().toLowerCase();
+    final matched = query.isEmpty
+        ? source
+        : source
+              .where(
+                (c) =>
+                    c.title.toLowerCase().contains(query) ||
+                    c.subtitle.toLowerCase().contains(query),
+              )
+              .toList();
+    final guard = ContentGuard();
+    if (guard.strength != ContentMaskStrength.hide) return matched;
+    return matched.where((c) => !guard.shouldMask(c.sourceKey)).toList();
+  }
+
   List<History> _filterVisible(List<History> source) {
-    final keywordVisible = comicsVisibleByKeyword(
-      source,
+    return comicsVisibleByKeyword(
+      _filterAllowed(source),
       ComicKeywordScope.personal,
     );
-    final query = _query.trim().toLowerCase();
-    if (query.isEmpty) return keywordVisible;
-    return keywordVisible
-        .where(
-          (c) =>
-              c.title.toLowerCase().contains(query) ||
-              c.subtitle.toLowerCase().contains(query),
-        )
-        .toList();
   }
 
   void onUpdate() {
@@ -509,12 +517,19 @@ class _HistoryPageState extends State<_HistoryView> {
   @override
   Widget build(BuildContext context) {
     final query = _query.trim().toLowerCase();
-    final grouped = groupByHistoryBucket(
+    final now = DateTime.now();
+    final allowed = _filterAllowed(comics);
+    final groupedAll = groupByHistoryBucket(
+      allowed,
+      (History h) => h.time,
+      now: now,
+    );
+    final groupedVisible = groupByHistoryBucket(
       _visibleComics,
       (History h) => h.time,
-      now: DateTime.now(),
+      now: now,
     );
-    final orderedBuckets = _buckets.where(grouped.containsKey).toList();
+    final orderedBuckets = _buckets.where(groupedAll.containsKey).toList();
 
     Widget grid(List<History> items, {List<History>? visibleItems}) =>
         SliverGridComics(
@@ -619,21 +634,24 @@ class _HistoryPageState extends State<_HistoryView> {
                 );
               },
             ),
-            if (grouped.isEmpty && query.isNotEmpty)
+            if (orderedBuckets.isEmpty && query.isNotEmpty)
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 48),
                   child: Center(child: Text('No results'.tl)),
                 ),
               )
-            else if (grouped.isEmpty)
-              grid(comics, visibleItems: _visibleComics)
+            else if (orderedBuckets.isEmpty)
+              grid(allowed, visibleItems: _visibleComics)
             else
               for (final bucket in orderedBuckets) ...[
                 SliverToBoxAdapter(
                   child: _HistorySectionHeader(_bucketLabel(bucket)),
                 ),
-                grid(grouped[bucket]!, visibleItems: grouped[bucket]!),
+                grid(
+                  groupedAll[bucket]!,
+                  visibleItems: groupedVisible[bucket] ?? const <History>[],
+                ),
               ],
           ],
         ),

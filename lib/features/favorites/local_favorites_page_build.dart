@@ -60,8 +60,9 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
     }
 
     final displayedComics = _displayedComics;
+    final allowedComics = _allowedComics;
     final visibleComics = _visibleComics;
-    _prepareComicGrid(displayedComics, visibleComics);
+    _prepareComicGrid(allowedComics, visibleComics);
     final compactActions = context.width < changePoint && !isAllFolder;
     final canSelect = _canUseGrid && visibleComics.isNotEmpty;
     final inlineSelectionActions =
@@ -586,7 +587,7 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
           _comicGrid ??= _buildComicGrid(
             context,
             target,
-            displayedComics,
+            allowedComics,
             visibleComics,
           ),
         ],

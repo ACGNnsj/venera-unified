@@ -43,6 +43,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -192,6 +193,8 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
   bool _readingLoading = false;
   Object? _readingError;
   List<FavoriteItem>? _displayedCache;
+  List<FavoriteItem>? _allowedCache;
+  List<FavoriteItem>? _allowedInput;
   List<FavoriteItem>? _visibleCache;
   List<FavoriteItem>? _visibleInput;
   List<FavoriteItem>? _gridInput;
@@ -206,7 +209,15 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
     ComicKeywordScope.personal,
   );
   late var _blockDisplayMode = appdata.settings['comicDisplayMode'];
+  var _contentMaskStrength =
+      appdata.settings[AppPreferences.contentMaskStrength.key];
+  var _sourceContentLevels = _snapshotSourceLevels();
   final _blockedCache = Map<FavoriteItem, bool>.identity();
+
+  static Map<Object?, Object?> _snapshotSourceLevels() {
+    final raw = appdata.settings[AppPreferences.sourceContentLevels.key];
+    return raw is Map ? Map<Object?, Object?>.from(raw) : const {};
+  }
 
   var searchResults = <FavoriteItem>[];
 
@@ -393,14 +404,23 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
       appdata.settings,
       ComicKeywordScope.personal,
     );
+    final contentMaskStrength =
+        appdata.settings[AppPreferences.contentMaskStrength.key];
+    final sourceContentLevels = _snapshotSourceLevels();
     if (_canReadObservedFolder &&
         (!listEquals(filter.rules, _keywordFilter.rules) ||
             displayMode != _blockDisplayMode ||
-            filterPersonalLists != _filterPersonalLists)) {
+            filterPersonalLists != _filterPersonalLists ||
+            contentMaskStrength != _contentMaskStrength ||
+            !mapEquals(sourceContentLevels, _sourceContentLevels))) {
       _keywordFilter = filter;
       _blockDisplayMode = displayMode;
       _filterPersonalLists = filterPersonalLists;
+      _contentMaskStrength = contentMaskStrength;
+      _sourceContentLevels = sourceContentLevels;
       _blockedCache.clear();
+      _allowedCache = null;
+      _allowedInput = null;
       _visibleCache = null;
       _visibleInput = null;
       if (_canRefresh) _setState(_reconcileSelection);

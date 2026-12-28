@@ -1,17 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:rhttp/rhttp.dart' as rhttp;
 import 'package:venera_unified/app_runtime/data_sync.dart';
+import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/sync/app_data_transfer.dart';
 import 'package:venera_unified/features/sync/data_sync_commit.dart';
 import 'package:venera_unified/features/sync/data_sync_controller.dart';
 import 'package:venera_unified/features/sync/data_sync_snapshot.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/network/cookie_jar.dart';
 
 import '../../features/sync/support/sync_library.dart';
 import '../../support/quickjs_test_environment.dart';
@@ -58,9 +62,41 @@ void _expectBranch(bool desktop) {
   expect(favorites.existsFolder('phone'), !desktop);
 }
 
-Future<void> _restoreCopies() async {
+Future<void> _restoreCopies(Directory root) async {
   final owners = <bool>{};
   for (final index in [0, 1]) {
+    final history = HistoryManager();
+    await history.waitForAsyncWrites();
+    history.close();
+    await LocalFavoritesManager().closeAndWait();
+    SingleInstanceCookieJar.instance?.dispose();
+    SingleInstanceCookieJar.instance = null;
+    await ComicSourceManager().closeAndWait();
+
+    final owner = 'restore-$index';
+    final restoreDir = Directory(p.join(root.path, owner))..createSync();
+    App.dataPath = restoreDir.path;
+    await appdata.init();
+    appdata.settings['dataVersion'] = 7;
+    appdata.settings['disableSyncFields'] = '';
+    appdata.searchHistory = [owner];
+    final sources = Directory(p.join(App.dataPath, 'comic_source'))
+      ..createSync();
+    File(
+      p.join(sources.path, 'z-copy_manga.js'),
+    ).writeAsStringSync(syncSourceScript('1.0.0'));
+    File(
+      p.join(sources.path, 'copy_manga.data'),
+    ).writeAsStringSync(jsonEncode({'testValue': owner}));
+    writeSyncLibrary(App.dataPath, owner: owner, newComic: false, page: 1);
+
+    await ComicSourceManager().init();
+    await history.init();
+    await LocalFavoritesManager().init();
+    await LocalFavoritesManager().debugWaitForHashedIdsRefresh();
+    SingleInstanceCookieJar(p.join(App.dataPath, 'cookie.db'));
+    await appdata.saveData(false);
+
     final state = await importSyncAppData(
       _file('copy-$index.venera'),
       force: true,
@@ -86,7 +122,7 @@ void runParticipant({required bool desktop}) {
       await openSyncLibrary(data, owner: device, reopen: true);
       _expectBranch(desktop);
       expect(appdata.implicitData['webdavSyncPending'], isTrue);
-      if (desktop) await _restoreCopies();
+      if (desktop) await _restoreCopies(data);
     } else {
       await data.create();
       await openSyncLibrary(data, owner: device);
