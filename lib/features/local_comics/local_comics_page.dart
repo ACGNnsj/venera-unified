@@ -21,6 +21,7 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/local_comics/downloading_page.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/local_comics/local_comic_size_cache.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
 import 'package:venera_unified/foundation/favorite_item.dart';
