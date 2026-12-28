@@ -74,14 +74,13 @@ bool _isAvif(List<int> data, {bool allowAnimated = true}) {
       if (size < header + 8 || (size - header) % 4 != 0) return false;
       var hasAvif = false;
       var hasAvis = false;
-      void checkBrand(int at) {
+      final major = _fourcc(data, offset + header);
+      if (major == 'avif') hasAvif = true;
+      if (major == 'avis') hasAvis = true;
+      for (var at = offset + header + 8; at + 4 <= offset + size; at += 4) {
         final brand = _fourcc(data, at);
         if (brand == 'avif') hasAvif = true;
         if (brand == 'avis') hasAvis = true;
-      }
-      checkBrand(offset + header);
-      for (var at = offset + header + 8; at + 4 <= offset + size; at += 4) {
-        checkBrand(at);
       }
       if (hasAvis) return allowAnimated;
       return hasAvif;

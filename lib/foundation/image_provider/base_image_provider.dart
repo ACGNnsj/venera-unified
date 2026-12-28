@@ -404,6 +404,7 @@ abstract class BaseImageProvider<T extends BaseImageProvider<T>>
         bytes,
         getTargetSize: resolveTargetSize,
         isCancelled: () => attempt.isCancelled,
+        enableResize: enableResize,
         maxWidth: maxDecodeWidth,
         maxHeight: maxDecodeHeight,
         pixelBudget: decodePixelBudgetLimit,

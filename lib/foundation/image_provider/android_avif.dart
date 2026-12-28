@@ -23,12 +23,15 @@ typedef AndroidAvifPixels = ({
 typedef AndroidAvifDecodeCallback =
     AndroidAvifPixels? Function(
       Uint8List bytes, {
+      bool enableResize,
       int? maxWidth,
       int? maxHeight,
       int? pixelBudget,
     });
 
 const maxAndroidAvifPixels = 32 * 1024 * 1024;
+const _regularMaxImagePixels = 2560 * 1440;
+const _regularMaxSingleEdge = 8192;
 
 /// Test seam for overriding Android native AVIF decoding inside [Isolate.run].
 /// Must be a top-level or static function so it can cross isolate boundaries.
@@ -40,6 +43,7 @@ AndroidAvifDecodeCallback? androidAvifDecoderForTesting;
 ({int width, int height}) computeAndroidAvifDecodeSize(
   int width,
   int height, {
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -55,17 +59,36 @@ AndroidAvifDecodeCallback? androidAvifDecoderForTesting;
     );
     targetWidth = sized.width;
     targetHeight = sized.height;
-  } else if (maxWidth != null || maxHeight != null) {
-    var scale = 1.0;
-    if (maxWidth != null && maxWidth > 0 && targetWidth > maxWidth) {
-      scale = math.min(scale, maxWidth / targetWidth);
+  } else {
+    if (enableResize) {
+      final imageRatio = targetWidth / targetHeight;
+      if (imageRatio > 2 || imageRatio < 0.5) {
+        final longest = math.max(targetWidth, targetHeight);
+        if (longest > _regularMaxSingleEdge) {
+          final ratio = _regularMaxSingleEdge / longest;
+          targetWidth = math.max(1, (targetWidth * ratio).round());
+          targetHeight = math.max(1, (targetHeight * ratio).round());
+        }
+      } else if (targetWidth * targetHeight > _regularMaxImagePixels) {
+        final ratio = math.sqrt(
+          _regularMaxImagePixels / (targetWidth * targetHeight),
+        );
+        targetWidth = math.max(1, (targetWidth * ratio).round());
+        targetHeight = math.max(1, (targetHeight * ratio).round());
+      }
     }
-    if (maxHeight != null && maxHeight > 0 && targetHeight > maxHeight) {
-      scale = math.min(scale, maxHeight / targetHeight);
-    }
-    if (scale < 1.0) {
-      targetWidth = math.max(1, (targetWidth * scale).round());
-      targetHeight = math.max(1, (targetHeight * scale).round());
+    if (maxWidth != null || maxHeight != null) {
+      var scale = 1.0;
+      if (maxWidth != null && maxWidth > 0 && targetWidth > maxWidth) {
+        scale = math.min(scale, maxWidth / targetWidth);
+      }
+      if (maxHeight != null && maxHeight > 0 && targetHeight > maxHeight) {
+        scale = math.min(scale, maxHeight / targetHeight);
+      }
+      if (scale < 1.0) {
+        targetWidth = math.max(1, (targetWidth * scale).round());
+        targetHeight = math.max(1, (targetHeight * scale).round());
+      }
     }
   }
   if (targetWidth * targetHeight > maxAndroidAvifPixels) {
@@ -83,6 +106,7 @@ AndroidAvifDecodeCallback? androidAvifDecoderForTesting;
 /// back to Flutter's default decoder.
 AndroidAvifPixels? decodeAndroidAvif(
   Uint8List bytes, {
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -140,9 +164,10 @@ AndroidAvifPixels? decodeAndroidAvif(
               Int32 Function(Pointer<Void>, Int32),
               int Function(Pointer<Void>, int)
             >('AImageDecoder_set$name')(decoder, value);
-        // Request premultiplied RGBA_8888 (the NDK default) so ui.ImageDescriptor.raw
-        // consumes the pixels directly and AImageDecoder_setTargetSize works on
-        // images with alpha. AImageDecoder_setDataSpace was added in API 31.
+        // Request premultiplied RGBA_8888 (the NDK default) so
+        // ui.ImageDescriptor.raw consumes pixels directly and
+        // AImageDecoder_setTargetSize works on images with alpha.
+        // AImageDecoder_setDataSpace was added in API 31.
         if (set('AndroidBitmapFormat', 1) != 0) {
           return null;
         }
@@ -154,6 +179,7 @@ AndroidAvifPixels? decodeAndroidAvif(
         final target = computeAndroidAvifDecodeSize(
           originalWidth,
           originalHeight,
+          enableResize: enableResize,
           maxWidth: maxWidth,
           maxHeight: maxHeight,
           pixelBudget: pixelBudget,
@@ -206,6 +232,7 @@ bool _nativeBusy = false;
 
 Future<AndroidAvifPixels?> _decodeAndroidAvifQueued(
   Uint8List bytes, {
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -222,6 +249,7 @@ Future<AndroidAvifPixels?> _decodeAndroidAvifQueued(
     return await Isolate.run(
           () => decoder(
             bytes,
+            enableResize: enableResize,
             maxWidth: maxWidth,
             maxHeight: maxHeight,
             pixelBudget: pixelBudget,
@@ -244,6 +272,7 @@ Future<ui.Codec?> decodeAndroidAvifOffUiThread(
   Uint8List bytes, {
   required ui.TargetImageSizeCallback getTargetSize,
   required bool Function() isCancelled,
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -254,6 +283,7 @@ Future<ui.Codec?> decodeAndroidAvifOffUiThread(
   }
   final page = await _decodeAndroidAvifQueued(
     bytes,
+    enableResize: enableResize,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
     pixelBudget: pixelBudget,

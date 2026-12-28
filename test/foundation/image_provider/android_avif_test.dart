@@ -36,6 +36,7 @@ Uint8List _minimalPng() => base64Decode(
 // encoded dimensions.
 AndroidAvifPixels? _workerDownscaleStub(
   Uint8List bytes, {
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -48,12 +49,11 @@ AndroidAvifPixels? _workerDownscaleStub(
   final target = computeAndroidAvifDecodeSize(
     sourceWidth,
     sourceHeight,
+    enableResize: enableResize,
     maxWidth: maxWidth,
     maxHeight: maxHeight,
     pixelBudget: pixelBudget,
   );
-  // Return a tiny 4x2 premultiplied buffer when budget is small, asserting
-  // that the caller's pixelBudget was forwarded into the worker.
   if (pixelBudget != 8) {
     throw StateError('Expected pixelBudget=8, got $pixelBudget');
   }
@@ -71,6 +71,7 @@ AndroidAvifPixels? _workerDownscaleStub(
 
 AndroidAvifPixels? _workerReturnNullStub(
   Uint8List bytes, {
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -78,6 +79,7 @@ AndroidAvifPixels? _workerReturnNullStub(
 
 AndroidAvifPixels? _workerShouldNotRunStub(
   Uint8List bytes, {
+  bool enableResize = false,
   int? maxWidth,
   int? maxHeight,
   int? pixelBudget,
@@ -85,11 +87,7 @@ AndroidAvifPixels? _workerShouldNotRunStub(
 
 class _MemoryTestImageProvider
     extends BaseImageProvider<_MemoryTestImageProvider> {
-  const _MemoryTestImageProvider(
-    this.key,
-    this.bytes, {
-    this.pixelBudgetLimit,
-  });
+  const _MemoryTestImageProvider(this.key, this.bytes, {this.pixelBudgetLimit});
 
   @override
   final String key;
@@ -130,15 +128,34 @@ void main() {
   });
 
   test(
-    'computeAndroidAvifDecodeSize enforces pixelBudget, max bounds, and 32MP cap',
+    'computeAndroidAvifDecodeSize enforces TV budget, regular resize, max bounds, and 32MP cap',
     () {
-      // TV low-memory pixelBudget caps before allocation.
+      // TV low-memory pixelBudget takes precedence and caps before allocation.
       final budgeted = computeAndroidAvifDecodeSize(
         4096,
         6144,
+        enableResize: true,
         pixelBudget: 1920 * 1080,
       );
       expect(budgeted.width * budgeted.height, lessThanOrEqualTo(1920 * 1080));
+
+      // Regular reader resize limits standard aspect pages to ~3.7MP and
+      // extreme-aspect strips to an 8192px longest edge.
+      final regularPage = computeAndroidAvifDecodeSize(
+        4096,
+        6144,
+        enableResize: true,
+      );
+      expect(
+        regularPage.width * regularPage.height,
+        lessThanOrEqualTo(2560 * 1440 + 4000),
+      );
+      final extremeStrip = computeAndroidAvifDecodeSize(
+        1000,
+        16384,
+        enableResize: true,
+      );
+      expect(extremeStrip, (width: 500, height: 8192));
 
       // Provider maxWidth/maxHeight bounds preserve aspect ratio.
       final bounded = computeAndroidAvifDecodeSize(
