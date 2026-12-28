@@ -102,4 +102,33 @@ void main() {
     expect(find.byType(SelectableText), findsOneWidget);
     expect(find.text('Summary\n\nRaw error: x'), findsOneWidget);
   });
+
+  test('redacts passwords containing / or @ in URLs', () {
+    final slashUrl = formatUserError(
+      'SocketException: https://user:pa/ss@dav.example.com/path',
+    );
+    expect(slashUrl, contains('https://***@dav.example.com/path'));
+    expect(slashUrl, isNot(contains('pa/ss')));
+
+    final atUrl = formatUserError(
+      'SocketException: https://user:p@ss@dav.example.com/path',
+    );
+    expect(atUrl, contains('https://***@dav.example.com/path'));
+    expect(atUrl, isNot(contains('p@ss')));
+  });
+
+  test('formats serialized Dio, FormatException, and FileSystemException', () {
+    final dioText = formatUserError(
+      'DioException [bad response]: This exception was thrown because '
+      'the response has a status code of 403 and RequestOptions.validateStatus',
+    );
+    expect(dioText, contains('HTTP 403'));
+    expect(dioText, contains('Raw error:'));
+
+    final fmtText = formatUserError('FormatException: Unexpected character');
+    expect(fmtText, contains('corrupted data format'));
+
+    final fsText = formatUserError('FileSystemException: Cannot open file');
+    expect(fsText, contains('local file'));
+  });
 }

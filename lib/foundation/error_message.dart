@@ -14,8 +14,11 @@ const String _connectFailedMessage =
     'Failed to connect to the server. Check your network connection and server URL.';
 
 final _stackFrameLine = RegExp(r'^#\d+\s');
-final _urlCredentials = RegExp(r'://[^/@\s]+@');
-final _statusCodePattern = RegExp(r'Invalid Status Code:?\s*(\d+)');
+final _urlCredentials = RegExp(r'://[^\s]*@(?=[^\s/]*(?:/|\s|$))');
+final _statusCodePattern = RegExp(
+  r'(?:Invalid Status Code:?\s*|status code of\s+)(\d+)',
+  caseSensitive: false,
+);
 final _networkContextPattern = RegExp(
   r'dioexception|rhttp|socketexception|httpexception|invalid status code|connection |failed host lookup|failed to lookup|dns error|xmlparserexception|xmlexception|handshakeexception|tlsexception',
 );
@@ -73,7 +76,8 @@ bool _isAlreadyFormatted(String raw) =>
 String _withRawDetail(String summary, Object? detail) {
   final compact = _compactRawDetail(detail);
   if (compact.isEmpty) return summary;
-  return '$summary\n\n${trUserError('Raw error: @detail', {'detail': compact})}';
+  final detailText = trUserError('Raw error: @detail', {'detail': compact});
+  return '$summary\n\n$detailText';
 }
 
 String? _classifyNetworkDetail(String lowerDetail) {
@@ -165,7 +169,9 @@ String _formatHttpStatusCode(int? statusCode) {
         );
       }
       if (statusCode != null) {
-        return trUserError('Server returned HTTP @code.', {'code': '$statusCode'});
+        return trUserError('Server returned HTTP @code.', {
+          'code': '$statusCode',
+        });
       }
       return trUserError('Server returned an invalid response.');
   }
@@ -238,6 +244,11 @@ String formatUserError(Object error) {
           ),
           raw,
         );
+      case DioExceptionType.transformTimeout:
+        return _withRawDetail(
+          trUserError('Operation timed out. Please try again later.'),
+          raw,
+        );
       case DioExceptionType.cancel:
         return _withRawDetail(trUserError('Request was cancelled.'), raw);
       case DioExceptionType.badCertificate:
@@ -295,6 +306,20 @@ String formatUserError(Object error) {
   if (lower.contains('archiveexception')) {
     return _withRawDetail(
       trUserError('Archive or backup file is corrupted or incomplete.'),
+      rawText,
+    );
+  }
+  if (lower.startsWith('formatexception:')) {
+    return _withRawDetail(
+      trUserError('Invalid URL or corrupted data format.'),
+      rawText,
+    );
+  }
+  if (lower.startsWith('filesystemexception:') ||
+      lower.startsWith('pathnotfoundexception:') ||
+      lower.startsWith('pathaccessexception:')) {
+    return _withRawDetail(
+      trUserError('Failed to read or write local file.'),
       rawText,
     );
   }
