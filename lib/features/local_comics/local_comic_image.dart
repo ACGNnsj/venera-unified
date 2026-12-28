@@ -34,10 +34,11 @@ class LocalComicImageProvider
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
     checkStop();
-    final useSafCoverCache = isGenericSafDirectory(comic.baseDir);
+    final baseDir = comicDirectory.path;
+    final useSafCoverCache = isGenericSafDirectory(baseDir);
     if (useSafCoverCache) {
       final cached = await LocalCoverCache.instance.read(
-        baseDir: comic.baseDir,
+        baseDir: baseDir,
         cover: comic.cover,
       );
       checkStop();
@@ -70,7 +71,7 @@ class LocalComicImageProvider
     if (useSafCoverCache) {
       unawaited(
         LocalCoverCache.instance.write(
-          baseDir: comic.baseDir,
+          baseDir: baseDir,
           cover: comic.cover,
           bytes: data,
         ),
