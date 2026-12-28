@@ -16,6 +16,7 @@ import 'package:venera_unified/features/history/history_grouping.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/log.dart';
