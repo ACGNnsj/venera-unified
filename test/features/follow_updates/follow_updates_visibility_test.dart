@@ -10,7 +10,6 @@ import 'package:venera_unified/features/follow_updates/follow_updates.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
-import 'package:venera_unified/foundation/keyword_filter.dart';
 
 class _FakeFavorites extends Fake implements LocalFavoritesManager {
   _FakeFavorites(this.comics);
