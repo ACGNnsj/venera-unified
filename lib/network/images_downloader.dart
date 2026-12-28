@@ -404,6 +404,9 @@ abstract class ImageDownloader {
     return sha256.convert(utf8.encode(payload)).toString();
   }
 
+  static bool _isCacheableSourceKey(String? sourceKey) =>
+      sourceKey == null || !sourceKey.startsWith('Unknown:');
+
   static Stream<ImageDownloadProgress> _loadThumbnail(
     String url,
     String? sourceKey,
@@ -412,8 +415,9 @@ abstract class ImageDownloader {
     _ThumbnailRecoveryBudget budget,
   ) async* {
     scope.check();
+    final canCache = _isCacheableSourceKey(sourceKey);
     final cacheKey = "$url@$sourceKey${cid != null ? '@$cid' : ''}";
-    final cache = await CacheManager().findCache(cacheKey);
+    final cache = canCache ? await CacheManager().findCache(cacheKey) : null;
 
     scope.check();
     if (cache != null) {
@@ -541,7 +545,9 @@ abstract class ImageDownloader {
         // repair a cache write, and the HTTP client has already finished.
         scope.check();
         final bytes = downloaded!;
-        await CacheManager().writeCache(cacheKey, bytes);
+        if (canCache) {
+          await CacheManager().writeCache(cacheKey, bytes);
+        }
         scope.check();
         yield ImageDownloadProgress(
           currentBytes: bytes.length,
@@ -601,8 +607,9 @@ abstract class ImageDownloader {
     RequestScope? scope,
   }) async* {
     scope?.check();
+    final canCache = _isCacheableSourceKey(sourceKey);
     final cacheKey = "$imageKey@$sourceKey@$cid@$eid";
-    final cache = await CacheManager().findCache(cacheKey);
+    final cache = canCache ? await CacheManager().findCache(cacheKey) : null;
 
     scope?.check();
     if (cache != null) {
@@ -707,7 +714,9 @@ abstract class ImageDownloader {
             }
 
             scope?.check();
-            await CacheManager().writeCache(cacheKey, data);
+            if (canCache) {
+              await CacheManager().writeCache(cacheKey, data);
+            }
             scope?.check();
             yield ImageDownloadProgress(
               currentBytes: data.length,
