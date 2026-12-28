@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:venera_unified/foundation/global_preference_store.dart';
 
 import 'dart:async';
@@ -160,11 +161,15 @@ class AppDio with DioMixin {
 
   AppDio.forImages([BaseOptions? options]) : this._(options, true);
 
+  @visibleForTesting
+  static HttpClientAdapter Function(bool allowImageHttp3Fallback)?
+  debugHttpClientAdapterFactory;
+
   AppDio._(BaseOptions? options, bool allowImageHttp3Fallback) {
     this.options = options ?? BaseOptions();
-    httpClientAdapter = RHttpAdapter(
-      allowImageHttp3Fallback: allowImageHttp3Fallback,
-    );
+    httpClientAdapter =
+        debugHttpClientAdapterFactory?.call(allowImageHttp3Fallback) ??
+        RHttpAdapter(allowImageHttp3Fallback: allowImageHttp3Fallback);
     if (App.isInitialized) {
       final cache = NetworkCacheInterceptor(this);
       interceptors.add(cache.captureRequests);

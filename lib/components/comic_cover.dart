@@ -112,6 +112,7 @@ class _ComicCoverImageState extends State<ComicCoverImage>
         !widget.enabled ||
         !_foreground ||
         widget.sourceKey == 'local' ||
+        widget.sourceKey.startsWith('Unknown:') ||
         widget.url.startsWith('file://')) {
       _release();
       return;

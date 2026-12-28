@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/io.dart';
 import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/operation_failure.dart';
+import 'package:venera_unified/network/app_dio.dart';
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/network/shared_image_requests.dart';
 
@@ -338,6 +340,7 @@ void main() {
       CacheManager.instance = cache;
       previousProxy = appdata.settings['proxy'];
       appdata.settings['proxy'] = 'direct';
+      AppDio.debugHttpClientAdapterFactory = (_) => IOHttpClientAdapter();
       requestCount = 0;
       server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       serverSub = server.listen((request) async {
@@ -351,6 +354,7 @@ void main() {
       await ImageDownloader.cancelAllLoadingImages();
       await serverSub.cancel();
       await server.close(force: true);
+      AppDio.debugHttpClientAdapterFactory = null;
       appdata.settings['proxy'] = previousProxy;
       CacheManager.instance = previousCache;
       await cache.dispose();
