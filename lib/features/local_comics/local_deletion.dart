@@ -67,6 +67,8 @@ extension LocalDeletion on LocalManager {
     final updated = find(c.id, c.comicType);
     if (updated != null) {
       await writeLocalChapterNames(updated, baseDir: updated.baseDir);
+    } else {
+      await deleteLocalChapterNames(c.baseDir);
     }
     _notify();
   }

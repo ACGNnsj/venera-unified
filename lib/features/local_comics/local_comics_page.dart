@@ -85,7 +85,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     if (mounted) setState(reconcileSelection);
   }
 
-  void update() {
+  void _onHistoryChanged() => update(clearSizes: false);
+
+  void update({bool clearSizes = true}) {
     if (!mounted) return;
     setState(() {
       _historyTimes = LocalManager.readHistoryTimes();
@@ -97,7 +99,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
               historyTimes: _historyTimes,
             );
       reconcileSelection();
-      _sizes.clear();
+      if (clearSizes) _sizes.clear();
     });
   }
 
@@ -109,7 +111,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     _historyTimes = LocalManager.readHistoryTimes();
     comics = LocalManager().getComics(sortType, historyTimes: _historyTimes);
     LocalManager().addListener(update);
-    LocalManager.historyChanges?.addListener(update);
+    LocalManager.historyChanges?.addListener(_onHistoryChanged);
     appdata.settings.addListener(onSettingsChanged);
     super.initState();
   }
@@ -117,7 +119,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   @override
   void dispose() {
     LocalManager().removeListener(update);
-    LocalManager.historyChanges?.removeListener(update);
+    LocalManager.historyChanges?.removeListener(_onHistoryChanged);
     appdata.settings.removeListener(onSettingsChanged);
     super.dispose();
   }

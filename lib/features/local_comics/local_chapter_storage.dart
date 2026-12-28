@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:venera_saf/venera_saf.dart';
 import 'package:venera_unified/features/comic_storage/comic_storage.dart';
-import 'package:venera_unified/foundation/file_system.dart' show FilePath;
+import 'package:venera_unified/foundation/file_system.dart';
 import 'package:venera_unified/foundation/log.dart';
 
 import 'local_comic_model.dart';

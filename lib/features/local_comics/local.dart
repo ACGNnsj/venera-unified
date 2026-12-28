@@ -416,6 +416,14 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
       failure = error;
     }
     _rememberComic(comic, id: id);
+    if (comic.hasChapters && comic.downloadedChapters.isNotEmpty) {
+      unawaited(
+        writeLocalChapterNames(
+          comic,
+          baseDir: _resolveComicDirectory(comic.directory, path),
+        ),
+      );
+    }
     try {
       notifyListeners();
     } catch (error, stack) {
@@ -610,10 +618,11 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   late final _downloadQueue = DownloadQueue(
     commitComic: (comic) {
       _repository.add(comic);
+      final saved = find(comic.id, comic.comicType) ?? comic;
       unawaited(
         writeLocalChapterNames(
-          comic,
-          baseDir: _resolveComicDirectory(comic.directory, path),
+          saved,
+          baseDir: _resolveComicDirectory(saved.directory, path),
         ),
       );
     },
