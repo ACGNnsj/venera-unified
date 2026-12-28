@@ -57,6 +57,7 @@ class LocalComicSizeCache {
 
   final Map<String, _CachedComicSize> _entries = {};
   final Map<String, Future<int>> _inFlight = {};
+  final Map<String, int> _keyGeneration = {};
   final Queue<void Function()> _queue = Queue<void Function()>();
 
   bool _loaded = false;
@@ -125,6 +126,7 @@ class LocalComicSizeCache {
     if (existing != null) return existing;
 
     final gen = _generation;
+    final keyGen = _keyGeneration[key] ?? 0;
     final completer = Completer<int>();
     _inFlight[key] = completer.future;
 
@@ -134,7 +136,7 @@ class LocalComicSizeCache {
       fn(baseDir)
           .then(
             (bytes) {
-              if (gen == _generation) {
+              if (gen == _generation && (_keyGeneration[key] ?? 0) == keyGen) {
                 _entries[key] = _CachedComicSize(bytes: bytes, signature: sig);
                 _scheduleFlush();
               }
@@ -172,6 +174,7 @@ class LocalComicSizeCache {
   }
 
   void invalidate(String baseDir) {
+    _keyGeneration[baseDir] = (_keyGeneration[baseDir] ?? 0) + 1;
     final removed = _entries.remove(baseDir);
     _inFlight.remove(baseDir);
     if (removed != null) {
@@ -236,6 +239,7 @@ class LocalComicSizeCache {
     _loading = null;
     _entries.clear();
     _inFlight.clear();
+    _keyGeneration.clear();
     try {
       final file = _cacheFile;
       if (await file.exists()) {

@@ -131,6 +131,15 @@ extension LocalDeletion on LocalManager {
       rethrow;
     }
 
+    for (final comic in comics) {
+      LocalComicSizeCache.instance.invalidate(comic.baseDir);
+      unawaited(
+        LocalCoverCache.instance.evict(
+          baseDir: comic.baseDir,
+          cover: comic.cover,
+        ),
+      );
+    }
     _notify();
   }
 
