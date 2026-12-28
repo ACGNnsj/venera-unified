@@ -70,10 +70,8 @@ void main() {
       appdata.settings['language'] = 'en-US';
       addTearDown(() => appdata.settings['language'] = oldLanguage);
 
-      final dir = (await tester.runAsync(
-        () => Directory.systemTemp.createTemp('debug-cache-breakdown-'),
-      ))!;
-      addTearDown(() => tester.runAsync(() => dir.delete(recursive: true)));
+      final dir = Directory.systemTemp.createTempSync('debug-cache-breakdown-');
+      addTearDown(() => dir.deleteSync(recursive: true));
 
       void writeSample(String relativePath, int length, int fill) {
         final file = File('${dir.path}/$relativePath');
@@ -116,9 +114,9 @@ void main() {
       await tester.pump();
 
       for (var i = 0; i < 40; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 25)),
-        );
+        await tester.runAsync(() async {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        });
         await tester.pump();
         if (find.text('Tap Measure disk below').evaluate().isEmpty) {
           break;
