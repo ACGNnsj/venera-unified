@@ -102,10 +102,7 @@ class NativeDiagnostics {
     try {
       final result = await _channel.invokeMethod<Object?>(
         'getLastProcessExit',
-        {
-          'withTrace': withTrace,
-          if (expectedAt != null) 'expectedAt': expectedAt,
-        },
+        {'withTrace': withTrace, 'expectedAt': ?expectedAt},
       );
       return ProcessExitEvidence.fromMap(result);
     } on MissingPluginException {

@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_unified/components/appbar.dart';
-import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/session_guard.dart';
 import 'package:venera_unified/foundation/translations.dart';
