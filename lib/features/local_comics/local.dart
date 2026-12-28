@@ -623,7 +623,9 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
       final saved = find(comic.id, comic.comicType) ?? comic;
       final savedDir = _resolveComicDirectory(saved.directory, path);
       LocalComicSizeCache.instance.invalidate(savedDir);
-      unawaited(LocalCoverCache.instance.evict(saved));
+      unawaited(
+        LocalCoverCache.instance.evict(baseDir: savedDir, cover: saved.cover),
+      );
       unawaited(writeLocalChapterNames(saved, baseDir: savedDir));
     },
     notifyChanged: notifyListeners,

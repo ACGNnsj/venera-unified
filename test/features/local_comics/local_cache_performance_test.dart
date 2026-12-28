@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/local_comics/local_comic_model.dart';
 import 'package:venera_unified/features/local_comics/local_comic_size_cache.dart';
 import 'package:venera_unified/features/local_comics/local_cover_cache.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -38,9 +38,11 @@ void main() {
       cachePathProvider: () => dir.path,
       flushDelay: const Duration(milliseconds: 10),
     );
-    final comic = _comic('1', '${dir.path}/comic_1');
+    final baseDir = '${dir.path}/comic_1';
+    final comic = _comic('1', baseDir);
     final first = await cache1.getOrCompute(
       comic,
+      baseDir: baseDir,
       compute: (_) async {
         calls++;
         return 4096;
@@ -54,6 +56,7 @@ void main() {
     final cache2 = LocalComicSizeCache(cachePathProvider: () => dir.path);
     final second = await cache2.getOrCompute(
       comic,
+      baseDir: baseDir,
       compute: (_) async {
         calls++;
         return 9999;
@@ -65,11 +68,12 @@ void main() {
     // Adding a chapter changes the signature and triggers recomputation.
     final updated = _comic(
       '1',
-      '${dir.path}/comic_1',
+      baseDir,
       downloadedChapters: const ['c1', 'c2'],
     );
     final third = await cache2.getOrCompute(
       updated,
+      baseDir: baseDir,
       compute: (_) async {
         calls++;
         return 8192;
@@ -95,10 +99,12 @@ void main() {
     final gates = List.generate(4, (_) => Completer<void>());
     final futures = <Future<int>>[];
     for (var i = 0; i < 4; i++) {
-      final comic = _comic('$i', '${dir.path}/c_$i');
+      final baseDir = '${dir.path}/c_$i';
+      final comic = _comic('$i', baseDir);
       futures.add(
         cache.getOrCompute(
           comic,
+          baseDir: baseDir,
           compute: (_) async {
             active++;
             if (active > peak) peak = active;
@@ -126,18 +132,19 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
 
     final cache = LocalCoverCache(cachePathProvider: () => dir.path);
-    final comic = _comic('cover1', 'android://primary:Comics/c1');
-    expect(await cache.read(comic), isNull);
+    const baseDir = 'android://primary:Comics/c1';
+    const cover = 'cover.jpg';
+    expect(await cache.read(baseDir: baseDir, cover: cover), isNull);
 
     final bytes = Uint8List.fromList([1, 2, 3, 4, 5]);
-    await cache.write(comic, bytes);
-    expect(await cache.read(comic), bytes);
+    await cache.write(baseDir: baseDir, cover: cover, bytes: bytes);
+    expect(await cache.read(baseDir: baseDir, cover: cover), bytes);
 
-    await cache.evict(comic);
-    expect(await cache.read(comic), isNull);
+    await cache.evict(baseDir: baseDir, cover: cover);
+    expect(await cache.read(baseDir: baseDir, cover: cover), isNull);
 
-    await cache.write(comic, bytes);
+    await cache.write(baseDir: baseDir, cover: cover, bytes: bytes);
     await cache.clear();
-    expect(await cache.read(comic), isNull);
+    expect(await cache.read(baseDir: baseDir, cover: cover), isNull);
   });
 }

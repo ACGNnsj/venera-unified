@@ -36,7 +36,10 @@ class LocalComicImageProvider
     checkStop();
     final useSafCoverCache = isGenericSafDirectory(comic.baseDir);
     if (useSafCoverCache) {
-      final cached = await LocalCoverCache.instance.read(comic);
+      final cached = await LocalCoverCache.instance.read(
+        baseDir: comic.baseDir,
+        cover: comic.cover,
+      );
       checkStop();
       if (cached != null) {
         return cached;
@@ -65,7 +68,13 @@ class LocalComicImageProvider
     }
     checkStop();
     if (useSafCoverCache) {
-      unawaited(LocalCoverCache.instance.write(comic, data));
+      unawaited(
+        LocalCoverCache.instance.write(
+          baseDir: comic.baseDir,
+          cover: comic.cover,
+          bytes: data,
+        ),
+      );
     }
     return data;
   }

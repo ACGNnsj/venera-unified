@@ -6,10 +6,20 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 
-import 'local.dart';
+import 'local_comic_model.dart';
 
 const _sizeCacheFileName = 'local_comic_sizes.json';
 const _defaultMaxConcurrency = 3;
+
+Future<int> _computeDirectorySize(String baseDir) async {
+  var bytes = 0;
+  await for (final entity in Directory(
+    baseDir,
+  ).list(recursive: true, followLinks: false)) {
+    if (entity is File) bytes += await entity.length();
+  }
+  return bytes;
+}
 
 class _CachedComicSize {
   const _CachedComicSize({required this.bytes, required this.signature});
@@ -100,10 +110,11 @@ class LocalComicSizeCache {
 
   Future<int> getOrCompute(
     LocalComic comic, {
-    Future<int> Function(LocalComic)? compute,
+    required String baseDir,
+    Future<int> Function(String baseDir)? compute,
   }) async {
     await _ensureLoaded();
-    final key = comic.baseDir;
+    final key = baseDir;
     final sig = signatureFor(comic);
     final cached = _entries[key];
     if (cached != null && cached.signature == sig) {
@@ -119,16 +130,16 @@ class LocalComicSizeCache {
 
     void start() {
       _activeWorkers++;
-      final fn = compute ?? localComicDirectorySize;
-      fn(comic)
+      final fn = compute ?? _computeDirectorySize;
+      fn(baseDir)
           .then(
             (bytes) {
-          if (gen == _generation) {
-            _entries[key] = _CachedComicSize(bytes: bytes, signature: sig);
-            _scheduleFlush();
-          }
-          if (!completer.isCompleted) completer.complete(bytes);
-        },
+              if (gen == _generation) {
+                _entries[key] = _CachedComicSize(bytes: bytes, signature: sig);
+                _scheduleFlush();
+              }
+              if (!completer.isCompleted) completer.complete(bytes);
+            },
             onError: (Object error, StackTrace stack) {
               if (!completer.isCompleted) {
                 completer.completeError(error, stack);

@@ -403,7 +403,10 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                   FutureBuilder<int>(
                     future: _sizes.putIfAbsent(
                       comic.baseDir,
-                      () => LocalComicSizeCache.instance.getOrCompute(comic),
+                      () => LocalComicSizeCache.instance.getOrCompute(
+                        comic,
+                        baseDir: comic.baseDir,
+                      ),
                     ),
                     builder: (context, snapshot) {
                       final sizeText = snapshot.hasData
