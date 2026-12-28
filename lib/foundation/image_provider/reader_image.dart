@@ -119,6 +119,9 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
   }
 
   @override
+  int? get decodePixelBudgetLimit => decodePixelBudget;
+
+  @override
   TargetImageSize targetSizeForImage(int width, int height) {
     final budget = decodePixelBudget;
     if (budget == null) return super.targetSizeForImage(width, height);
