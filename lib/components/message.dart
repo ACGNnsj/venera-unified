@@ -107,14 +107,17 @@ class _ToastOverlay extends StatelessWidget {
               children: [
                 if (toast.icon != null) toast.icon!.paddingRight(8),
                 Expanded(
-                  child: Text(
-                    toast.message,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 220),
+                    child: SingleChildScrollView(
+                      child: Text(
+                        toast.message,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
                     ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (toast.trailing != null) toast.trailing!.paddingLeft(8),
@@ -222,12 +225,30 @@ class OverlayWidgetState extends State<OverlayWidget> {
   }
 }
 
+class _ScrollableSelectableText extends StatelessWidget {
+  const _ScrollableSelectableText(this.text, {required this.maxHeight});
+
+  final String text;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: SelectableText(text),
+      ),
+    );
+  }
+}
+
 void showDialogMessage(BuildContext context, String title, String message) {
   showDialog(
     context: context,
     builder: (context) => ContentDialog(
       title: title,
-      content: Text(message).paddingHorizontal(16),
+      content: _ScrollableSelectableText(message, maxHeight: 360),
       actions: [FilledButton(onPressed: context.pop, child: Text("OK".tl))],
     ),
   );
