@@ -91,12 +91,12 @@ void main() {
     previousFolder = appdata.settings['followUpdatesFolder'];
     previousFilterPersonal = appdata.settings['filterPersonalComicLists'];
     previousBlockedWords = appdata.settings['blockedWords'];
-    previousKeywordRules = appdata.settings['blockedComicKeywordRules'];
+    previousKeywordRules = appdata.settings['blockedWordRules'];
     previousMaskStrength = appdata.settings['contentMaskStrength'];
     appdata.settings['followUpdatesFolder'] = 'following';
     appdata.settings['filterPersonalComicLists'] = true;
     appdata.settings['blockedWords'] = <String>['spoiler'];
-    appdata.settings['blockedComicKeywordRules'] = <String, dynamic>{};
+    appdata.settings['blockedWordRules'] = <String, dynamic>{};
     appdata.settings['contentMaskStrength'] = 'off';
   });
 
@@ -104,7 +104,7 @@ void main() {
     appdata.settings['followUpdatesFolder'] = previousFolder;
     appdata.settings['filterPersonalComicLists'] = previousFilterPersonal;
     appdata.settings['blockedWords'] = previousBlockedWords;
-    appdata.settings['blockedComicKeywordRules'] = previousKeywordRules;
+    appdata.settings['blockedWordRules'] = previousKeywordRules;
     appdata.settings['contentMaskStrength'] = previousMaskStrength;
   });
 
@@ -117,14 +117,14 @@ void main() {
       expect(debugIsFollowUpdateItemVisible(hidden), isFalse);
 
       // Blur rules keep the comic visible in update counts and notifications.
-      appdata.settings['blockedComicKeywordRules'] = {
+      appdata.settings['blockedWordRules'] = {
         'spoiler': {'action': KeywordRuleAction.blur.name},
       };
       expect(debugIsFollowUpdateItemVisible(hidden), isTrue);
 
       // Source-qualified exactId rules match `${sourceKey}@${id}`.
       appdata.settings['blockedWords'] = <String>['exactId:local@1'];
-      appdata.settings['blockedComicKeywordRules'] = <String, dynamic>{};
+      appdata.settings['blockedWordRules'] = <String, dynamic>{};
       expect(debugIsFollowUpdateItemVisible(visible), isFalse);
       expect(debugIsFollowUpdateItemVisible(hidden), isTrue);
     },
