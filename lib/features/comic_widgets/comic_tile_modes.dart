@@ -144,10 +144,16 @@ extension _ComicTileModes on ComicTile {
     );
   }
 
-  Widget _buildGalleryMode(BuildContext context) {
+  Widget _buildGalleryMode(BuildContext context, ComicTileState state) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 88;
+        final titleScaler = galleryProgress == null
+            ? null
+            : MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.5);
+        final titleHeight = titleScaler == null
+            ? (compact ? 24.0 : 36.0)
+            : titleScaler.scale(13) * 2.9 + 4;
         Widget image = Container(
           decoration: BoxDecoration(
             color: context.colorScheme.secondaryContainer,
@@ -200,9 +206,10 @@ extension _ComicTileModes on ComicTile {
                 ),
                 SizedBox(height: compact ? 3 : 5),
                 SizedBox(
-                  height: compact ? 24 : 36,
+                  height: titleHeight,
                   child: Text(
                     comic.title.replaceAll('\n', '').displayText,
+                    textScaler: titleScaler,
                     maxLines: compact ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -211,6 +218,21 @@ extension _ComicTileModes on ComicTile {
                     ),
                   ),
                 ),
+                if (galleryProgress case final progress?
+                    when progress.isNotEmpty)
+                  SizedBox(
+                    height: ComicTile.galleryProgressHeight(context),
+                    child: FittedBox(
+                      alignment: AlignmentDirectional.topStart,
+                      fit: BoxFit.scaleDown,
+                      child: _ReadingProgressBadge(
+                        state.descriptionOverride ?? comic.description,
+                        compactDescription:
+                            state.historyCompactDescription ?? progress,
+                        tooltip: state.historyTooltipDescription,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

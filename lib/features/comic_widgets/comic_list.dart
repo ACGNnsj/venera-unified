@@ -48,8 +48,11 @@ class SliverGridComics extends StatefulWidget {
     this.onLongPressed,
     this.selections,
     this.showSelectionIndicator = false,
+    this.selectionIndicatorEndInset,
     this.keywordScope = ComicKeywordScope.discovery,
     this.useFavoriteDisplaySettings = false,
+    this.galleryColumns,
+    this.galleryProgressBuilder,
     this.showHiddenCount = true,
     this.enableContextMenu = true,
   });
@@ -62,6 +65,9 @@ class SliverGridComics extends StatefulWidget {
 
   final Map<Comic, bool>? selections;
   final bool showSelectionIndicator;
+
+  /// Places the check at the trailing edge instead of over the status badges.
+  final double? selectionIndicatorEndInset;
   final ComicKeywordScope keywordScope;
 
   final void Function()? onLastItemBuild;
@@ -78,6 +84,11 @@ class SliverGridComics extends StatefulWidget {
   final void Function(Comic, int heroID)? onLongPressed;
 
   final bool useFavoriteDisplaySettings;
+
+  /// A page-specific gallery. Zero chooses automatic columns, null follows
+  /// the usual comic display mode.
+  final int? galleryColumns;
+  final String Function(Comic)? galleryProgressBuilder;
   final bool showHiddenCount;
 
   /// Whether tiles may open their context menu at all. When false, neither
@@ -241,17 +252,23 @@ class _SliverGridComicsState extends State<SliverGridComics> {
 
   @override
   Widget build(BuildContext context) {
-    final favoriteDisplayState = comicFavoriteDisplayState();
-    final favoriteDisplayMode = widget.useFavoriteDisplaySettings
-        ? (favoriteDisplayState.isGallery
-              ? ComicTileDisplayMode.gallery
-              : ComicTileDisplayMode.detailed)
-        : null;
+    var galleryColumns = widget.galleryColumns;
+    var displayMode = galleryColumns == null
+        ? null
+        : ComicTileDisplayMode.gallery;
+    if (widget.useFavoriteDisplaySettings) {
+      final favorite = comicFavoriteDisplayState();
+      displayMode = favorite.isGallery
+          ? ComicTileDisplayMode.gallery
+          : ComicTileDisplayMode.detailed;
+      galleryColumns = favorite.isGallery ? favorite.galleryColumns : null;
+    }
     final grid = _SliverGridComics(
       comics: comics,
       heroIDs: heroIDs,
       selection: widget.selections,
       showSelectionIndicator: widget.showSelectionIndicator,
+      selectionIndicatorEndInset: widget.selectionIndicatorEndInset,
       onLastItemBuild: widget.onLastItemBuild,
       badgeBuilder: widget.badgeBuilder,
       itemWrapper: widget.itemWrapper,
@@ -260,10 +277,9 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       onTap: widget.onTap,
       onLongPressed: widget.onLongPressed,
       onBlocked: update,
-      favoriteDisplayMode: favoriteDisplayMode,
-      galleryColumns: favoriteDisplayMode == ComicTileDisplayMode.gallery
-          ? favoriteDisplayState.galleryColumns
-          : null,
+      displayMode: displayMode,
+      galleryColumns: galleryColumns,
+      galleryProgressBuilder: widget.galleryProgressBuilder,
     );
     final hidden = widget.comics.length - comics.length;
     if (!widget.showHiddenCount || hidden == 0) return grid;
@@ -295,8 +311,10 @@ class _SliverGridComics extends StatelessWidget {
     this.onBlocked,
     this.selection,
     required this.showSelectionIndicator,
-    this.favoriteDisplayMode,
+    required this.selectionIndicatorEndInset,
+    this.displayMode,
     this.galleryColumns,
+    this.galleryProgressBuilder,
   });
 
   final List<Comic> comics;
@@ -305,6 +323,7 @@ class _SliverGridComics extends StatelessWidget {
 
   final Map<Comic, bool>? selection;
   final bool showSelectionIndicator;
+  final double? selectionIndicatorEndInset;
 
   final void Function()? onLastItemBuild;
 
@@ -322,9 +341,10 @@ class _SliverGridComics extends StatelessWidget {
 
   final VoidCallback? onBlocked;
 
-  final ComicTileDisplayMode? favoriteDisplayMode;
+  final ComicTileDisplayMode? displayMode;
 
   final int? galleryColumns;
+  final String Function(Comic)? galleryProgressBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -351,7 +371,8 @@ class _SliverGridComics extends StatelessWidget {
               : null,
           onBlocked: onBlocked,
           heroID: heroIDs[index],
-          displayMode: favoriteDisplayMode,
+          displayMode: displayMode,
+          galleryProgress: galleryProgressBuilder?.call(comics[index]),
         );
         final wrapper = itemWrapper;
         if (wrapper != null) {
@@ -382,7 +403,8 @@ class _SliverGridComics extends StatelessWidget {
                     children: [
                       comic,
                       PositionedDirectional(
-                        start: 8,
+                        start: selectionIndicatorEndInset == null ? 8 : null,
+                        end: selectionIndicatorEndInset,
                         top: 8,
                         child: IgnorePointer(
                           child: ExcludeSemantics(
@@ -411,7 +433,18 @@ class _SliverGridComics extends StatelessWidget {
       }, childCount: comics.length),
       gridDelegate: SliverGridDelegateWithComics(
         galleryColumns: galleryColumns,
-        forceDetailed: favoriteDisplayMode == ComicTileDisplayMode.detailed,
+        // Leave room for the progress text and for two status icons beside
+        // the selection circle. The stored column preference stays intact.
+        galleryMinWidth: galleryProgressBuilder == null
+            ? 0
+            : (MediaQuery.textScalerOf(context).scale(12) * 8).clamp(
+                96.0,
+                120.0,
+              ),
+        galleryExtraHeight: galleryProgressBuilder == null
+            ? 0
+            : ComicTile.galleryProgressHeight(context),
+        forceDetailed: displayMode == ComicTileDisplayMode.detailed,
         // Q2A：传窗宽供宽窗档列数反推；手机档 delegate 内保持容器实测。
         windowWidth: context.width,
       ),
@@ -656,40 +689,6 @@ class ComicListState extends State<ComicList> {
     );
   }
 
-  Widget buildPagingMode() {
-    if (_error != null) {
-      return _pagingStatus(
-        NetworkError(
-          withAppbar: false,
-          message: _error!,
-          retry: () => setState(() => _error = null),
-        ),
-        showPages: true,
-      );
-    }
-    if (_data[_page] == null) {
-      _loadPage(_page);
-      return _pagingStatus(const Center(child: CircularProgressIndicator()));
-    }
-    final comics = _data[_page]!;
-    final visible = widget.buildFavoriteSelectionLeading == null
-        ? null
-        : _visibleComics(comics);
-    final leading = _buildResultsLeading(visible);
-    return SmoothCustomScrollView(
-      key: enablePageStorage ? PageStorageKey('scroll$_page') : null,
-      controller: widget.controller,
-      slivers: [
-        ?leading,
-        if (_maxPage != 1) _buildSliverPageSelector(),
-        _buildResultsGrid(comics, visible),
-        if (_data[_page]!.length > 6 && _maxPage != 1)
-          _buildSliverPageSelector(),
-        if (widget.trailingSliver != null) widget.trailingSliver!,
-      ],
-    );
-  }
-
   Widget buildContinuousMode() {
     if (_error != null && _data.isEmpty) {
       return Column(
@@ -770,25 +769,4 @@ class ComicListState extends State<ComicList> {
       ],
     );
   }
-}
-
-/// PageStorage is an in-memory UI snapshot, not a persisted data format. Active
-/// requests belong to their original State and are never restored as loading.
-class _ComicListSnapshot {
-  _ComicListSnapshot({
-    required this.maxPage,
-    required Map<int, List<Comic>> data,
-    required this.page,
-    required this.error,
-    required this.nextUrl,
-  }) : data = Map.unmodifiable({
-         for (final entry in data.entries)
-           entry.key: List<Comic>.unmodifiable(entry.value),
-       });
-
-  final int? maxPage;
-  final Map<int, List<Comic>> data;
-  final int page;
-  final String? error;
-  final String? nextUrl;
 }

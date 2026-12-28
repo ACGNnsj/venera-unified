@@ -409,4 +409,38 @@ extension _ComicListSelection on ComicListState {
   Widget _buildSliverPageSelector() {
     return SliverToBoxAdapter(child: _buildPageSelector());
   }
+
+  Widget buildPagingMode() {
+    if (_error != null) {
+      return _pagingStatus(
+        NetworkError(
+          withAppbar: false,
+          message: _error!,
+          retry: () => _setState(() => _error = null),
+        ),
+        showPages: true,
+      );
+    }
+    if (_data[_page] == null) {
+      _loadPage(_page);
+      return _pagingStatus(const Center(child: CircularProgressIndicator()));
+    }
+    final comics = _data[_page]!;
+    final visible = widget.buildFavoriteSelectionLeading == null
+        ? null
+        : _visibleComics(comics);
+    final leading = _buildResultsLeading(visible);
+    return SmoothCustomScrollView(
+      key: enablePageStorage ? PageStorageKey('scroll$_page') : null,
+      controller: widget.controller,
+      slivers: [
+        ?leading,
+        if (_maxPage != 1) _buildSliverPageSelector(),
+        _buildResultsGrid(comics, visible),
+        if (_data[_page]!.length > 6 && _maxPage != 1)
+          _buildSliverPageSelector(),
+        if (widget.trailingSliver != null) widget.trailingSliver!,
+      ],
+    );
+  }
 }

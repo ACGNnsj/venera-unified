@@ -26,6 +26,7 @@ import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/foundation/history_model.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -284,8 +285,11 @@ Future<void> _addFavorite(
   final generation = manager.connectionGeneration;
   final dataPath = App.dataPath;
   final folders = List<String>.unmodifiable(manager.folderNames);
+  if (folders.isEmpty) {
+    context.showMessage(message: 'No folders found'.tl);
+    return;
+  }
   final tree = manager.folderTree;
-  if (folders.isEmpty) return;
   final items = comics
       .map(
         (comic) => FavoriteItem(
@@ -293,9 +297,10 @@ Future<void> _addFavorite(
           name: comic.title,
           coverPath: comic.cover,
           author: comic.subtitle ?? '',
-          type: ComicType(
-            comic.sourceKey == 'local' ? 0 : comic.sourceKey.hashCode,
-          ),
+          // An uninstalled history source has only an "Unknown:<type>" label.
+          type: comic is History
+              ? comic.type
+              : ComicType.fromKey(comic.sourceKey),
           tags: List.of(comic.tags ?? []),
         ),
       )
@@ -316,24 +321,32 @@ Future<void> _addFavorite(
         : 'Select a folder'.tl,
     content: '',
     contentBuilder: (dialogContext, enabled) => StatefulBuilder(
-      builder: (context, setState) => ListTile(
-        title: Text('Folder'.tl),
-        trailing: FavoriteFolderSelect(
-          menuOwnerContext: dialogContext,
-          tree: tree,
-          current: selectedFolder,
-          onChanged: !enabled
-              ? null
-              : (name) {
-                  if (!enabled ||
-                      !context.mounted ||
-                      !owner.active ||
-                      isCurrent?.call() == false ||
-                      !currentDatabase()) {
-                    return;
-                  }
-                  setState(() => selectedFolder = name);
-                },
+      builder: (context, setState) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            Expanded(child: Text('Folder'.tl)),
+            const SizedBox(width: 12),
+            Flexible(
+              child: FavoriteFolderSelect(
+                menuOwnerContext: dialogContext,
+                tree: tree,
+                current: selectedFolder,
+                onChanged: !enabled
+                    ? null
+                    : (name) {
+                        if (!enabled ||
+                            !context.mounted ||
+                            !owner.active ||
+                            isCurrent?.call() == false ||
+                            !currentDatabase()) {
+                          return;
+                        }
+                        setState(() => selectedFolder = name);
+                      },
+              ),
+            ),
+          ],
         ),
       ),
     ),
@@ -357,7 +370,7 @@ Future<void> _addFavorite(
       });
     },
   );
-  if (added && context.mounted) onAdded?.call();
+  if (added && owner.canPresent && currentDatabase()) onAdded?.call();
 }
 
 Future<void> importNetworkFolder(

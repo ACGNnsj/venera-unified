@@ -6,9 +6,9 @@ import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_widgets/comic_tile.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/features/history/history_model.dart';
-import 'package:venera_unified/features/history/local_image_reader.dart';
 import 'package:venera_unified/features/history/history_page.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/application_preferences.dart';
 
 class _Source extends Fake implements ComicSource {
   int requests = 0;
@@ -63,6 +63,8 @@ void main() {
         'showUpdateStatusOnTile',
         'showHistoryStatusOnTile',
         'showDetailedReadingProgress',
+        HistoryPreferences.displayMode.key,
+        HistoryPreferences.galleryColumns.key,
       ])
         key: appdata.settings[key],
     };
@@ -91,13 +93,11 @@ void main() {
     final errorHandler = FlutterError.onError;
     try {
       await runtime.init(core);
-      expect(configuredLocalImageReader, isNotNull);
     } finally {
       FlutterError.onError = errorHandler;
     }
     addTearDown(() async {
       expect(source.requests, 0);
-      configureLocalImageReader(null);
       configureComicWidgets();
       configureComicSourceRegistry(
         all: () => [],
@@ -140,6 +140,118 @@ void main() {
       });
     }
   }
+
+  testWidgets(
+    'dense history gallery keeps titles and progress at large text sizes',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 760);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      appdata.settings[HistoryPreferences.displayMode.key] = 'gallery';
+      appdata.settings[HistoryPreferences.galleryColumns.key] = 6;
+      final manager = _HistoryManager([_history(source)]);
+      addTearDown(manager.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 760),
+              textScaler: TextScaler.linear(3),
+            ),
+            child: HistoryPage(manager: manager),
+          ),
+        ),
+      );
+      expect(find.text('Book'), findsOneWidget);
+      expect(find.text('Ch. 21/55'), findsOneWidget);
+      expect(find.text('P. 162/233'), findsOneWidget);
+      expect(
+        find.byTooltip('Chapter 21 / 55 - Page 162 / 233'),
+        findsOneWidget,
+      );
+      appdata.settings['showHistoryStatusOnTile'] = true;
+      await tester.pumpAndSettle();
+      expect(find.text('P. 162/233'), findsOneWidget);
+      appdata.settings['showDetailedReadingProgress'] = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Ch. 21'), findsOneWidget);
+      expect(find.text('P. 162'), findsOneWidget);
+      expect(find.byTooltip('Chapter 21 - Page 162'), findsOneWidget);
+      await tester.tap(find.byTooltip('Multi-Select'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Select All'));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byTooltip('Add to favorites'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'history respects column limits and keeps checks clear of status icons',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      appdata.settings[HistoryPreferences.displayMode.key] = 'gallery';
+      appdata.settings[HistoryPreferences.galleryColumns.key] = 6;
+      configureComicWidgets(
+        tileStateResolver: (_) =>
+            const ComicTileState(isFavorite: true, hasNewUpdate: true),
+      );
+      final manager = _HistoryManager([
+        for (var i = 0; i < 7; i++)
+          _history(source)
+            ..id = '$i'
+            ..title = 'Book $i with a long title that wraps onto two lines',
+      ]);
+      addTearDown(manager.dispose);
+      tester.view.physicalSize = const Size(288, 760);
+      await tester.pumpWidget(MaterialApp(home: HistoryPage(manager: manager)));
+      await tester.tap(find.byTooltip('Multi-Select'));
+      await tester.pumpAndSettle();
+      final tiles = find.byType(ComicTile);
+      await tester.tap(tiles.first);
+      await tester.pumpAndSettle();
+      void expectColumns(int count) {
+        final first = tester.getTopLeft(tiles.first);
+        expect(tester.getTopLeft(tiles.at(count - 1)).dy, first.dy);
+        expect(tester.getTopLeft(tiles.at(count)).dy, greaterThan(first.dy));
+        expect(appdata.settings[HistoryPreferences.galleryColumns.key], 6);
+        final check = tester.getRect(find.byIcon(Icons.check_circle));
+        final update = tester.getRect(find.byIcon(Icons.update).first);
+        expect(check.left, greaterThan(update.right));
+        expect(
+          check.bottom,
+          lessThan(tester.getRect(find.textContaining('Book 0')).top),
+        );
+      }
+
+      expectColumns(3);
+      tester.view.physicalSize = const Size(320, 760);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      expectColumns(2);
+      tester.view.physicalSize = const Size(900, 760);
+      await tester.pumpAndSettle();
+      expectColumns(6);
+      appdata.settings[HistoryPreferences.displayMode.key] = 'default';
+      appdata.settings['comicDisplayMode'] = 'detailed';
+      tester.platformDispatcher.textScaleFactorTestValue = 1;
+      tester.view.physicalSize = const Size(360, 760);
+      await tester.pumpAndSettle();
+      final title = tester.getRect(find.textContaining('Book 0'));
+      expect(
+        title.right,
+        lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.check_circle)).left),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('history totals do not require enabling thumbnail badges', (
     tester,

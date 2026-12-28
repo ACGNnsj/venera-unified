@@ -10,6 +10,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
+import 'package:venera_unified/features/history/history_manager.dart';
+import 'package:venera_unified/features/history/history_page.dart';
+import 'package:venera_unified/components/layout.dart';
 import 'package:venera_unified/features/settings/keyword_blocking.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
@@ -438,6 +441,53 @@ void main() {
       expect(find.byTooltip('Retry'), findsNothing);
       expect(find.byTooltip('Favorite display mode'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'history gallery saves its own columns and restores the original view',
+    (tester) async {
+      final root = _prepare();
+      final manager = HistoryManager.create();
+      addTearDown(manager.close);
+      await tester.runAsync(manager.init);
+      appdata.settings['comicDisplayMode'] = 'brief';
+      appdata.settings[FavoritePreferences.displayMode.key] = 'gallery';
+      appdata.settings[FavoritePreferences.galleryColumns.key] = 2;
+      SliverGridDelegateWithComics layout() =>
+          tester
+                  .widget<SliverGrid>(
+                    find.byType(SliverGrid, skipOffstage: false),
+                  )
+                  .gridDelegate
+              as SliverGridDelegateWithComics;
+      Future<void> choose(String label) async {
+        await tester.tap(find.byTooltip('History display mode'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(label));
+        await _flush(tester, appdata.saveData(false));
+        await tester.pumpAndSettle();
+      }
+
+      await tester.pumpWidget(MaterialApp(home: HistoryPage(manager: manager)));
+      expect(layout().galleryColumns, isNull);
+      expect(layout().useBriefMode, isTrue);
+      expect(layout().forceDetailed, isFalse);
+      await choose('Gallery');
+      expect(layout().galleryColumns, 0);
+      await choose('Up to 4 columns');
+      expect(layout().galleryColumns, 4);
+      final saved = _saved(root);
+      expect(saved[HistoryPreferences.displayMode.key], 'gallery');
+      expect(saved[HistoryPreferences.galleryColumns.key], 4);
+      expect(saved[FavoritePreferences.displayMode.key], 'gallery');
+      expect(saved[FavoritePreferences.galleryColumns.key], 2);
+      await choose('Default view');
+      expect(layout().galleryColumns, isNull);
+      expect(layout().forceDetailed, isFalse);
+      expect(_saved(root)[HistoryPreferences.displayMode.key], 'default');
+      await choose('Gallery');
+      expect(layout().galleryColumns, 4);
     },
   );
 }

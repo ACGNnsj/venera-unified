@@ -96,3 +96,24 @@ extension _ComicListLoading on ComicListState {
     }
   }
 }
+
+/// PageStorage is an in-memory UI snapshot, not a persisted data format. Active
+/// requests belong to their original State and are never restored as loading.
+class _ComicListSnapshot {
+  _ComicListSnapshot({
+    required this.maxPage,
+    required Map<int, List<Comic>> data,
+    required this.page,
+    required this.error,
+    required this.nextUrl,
+  }) : data = Map.unmodifiable({
+         for (final entry in data.entries)
+           entry.key: List<Comic>.unmodifiable(entry.value),
+       });
+
+  final int? maxPage;
+  final Map<int, List<Comic>> data;
+  final int page;
+  final String? error;
+  final String? nextUrl;
+}

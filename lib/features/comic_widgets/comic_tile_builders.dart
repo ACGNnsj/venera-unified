@@ -13,7 +13,7 @@ extension _ComicTileBuilders on ComicTile {
 
     Widget child = switch (type) {
       'detailed' => _buildDetailedMode(context, state),
-      'gallery' => _buildGalleryMode(context),
+      'gallery' => _buildGalleryMode(context, state),
       _ => _buildBriefMode(context, state),
     };
 
@@ -30,8 +30,9 @@ extension _ComicTileBuilders on ComicTile {
     }
 
     final isFavorite = state.isFavorite;
-    final progressInDescription =
-        type != 'gallery' && state.descriptionOverride != null;
+    final progressInDescription = type == 'gallery'
+        ? galleryProgress != null
+        : state.descriptionOverride != null;
     final historyPage = progressInDescription
         ? null
         : state.historyPage == 0
