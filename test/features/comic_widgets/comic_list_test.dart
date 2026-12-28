@@ -446,4 +446,38 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('range selection uses tapped position for repeated comics', (
+    tester,
+  ) async {
+    _prepareSelection('paging');
+    final repeated = _result('Alpha');
+    await tester.pumpWidget(
+      _selectionHost(
+        ComicList(
+          loadPage: (_) async => Res([
+            repeated,
+            _result('Beta'),
+            _result('Gamma'),
+            _result('Alpha'),
+            _result('Delta'),
+          ], subData: 1),
+          buildFavoriteSelectionLeading: _selectionEntry,
+        ),
+        Brightness.light,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Select comics'));
+    await tester.pumpAndSettle();
+    // Tap the second occurrence of Alpha (index 3), then Shift-tap Delta (index 4).
+    await tester.tap(find.text('Alpha').last);
+    await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tap(find.text('Delta'));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Selected 2 comics'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

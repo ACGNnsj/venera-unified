@@ -7,10 +7,12 @@ class _SearchSelection {
   // on the page where it was first selected.
   final items = <Comic, int>{};
   Comic? anchor;
+  int? anchorIndex;
   bool pickingEnd = false;
 
   void resetRange() {
     anchor = null;
+    anchorIndex = null;
     pickingEnd = false;
   }
 
@@ -40,13 +42,26 @@ class _SearchSelection {
     List<Comic> visible,
     int page, {
     required bool extend,
+    int? index,
   }) {
     final from = anchor;
+    final fromIndex = anchorIndex;
+    final end =
+        index != null &&
+            index >= 0 &&
+            index < visible.length &&
+            visible[index] == comic
+        ? index
+        : visible.indexOf(comic);
     final start = from != null && (extend || pickingEnd)
-        ? visible.indexOf(from)
+        ? (fromIndex != null &&
+                  fromIndex >= 0 &&
+                  fromIndex < visible.length &&
+                  visible[fromIndex] == from
+              ? fromIndex
+              : visible.indexOf(from))
         : -1;
     if (start >= 0) {
-      final end = visible.indexOf(comic);
       if (end < 0) return;
       final first = start < end ? start : end;
       final last = start > end ? start : end;
@@ -58,8 +73,10 @@ class _SearchSelection {
     }
     if (items.containsKey(comic)) {
       anchor = comic;
+      anchorIndex = end >= 0 ? end : null;
     } else if (anchor == comic) {
       anchor = null;
+      anchorIndex = null;
     }
     pickingEnd = false;
   }
@@ -270,14 +287,22 @@ extension _ComicListSelection on ComicListState {
   }) {
     final selection = _favoriteSelection;
     final page = _page;
-    void select(Comic comic, {required bool extend}) {
+    void select(int index, Comic comic, {required bool extend}) {
       if (selection == null ||
           _favoriteSelection != selection ||
           _addingFavorites ||
           page != _page) {
         return;
       }
-      _setState(() => selection.select(comic, visible!, page, extend: extend));
+      _setState(
+        () => selection.select(
+          comic,
+          visible!,
+          page,
+          extend: extend,
+          index: index,
+        ),
+      );
     }
 
     return SliverGridComics(
@@ -291,13 +316,16 @@ extension _ComicListSelection on ComicListState {
           ? null
           : {for (final c in visible!) c: selection.items.containsKey(c)},
       showSelectionIndicator: selection != null,
-      onTap: selection == null
+      onTapIndex: selection == null
           ? null
-          : (comic, _) =>
-                select(comic, extend: HardwareKeyboard.instance.isShiftPressed),
-      onLongPressed: selection == null
+          : (index, comic, _) => select(
+              index,
+              comic,
+              extend: HardwareKeyboard.instance.isShiftPressed,
+            ),
+      onLongPressedIndex: selection == null
           ? null
-          : (comic, _) => select(comic, extend: true),
+          : (index, comic, _) => select(index, comic, extend: true),
     );
   }
 

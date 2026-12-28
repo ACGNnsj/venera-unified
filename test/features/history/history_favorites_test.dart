@@ -14,6 +14,7 @@ import 'package:venera_unified/features/history/history_model.dart';
 import 'package:venera_unified/features/history/history_page.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 
@@ -239,4 +240,29 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets(
+    'history honors content-level hide preference and retains keyword hidden notice',
+    (tester) async {
+      appdata.settings[AppPreferences.contentMaskStrength.key] = 'hide';
+      appdata.settings[AppPreferences.sourceContentLevels.key] = {
+        'remote': 'nsfw',
+      };
+      await tester.pumpWidget(MaterialApp(home: HistoryPage(manager: history)));
+      await tester.pumpAndSettle();
+      // 'Online' is hidden by ContentGuard; 'Hidden' is hidden by keyword filter.
+      expect(find.text('Local'), findsOneWidget);
+      expect(find.text('Retired'), findsOneWidget);
+      expect(find.text('Online'), findsNothing);
+      expect(find.text('Hidden'), findsNothing);
+      expect(find.text('Hidden by keyword filters: 1 comics'), findsOneWidget);
+      expect(find.text('View reasons'), findsOneWidget);
+
+      await _tap(tester, 'Multi-Select');
+      await _tap(tester, 'Select All');
+      expect(find.byIcon(Icons.check_circle), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }
