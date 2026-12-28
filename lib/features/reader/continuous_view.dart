@@ -128,6 +128,8 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   var photoViewController = PhotoViewController();
 
+  double get _maxScale => data.vertical ? 5.0 : 2.5;
+
   StreamSubscription<PhotoViewControllerValue>? _photoPositionSubscription;
 
   bool _positionUpdateScheduled = false;

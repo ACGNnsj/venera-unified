@@ -234,7 +234,7 @@ extension _ContinuousScroll on ContinuousModeState {
       return AutoReadingStep.waiting;
     }
     final position = scrollController.position;
-    final scale = (photoViewController.scale ?? 1.0).clamp(1.0, 2.5);
+    final scale = (photoViewController.scale ?? 1.0).clamp(1.0, _maxScale);
     final pan = photoViewController.position;
     final direction = data.reverse ? -1.0 : 1.0;
     final panAlongAxis = data.vertical ? pan.dy : pan.dx;
@@ -431,7 +431,7 @@ extension _ContinuousScroll on ContinuousModeState {
         position.viewportDimension <= 0) {
       return true;
     }
-    final scale = (photoViewController.scale ?? 1.0).clamp(1.0, 2.5);
+    final scale = (photoViewController.scale ?? 1.0).clamp(1.0, _maxScale);
     final distance = position.viewportDimension * 0.85;
     final target = (position.pixels + (forward ? distance : -distance) / scale)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
