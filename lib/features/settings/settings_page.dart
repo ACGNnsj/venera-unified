@@ -284,10 +284,18 @@ class _SettingsPageState extends State<SettingsPage> {
   }
 
   void _openSettingsResult(SettingsSearchEntry entry) {
-    final target = SettingsSearchTarget(
+    late final SettingsSearchTarget target;
+    target = SettingsSearchTarget(
       categoryIndex: entry.category,
       titleKey: entry.title,
       token: ++_searchJumpToken,
+      onHandled: () {
+        if (mounted && identical(_searchTarget, target)) {
+          setState(() {
+            _searchTarget = null;
+          });
+        }
+      },
     );
     _scheduleTargetExpire(target, 4);
     if (enableTwoViews) {
@@ -415,7 +423,7 @@ Widget _settingsCategoryPage(int pageIndex) {
   };
 }
 
-class _SettingsDetailPage extends StatelessWidget {
+class _SettingsDetailPage extends StatefulWidget {
   const _SettingsDetailPage({
     required this.pageIndex,
     this.searchQuery = '',
@@ -429,14 +437,39 @@ class _SettingsDetailPage extends StatelessWidget {
   final Map<int, Set<String>> aliasMatchedTitles;
 
   @override
+  State<_SettingsDetailPage> createState() => _SettingsDetailPageState();
+}
+
+class _SettingsDetailPageState extends State<_SettingsDetailPage> {
+  SettingsSearchTarget? _target;
+
+  @override
+  void initState() {
+    super.initState();
+    _target = widget.searchTarget;
+    final target = _target;
+    if (target != null && !target.isHandled) {
+      final previous = target.onHandled;
+      target.onHandled = () {
+        previous?.call();
+        if (mounted && identical(_target, target)) {
+          setState(() {
+            _target = null;
+          });
+        }
+      };
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return SettingsSearchScope(
-      query: searchQuery,
-      target: searchTarget,
-      aliasMatchedTitles: aliasMatchedTitles,
+      query: widget.searchQuery,
+      target: _target,
+      aliasMatchedTitles: widget.aliasMatchedTitles,
       child: SettingsCategoryScope(
-        categoryIndex: pageIndex,
-        child: Material(child: _settingsCategoryPage(pageIndex)),
+        categoryIndex: widget.pageIndex,
+        child: Material(child: _settingsCategoryPage(widget.pageIndex)),
       ),
     );
   }

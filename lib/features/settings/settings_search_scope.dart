@@ -14,11 +14,13 @@ class SettingsSearchTarget {
     required this.categoryIndex,
     required this.titleKey,
     required this.token,
+    this.onHandled,
   });
 
   final int categoryIndex;
   final String titleKey;
   final int token;
+  VoidCallback? onHandled;
   bool _handled = false;
 
   bool get isHandled => _handled;
@@ -26,11 +28,14 @@ class SettingsSearchTarget {
   bool claim() {
     if (_handled) return false;
     _handled = true;
+    onHandled?.call();
     return true;
   }
 
   void expire() {
+    if (_handled) return;
     _handled = true;
+    onHandled?.call();
   }
 }
 
@@ -98,6 +103,7 @@ class SettingsSearchScope extends InheritedWidget {
   bool updateShouldNotify(SettingsSearchScope oldWidget) =>
       query != oldWidget.query ||
       target?.token != oldWidget.target?.token ||
+      target?.isHandled != oldWidget.target?.isHandled ||
       !identical(aliasMatchedTitles, oldWidget.aliasMatchedTitles);
 }
 
@@ -203,11 +209,13 @@ class _SettingsHighlightedTextState extends State<SettingsHighlightedText> {
           !renderObject.attached ||
           !scrollable.position.hasContentDimensions) {
         _scheduledTargetToken = null;
+        _scheduleJumpIfNeeded(currentScope);
         return;
       }
       final viewport = RenderAbstractViewport.maybeOf(renderObject);
       if (viewport == null) {
         _scheduledTargetToken = null;
+        _scheduleJumpIfNeeded(currentScope);
         return;
       }
       final revealed = viewport.getOffsetToReveal(renderObject, 0.0);

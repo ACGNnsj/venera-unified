@@ -112,8 +112,8 @@ class DebugPageState extends State<DebugPage> {
           child: Column(
             children: [
               const SizedBox(height: 8),
-              const Text(
-                "JS Evaluator",
+              const SettingsHighlightedText(
+                text: "JS Evaluator",
                 style: TextStyle(fontSize: 16),
               ).toAlign(Alignment.centerLeft).paddingLeft(16),
               Container(

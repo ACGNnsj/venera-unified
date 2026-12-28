@@ -31,7 +31,9 @@ class SmoothCustomScrollView extends StatelessWidget {
         return CustomScrollView(
           controller: controller,
           physics: physics,
-          cacheExtent: cacheExtent,
+          scrollCacheExtent: cacheExtent == null
+              ? null
+              : ScrollCacheExtent.pixels(cacheExtent!),
           slivers: [
             ...slivers,
             SliverPadding(

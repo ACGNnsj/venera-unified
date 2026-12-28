@@ -17,24 +17,33 @@ void main() {
   });
 
   group('SettingsSearchTarget', () {
-    test('claims once and respects expire', () {
+    test('claims once, invokes onHandled once, and respects expire', () {
+      var handledCount = 0;
       final target = SettingsSearchTarget(
         categoryIndex: 5,
         titleKey: 'Cache Size',
         token: 1,
+        onHandled: () => handledCount++,
       );
       expect(target.isHandled, isFalse);
       expect(target.claim(), isTrue);
       expect(target.isHandled, isTrue);
+      expect(handledCount, equals(1));
       expect(target.claim(), isFalse);
+      target.expire();
+      expect(handledCount, equals(1));
 
+      var expiredCount = 0;
       final expired = SettingsSearchTarget(
         categoryIndex: 5,
         titleKey: 'Cache Size',
         token: 2,
+        onHandled: () => expiredCount++,
       )..expire();
       expect(expired.isHandled, isTrue);
+      expect(expiredCount, equals(1));
       expect(expired.claim(), isFalse);
+      expect(expiredCount, equals(1));
     });
   });
 
