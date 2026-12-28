@@ -619,19 +619,20 @@ abstract mixin class ComicPageActions {
   }
 
   Future<void> _pickCustomCover(ComicDetails target) async {
+    final currentContext = context;
     final selected = await selectFile(ext: ComicCoverStore.imageExtensions);
     if (selected == null) return;
     try {
       final file = await selected.prepare();
       final bytes = await file.readAsBytes();
       await ComicCoverStore.setBytes(target.sourceKey, target.id, bytes);
-      if (owner.mounted && isComicActive(target)) {
-        context.showMessage(message: 'Cover updated'.tl);
+      if (currentContext.mounted && isComicActive(target)) {
+        currentContext.showMessage(message: 'Cover updated'.tl);
       }
     } catch (e, s) {
       Log.error('ComicCover', e, s);
-      if (owner.mounted) {
-        context.showMessage(message: 'Failed to set the cover'.tl);
+      if (currentContext.mounted) {
+        currentContext.showMessage(message: 'Failed to set the cover'.tl);
       }
     } finally {
       await selected.dispose();
@@ -639,15 +640,16 @@ abstract mixin class ComicPageActions {
   }
 
   Future<void> _resetCustomCover(ComicDetails target) async {
+    final currentContext = context;
     try {
       await ComicCoverStore.reset(target.sourceKey, target.id);
-      if (owner.mounted && isComicActive(target)) {
-        context.showMessage(message: 'Cover updated'.tl);
+      if (currentContext.mounted && isComicActive(target)) {
+        currentContext.showMessage(message: 'Cover updated'.tl);
       }
     } catch (e, s) {
       Log.error('ComicCover', e, s);
-      if (owner.mounted) {
-        context.showMessage(message: 'Failed to set the cover'.tl);
+      if (currentContext.mounted) {
+        currentContext.showMessage(message: 'Failed to set the cover'.tl);
       }
     }
   }
