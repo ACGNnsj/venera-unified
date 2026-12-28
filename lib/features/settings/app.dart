@@ -63,6 +63,10 @@ class _AppSettingsState extends State<AppSettings> {
               context,
               task: (_) async {
                 await CacheManager().clear();
+                // Also drop decoded in-memory images so corrupted/black GPU
+                // textures are not reused until process restart.
+                PaintingBinding.instance.imageCache.clear();
+                PaintingBinding.instance.imageCache.clearLiveImages();
                 return null;
               },
               errorMessage: "Error".tl,
