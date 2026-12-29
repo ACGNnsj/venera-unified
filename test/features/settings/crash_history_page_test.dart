@@ -14,16 +14,20 @@ void main() {
     final dir = Directory.systemTemp.createTempSync('crash-page-empty-');
     addTearDown(() => dir.deleteSync(recursive: true));
 
-    await SessionGuard.start(
-      dataPath: dir.path,
-      version: '1.22.5',
-      platform: 'linux',
-      nativeExitLoader: ({bool withTrace = false, int? expectedAt}) async =>
-          null,
-    );
+    await tester.runAsync(() async {
+      await SessionGuard.start(
+        dataPath: dir.path,
+        version: '1.22.5',
+        platform: 'linux',
+        nativeExitLoader: ({bool withTrace = false, int? expectedAt}) async =>
+            null,
+      );
+      SessionGuard.setForeground(false);
+    });
 
     await tester.pumpWidget(const MaterialApp(home: CrashHistoryPage()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Crashes & unexpected exits'), findsOneWidget);
     expect(
@@ -43,29 +47,33 @@ void main() {
     DateTime nextClock() =>
         DateTime.fromMillisecondsSinceEpoch(clockMs += 5000);
 
-    await SessionGuard.start(
-      dataPath: dir.path,
-      version: '1.22.5',
-      platform: 'linux',
-      clock: nextClock,
-      nativeExitLoader: ({bool withTrace = false, int? expectedAt}) async =>
-          null,
-    );
-    SessionGuard.recordUnhandledError(
-      StateError('boom token=secret_value'),
-      StackTrace.current,
-    );
-    await SessionGuard.start(
-      dataPath: dir.path,
-      version: '1.22.5',
-      platform: 'linux',
-      clock: nextClock,
-      nativeExitLoader: ({bool withTrace = false, int? expectedAt}) async =>
-          null,
-    );
+    await tester.runAsync(() async {
+      await SessionGuard.start(
+        dataPath: dir.path,
+        version: '1.22.5',
+        platform: 'linux',
+        clock: nextClock,
+        nativeExitLoader: ({bool withTrace = false, int? expectedAt}) async =>
+            null,
+      );
+      SessionGuard.recordUnhandledError(
+        StateError('boom token=secret_value'),
+        StackTrace.current,
+      );
+      await SessionGuard.start(
+        dataPath: dir.path,
+        version: '1.22.5',
+        platform: 'linux',
+        clock: nextClock,
+        nativeExitLoader: ({bool withTrace = false, int? expectedAt}) async =>
+            null,
+      );
+      SessionGuard.setForeground(false);
+    });
 
     await tester.pumpWidget(const MaterialApp(home: CrashHistoryPage()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.text('Unhandled exception'), findsOneWidget);
     await tester.tap(find.text('Unhandled exception'));
