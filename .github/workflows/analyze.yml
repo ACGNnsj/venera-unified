@@ -76,7 +76,7 @@ jobs:
       - uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
       - name: 运行与生产 primitive 同源的 Kotlin 回归
         run: python3 .github/scripts/run_android_jvm_tests.py
       - name: 保存 JVM 编译与运行证据
