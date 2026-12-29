@@ -143,7 +143,7 @@ void main() {
               utf8.encode(text),
             ]);
           } finally {
-            database.dispose();
+            database.close();
           }
         }
 
@@ -196,7 +196,7 @@ void main() {
           db.execute('DROP TABLE subtitle_owners');
           LocalRepository(db).initialize();
         } finally {
-          db.dispose();
+          db.close();
         }
         final old = sqlite3.open(
           '${fixture.directory.path}/comic-subtitles.db',
@@ -210,7 +210,7 @@ void main() {
             [data],
           );
         } finally {
-          old.dispose();
+          old.close();
         }
         final owner = LocalManager().subtitleOwner('book')!;
         expect(owner.legacy, isTrue);

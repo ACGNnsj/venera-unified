@@ -38,7 +38,7 @@ class SubtitleStore {
       database.execute('PRAGMA busy_timeout=5000');
       return action(database);
     } finally {
-      database.dispose();
+      database.close();
     }
   }
 

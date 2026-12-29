@@ -9,6 +9,8 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/reader/subtitles/document.dart'
+    show SubtitleDocument, SubtitleLimits, rebaseArchivedCover;
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_type.dart';
 import 'package:venera_unified/foundation/file_system.dart';

@@ -316,7 +316,7 @@ void main() {
       db.execute(
         "CREATE TRIGGER interrupt BEFORE INSERT ON subtitle_chapters BEGIN SELECT RAISE(ABORT, 'interrupted'); END",
       );
-      db.dispose();
+      db.close();
       expect(
         () => store.replace('comic', 'one', old.token, revision),
         throwsA(isA<SqliteException>()),
@@ -339,7 +339,7 @@ void main() {
       addTearDown(() => folder.delete(recursive: true));
       final path = '${folder.path}/local.db';
       final db = sqlite3.open(path);
-      addTearDown(db.dispose);
+      addTearDown(db.close);
       final library = LocalRepository(db)..initialize();
       final store = SubtitleStore(path);
       LocalComic register(String name) {
