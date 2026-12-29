@@ -297,7 +297,7 @@ jobs:
             build_args: --release
             bundle_root: build/macos/Build/Products/Release
           - platform: iOS
-            timeout_minutes: 40
+            timeout_minutes: 70
             runner: macos-26-intel
             target: ios
             architecture: x64
