@@ -55,21 +55,18 @@ void main() {
         historyChanges: notifier,
       );
 
-      final first = LocalManager().findValidId(ComicType.local, nowMs: baseNow);
+      final first = LocalManager().findValidIdAt(ComicType.local, baseNow);
       expect(first, '${occupiedNow + 1}');
       expect(reads, 1);
 
       // Subsequent calls reuse the cached history ID set until history changes.
-      final second = LocalManager().findValidId(
-        ComicType.local,
-        nowMs: baseNow + 5,
-      );
+      final second = LocalManager().findValidIdAt(ComicType.local, baseNow + 5);
       expect(second, '${baseNow + 5}');
       expect(reads, 1);
 
       // History change invalidates the cache.
       notifier.trigger();
-      LocalManager().findValidId(ComicType.local, nowMs: baseNow + 10);
+      LocalManager().findValidIdAt(ComicType.local, baseNow + 10);
       expect(reads, 2);
     },
   );

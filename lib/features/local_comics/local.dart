@@ -104,6 +104,11 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
 
   static Map<(String, int), DateTime> Function()? _historyTimesReader;
   static Listenable? _historyChanges;
+  static Set<String>? _cachedLocalHistoryIds;
+
+  static void _invalidateLocalHistoryIdCache() {
+    _cachedLocalHistoryIds = null;
+  }
 
   /// Injects reading-history timestamps and change notifications from runtime
   /// wiring so local comics stays decoupled from the history feature.
@@ -111,8 +116,26 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     Map<(String, int), DateTime> Function()? readHistoryTimes,
     Listenable? historyChanges,
   }) {
+    _historyChanges?.removeListener(_invalidateLocalHistoryIdCache);
     _historyTimesReader = readHistoryTimes;
     _historyChanges = historyChanges;
+    _cachedLocalHistoryIds = null;
+    _historyChanges?.addListener(_invalidateLocalHistoryIdCache);
+  }
+
+  static Set<String> _readLocalHistoryIds() {
+    final cached = _cachedLocalHistoryIds;
+    if (cached != null) return cached;
+    final ids = <String>{};
+    for (final key in readHistoryTimes().keys) {
+      if (key.$2 == ComicType.local.value) {
+        ids.add(key.$1);
+      }
+    }
+    if (_historyChanges != null) {
+      _cachedLocalHistoryIds = ids;
+    }
+    return ids;
   }
 
   static Listenable? get historyChanges => _historyChanges;
@@ -373,7 +396,10 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     restoreDownloadingTasks();
   }
 
-  String findValidId(ComicType type, {@visibleForTesting int? nowMs}) {
+  String findValidId(ComicType type) => findValidIdAt(type);
+
+  @visibleForTesting
+  String findValidIdAt(ComicType type, [int? nowMs]) {
     final excludedIds = type == ComicType.local
         ? _readLocalHistoryIds()
         : const <String>{};
