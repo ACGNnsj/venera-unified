@@ -57,6 +57,7 @@ import 'local_storage_relocation.dart';
 part 'local_deletion.dart';
 part 'local_storage.dart';
 part 'local_migration.dart';
+part 'local_history_ids.dart';
 
 extension LocalComicFiles on LocalComic {
   File get coverFile => File(FilePath.join(baseDir, cover));
@@ -102,23 +103,20 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
 
   static LocalManager? _instance;
 
-  static Map<(String, int), DateTime> Function()? _historyTimesReader;
-  static Listenable? _historyChanges;
-
   /// Injects reading-history timestamps and change notifications from runtime
   /// wiring so local comics stays decoupled from the history feature.
   static void configureHistoryTimes({
     Map<(String, int), DateTime> Function()? readHistoryTimes,
     Listenable? historyChanges,
-  }) {
-    _historyTimesReader = readHistoryTimes;
-    _historyChanges = historyChanges;
-  }
+  }) => _LocalHistoryBridge.configure(
+    readHistoryTimes: readHistoryTimes,
+    historyChanges: historyChanges,
+  );
 
-  static Listenable? get historyChanges => _historyChanges;
+  static Listenable? get historyChanges => _LocalHistoryBridge.changes;
 
   static Map<(String, int), DateTime> readHistoryTimes() =>
-      _historyTimesReader?.call() ?? const {};
+      _LocalHistoryBridge.readTimes();
 
   static DateTime effectiveDisplayTime(
     LocalComic comic,
@@ -373,7 +371,19 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     restoreDownloadingTasks();
   }
 
-  String findValidId(ComicType type) => _repository.findValidId(type);
+  String findValidId(ComicType type) => findValidIdAt(type);
+
+  @visibleForTesting
+  String findValidIdAt(ComicType type, [int? nowMs]) {
+    final excludedIds = type == ComicType.local
+        ? _LocalHistoryBridge.readLocalIds()
+        : const <String>{};
+    return _repository.findValidId(
+      type,
+      excludedIds: excludedIds,
+      nowMs: nowMs,
+    );
+  }
 
   Future<void> add(LocalComic comic, [String? id]) async {
     LocalComicStorageGuard.instance.write(() => _repository.add(comic, id));

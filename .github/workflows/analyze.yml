@@ -200,7 +200,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: 判断是否影响应用或测试
         id: scope

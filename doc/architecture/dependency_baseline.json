@@ -1034,6 +1034,7 @@
     "features/local_comics/local_deletion_paths.dart",
     "features/local_comics/local_deletion_storage.dart",
     "features/local_comics/local_import_lifecycle.dart",
+    "features/local_comics/local_history_ids.dart",
     "features/local_comics/local_migration.dart",
     "features/local_comics/local_reading.dart",
     "features/local_comics/local_registration_storage.dart",

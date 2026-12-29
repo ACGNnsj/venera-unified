@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/settings/settings_search_index.dart';
+import 'package:venera_unified/features/settings/data_sync_schedule_fields.dart';
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
+import 'package:venera_unified/foundation/sync_configuration.dart';
 
 void main() {
   group('collectHighlightIndices', () {
@@ -161,5 +163,47 @@ void main() {
       expect(target.isHandled, isTrue);
       expect(controller.offset, greaterThan(1000));
     });
+
+    testWidgets(
+      'highlights Sync mode label inside DataSyncScheduleFields popup scope',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SettingsSearchScope(
+                query: 'sync mode',
+                child: SettingsCategoryScope(
+                  categoryIndex: 5,
+                  child: DataSyncScheduleFields(
+                    mode: DataSyncMode.realtime,
+                    minutes: 30,
+                    onModeChanged: (_) {},
+                    onIntervalChanged: (_) {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final richTexts = tester.widgetList<Text>(
+          find.descendant(
+            of: find.byType(DataSyncScheduleFields),
+            matching: find.byType(Text),
+          ),
+        );
+        final hasOrangeHighlight = richTexts.any((widget) {
+          final span = widget.textSpan;
+          if (span is! TextSpan) return false;
+          return (span.children ?? const <InlineSpan>[]).any((child) {
+            if (child is! TextSpan) return false;
+            final color = child.style?.color;
+            return color == Colors.orange.shade800 ||
+                color == Colors.orange.shade400;
+          });
+        });
+        expect(hasOrangeHighlight, isTrue);
+      },
+    );
   });
 }

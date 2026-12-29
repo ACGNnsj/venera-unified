@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
+import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 class DataSyncScheduleFields extends StatelessWidget {
@@ -23,7 +24,7 @@ class DataSyncScheduleFields extends StatelessWidget {
       children: [
         InputDecorator(
           decoration: InputDecoration(
-            labelText: 'Sync mode'.tl,
+            label: SettingsHighlightedText(text: 'Sync mode'.tl),
             border: const OutlineInputBorder(),
           ),
           child: DropdownButtonHideUnderline(
