@@ -225,13 +225,15 @@ void main() {
       final item = history.find(comic.id, comic.comicType)!.copy()..page = 5;
       final writing = history.addHistory(item);
       var publications = 0;
-      favorites.addListener(() {
+      void listener() {
         publications++;
         expect(local.find(comic.id, comic.comicType), isNull);
         expect(history.find(comic.id, comic.comicType), isNull);
         expect(favorites.folderComics('first'), 0);
         expect(favorites.folderComics('second'), 0);
-      });
+      }
+      favorites.addListener(listener);
+      addTearDown(() => favorites.removeListener(listener));
       await local.batchDeleteComics([comic]);
       await writing;
       await history.waitForAsyncWrites();

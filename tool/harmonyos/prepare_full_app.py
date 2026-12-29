@@ -398,7 +398,6 @@ VERSION_PINS = {
     "flutter_file_dialog": "3.0.2",
     # window_manager 0.7 / screen_retriever 0.4 / tray_manager 0.9 require dart ^3.14.
     "window_manager": "0.6.0", "screen_retriever": "0.3.1", "tray_manager": "0.8.3",
-    "nativeapi": "0.5.10", "nativeapi_flutter": "0.5.10",
 }
 
 # Hosted packages the HAP pins below the main lock and applies as a path

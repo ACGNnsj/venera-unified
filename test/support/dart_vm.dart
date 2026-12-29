@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:path/path.dart' as p;
 
@@ -14,21 +15,55 @@ String dartCliExecutable() => _findDart(preferVm: false);
 ///
 /// Since sqlite3 3.x loads SQLite through build-hook native assets, raw
 /// children can only resolve `sqlite3_initialize` when the hooks output
-/// (`.dart_tool/native_assets.yaml` + `.dart_tool/lib/sqlite3.dll`) exists.
+/// (`.dart_tool/native_assets.yaml` + the referenced shared library) exists.
 /// The flutter tool does not generate it, so the first spawn warms it up via
-/// a one-off `dart run` of [hookWarmupScript] (a no-op script); later spawns
-/// skip the warmup once the mapping mentions sqlite3.
+/// a one-off `dart run` of [hookWarmupScript] (which persists the ephemeral
+/// temp-dir libraries into `.dart_tool/probe_native_assets/`); later spawns
+/// skip the warmup once the mapping points to existing sqlite3 libraries.
 Future<Process> startProbeProcess(List<String> args) async {
   await _ensureNativeAssets();
   return Process.start(dartExecutable(), args);
 }
 
-/// No-op script whose only purpose is triggering the hooks link phase.
+/// Warmup script that triggers the hooks link phase and persists native assets.
 const hookWarmupScript = 'test/support/hook_warmup.dart';
 
 bool _nativeAssetsReady() {
   final mapping = File('.dart_tool/native_assets.yaml');
-  return mapping.existsSync() && mapping.readAsStringSync().contains('sqlite3');
+  if (!mapping.existsSync()) return false;
+  final raw = mapping.readAsStringSync();
+  if (!raw.contains('sqlite3')) return false;
+  final body = raw
+      .split('\n')
+      .where((line) => !line.trimLeft().startsWith('#'))
+      .join('\n')
+      .trim();
+  if (body.isEmpty) return false;
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(body);
+  } on FormatException {
+    return false;
+  }
+  if (decoded is! Map<String, dynamic>) return false;
+  final nativeAssets = decoded['native-assets'];
+  if (nativeAssets is! Map<String, dynamic>) return false;
+
+  var foundSqlite = false;
+  for (final assets in nativeAssets.values) {
+    if (assets is! Map<String, dynamic>) continue;
+    for (final entry in assets.entries) {
+      if (!entry.key.contains('sqlite3')) continue;
+      final spec = entry.value;
+      if (spec is! List || spec.length < 2) return false;
+      if (spec[0] == 'absolute') {
+        final path = spec[1];
+        if (path is! String || !File(path).existsSync()) return false;
+      }
+      foundSqlite = true;
+    }
+  }
+  return foundSqlite;
 }
 
 Future<void> _ensureNativeAssets() async {
