@@ -274,6 +274,12 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
+      - name: 准备字幕作者工具依赖
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y python3-pil python3-pil.imagetk python3-tk xvfb xauth
+      - name: 验证桌面字幕作者工具
+        run: xvfb-run -a /usr/bin/python3 -m unittest discover -s tool/comic_subtitles
       - name: 验证漫画字幕 Python 与 Dart 双向交换
         run: /usr/bin/python3 tool/comic_subtitles/interop.py
       - name: 准备并验证独立代码审查工具
