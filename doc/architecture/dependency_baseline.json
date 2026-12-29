@@ -118,6 +118,10 @@
       "comic_widgets"
     ],
     [
+      "local_comics",
+      "reader"
+    ],
+    [
       "random",
       "comic_details"
     ],
