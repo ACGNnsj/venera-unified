@@ -75,8 +75,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
-          distribution: oracle
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '21'
       - name: 运行与生产 primitive 同源的 Kotlin 回归
         run: python3 .github/scripts/run_android_jvm_tests.py
       - name: 保存 JVM 编译与运行证据
@@ -611,8 +611,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
-          distribution: oracle
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '21'
           cache: gradle
       - uses: subosito/flutter-action@v2
         with:
