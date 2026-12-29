@@ -1,3 +1,13 @@
+import javax.inject.Inject
+import org.gradle.api.Action
+import org.gradle.process.ExecOperations
+import org.gradle.process.ExecSpec
+
+abstract class Gradle9ExecOpsHolder {
+    @Inject
+    abstract ExecOperations getExecOperations()
+}
+
 allprojects {
     repositories {
         google()
@@ -24,6 +34,23 @@ subprojects { project ->
                     }
                 }
             }
+        }
+    }
+}
+// Gradle 9 removed Project.exec(Closure); older external cargokit plugins
+// (irondash_engine_context, super_native_extensions) still invoke project.exec { ... }.
+subprojects { project ->
+    if (project.name in ["irondash_engine_context", "super_native_extensions"]) {
+        def execOps = project.objects.newInstance(Gradle9ExecOpsHolder).execOperations
+        project.ext.exec = { Closure closure ->
+            return execOps.exec(new Action<ExecSpec>() {
+                @Override
+                void execute(ExecSpec spec) {
+                    closure.delegate = spec
+                    closure.resolveStrategy = Closure.DELEGATE_FIRST
+                    closure.call(spec)
+                }
+            })
         }
     }
 }
