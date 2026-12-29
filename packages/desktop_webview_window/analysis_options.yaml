@@ -1,4 +1,11 @@
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  errors:
+    # Flutter 3.50 deprecates package:flutter/material.dart and
+    # package:flutter/cupertino.dart in favor of package:material_ui /
+    # package:cupertino_ui, which HarmonyOS flutter-ohos 3.41.9 lacks.
+    deprecated_member_use: ignore
+
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
