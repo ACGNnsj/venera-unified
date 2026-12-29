@@ -21,10 +21,7 @@ String _chapterMapKey(String baseDir) => baseDir.startsWith('android://')
     ? baseDir
     : path_utils.canonicalize(baseDir);
 
-Future<T> _runChapterMapTask<T>(
-  String baseDir,
-  Future<T> Function() action,
-) {
+Future<T> _runChapterMapTask<T>(String baseDir, Future<T> Function() action) {
   final key = _chapterMapKey(baseDir);
   final previous = _chapterMapWriteTails[key] ?? Future<void>.value();
   final next = previous.catchError((Object _) {}).then((_) => action());
@@ -146,13 +143,53 @@ Map<String, String> buildLocalChapterNameMap(LocalComic comic) {
   return result;
 }
 
+Future<Map<String, String>> _buildLocalChapterNameMapForDir(
+  LocalComic comic,
+  String baseDir,
+) async {
+  final raw = buildLocalChapterNameMap(comic);
+  if (raw.isEmpty || comic.comicType != ComicType.local) {
+    return raw;
+  }
+  final chapters = comic.chapters;
+  if (chapters == null) return raw;
+  final downloaded = comic.downloadedChapters.toSet();
+  final all = chapters.allChapters;
+  final orderedIds = <String>[
+    for (final id in chapters.ids)
+      if (downloaded.contains(id)) id,
+    for (final id in comic.downloadedChapters)
+      if (!chapters.ids.contains(id)) id,
+  ];
+  final result = <String, String>{};
+  for (final id in orderedIds) {
+    final trimmed = id.trim();
+    if (trimmed.isEmpty) continue;
+    final sanitized = localChapterDirectoryName(id).trim();
+    if (sanitized.isEmpty) continue;
+    var key = sanitized;
+    if (trimmed != sanitized &&
+        !trimmed.contains('/') &&
+        !trimmed.contains('\\')) {
+      try {
+        if (await Directory(FilePath.join(baseDir, trimmed)).exists()) {
+          key = trimmed;
+        }
+      } catch (_) {}
+    }
+    if (result.containsKey(key)) continue;
+    final title = (all[id] ?? id).trim();
+    result[key] = title.isEmpty ? key : title;
+  }
+  return result;
+}
+
 Future<ChapterIndexWriteStatus> _writeLocalChapterNamesChecked(
   LocalComic comic, {
   required String baseDir,
   required bool overwrite,
 }) async {
-  final mapping = buildLocalChapterNameMap(comic);
-  if (mapping.isEmpty) {
+  if (buildLocalChapterNameMap(comic).isEmpty) {
     return ChapterIndexWriteStatus.skippedNoChapters;
   }
   Directory? dir;
@@ -161,6 +198,7 @@ Future<ChapterIndexWriteStatus> _writeLocalChapterNamesChecked(
     if (!await dir.exists()) {
       return ChapterIndexWriteStatus.skippedMissingDir;
     }
+    final mapping = await _buildLocalChapterNameMapForDir(comic, baseDir);
     final targetPath = FilePath.join(baseDir, localChapterMapFileName);
     final targetFile = File(targetPath);
     if (!overwrite && await targetFile.exists()) {

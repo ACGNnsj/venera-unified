@@ -14,6 +14,7 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
     hide openComicPage;
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';

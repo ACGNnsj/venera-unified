@@ -126,7 +126,7 @@ String formatChapterIndexRebuildResult(ChapterIndexRebuildResult result) {
       'Removed @count'.tlParams({'count': result.skippedRemoved}),
     if (result.failed > 0) 'Failed @count'.tlParams({'count': result.failed}),
   ];
-  final separator = App.locale.languageCode == 'zh' ? '，' : ', ';
+  final separator = appLocale.languageCode == 'zh' ? '，' : ', ';
   final body = parts.join(separator);
   return result.canceled ? '${"Canceled".tl}: $body' : body;
 }
