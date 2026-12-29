@@ -366,6 +366,20 @@ final settingsSearchIndex = <SettingsSearchEntry>[
     keywords: ['webdav', 'sync', 'cloud', 'backup'],
   ),
   const SettingsSearchEntry(
+    'Sync mode',
+    5,
+    keywords: [
+      'webdav',
+      'sync',
+      'auto',
+      'auto sync',
+      'realtime',
+      'scheduled',
+      'manual',
+      'cloud',
+    ],
+  ),
+  const SettingsSearchEntry(
     'Comic Archive Backup',
     5,
     keywords: ['webdav', 'backup', 'cbz', 'sync'],

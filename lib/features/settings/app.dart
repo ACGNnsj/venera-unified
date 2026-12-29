@@ -46,6 +46,44 @@ class AppSettings extends StatefulWidget {
 
 class _AppSettingsState extends State<AppSettings> {
   final _tasks = SettingsTaskPresenter();
+  int? _scheduledPopupToken;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _maybeOpenPopupForSearchTarget();
+  }
+
+  void _maybeOpenPopupForSearchTarget() {
+    final scope = SettingsSearchScope.maybeOf(context);
+    final target = scope?.target;
+    if (target == null || target.isHandled) return;
+    if (target.categoryIndex != 5 || target.titleKey != 'Sync mode') {
+      return;
+    }
+    if (_scheduledPopupToken == target.token) return;
+    _scheduledPopupToken = target.token;
+
+    final query = scope!.query;
+    final aliasMatchedTitles = scope.aliasMatchedTitles;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || target.isHandled) return;
+      if (!target.claim()) return;
+      final popupTarget = SettingsSearchTarget(
+        categoryIndex: 5,
+        titleKey: target.titleKey,
+        token: target.token,
+      );
+      unawaited(
+        showWebdavSettings(
+          context,
+          searchQuery: query,
+          searchTarget: popupTarget,
+          aliasMatchedTitles: aliasMatchedTitles,
+        ),
+      );
+    });
+  }
   @override
   Widget build(BuildContext context) {
     final hotkey = WindowHotkeyScope.maybeOf(context);
@@ -148,7 +186,7 @@ class _AppSettingsState extends State<AppSettings> {
         CallbackSetting(
           title: "Data Sync".tl,
           callback: () async {
-            showPopUpWidget(context, const _WebdavSetting());
+            unawaited(showWebdavSettings(context));
           },
           actionTitle: 'Set'.tl,
         ).toSliver(),
@@ -232,6 +270,24 @@ class _AppSettingsState extends State<AppSettings> {
     );
   }
 }
+
+Future<void> showWebdavSettings(
+  BuildContext context, {
+  String searchQuery = '',
+  SettingsSearchTarget? searchTarget,
+  Map<int, Set<String>> aliasMatchedTitles = const {},
+}) => showPopUpWidget<void>(
+  context,
+  SettingsSearchScope(
+    query: searchQuery,
+    target: searchTarget,
+    aliasMatchedTitles: aliasMatchedTitles,
+    child: const SettingsCategoryScope(
+      categoryIndex: 5,
+      child: _WebdavSetting(),
+    ),
+  ),
+);
 
 class _WebdavSetting extends StatefulWidget {
   const _WebdavSetting();

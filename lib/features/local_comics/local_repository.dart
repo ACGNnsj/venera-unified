@@ -110,13 +110,16 @@ class LocalRepository {
   /// devices), so a reused id would inherit them.
   ///
   /// Time-based so devices adding comics independently don't collide either.
-  String findValidId(ComicType type) {
+  String findValidId(ComicType type, {int minFloor = 0}) {
     final res = db.select(
       'SELECT MAX(CAST(id AS INTEGER)) AS max_id FROM comics WHERE comic_type = ?;',
       [type.value],
     );
     final storedMax = (res.first['max_id'] as int?) ?? 0;
-    final floor = storedMax > _highestIssuedId ? storedMax : _highestIssuedId;
+    var floor = storedMax > _highestIssuedId ? storedMax : _highestIssuedId;
+    if (minFloor > floor) {
+      floor = minFloor;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     final next = now > floor ? now : floor + 1;
     _highestIssuedId = next;
