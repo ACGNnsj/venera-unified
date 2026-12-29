@@ -23,6 +23,7 @@ class _CrashHistoryPageState extends State<CrashHistoryPage> {
   @override
   void initState() {
     super.initState();
+    _reports = SessionGuard.reports();
     unawaited(_load());
   }
 
