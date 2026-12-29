@@ -93,7 +93,7 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
     );
   }
 
-  Widget buildTop() {
+  Widget buildTop({double blur = 15}) {
     final showComments = shouldShowChapterComments();
     final inputs = (
       widget.data.title,
@@ -102,10 +102,12 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
       widget.imageWork,
       widget.onDiagnostics != null,
       appLocale,
+      blur,
     );
     if (_topBar != null && _topBarInputs == inputs) return _topBar!;
     _topBarInputs = inputs;
     return _topBar = ReaderTopBar(
+      blur: blur,
       title: widget.data.title,
       chapterTitle: widget.data.chapterTitle,
       onBack: () => unawaited(widget.onExit()),
@@ -204,9 +206,9 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
     },
   );
 
-  Widget buildBottom() {
+  Widget buildBottom({double blur = 15}) {
     _favorites.bind(widget.createFavoriteQuery());
-    return _buildBottom();
+    return _buildBottom(blur: blur);
   }
 
   Widget buildBrightnessPanel() => _brightnessPanel ??= SettingsSaveScope(
@@ -256,5 +258,17 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
         ),
       ),
     );
+  }
+
+  void _applySystemUiMode() {
+    widget.onSystemUiChanged(_isOpen);
+  }
+
+  Future<Offset?> _showSelectImageOverlay() {
+    // The menu (and its sidebar pause) is already closed here, so hold auto
+    // reading across the overlay the same way the sidebar does.
+    final releasePause = widget.acquireSidebarPause();
+    if (_isOpen) openOrClose();
+    return _selectionOverlay.show(context).whenComplete(releasePause);
   }
 }

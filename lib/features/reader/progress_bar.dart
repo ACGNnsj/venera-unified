@@ -24,6 +24,7 @@ class ReaderBottomBar extends StatelessWidget {
     this.previousTooltip,
     this.nextTooltip,
     this.compact = false,
+    this.blur = 15,
   });
   static const height = 105.0;
 
@@ -57,6 +58,7 @@ class ReaderBottomBar extends StatelessWidget {
 
   /// Whether the bar renders in the compact landscape layout.
   final bool compact;
+  final double blur;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +167,7 @@ class ReaderBottomBar extends StatelessWidget {
     );
 
     return BlurEffect(
+      blur: blur,
       child: Container(
         decoration: BoxDecoration(
           color: context.colorScheme.surface.toOpacity(0.92),

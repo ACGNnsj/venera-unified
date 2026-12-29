@@ -174,6 +174,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       widget.readBrightnessSettings?.call() ?? widget.data.preferences;
 
   bool _isOpen = false;
+  bool _barsMounted = false;
 
   bool _isMenuLocked = false;
 
@@ -304,10 +305,6 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     _topBarInputs = _bottomActionInputs = _brightnessOverlayInputs = null;
   }
 
-  void _applySystemUiMode() {
-    widget.onSystemUiChanged(_isOpen);
-  }
-
   void lockMenu() {
     if (!mounted || _isMenuLocked) return;
     setState(() {
@@ -339,11 +336,19 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     if (!mounted || _isMenuLocked) return;
     setState(() {
       _isOpen = !_isOpen;
-      if (!_isOpen) {
-        _brightnessPanelOpen = false;
-      }
+      if (_isOpen) _barsMounted = true;
+      if (!_isOpen) _brightnessPanelOpen = false;
     });
     _applySystemUiMode();
+  }
+
+  void _onBarsAnimationEnd() {
+    if (!mounted || _isOpen || !_barsMounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isOpen && _barsMounted) {
+        setState(() => _barsMounted = false);
+      }
+    });
   }
 
   void update() {
@@ -459,11 +464,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             top: _isOpen ? 0 : -(topBarHeight + context.padding.top),
             left: 0,
             right: 0,
-            // Insets change immediately when the native/custom frame changes.
-            // Keep content height in sync; animate only its entrance position.
+            onEnd: _onBarsAnimationEnd,
             child: SizedBox(
               height: topBarHeight + context.padding.top,
-              child: _menuRegion(visible: _isOpen, child: buildTop()),
+              child: _menuRegion(
+                visible: _isOpen,
+                child: buildTop(blur: _barsMounted ? 15 : 0),
+              ),
             ),
           ),
           AnimatedPositioned(
@@ -477,7 +484,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
               visible: _isOpen,
               child: ListenableBuilder(
                 listenable: _brightnessChanges,
-                builder: (context, _) => buildBottom(),
+                builder: (context, _) =>
+                    buildBottom(blur: _barsMounted ? 15 : 0),
               ),
             ),
           ),
@@ -544,7 +552,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     }
   }
 
-  Widget _buildBottom() {
+  Widget _buildBottom({double blur = 15}) {
     // Use maxPage for display (excluding chapter comments page)
     final progress = widget.progress;
     final work = widget.imageWork;
@@ -636,6 +644,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     }
 
     return ReaderBottomBar(
+      blur: blur,
       compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
       actions: _bottomActions!,
@@ -765,6 +774,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     return widget.createChapterComments() != null;
   }
 
+  late final _imagePicker = ReaderImagePicker(
+    current: () => mounted ? widget.readImagePickContext() : null,
+    selectPosition: _showSelectImageOverlay,
+  );
+
+  final _selectionOverlay = ReaderImageSelectionOverlay();
+
   void openChapterComments() {
     if (!mounted || _isMenuLocked) return;
     final request = widget.createChapterComments();
@@ -780,20 +796,5 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       width: 500,
       isRequestCurrent: request.isCurrent,
     );
-  }
-
-  late final _imagePicker = ReaderImagePicker(
-    current: () => mounted ? widget.readImagePickContext() : null,
-    selectPosition: _showSelectImageOverlay,
-  );
-
-  final _selectionOverlay = ReaderImageSelectionOverlay();
-
-  Future<Offset?> _showSelectImageOverlay() {
-    // The menu (and its sidebar pause) is already closed here, so hold auto
-    // reading across the overlay the same way the sidebar does.
-    final releasePause = widget.acquireSidebarPause();
-    if (_isOpen) openOrClose();
-    return _selectionOverlay.show(context).whenComplete(releasePause);
   }
 }
