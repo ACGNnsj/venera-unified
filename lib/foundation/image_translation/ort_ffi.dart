@@ -124,6 +124,8 @@ class OrtFfiSession {
     int? intraOpThreads,
     String? executionProvider,
   ) {
+    // Core ML uses ORT's default logger during registration, before CreateSession.
+    final env = rt.env;
     var optionsOut = calloc<Pointer<Void>>();
     var sessionOut = calloc<Pointer<Void>>();
     Pointer<Void>? options;
@@ -179,7 +181,7 @@ class OrtFfiSession {
                 Pointer<Pointer<Void>>,
               )
             >();
-        rt._check(createSession(rt.env, pathPtr, options, sessionOut));
+        rt._check(createSession(env, pathPtr, options, sessionOut));
       } finally {
         calloc.free(pathPtr);
       }

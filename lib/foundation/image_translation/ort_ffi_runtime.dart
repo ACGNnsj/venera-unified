@@ -184,6 +184,8 @@ class OrtRuntime {
   /// 弃用、Android 17 的部分设备已经不再带 `libneuralnetworks.so`，候选里
   /// 已移除（实测见 doc/experiments/image_translation.zh.md）。
   void _applyExecutionProvider(Pointer<Void> options, String provider) {
+    // Core ML uses ORT's default logger during registration.
+    env;
     _appendGenericExecutionProvider(options, provider);
   }
 
