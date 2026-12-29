@@ -4,6 +4,7 @@ import 'package:venera_unified/foundation/missing_download_page.dart';
 import 'local_comic_model.dart';
 import 'local_repository.dart';
 import 'local_chapter_storage.dart';
+import 'local_history_ids.dart';
 import 'local_comic_size_cache.dart';
 import 'local_cover_cache.dart';
 import 'local_deletion_paths.dart';
@@ -102,46 +103,20 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
 
   static LocalManager? _instance;
 
-  static Map<(String, int), DateTime> Function()? _historyTimesReader;
-  static Listenable? _historyChanges;
-  static Set<String>? _cachedLocalHistoryIds;
-
-  static void _invalidateLocalHistoryIdCache() {
-    _cachedLocalHistoryIds = null;
-  }
-
   /// Injects reading-history timestamps and change notifications from runtime
   /// wiring so local comics stays decoupled from the history feature.
   static void configureHistoryTimes({
     Map<(String, int), DateTime> Function()? readHistoryTimes,
     Listenable? historyChanges,
-  }) {
-    _historyChanges?.removeListener(_invalidateLocalHistoryIdCache);
-    _historyTimesReader = readHistoryTimes;
-    _historyChanges = historyChanges;
-    _cachedLocalHistoryIds = null;
-    _historyChanges?.addListener(_invalidateLocalHistoryIdCache);
-  }
+  }) => LocalHistoryBridge.configure(
+    readHistoryTimes: readHistoryTimes,
+    historyChanges: historyChanges,
+  );
 
-  static Set<String> _readLocalHistoryIds() {
-    final cached = _cachedLocalHistoryIds;
-    if (cached != null) return cached;
-    final ids = <String>{};
-    for (final key in readHistoryTimes().keys) {
-      if (key.$2 == ComicType.local.value) {
-        ids.add(key.$1);
-      }
-    }
-    if (_historyChanges != null) {
-      _cachedLocalHistoryIds = ids;
-    }
-    return ids;
-  }
-
-  static Listenable? get historyChanges => _historyChanges;
+  static Listenable? get historyChanges => LocalHistoryBridge.changes;
 
   static Map<(String, int), DateTime> readHistoryTimes() =>
-      _historyTimesReader?.call() ?? const {};
+      LocalHistoryBridge.readTimes();
 
   static DateTime effectiveDisplayTime(
     LocalComic comic,
@@ -401,7 +376,7 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   @visibleForTesting
   String findValidIdAt(ComicType type, [int? nowMs]) {
     final excludedIds = type == ComicType.local
-        ? _readLocalHistoryIds()
+        ? LocalHistoryBridge.readLocalIds()
         : const <String>{};
     return _repository.findValidId(
       type,
