@@ -180,4 +180,128 @@ void main() {
       expect(times[('2', ComicType.local.value)], equals(t2));
     });
   });
+
+  group('rebuildLocalChapterIndexes', () {
+    late Directory tempDir;
+
+    setUp(() {
+      tempDir = Directory.systemTemp.createTempSync('rebuild_chapters_test_');
+    });
+
+    tearDown(() {
+      if (tempDir.existsSync()) {
+        tempDir.deleteSync(recursive: true);
+      }
+    });
+
+    test(
+      'handles fill-missing, overwrite, missing dir, removed, and no-chapters',
+      () async {
+        final dirA = Directory(FilePath.join(tempDir.path, 'comic_a'))
+          ..createSync(recursive: true);
+        final dirB = Directory(FilePath.join(tempDir.path, 'comic_b'))
+          ..createSync(recursive: true);
+        final dirNoChap = Directory(FilePath.join(tempDir.path, 'comic_c'))
+          ..createSync(recursive: true);
+        final existingFile = File(
+          FilePath.join(dirB.path, localChapterMapFileName),
+        )..writeAsStringSync('{"ep1": "Custom Title"}');
+        final untouchedFile = File(
+          FilePath.join(dirNoChap.path, localChapterMapFileName),
+        )..writeAsStringSync('{"ep1": "Keep Me"}');
+
+        final now = DateTime(2026, 5, 1);
+        final comicA = _comic(
+          id: 'a',
+          title: 'A',
+          createdAt: now,
+          chapters: ComicChapters({'ep1': 'Chapter 1'}),
+          downloadedChapters: const ['ep1'],
+        );
+        final comicB = _comic(
+          id: 'b',
+          title: 'B',
+          createdAt: now,
+          chapters: ComicChapters({'ep1': 'New Title'}),
+          downloadedChapters: const ['ep1'],
+        );
+        final comicNoChap = _comic(id: 'c', title: 'C', createdAt: now);
+        final comicMissingDir = _comic(
+          id: 'd',
+          title: 'D',
+          createdAt: now,
+          chapters: ComicChapters({'ep1': 'Ch 1'}),
+          downloadedChapters: const ['ep1'],
+        );
+        final comicRemoved = _comic(
+          id: 'e',
+          title: 'E',
+          createdAt: now,
+          chapters: ComicChapters({'ep1': 'Ch 1'}),
+          downloadedChapters: const ['ep1'],
+        );
+
+        final db = <String, LocalComic>{
+          'a': comicA,
+          'b': comicB,
+          'c': comicNoChap,
+          'd': comicMissingDir,
+        };
+
+        final fillResult = await rebuildLocalChapterIndexes(
+          comics: [
+            comicA,
+            comicA,
+            comicB,
+            comicNoChap,
+            comicMissingDir,
+            comicRemoved,
+          ],
+          findCurrent: (id, _) => db[id],
+          resolveBaseDir: (c) => FilePath.join(tempDir.path, c.directory),
+          overwrite: false,
+        );
+
+        expect(fillResult.written, 1);
+        expect(fillResult.skippedExisting, 1);
+        expect(fillResult.skippedNoChapters, 1);
+        expect(fillResult.skippedMissingDir, 1);
+        expect(fillResult.skippedRemoved, 1);
+        expect(fillResult.failed, 0);
+        expect(fillResult.canceled, isFalse);
+        expect(await readLocalChapterNames(dirA), equals({'ep1': 'Chapter 1'}));
+        expect(
+          await readLocalChapterNames(dirB),
+          equals({'ep1': 'Custom Title'}),
+        );
+        expect(existingFile.existsSync(), isTrue);
+        expect(untouchedFile.readAsStringSync(), contains('Keep Me'));
+
+        final overwriteResult = await rebuildLocalChapterIndexes(
+          comics: [comicB],
+          findCurrent: (id, _) => db[id],
+          resolveBaseDir: (c) => FilePath.join(tempDir.path, c.directory),
+          overwrite: true,
+        );
+        expect(overwriteResult.written, 1);
+        expect(await readLocalChapterNames(dirB), equals({'ep1': 'New Title'}));
+      },
+    );
+
+    test('respects pre-loop cancellation', () async {
+      final comic = _comic(
+        id: 'x',
+        title: 'X',
+        createdAt: DateTime(2026, 5, 1),
+      );
+      final result = await rebuildLocalChapterIndexes(
+        comics: [comic],
+        findCurrent: (_, _) => comic,
+        resolveBaseDir: (c) => FilePath.join(tempDir.path, c.directory),
+        isCanceled: () => true,
+      );
+      expect(result.canceled, isTrue);
+      expect(result.totalProcessed, 0);
+    });
+  });
 }

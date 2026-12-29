@@ -112,3 +112,164 @@ void showDeleteChaptersPopWindow(BuildContext context, LocalComic comic) {
     ),
   );
 }
+
+String formatChapterIndexRebuildResult(ChapterIndexRebuildResult result) {
+  final parts = <String>[
+    'Written @count'.tlParams({'count': result.written}),
+    if (result.skippedExisting > 0)
+      'Skipped @count existing'.tlParams({'count': result.skippedExisting}),
+    if (result.skippedNoChapters > 0)
+      'No chapters @count'.tlParams({'count': result.skippedNoChapters}),
+    if (result.skippedMissingDir > 0)
+      'Missing @count'.tlParams({'count': result.skippedMissingDir}),
+    if (result.skippedRemoved > 0)
+      'Removed @count'.tlParams({'count': result.skippedRemoved}),
+    if (result.failed > 0) 'Failed @count'.tlParams({'count': result.failed}),
+  ];
+  final separator = appLocale.languageCode == 'zh' ? '，' : ', ';
+  final body = parts.join(separator);
+  return result.canceled ? '${"Canceled".tl}: $body' : body;
+}
+
+Future<bool?> showChapterIndexRebuildModeDialog(
+  BuildContext context,
+  int count,
+) {
+  var overwrite = false;
+  return showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (dialogContext, setDialogState) => ContentDialog(
+        title: 'Rebuild chapter index'.tl,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                'Target: @count comics'.tlParams({'count': count}),
+                style: Theme.of(dialogContext).textTheme.bodySmall,
+              ),
+            ),
+            const SizedBox(height: 8),
+            RadioGroup<bool>(
+              groupValue: overwrite,
+              onChanged: (value) {
+                setDialogState(() {
+                  overwrite = value ?? overwrite;
+                });
+              },
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<bool>(
+                    title: Text('Fill missing only'.tl),
+                    subtitle: Text(
+                      'Only create missing venera_chapters.json files'.tl,
+                    ),
+                    value: false,
+                  ),
+                  RadioListTile<bool>(
+                    title: Text('Overwrite all'.tl),
+                    subtitle: Text(
+                      'Rewrite venera_chapters.json from database chapter info'
+                          .tl,
+                    ),
+                    value: true,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text('Cancel'.tl),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, overwrite),
+            child: Text('Confirm'.tl),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<void> rebuildLocalComicChapterIndexes(
+  BuildContext context, {
+  List<LocalComic>? targetComics,
+}) async {
+  final manager = LocalManager();
+  final comics = deduplicateLocalComics(
+    targetComics ?? manager.getComics(LocalSortType.timeDesc),
+  );
+  if (comics.isEmpty) {
+    if (context.mounted) {
+      context.showMessage(message: 'No comics to rebuild'.tl);
+    }
+    return;
+  }
+
+  final confirmedOverwrite = await showChapterIndexRebuildModeDialog(
+    context,
+    comics.length,
+  );
+  if (confirmedOverwrite == null || !context.mounted) return;
+
+  var canceled = false;
+  final loading = showLoadingDialog(
+    context,
+    withProgress: true,
+    message: 'Rebuild chapter index'.tl,
+    onCancel: () => canceled = true,
+  );
+  try {
+    final result = await rebuildLocalChapterIndexes(
+      comics: comics,
+      findCurrent: manager.find,
+      resolveBaseDir: (comic) => comic.baseDir,
+      overwrite: confirmedOverwrite,
+      isCanceled: () => canceled,
+      onProgress: (processed, total) {
+        if (total > 0) {
+          loading.setProgress(processed / total);
+          loading.setMessage(
+            '${"Rebuild chapter index".tl} ($processed/$total)',
+          );
+        }
+      },
+    );
+    if (context.mounted) {
+      context.showMessage(message: formatChapterIndexRebuildResult(result));
+    }
+  } catch (error, stack) {
+    Log.error('LocalChapterNames', error, stack);
+    if (context.mounted) {
+      context.showMessage(message: error.toString());
+    }
+  } finally {
+    loading.close();
+  }
+}
+
+MenuEntry rebuildChapterIndexMenuEntry(
+  BuildContext context, {
+  List<LocalComic>? targetComics,
+  bool Function()? isCurrent,
+}) {
+  return MenuEntry(
+    icon: Icons.playlist_add_check_outlined,
+    text: 'Rebuild chapter index'.tl,
+    onClick: () {
+      if (isCurrent?.call() == false) return;
+      rebuildLocalComicChapterIndexes(context, targetComics: targetComics);
+    },
+  );
+}
+
+Widget buildLocalChapterIndexMenuButton(BuildContext context) {
+  return MenuButton(entries: [rebuildChapterIndexMenuEntry(context)]);
+}

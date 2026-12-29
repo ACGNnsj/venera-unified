@@ -14,6 +14,7 @@ import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart'
     hide openComicPage;
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/app_locale.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
@@ -249,6 +250,12 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             },
           ),
         if (selectedComics.isNotEmpty)
+          rebuildChapterIndexMenuEntry(
+            context,
+            targetComics: selection,
+            isCurrent: currentSelection,
+          ),
+        if (selectedComics.isNotEmpty)
           ...exportActions(selection, isCurrent: currentSelection),
       ],
     );
@@ -322,6 +329,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           },
         ),
       ),
+      buildLocalChapterIndexMenuButton(context),
     ];
 
     var body = Scaffold(
@@ -567,6 +575,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                     archiveComics([c]);
                   },
                 ),
+                rebuildChapterIndexMenuEntry(context, targetComics: [c]),
                 ...exportActions([c]),
               ];
             },
