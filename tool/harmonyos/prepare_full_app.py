@@ -411,8 +411,8 @@ def configure_pubspec(text, identity=None):
                   text, count=1, flags=re.M)
     # The fork pins newer SDKs than the OHOS toolchain; the prepared project
     # must still resolve with flutter-ohos 3.41.9 and dart 3.11.5.
-    text = patch_once(text, "  sdk: '>=3.12.0 <4.0.0'", "  sdk: '>=3.11.0 <4.0.0'")
-    text = patch_once(text, "  flutter: 3.47.8", '  flutter: ">=3.41.4 <4.0.0"')
+    text = patch_once(text, "  sdk: '>=3.14.0 <4.0.0'", "  sdk: '>=3.11.0 <4.0.0'")
+    text = patch_once(text, "  flutter: 3.50.4", '  flutter: ">=3.41.4 <4.0.0"')
     for name in PROJECT_PACKAGES:
         text = patch_once(text, f"path: packages/{name}", f"path: ../../../packages/{name}")
     # sqlite3 3.9.2's hook needs the code_assets v2 API (and hooks ^2.2.0);
