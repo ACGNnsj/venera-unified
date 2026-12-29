@@ -342,9 +342,9 @@ void main() {
       addTearDown(db.close);
       final library = LocalRepository(db)..initialize();
       final store = SubtitleStore(path);
-      LocalComic register(String name) {
+      LocalComic register(String name, {String? id}) {
         final book = LocalComic(
-          id: library.findValidId(ComicType.local),
+          id: id ?? library.findValidId(ComicType.local),
           title: name,
           subtitle: '',
           tags: [],
@@ -375,7 +375,7 @@ void main() {
       expect(store.read(owner, '0'), isNotNull);
       db.execute('DROP TRIGGER stop_delete');
       library.remove(old.id, ComicType.local);
-      final next = register('Valley');
+      final next = register('Valley', id: old.id);
       expect(next.id, old.id);
       expect(library.subtitleOwner(next.id)!.key, isNot(owner));
       expect(store.read(owner, '0'), isNull);
