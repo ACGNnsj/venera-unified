@@ -260,20 +260,15 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
     );
   }
 
-  void openChapterComments() {
-    if (!mounted || _isMenuLocked) return;
-    final request = widget.createChapterComments();
-    if (request == null || !request.isCurrent()) return;
-    ReaderSidebarHandle? handle;
-    handle = _sidebarBinding.show(
-      context,
-      ChapterCommentsPage(
-        request: request,
-        work: widget.imageWork,
-        onRetired: () => handle?.close(),
-      ),
-      width: 500,
-      isRequestCurrent: request.isCurrent,
-    );
+  void _applySystemUiMode() {
+    widget.onSystemUiChanged(_isOpen);
+  }
+
+  Future<Offset?> _showSelectImageOverlay() {
+    // The menu (and its sidebar pause) is already closed here, so hold auto
+    // reading across the overlay the same way the sidebar does.
+    final releasePause = widget.acquireSidebarPause();
+    if (_isOpen) openOrClose();
+    return _selectionOverlay.show(context).whenComplete(releasePause);
   }
 }
