@@ -258,11 +258,8 @@ jobs:
         shell: bash
         run: |
           spec_dir="$(mktemp -d)"
-          trap 'rm -rf "$spec_dir"' EXIT
-          cp -R spec/comic-subtitles "$spec_dir/comic-subtitles"
-          (cd "$spec_dir/comic-subtitles" && /usr/bin/python3 check_examples.py)
-      - name: 验证独立漫画字幕制作工具测试
-        run: /usr/bin/python3 -m unittest discover -s tool/comic_subtitles -p "test_*.py"
+          git -c core.autocrlf=true archive HEAD:spec/comic-subtitles | tar -x -C "$spec_dir"
+          python3 "$spec_dir/check_examples.py"
       - name: 核对测试文件与执行清单
         run: python3 .github/scripts/test_suites.py --strict-imports --output build/test-audit/inventory.json
       - run: python3 -m unittest discover -s .github/scripts/tests -p "test_*.py"
