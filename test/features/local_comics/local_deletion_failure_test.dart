@@ -232,6 +232,7 @@ void main() {
         expect(favorites.folderComics('first'), 0);
         expect(favorites.folderComics('second'), 0);
       }
+
       favorites.addListener(listener);
       addTearDown(() => favorites.removeListener(listener));
       await local.batchDeleteComics([comic]);

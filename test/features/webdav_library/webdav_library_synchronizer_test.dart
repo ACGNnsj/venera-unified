@@ -387,7 +387,7 @@ void main() {
           closed = true;
         },
       );
-      expect(() => synchronizer.status.addListener(() {}), throwsFlutterError);
+      expect(() => synchronizer.status.addListener(() {}), throwsStateError);
       await pumpEventQueue();
       expect(closed, isFalse);
       expect(cache.count(settings.connection.cacheKey), 0);

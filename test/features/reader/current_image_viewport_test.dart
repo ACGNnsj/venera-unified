@@ -91,7 +91,23 @@ void main() {
           await tester.pump(const Duration(milliseconds: 300));
           await fixture.settle(tester);
           expect(fixture.navigation.state.pendingPage, isNull);
-          expect(fixture.navigation.state.page, target);
+          final positions = fixture
+              .state
+              .itemPositionsListener
+              .itemPositions
+              .value
+              .map(
+                (p) => '${p.index}:${p.itemLeadingEdge.toStringAsFixed(3)}',
+              )
+              .toList();
+          expect(
+            fixture.navigation.state.page,
+            target,
+            reason:
+                'offset=${fixture.state.scrollController.offset} '
+                'max=${fixture.state.scrollController.position.maxScrollExtent} '
+                'pos=$positions',
+          );
           expect(fixture.state.currentImageRange, (target - 1, target));
         }
       } finally {

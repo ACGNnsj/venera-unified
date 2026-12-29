@@ -354,7 +354,7 @@ void main() {
       expect(() => library.cache.count('any'), throwsStateError);
       expect(
         () => library.source.contentVersion.addListener(finalObserver),
-        throwsFlutterError,
+        throwsStateError,
       );
       await File(library.cache.path).delete();
       expect(File(library.cache.path).existsSync(), isFalse);
