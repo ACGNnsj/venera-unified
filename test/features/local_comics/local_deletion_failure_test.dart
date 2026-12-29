@@ -218,30 +218,27 @@ void main() {
     });
   }
 
-  test(
-    'queued progress completes before deletion and caches publish committed state',
-    () async {
-      faultDb.execute('DROP TRIGGER reject_delete;');
-      final item = history.find(comic.id, comic.comicType)!.copy()..page = 5;
-      final writing = history.addHistory(item);
-      var publications = 0;
-      void listener() {
-        publications++;
-        expect(local.find(comic.id, comic.comicType), isNull);
-        expect(history.find(comic.id, comic.comicType), isNull);
-        expect(favorites.folderComics('first'), 0);
-        expect(favorites.folderComics('second'), 0);
-      }
-
-      favorites.addListener(listener);
-      addTearDown(() => favorites.removeListener(listener));
-      await local.batchDeleteComics([comic]);
-      await writing;
-      await history.waitForAsyncWrites();
-      expect(publications, 1);
+  test('queued progress completes before deletion and caches publish committed state', () async {
+    faultDb.execute('DROP TRIGGER reject_delete;');
+    final item = history.find(comic.id, comic.comicType)!.copy()..page = 5;
+    final writing = history.addHistory(item);
+    var publications = 0;
+    void listener() {
+      publications++;
+      expect(local.find(comic.id, comic.comicType), isNull);
       expect(history.find(comic.id, comic.comicType), isNull);
-    },
-  );
+      expect(favorites.folderComics('first'), 0);
+      expect(favorites.folderComics('second'), 0);
+    }
+
+    favorites.addListener(listener);
+    addTearDown(() => favorites.removeListener(listener));
+    await local.batchDeleteComics([comic]);
+    await writing;
+    await history.waitForAsyncWrites();
+    expect(publications, 1);
+    expect(history.find(comic.id, comic.comicType), isNull);
+  });
 
   test(
     'attached favorite tables cannot collide with local tables or identifiers',
