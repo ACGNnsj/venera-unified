@@ -24,6 +24,10 @@ extension LocalDeletion on LocalManager {
         expectedSnapshot: snapshot,
       ),
     );
+    LocalComicSizeCache.instance.invalidate(c.baseDir);
+    unawaited(
+      LocalCoverCache.instance.evict(baseDir: c.baseDir, cover: c.cover),
+    );
     _notify();
   }
 
@@ -64,6 +68,10 @@ extension LocalDeletion on LocalManager {
         markCommitted();
       });
     });
+    LocalComicSizeCache.instance.invalidate(c.baseDir);
+    unawaited(
+      LocalCoverCache.instance.evict(baseDir: c.baseDir, cover: c.cover),
+    );
     final updated = find(c.id, c.comicType);
     if (updated != null) {
       await writeLocalChapterNames(updated, baseDir: updated.baseDir);
@@ -123,6 +131,15 @@ extension LocalDeletion on LocalManager {
       rethrow;
     }
 
+    for (final comic in comics) {
+      LocalComicSizeCache.instance.invalidate(comic.baseDir);
+      unawaited(
+        LocalCoverCache.instance.evict(
+          baseDir: comic.baseDir,
+          cover: comic.cover,
+        ),
+      );
+    }
     _notify();
   }
 

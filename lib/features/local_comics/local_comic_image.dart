@@ -1,11 +1,14 @@
-import 'package:venera_unified/foundation/operation_failure.dart';
-import 'dart:async' show Future;
+import 'dart:async' show Future, unawaited;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/features/comic_storage/comic_storage.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
-import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
+import 'package:venera_unified/features/local_comics/local_cover_cache.dart';
 import 'package:venera_unified/foundation/file_system.dart';
+import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
+import 'package:venera_unified/foundation/operation_failure.dart';
+import 'package:venera_unified/foundation/saf_directories.dart';
 
 class LocalComicImageProvider
     extends BaseImageProvider<LocalComicImageProvider> {
@@ -32,6 +35,18 @@ class LocalComicImageProvider
   Future<Uint8List> load(chunkEvents, checkStop) async {
     checkStop();
     File? file = coverFile;
+    final useSafCoverCache = isGenericSafDirectory(file.path);
+    final baseDir = useSafCoverCache ? comicDirectory.path : '';
+    if (useSafCoverCache) {
+      final cached = await LocalCoverCache.instance.read(
+        baseDir: baseDir,
+        cover: comic.cover,
+      );
+      checkStop();
+      if (cached != null) {
+        return cached;
+      }
+    }
     final exists = await file.exists();
     checkStop();
     if (!exists) {
@@ -53,6 +68,15 @@ class LocalComicImageProvider
       throw OperationFailure.message("Exception: Empty file(${file.path}).");
     }
     checkStop();
+    if (useSafCoverCache) {
+      unawaited(
+        LocalCoverCache.instance.write(
+          baseDir: baseDir,
+          cover: comic.cover,
+          bytes: data,
+        ),
+      );
+    }
     return data;
   }
 
