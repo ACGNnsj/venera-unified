@@ -1,5 +1,6 @@
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -21,7 +22,9 @@ import 'package:venera_unified/foundation/widget_utils.dart';
 
 import 'search_filter.dart';
 import 'search_history_entry.dart';
+
 import 'package:venera_unified/features/comic_source/search_sources.dart';
+
 import 'search_page.dart';
 import 'search_query.dart';
 import 'search_tag_bar.dart';
@@ -34,6 +37,7 @@ class SearchResultPage extends StatefulWidget {
     required this.sourceKey,
     this.options,
     this.historyEntry,
+    this.recordHistory = true,
   });
 
   final String text;
@@ -45,6 +49,10 @@ class SearchResultPage extends StatefulWidget {
   /// Detailed-history record to reopen (new mode): carries the saved source,
   /// filter options and page. Null means a fresh search.
   final SearchHistoryEntry? historyEntry;
+
+  /// Source changes keep the same query and should not add a duplicate entry
+  /// to the search history.
+  final bool recordHistory;
 
   @override
   State<SearchResultPage> createState() => _SearchResultPageState();
@@ -59,6 +67,10 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
   late String text;
 
+  // Keep the submitted query separate from source-specific additions. Never
+  // strip a language qualifier the user actually entered.
+  late String _enteredQuery;
+
   SearchHistoryEntry? _entry;
 
   int _initialPage = 1;
@@ -67,12 +79,15 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
   late _SuggestionsController suggestionsController;
 
+  String _queryFromField(String value) => value == text ? _enteredQuery : value;
+
   void search([String? text]) {
     if (text != null) {
       if (suggestionsController.entry != null) {
         suggestionsController.remove();
       }
-      text = _applyConfiguredLanguageFilter(text);
+      _enteredQuery = _queryFromField(text);
+      text = _applyConfiguredLanguageFilter(_enteredQuery);
       setState(() {
         this.text = text!;
       });
@@ -157,7 +172,8 @@ class _SearchResultPageState extends State<SearchResultPage> {
   @override
   void initState() {
     sourceKey = widget.historyEntry?.sourceKey ?? widget.sourceKey;
-    text = _applyConfiguredLanguageFilter(widget.text);
+    _enteredQuery = widget.text;
+    text = _applyConfiguredLanguageFilter(_enteredQuery);
     controller = SearchBarController(currentText: text, onSearch: search);
     options = widget.historyEntry != null
         ? List<String>.from(widget.historyEntry!.options)
@@ -165,7 +181,9 @@ class _SearchResultPageState extends State<SearchResultPage> {
     validateOptions();
     _initialPage = widget.historyEntry?.page ?? 1;
     if (_initialPage < 1) _initialPage = 1;
-    unawaited(_recordSearchHistory(text));
+    if (widget.recordHistory) {
+      unawaited(_recordSearchHistory(text));
+    }
     suggestionsController = _SuggestionsController(controller, sourceKey);
     super.initState();
   }
@@ -294,6 +312,8 @@ class _SearchResultPageState extends State<SearchResultPage> {
             suggestionsController.remove();
           }
 
+          // The field can contain a new query even before Enter is pressed.
+          final query = _queryFromField(controller.text);
           final result = await showDialog<_SearchSelection>(
             context: context,
             useRootNavigator: true,
@@ -308,16 +328,27 @@ class _SearchResultPageState extends State<SearchResultPage> {
               !enabledSearchSources().any((s) => s.key == result.sourceKey)) {
             return;
           }
+          if (sourceChanged) {
+            // Keep the previous source result on the navigation stack. A
+            // source switch is a new search context, so the system back
+            // button should return to the result that was visible before the
+            // switch instead of jumping all the way back to the search form.
+            unawaited(
+              context.to(
+                () => SearchResultPage(
+                  text: query,
+                  sourceKey: result.sourceKey,
+                  options: result.options,
+                  recordHistory: false,
+                ),
+              ),
+            );
+            return;
+          }
           setState(() {
-            if (sourceChanged) {
-              sourceKey = result.sourceKey;
-              suggestionsController = _SuggestionsController(
-                controller,
-                sourceKey,
-              );
-            }
             options = result.options;
-            text = _applyConfiguredLanguageFilter(controller.text);
+            _enteredQuery = query;
+            text = _applyConfiguredLanguageFilter(_enteredQuery);
             controller.currentText = text;
           });
         },
