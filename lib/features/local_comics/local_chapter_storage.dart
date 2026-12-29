@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:path/path.dart' as path_utils;
 import 'package:venera_saf/venera_saf.dart';
 import 'package:venera_unified/features/comic_storage/comic_storage.dart';
+import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/file_system.dart';
 import 'package:venera_unified/foundation/log.dart';
 
@@ -11,6 +14,65 @@ import 'local_comic_model.dart';
 const localChapterMapFileName = 'venera_chapters.json';
 
 const _maxChapterMapBytes = 2 * 1024 * 1024;
+
+final Map<String, Future<void>> _chapterMapWriteTails = {};
+
+String _chapterMapKey(String baseDir) => baseDir.startsWith('android://')
+    ? baseDir
+    : path_utils.canonicalize(baseDir);
+
+Future<T> _runChapterMapTask<T>(
+  String baseDir,
+  Future<T> Function() action,
+) {
+  final key = _chapterMapKey(baseDir);
+  final previous = _chapterMapWriteTails[key] ?? Future<void>.value();
+  final next = previous.catchError((Object _) {}).then((_) => action());
+  final tail = next.then((_) {}, onError: (Object _) {});
+  _chapterMapWriteTails[key] = tail;
+  return next.whenComplete(() {
+    if (identical(_chapterMapWriteTails[key], tail)) {
+      _chapterMapWriteTails.remove(key);
+    }
+  });
+}
+
+enum ChapterIndexWriteStatus {
+  written,
+  skippedExisting,
+  skippedNoChapters,
+  skippedMissingDir,
+  skippedRemoved,
+  failed,
+}
+
+class ChapterIndexRebuildResult {
+  const ChapterIndexRebuildResult({
+    this.written = 0,
+    this.skippedExisting = 0,
+    this.skippedNoChapters = 0,
+    this.skippedMissingDir = 0,
+    this.skippedRemoved = 0,
+    this.failed = 0,
+    this.canceled = false,
+  });
+
+  final int written;
+  final int skippedExisting;
+  final int skippedNoChapters;
+  final int skippedMissingDir;
+  final int skippedRemoved;
+  final int failed;
+  final bool canceled;
+
+  int get totalProcessed =>
+      written +
+      skippedExisting +
+      skippedNoChapters +
+      skippedMissingDir +
+      skippedRemoved +
+      failed;
+}
 
 /// Existing chapter-to-directory mapping. Keep this stable for downloaded books.
 String localChapterDirectoryName(String name) {
@@ -47,6 +109,18 @@ List<String> localChapterDirectoriesToDelete({
   return directories;
 }
 
+/// Deduplicates local comics by `(id, comicType.value)` while preserving order.
+List<LocalComic> deduplicateLocalComics(Iterable<LocalComic> source) {
+  final seen = <(String, int)>{};
+  final result = <LocalComic>[];
+  for (final comic in source) {
+    if (seen.add((comic.id, comic.comicType.value))) {
+      result.add(comic);
+    }
+  }
+  return result;
+}
+
 /// Builds an ordered `{dirName: displayTitle}` map for downloaded chapters.
 Map<String, String> buildLocalChapterNameMap(LocalComic comic) {
   final chapters = comic.chapters;
@@ -72,25 +146,30 @@ Map<String, String> buildLocalChapterNameMap(LocalComic comic) {
   return result;
 }
 
-/// Persists [localChapterMapFileName] inside [baseDir] for [comic].
-/// Deletes the file if no downloaded chapters remain.
-Future<void> writeLocalChapterNames(
+Future<ChapterIndexWriteStatus> _writeLocalChapterNamesChecked(
   LocalComic comic, {
   required String baseDir,
+  required bool overwrite,
 }) async {
+  final mapping = buildLocalChapterNameMap(comic);
+  if (mapping.isEmpty) {
+    return ChapterIndexWriteStatus.skippedNoChapters;
+  }
+  Directory? dir;
   try {
-    final dir = Directory(baseDir);
-    if (!await dir.exists()) return;
-    final mapping = buildLocalChapterNameMap(comic);
-    if (mapping.isEmpty) {
-      await deleteLocalChapterNames(baseDir);
-      return;
+    dir = Directory(baseDir);
+    if (!await dir.exists()) {
+      return ChapterIndexWriteStatus.skippedMissingDir;
+    }
+    final targetPath = FilePath.join(baseDir, localChapterMapFileName);
+    final targetFile = File(targetPath);
+    if (!overwrite && await targetFile.exists()) {
+      return ChapterIndexWriteStatus.skippedExisting;
     }
     final content = const JsonEncoder.withIndent('  ').convert(mapping);
-    final targetPath = FilePath.join(baseDir, localChapterMapFileName);
     if (dir is AndroidDirectory) {
-      await File(targetPath).writeAsString(content);
-      return;
+      await targetFile.writeAsString(content);
+      return ChapterIndexWriteStatus.written;
     }
     final tempPath = '$targetPath.tmp';
     final tempFile = File(tempPath);
@@ -98,18 +177,51 @@ Future<void> writeLocalChapterNames(
     try {
       await tempFile.rename(targetPath);
     } catch (_) {
-      await File(targetPath).writeAsString(content);
+      await targetFile.writeAsString(content);
       if (await tempFile.exists()) {
         await tempFile.delete();
       }
     }
+    return ChapterIndexWriteStatus.written;
   } catch (error, stack) {
+    if (error is FileSystemException && dir != null) {
+      try {
+        if (!await dir.exists()) {
+          return ChapterIndexWriteStatus.skippedMissingDir;
+        }
+      } catch (existsError) {
+        Log.warning(
+          'LocalChapterNames',
+          'Failed to recheck directory existence for $baseDir: $existsError',
+        );
+      }
+    }
     Log.error('LocalChapterNames', error, stack);
+    return ChapterIndexWriteStatus.failed;
   }
 }
 
-/// Removes [localChapterMapFileName] from [baseDir] if present.
-Future<void> deleteLocalChapterNames(String baseDir) async {
+/// Persists [localChapterMapFileName] inside [baseDir] for [comic].
+/// Deletes the file if no downloaded chapters remain.
+Future<void> writeLocalChapterNames(
+  LocalComic comic, {
+  required String baseDir,
+}) {
+  return _runChapterMapTask(baseDir, () async {
+    final mapping = buildLocalChapterNameMap(comic);
+    if (mapping.isEmpty) {
+      await _deleteLocalChapterNamesUnlocked(baseDir);
+      return;
+    }
+    await _writeLocalChapterNamesChecked(
+      comic,
+      baseDir: baseDir,
+      overwrite: true,
+    );
+  });
+}
+
+Future<void> _deleteLocalChapterNamesUnlocked(String baseDir) async {
   try {
     final file = File(FilePath.join(baseDir, localChapterMapFileName));
     if (await file.exists()) {
@@ -118,6 +230,122 @@ Future<void> deleteLocalChapterNames(String baseDir) async {
   } catch (error, stack) {
     Log.error('LocalChapterNames', error, stack);
   }
+}
+
+/// Removes [localChapterMapFileName] from [baseDir] if present.
+Future<void> deleteLocalChapterNames(String baseDir) {
+  return _runChapterMapTask(
+    baseDir,
+    () => _deleteLocalChapterNamesUnlocked(baseDir),
+  );
+}
+
+/// Rebuilds [localChapterMapFileName] for [comics] with per-directory
+/// serialization, cooperative frame yielding, progress throttling, and
+/// cancellation support. Never deletes existing chapter map files when a comic
+/// has no database chapters.
+Future<ChapterIndexRebuildResult> rebuildLocalChapterIndexes({
+  required Iterable<LocalComic> comics,
+  required LocalComic? Function(String id, ComicType type) findCurrent,
+  required String Function(LocalComic comic) resolveBaseDir,
+  bool overwrite = false,
+  bool Function()? isCanceled,
+  void Function(int processed, int total)? onProgress,
+}) async {
+  if (isCanceled?.call() == true) {
+    return const ChapterIndexRebuildResult(canceled: true);
+  }
+  final targets = deduplicateLocalComics(comics);
+  final total = targets.length;
+  onProgress?.call(0, total);
+
+  var written = 0;
+  var skippedExisting = 0;
+  var skippedNoChapters = 0;
+  var skippedMissingDir = 0;
+  var skippedRemoved = 0;
+  var failed = 0;
+  final frameWatch = Stopwatch()..start();
+  final progressWatch = Stopwatch()..start();
+
+  Future<void> yieldFrameIfNeeded() async {
+    if (frameWatch.elapsedMilliseconds >= 8) {
+      await Future<void>.delayed(Duration.zero);
+      frameWatch.reset();
+    }
+  }
+
+  for (var i = 0; i < total; i++) {
+    if (isCanceled?.call() == true) {
+      return ChapterIndexRebuildResult(
+        written: written,
+        skippedExisting: skippedExisting,
+        skippedNoChapters: skippedNoChapters,
+        skippedMissingDir: skippedMissingDir,
+        skippedRemoved: skippedRemoved,
+        failed: failed,
+        canceled: true,
+      );
+    }
+
+    final snapshot = targets[i];
+    final snapshotBaseDir = resolveBaseDir(snapshot);
+    final status = await _runChapterMapTask(snapshotBaseDir, () async {
+      final current = findCurrent(snapshot.id, snapshot.comicType);
+      if (current == null) {
+        return ChapterIndexWriteStatus.skippedRemoved;
+      }
+      final currentBaseDir = resolveBaseDir(current);
+      if (_chapterMapKey(currentBaseDir) != _chapterMapKey(snapshotBaseDir)) {
+        return _runChapterMapTask(currentBaseDir, () async {
+          final latest = findCurrent(snapshot.id, snapshot.comicType);
+          if (latest == null) {
+            return ChapterIndexWriteStatus.skippedRemoved;
+          }
+          return _writeLocalChapterNamesChecked(
+            latest,
+            baseDir: resolveBaseDir(latest),
+            overwrite: overwrite,
+          );
+        });
+      }
+      return _writeLocalChapterNamesChecked(
+        current,
+        baseDir: currentBaseDir,
+        overwrite: overwrite,
+      );
+    });
+
+    switch (status) {
+      case ChapterIndexWriteStatus.written:
+        written++;
+      case ChapterIndexWriteStatus.skippedExisting:
+        skippedExisting++;
+      case ChapterIndexWriteStatus.skippedNoChapters:
+        skippedNoChapters++;
+      case ChapterIndexWriteStatus.skippedMissingDir:
+        skippedMissingDir++;
+      case ChapterIndexWriteStatus.skippedRemoved:
+        skippedRemoved++;
+      case ChapterIndexWriteStatus.failed:
+        failed++;
+    }
+
+    await yieldFrameIfNeeded();
+    if (progressWatch.elapsedMilliseconds >= 50 || i + 1 == total) {
+      onProgress?.call(i + 1, total);
+      progressWatch.reset();
+    }
+  }
+
+  return ChapterIndexRebuildResult(
+    written: written,
+    skippedExisting: skippedExisting,
+    skippedNoChapters: skippedNoChapters,
+    skippedMissingDir: skippedMissingDir,
+    skippedRemoved: skippedRemoved,
+    failed: failed,
+  );
 }
 
 /// Reads `{dirName: displayTitle}` from [localChapterMapFileName] in [comicDir].

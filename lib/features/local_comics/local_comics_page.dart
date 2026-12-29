@@ -21,6 +21,7 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/local_comics/downloading_page.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
+import 'package:venera_unified/features/local_comics/local_chapter_storage.dart';
 import 'package:venera_unified/features/local_comics/local_comic_size_cache.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/routing/comic_navigation.dart';
@@ -249,6 +250,12 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             },
           ),
         if (selectedComics.isNotEmpty)
+          rebuildChapterIndexMenuEntry(
+            context,
+            targetComics: selection,
+            isCurrent: currentSelection,
+          ),
+        if (selectedComics.isNotEmpty)
           ...exportActions(selection, isCurrent: currentSelection),
       ],
     );
@@ -322,6 +329,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           },
         ),
       ),
+      buildLocalChapterIndexMenuButton(context),
     ];
 
     var body = Scaffold(
@@ -567,6 +575,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                     archiveComics([c]);
                   },
                 ),
+                rebuildChapterIndexMenuEntry(context, targetComics: [c]),
                 ...exportActions([c]),
               ];
             },
