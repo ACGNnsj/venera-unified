@@ -34,8 +34,9 @@ class LocalComicImageProvider
   @override
   Future<Uint8List> load(chunkEvents, checkStop) async {
     checkStop();
-    final baseDir = comicDirectory.path;
-    final useSafCoverCache = isGenericSafDirectory(baseDir);
+    File? file = coverFile;
+    final useSafCoverCache = isGenericSafDirectory(file.path);
+    final baseDir = useSafCoverCache ? comicDirectory.path : '';
     if (useSafCoverCache) {
       final cached = await LocalCoverCache.instance.read(
         baseDir: baseDir,
@@ -46,7 +47,6 @@ class LocalComicImageProvider
         return cached;
       }
     }
-    File? file = coverFile;
     final exists = await file.exists();
     checkStop();
     if (!exists) {
