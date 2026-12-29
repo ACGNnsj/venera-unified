@@ -151,6 +151,18 @@ class MainActivity : FlutterFragmentActivity() {
                     res.success(null)
                 }
                 "getSupportedAbis" -> res.success(Build.SUPPORTED_ABIS.toList())
+                "getLastProcessExit" -> {
+                    val withTrace = call.argument<Boolean>("withTrace") ?: false
+                    val expectedAt = (call.argument<Number>("expectedAt"))?.toLong()
+                    if (withTrace) {
+                        Thread {
+                            val result = ProcessExit.last(applicationContext, true, expectedAt)
+                            runOnUiThread { res.success(result) }
+                        }.start()
+                    } else {
+                        res.success(ProcessExit.last(applicationContext, false, expectedAt))
+                    }
+                }
                 "validateUpdate" -> Thread {
                     try {
                         validateUpdate(call.argument<String>("path"))

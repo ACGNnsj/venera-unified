@@ -44,6 +44,7 @@ import 'package:venera_unified/app_shell/app_shell.dart';
 import 'package:venera_unified/app_shell/application_update_completion.dart';
 import 'package:venera_unified/app_shell/startup_failure.dart';
 import 'package:venera_unified/foundation/log.dart';
+import 'package:venera_unified/foundation/session_guard.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'components/gesture.dart';
 import 'foundation/system_bar_insets.dart';
@@ -144,6 +145,9 @@ void main(List<String> args) {
           runApp(MyApp(host: host));
           applicationShown = true;
           unawaited(OrtRuntime.logStartupDiagnostics());
+          unawaited(
+            SessionGuard.start(dataPath: App.dataPath, version: App.version),
+          );
           if (App.isDesktop) {
             AppShortcuts.install(onToggleFullscreen: WindowFullscreen.toggle);
           }
@@ -155,6 +159,7 @@ void main(List<String> args) {
       },
       (error, stack) {
         Log.error("Unhandled Exception", error, stack);
+        SessionGuard.recordUnhandledError(error, stack);
       },
     );
   });
@@ -326,8 +331,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (widget.host.isClosing) return;
     if (state == AppLifecycleState.resumed) {
+      SessionGuard.setForeground(true);
       _dataSync.checkForAutomaticSync();
       _library.source.synchronizer.checkForAutomaticSync();
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      SessionGuard.setForeground(false);
+    }
+    if (state == AppLifecycleState.detached) {
+      SessionGuard.markCleanExit();
     }
     if (state == AppLifecycleState.paused && App.isAndroid) {
       // One background follow-up pass; the follow_update keep-alive tag keeps
