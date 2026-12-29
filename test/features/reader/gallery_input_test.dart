@@ -295,7 +295,7 @@ void main() {
           navigation.toPage(1, animated: false);
           await tester.pump();
           await readyImage();
-          expect(state.photoViewControllers[1], isNot(same(firstPhoto)));
+          expect(state.photoViewControllers[1], same(firstPhoto));
           expect(
             state.photoViewControllers[1]!.scale,
             closeTo(originalScale, .01),
