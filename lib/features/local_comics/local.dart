@@ -373,22 +373,15 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     restoreDownloadingTasks();
   }
 
-  String findValidId(ComicType type) {
-    var historyMax = 0;
-    if (type == ComicType.local) {
-      // Never reuse a local comic ID that still has a reading history entry
-      // (for example after deleting local files while keeping history or
-      // restoring from another device with a skewed clock).
-      for (final key in readHistoryTimes().keys) {
-        if (key.$2 == type.value) {
-          final historyId = int.tryParse(key.$1) ?? 0;
-          if (historyId > historyMax) {
-            historyMax = historyId;
-          }
-        }
-      }
-    }
-    return _repository.findValidId(type, minFloor: historyMax);
+  String findValidId(ComicType type, {@visibleForTesting int? nowMs}) {
+    final excludedIds = type == ComicType.local
+        ? _readLocalHistoryIds()
+        : const <String>{};
+    return _repository.findValidId(
+      type,
+      excludedIds: excludedIds,
+      nowMs: nowMs,
+    );
   }
 
   Future<void> add(LocalComic comic, [String? id]) async {

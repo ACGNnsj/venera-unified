@@ -84,6 +84,7 @@ class _AppSettingsState extends State<AppSettings> {
       );
     });
   }
+
   @override
   Widget build(BuildContext context) {
     final hotkey = WindowHotkeyScope.maybeOf(context);
@@ -276,18 +277,20 @@ Future<void> showWebdavSettings(
   String searchQuery = '',
   SettingsSearchTarget? searchTarget,
   Map<int, Set<String>> aliasMatchedTitles = const {},
-}) => showPopUpWidget<void>(
-  context,
-  SettingsSearchScope(
-    query: searchQuery,
-    target: searchTarget,
-    aliasMatchedTitles: aliasMatchedTitles,
-    child: const SettingsCategoryScope(
-      categoryIndex: 5,
-      child: _WebdavSetting(),
+}) {
+  return showPopUpWidget<void>(
+    context,
+    SettingsSearchScope(
+      query: searchQuery,
+      target: searchTarget,
+      aliasMatchedTitles: aliasMatchedTitles,
+      child: const SettingsCategoryScope(
+        categoryIndex: 5,
+        child: _WebdavSetting(),
+      ),
     ),
-  ),
-);
+  );
+}
 
 class _WebdavSetting extends StatefulWidget {
   const _WebdavSetting();

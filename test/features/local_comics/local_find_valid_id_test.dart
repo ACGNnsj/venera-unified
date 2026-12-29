@@ -1,9 +1,14 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+
+class _TestHistoryNotifier extends ChangeNotifier {
+  void trigger() => notifyListeners();
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -29,15 +34,43 @@ void main() {
     }
   });
 
-  test('findValidId skips local comic IDs still present in history', () {
-    final futureId = DateTime.now().millisecondsSinceEpoch + 1000000;
-    LocalManager.configureHistoryTimes(
-      readHistoryTimes: () => {
-        ('$futureId', ComicType.local.value): DateTime.now(),
-      },
-    );
+  test(
+    'findValidId skips occupied history IDs without jumping to future IDs',
+    () {
+      final baseNow = DateTime.now().millisecondsSinceEpoch + 500000;
+      final occupiedNow = baseNow;
+      final farFuture = baseNow + 9999999;
+      final notifier = _TestHistoryNotifier();
+      addTearDown(notifier.dispose);
+      var reads = 0;
 
-    final nextId = LocalManager().findValidId(ComicType.local);
-    expect(nextId, '${futureId + 1}');
-  });
+      LocalManager.configureHistoryTimes(
+        readHistoryTimes: () {
+          reads++;
+          return {
+            ('$occupiedNow', ComicType.local.value): DateTime.now(),
+            ('$farFuture', ComicType.local.value): DateTime.now(),
+          };
+        },
+        historyChanges: notifier,
+      );
+
+      final first = LocalManager().findValidId(ComicType.local, nowMs: baseNow);
+      expect(first, '${occupiedNow + 1}');
+      expect(reads, 1);
+
+      // Subsequent calls reuse the cached history ID set until history changes.
+      final second = LocalManager().findValidId(
+        ComicType.local,
+        nowMs: baseNow + 5,
+      );
+      expect(second, '${baseNow + 5}');
+      expect(reads, 1);
+
+      // History change invalidates the cache.
+      notifier.trigger();
+      LocalManager().findValidId(ComicType.local, nowMs: baseNow + 10);
+      expect(reads, 2);
+    },
+  );
 }
