@@ -4,7 +4,7 @@
 
 This guide follows the repository's [JS runtime](../../assets/init.js), [source parser](../../lib/features/comic_source/parser.dart), and [data models](../../lib/features/comic_source/models.dart). Examples use fictional addresses and are not working comic services or source recommendations.
 
-VeneraNext retains Venera's extension interfaces. Management screens and runtime details vary by version: multiple repositories, unified Add source, and the new reload workflow are currently unreleased main-branch features. Stable v1.16.0 uses the previous import interface.
+VeneraNext retains Venera's extension interfaces. Management screens and runtime details vary by version: multiple repositories, unified Add source and the new reload workflow shipped in v1.17.0. Use versioned documentation for earlier interfaces.
 
 ## Reading path
 
@@ -98,7 +98,7 @@ Keep IDs consistent across search, details, favorites, downloads, and history. E
 
 For an unchaptered comic, use `chapters: null` and handle `epId == null` in `loadEp`. An empty object or array is an empty directory, not an unchaptered comic.
 
-**Ordered arrays are a new, unreleased API; validate them with a commit test build first.** The host preserves source group order, chapter order, and stable IDs, without inferring order from titles or IDs. A flat directory can use:
+The host preserves source group order, chapter order, and stable IDs, without inferring order from titles or IDs. A flat directory can use:
 
 ```javascript
 chapters: [
@@ -221,7 +221,7 @@ Fields include `url`, `method`, `data`, `headers`, `onResponse`, `modifyImage`, 
 - Covers/thumbnails do not inherit body-image headers. Configure `onThumbnailLoad` separately.
 - `onResponse(bytes)` transforms response bytes; `modifyImage` is a script string executed in a separate image-processing engine.
 - `onLoadFailed()` supplies a replacement configuration for bounded body-image and thumbnail recovery. Thumbnails do not support `modifyImage`.
-- Thumbnail recovery is a new, unreleased capability. Each thumbnail download or cover refresh allows at most two additional recovery attempts. A replacement may retain `onLoadFailed`; returning `null` or a non-configuration result stops recovery for that attempt. The hook covers download and `onResponse` failures, not subsequent Flutter decoding. Cancellation, resource cleanup and cache-write failures do not invoke it.
+- Each thumbnail download or cover refresh allows at most two additional recovery attempts. A replacement may retain `onLoadFailed`; returning `null` or a non-configuration result stops recovery for that attempt. The hook covers download and `onResponse` failures, not subsequent Flutter decoding. Cancellation, resource cleanup and cache-write failures do not invoke it.
 - `comic.loadThumbnails(id, next)` returns `{thumbnails: string[], next}`. It lists thumbnails, while `onThumbnailLoad` configures their requests. Cropped thumbnail references can use `url@x=start-end&y=start-end`.
 
 Let the app download, cache, and preload images. Do not download an entire comic into memory during detail loading.
@@ -230,7 +230,7 @@ Let the app download, cache, and preload images. Do not download an entire comic
 
 ### Accounts
 
-Unreleased main waits for the actual Promise returned by `login`, `logout`, and `loginWithWebview.onLoginSuccess`, discarding ordinary return values. Throw or reject to signal failure. Login UI waits for credential persistence; retrying a file save after authentication does not authenticate again. Web login captures cookies/localStorage, persists them and awaits its success callback; save retries reuse that capture. Retired instances cannot modify a replacement source.
+The current version waits for the actual Promise returned by `login`, `logout`, and `loginWithWebview.onLoginSuccess`, discarding ordinary return values. Throw or reject to signal failure. Login UI waits for credential persistence; retrying a file save after authentication does not authenticate again. Web login captures cookies/localStorage, persists them and awaits its success callback; save retries reuse that capture. Retired instances cannot modify a replacement source.
 
 Optional members of `account`:
 
@@ -278,7 +278,7 @@ These belong to `comic`. Loaders and submission callbacks may return Promises.
 
 `Comment` supplies `userName` and `content`, with optional `avatar`, `time`, `id`, `replyCount`, `isLiked`, `score`, and `voteStatus` (1/0/-1). Chapter reply buttons require both `id` and `replyCount`. Send-comment APIs still receive the user's input as a string.
 
-`content` accepts either a legacy string or ordered blocks. **Structured comments are a new, unreleased API; validate them with a commit test build first.**
+`content` accepts either a legacy string or ordered blocks.
 
 ```javascript
 new Comment({
@@ -301,7 +301,7 @@ new Comment({
 | `text` | Required string `text`, optional `link`. Text is literal; adjacent text fragments join without automatic HTML or URL parsing. |
 | `image` | Required `url`, optional `alt` and `link`. Images appear as blocks at their original positions. A link opens its target; otherwise tapping opens a closable, zoomable image preview. |
 | `break` | Inserts a newline; no other fields required. |
-| `spoiler` | Required block array `children`. Collapsed initially; text and images are rendered only after the user expands it. |
+| `spoiler` | Required block array `children`; optional booleans `inline` and `mask` (both default `false`). Collapsed initially; text and images are rendered only after the user expands it. With `inline: true` and a single line of non-blank plain-text children, it renders as an inline mask in the paragraph flow; with `mask: true` and a single image (plus optional unlinked blank text), it renders as an in-place masked placeholder (see below). |
 
 Sources define content, order, and link targets. The App controls typography, themes, spacing, image dimensions, and interaction. Compact details previews continue omitting images and keep spoilers collapsed. User keyword filters inspect text, including spoiler text, without treating image URLs as comment text.
 
@@ -311,7 +311,7 @@ Legacy strings retain the existing `a/b/i/u/s/br/span/img` parser, limited font 
 
 ### Optional collapsed submissions and per-comment actions
 
-These extensions are unreleased; validate them with the corresponding commit build. Sources that do not declare them keep the existing UI and four-argument submission contract.
+Sources that do not declare them keep the existing UI and four-argument submission contract.
 
 ```javascript
 comic = {
@@ -344,6 +344,37 @@ new Comment({id: "comment-17", userName: "Reader", content: "Comment text",
 Comic comments and their replies use `sendComment`; chapter comments and their replies use `sendChapterComment(comicId, epId, content, replyTo, options)`. Content remains the user's string. **The fifth argument `{spoiler: true}` is appended only when selected**; otherwise exactly the original four arguments are sent. An independent read after successful submission should return the state persisted by the site. Map that state to a `spoiler` content block; the App does not infer spoilers from text.
 
 A `spoiler` block may also specify `label` / `expandedLabel`. Block labels override the source's `collapsedLabel` / `expandedLabel`, followed by App defaults. Labels are plain text, never HTML, and must not reveal the hidden content. Source-wide labels also apply to compact comic comment previews.
+
+To hide part of a sentence, set `inline: true` on the corresponding `spoiler` block. For example:
+
+```js
+[
+  {type: "text", text: "The last person to arrive was "},
+  {type: "spoiler", inline: true, children: [{type: "text", text: "the teacher"}]},
+  {type: "text", text: "."},
+]
+```
+
+- Adjacent plain-text children may form one non-blank paragraph. Soft wrapping is fine. Links, images, hard line breaks or nested spoilers fall back to a collapsed block. Older clients ignore `inline` and collapse the block.
+- Each mask can be revealed independently. Copied text replaces hidden characters with `█`. Screen readers receive the reveal prompt: the block's `label`, the source's `collapsedLabel` or the app default, in that order. `expandedLabel` applies only to block folding. Keyword filtering still checks the original text.
+- Omitting `inline` or setting it to `null` means `false`. Any other non-boolean value fails the read.
+
+When a comment image or GIF is itself a spoiler, set `mask: true` on a `spoiler` block that contains a single image. For example:
+
+```js
+[
+  {type: "text", text: "The foreshadowing is pictured below"},
+  {type: "spoiler", mask: true, children: [
+    {type: "image", url: "https://example.invalid/secret.gif"}
+  ]}
+]
+```
+
+- The in-place placeholder matches the existing image frame size, so surrounding content does not move before or after revealing. Tapping the placeholder reveals the image in place without opening a preview or link. Once revealed, the image behaves normally: a later tap opens a closable, zoomable preview, or the target link when `link` is set, and never hides the image again.
+- The image is not requested while masked. Screen readers receive only the reveal prompt and never the image's `alt`; normal image semantics and preview return after revealing. The prompt comes from the block's `label`, the source's `collapsedLabel` or the app default, in that order. `expandedLabel` applies only to block folding.
+- Compact previews that omit images, such as the details preview, omit an in-place eligible masked image entirely, leaving neither a placeholder nor a collapsed bar.
+- In-place masking applies only when the children are exactly one image plus optional unlinked blank text. These cases fall back to block folding without error: `inline: true` together with `mask: true`; no image; two or more images; visible text or linked text besides the image; a `break` block; a nested spoiler.
+- Omitting `mask` or setting it to `null` means `false`. Any other non-boolean value falls back to the collapsed block, even with `inline` set, without failing the read. Older clients ignore `mask` and show the block collapsed.
 
 Each comment accepts at most eight `actions`. IDs must be unique within the list and match `^[a-zA-Z][a-zA-Z0-9_-]{0,39}$`. Each `label` is nonempty plain text of at most 120 JavaScript characters; an optional `confirmation` is nonempty text of at most 512 characters. All folding labels are limited to 120 characters; block labels count toward the comment text budget. Throw on unknown actions, permission failures or site rejection. The App does not infer permissions or destructive behavior from labels.
 
@@ -450,7 +481,7 @@ The app bundles or recommends no third-party repository. Distribute legal script
 
 ## 8. Debugging, errors, and compatibility
 
-Current main branch: Comic Source → Add source → file/paste → preview/install; source menu → Edit script → Save and reload. Stable v1.16.0 uses the earlier file/link entry points. See [local debugging](../development/source_debugging.en.md) for details and version limits.
+Comic Source → Add source → select a file or paste a link → preview and install. To edit an installed source, open its menu → Edit script → Save and reload. See [local debugging](../development/source_debugging.en.md) for details and version limits.
 
 Inspect your installed template in JS Evaluator:
 

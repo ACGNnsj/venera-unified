@@ -4,7 +4,7 @@
 
 本文以当前仓库中的 [JS 运行时](../../assets/init.js)、[源解析器](../../lib/features/comic_source/parser.dart) 和[数据模型](../../lib/features/comic_source/models.dart)为准，说明怎样编写、调试和发布一个源。示例只使用虚构地址，不是可用的漫画源或源推荐。
 
-VeneraNext 保留 Venera 的扩展接口；不同版本的管理界面和运行时细节可能有差异。多仓库、统一“添加来源”和新的重载流程目前属于主分支未发布功能，稳定版 v1.16.0 仍使用原有导入界面。
+VeneraNext 保留 Venera 的扩展接口；不同版本的管理界面和运行时细节可能有差异。多仓库、统一“添加来源”和新的重载流程已随 v1.17.0 发布；旧版本入口以对应标签文档为准。
 
 ## 阅读路线
 
@@ -98,7 +98,7 @@ ID 应在搜索、详情、收藏、下载和历史中保持一致。URL 签名�
 
 无分章作品使用 `chapters: null`，`loadEp` 应能处理 `epId == null`。空对象或空数组表示空目录，不代表无分章作品。
 
-**有序数组是待发布版本新增接口，需先使用 commit 测试包验证。** 宿主保留源给出的组顺序、章节顺序和稳定 ID，不按标题或 ID 猜测排序。普通目录可以直接传入：
+宿主保留源给出的组顺序、章节顺序和稳定 ID，不按标题或 ID 猜测排序。普通目录可以直接传入：
 
 ```javascript
 chapters: [
@@ -221,7 +221,7 @@ onImageLoad: (imageKey, comicId, epId) => ({
 - 封面/缩略图不自动继承正文请求头，需单独实现 `onThumbnailLoad`。
 - `onResponse(bytes)` 处理响应字节；`modifyImage` 是另一个引擎中执行的图片处理脚本字符串。
 - `onLoadFailed()` 用于正文图片与缩略图的有限失败恢复，返回新的加载配置；缩略图不支持 `modifyImage`。
-- 缩略图失败恢复为未发布版本新增能力。每次缩略图下载或封面刷新最多追加两次恢复；返回新配置时可继续带上 `onLoadFailed`，返回 `null` 或非配置结果则停止本轮恢复。它处理下载及 `onResponse` 阶段的失败，不包含后续 Flutter 解码错误。取消、资源收尾及缓存写入失败不调用此钩子。
+- 每次缩略图下载或封面刷新最多追加两次恢复；返回新配置时可继续带上 `onLoadFailed`，返回 `null` 或非配置结果则停止本轮恢复。它处理下载及 `onResponse` 阶段的失败，不包含后续 Flutter 解码错误。取消、资源收尾及缓存写入失败不调用此钩子。
 - `comic.loadThumbnails(id, next)` 返回 `{thumbnails: string[], next}`，与负责请求配置的 `onThumbnailLoad` 不是同一个接口。裁剪缩略图可使用 `url@x=起点-终点&y=起点-终点`。
 
 扩展只提供图片信息，让应用负责下载、缓存和预加载；不要在详情加载时把整本漫画下载进内存。
@@ -230,7 +230,7 @@ onImageLoad: (imageKey, comicId, epId) => ({
 
 ### 账号
 
-未发布主分支会等待 `login`、`logout` 和 `loginWithWebview.onLoginSuccess` 返回的 Promise 真正完成，忽略并释放普通返回值；失败应抛错或拒绝 Promise。登录 UI 等待凭据保存，认证成功后的文件保存重试不会重新认证。网页登录捕获 Cookie/localStorage 后再保存并等待成功回调，保存重试复用该次捕获；替换或卸载后的旧实例不能继续修改新源。
+当前版本会等待 `login`、`logout` 和 `loginWithWebview.onLoginSuccess` 返回的 Promise 真正完成，忽略并释放普通返回值；失败应抛错或拒绝 Promise。登录 UI 等待凭据保存，认证成功后的文件保存重试不会重新认证。网页登录捕获 Cookie/localStorage 后再保存并等待成功回调，保存重试复用该次捕获；替换或卸载后的旧实例不能继续修改新源。
 
 `account` 可按需包含：
 
@@ -278,7 +278,7 @@ onImageLoad: (imageKey, comicId, epId) => ({
 
 `Comment` 提供 `userName`、`content`，可选 `avatar`、`time`、`id`、`replyCount`、`isLiked`、`score`、`voteStatus`（1/0/-1）。章节评论回复按钮需同时有 `id` 和 `replyCount`。发送评论接口的 `content` 参数仍是用户输入的字符串。
 
-`content` 可以继续传旧字符串，也可使用以下有序内容块。**结构化评论是待发布版本新增接口，需先使用 commit 测试包验证。**
+`content` 可以继续传旧字符串，也可使用以下有序内容块。
 
 ```javascript
 new Comment({
@@ -301,7 +301,7 @@ new Comment({
 | `text` | 必填字符串 `text`，可选 `link`；文字原样显示，相邻文本片段连在一起，不自动解析 HTML 或链接。 |
 | `image` | 必填 `url`，可选 `alt`、`link`；图片在原位置单独展示。有 `link` 时打开目标链接，否则进入可关闭、可缩放的图片预览。 |
 | `break` | 插入换行，不需要其他字段。 |
-| `spoiler` | 必填内容块数组 `children`；默认折叠，用户主动展开后才渲染其中的文字和图片。 |
+| `spoiler` | 必填内容块数组 `children`；可选布尔 `inline`、`mask`（默认均为 `false`）。默认按块级折叠，用户主动展开后才渲染其中的文字和图片；`inline: true` 且 `children` 为单行非空白纯文本时改为段落流内的行内遮罩，`mask: true` 且 `children` 为单张图片（可夹无链接的空白文本）时改为原位占位遮罩（见下文）。 |
 
 源只决定内容、顺序和链接目标；App 统一字体、主题、间距、图片尺寸及交互。详情卡片预览继续省略图片，剧透仍默认折叠。用户的关键词屏蔽读取文本内容，包含剧透文字，不把图片 URL 当作评论文字。
 
@@ -311,7 +311,7 @@ new Comment({
 
 ### 可选的折叠发布与单条评论操作
 
-以下扩展属于待发布版本，需使用对应 commit 测试包验证。未声明的源不显示新控件，原来的四参数发评接口保持兼容。
+未声明的源不显示新控件，原来的四参数发评接口保持兼容。
 
 ```javascript
 comic = {
@@ -344,6 +344,37 @@ new Comment({id: "comment-17", userName: "Reader", content: "评论正文",
 详情评论及其回复沿用 `sendComment`；章节评论及其回复沿用 `sendChapterComment(comicId, epId, content, replyTo, options)`。正文始终是用户输入的字符串。**仅在勾选选项时追加第五个参数 `{spoiler: true}`**，未勾选时仍只传原来的四个参数。成功发布后，独立重新读取评论应能读到站点保存的折叠状态；源需将其映射为 `spoiler` 内容块。App 不分析正文，也不替源判断剧透。
 
 `spoiler` 内容块可另附 `label` / `expandedLabel`，优先于源的 `collapsedLabel` / `expandedLabel`；仍未提供时使用默认文案。标签是纯文本，不解析 HTML，不能展开时提前暴露隐藏正文。源级别标签也用于详情页的紧凑评论预览。
+
+在一句话里只隐藏部分文字时，给对应的 `spoiler` 内容块设置 `inline: true`。例如：
+
+```js
+[
+  {type: "text", text: "最后出现的是"},
+  {type: "spoiler", inline: true, children: [{type: "text", text: "主角的老师"}]},
+  {type: "text", text: "。"},
+]
+```
+
+- `children` 可包含多个相邻的纯文本块。拼接后须为非空白的单段正文。自动折行不受影响；有链接、图片、硬换行或嵌套剧透时，仍按整块折叠。旧版客户端忽略 `inline` 并按整块折叠。
+- 用户可逐处点开。未揭开的文字在复制时以 `█` 代替，读屏只读展开提示。提示依次取内容块的 `label`、源的 `collapsedLabel`、应用默认文案。`expandedLabel` 仅用于块级折叠。关键词屏蔽仍检查原文。
+- `inline` 省略或为 `null` 时按 `false` 处理。其他非布尔值会导致本次读取失败。
+
+评论配图或 GIF 本身是剧透时，给只含一张图片的 `spoiler` 内容块设置 `mask: true`。例如：
+
+```js
+[
+  {type: "text", text: "这话的伏笔如图"},
+  {type: "spoiler", mask: true, children: [
+    {type: "image", url: "https://example.invalid/secret.gif"}
+  ]}
+]
+```
+
+- 原位占位与现有图片框尺寸一致，揭开前后不移动周围内容。点击占位只在原位揭开，不打开预览或链接；揭开后按普通图片展示，再次点击时无 `link` 打开可缩放预览、有 `link` 打开目标链接，不会再次收起。
+- 占位期间不请求图片。读屏只读展开提示，不读图片 `alt`；揭开后恢复正常的图片语义与预览。提示依次取内容块的 `label`、源的 `collapsedLabel`、应用默认文案。`expandedLabel` 仅用于块级折叠。
+- 符合上述条件的单图剧透在详情页等不显示图片的紧凑预览中直接省略，不保留占位或折叠条。
+- 只有「恰好一张图片，其余子项为无链接的空白文本」时才原位显示。以下情况不报错，直接按块级折叠显示：同时设置 `inline: true` 与 `mask: true`；没有图片；两张及以上图片；单图之外还有可见文本或带链接的文本；含 `break`；含嵌套剧透。
+- `mask` 省略或为 `null` 时按 `false` 处理。其他非布尔值会使该项回退到普通折叠条（即使同时设置了 `inline`），不影响其余评论。旧版客户端忽略 `mask` 并按块级折叠显示。
 
 每条评论的 `actions` 最多 8 项，列表内 `id` 唯一并匹配 `^[a-zA-Z][a-zA-Z0-9_-]{0,39}$`。`label` 是非空纯文本，最多 120 个 JavaScript 字符；可选 `confirmation` 是非空确认提示，最多 512 字符。所有折叠文案最多 120 字符；内容块上的标签计入评论文本总长度预算。未知动作、越权或站点拒绝应由源抛错，App 不按菜单名称推断权限或破坏性。
 
@@ -448,7 +479,7 @@ translation = {
 
 ## 8. 调试、错误与兼容性检查
 
-当前主分支流程：漫画源 → 添加来源 → 选择文件/粘贴 → 预览安装；源菜单 → 编辑脚本 → 保存并重新加载。v1.16.0 使用旧的文件/链接入口。完整步骤和版本限制见[本地调试](../development/source_debugging.zh.md)。
+漫画源 → 添加来源 → 选择文件或粘贴链接 → 预览安装；源菜单 → 编辑脚本 → 保存并重新加载。完整步骤和版本限制见[本地调试](../development/source_debugging.zh.md)。
 
 在 JS Evaluator 中检查自己安装的模板：
 
