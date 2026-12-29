@@ -1,4 +1,15 @@
-part of 'gallery_view.dart';
+        final subtitleDisplay = SubtitleScope.of(context);
+        if (subtitleDisplay != null) {
+          unawaited(subtitleDisplay.ensure(data.chapterId));
+        }
+        final hasSubtitles =
+            subtitleDisplay?.hasDialogues(
+              data.chapterId,
+              data.images[images.first],
+            ) ==
+            true;
+        if (!hasSubtitles &&
+            (data.layout.imagesPerPage == 1 || images.length == 1)) {part of 'gallery_view.dart';
 
 extension _GalleryViewBuild on GalleryModeState {
   // Preserve the legacy gallery contract: image processing receives the current
@@ -209,6 +220,7 @@ extension _GalleryViewBuild on GalleryModeState {
         final (imageKey, number) = entry;
         return Expanded(
           child: ComicImage(
+            subtitleImage: (chapter: data.chapterId, imageKey: imageKey),
             width: double.infinity,
             height: double.infinity,
             image: _displayImage(imageKey),
@@ -238,6 +250,7 @@ extension _GalleryViewBuild on GalleryModeState {
         for (final (imageKey, number) in order)
           Expanded(
             child: ComicImage(
+              subtitleImage: (chapter: data.chapterId, imageKey: imageKey),
               image: _displayImage(imageKey),
               showImageDimensions: data.showImageDimensions,
               fit: BoxFit.contain,

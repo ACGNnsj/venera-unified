@@ -22,6 +22,7 @@ import 'image_read.dart';
 import 'reader_controller.dart';
 import 'reader_tap_scope.dart';
 import 'reader_viewport.dart';
+import 'subtitles/overlay.dart';
 
 part 'gallery_view_precache.dart';
 part 'gallery_view_build.dart';
@@ -272,7 +273,7 @@ class GalleryModeState extends State<ReaderGalleryView>
       return result(AutoReadingImageState.blocked);
     }
     final (start, end) = getPageImagesRange(page);
-    if (end - start == 1) {
+    if (end - start == 1 && !imageStates.containsValue(start)) {
       final observed = data.showImageDimensions || data.observeImageReadiness;
       return result(
         observed

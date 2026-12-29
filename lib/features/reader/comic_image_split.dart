@@ -157,10 +157,11 @@ class _SplitWideImagePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
 
-    final imageSize = sourceRect.size;
-    final displaySize =
-        (split ? Size(imageSize.width / 2, imageSize.height * 2) : imageSize) /
-        scale;
+    final center = image.width / 2;
+    final sourceSize = split
+        ? stackedImageSize(sourceRect, center)
+        : sourceRect.size;
+    final displaySize = sourceSize / scale;
     final fitted = applyBoxFit(fit ?? BoxFit.scaleDown, displaySize, size);
     final destination = alignment.inscribe(
       fitted.destination,
@@ -195,19 +196,12 @@ class _SplitWideImagePainter extends CustomPainter {
       return;
     }
     for (final slice in slices) {
-      final source = Rect.fromLTWH(
-        sourceRect.left + imageSize.width * slice.sourceLeft,
-        sourceRect.top,
-        imageSize.width * slice.sourceWidth,
-        imageSize.height,
+      final region = slice.paintedRegion(
+        crop: sourceRect,
+        center: center,
+        destination: destination,
       );
-      final target = Rect.fromLTWH(
-        destination.left,
-        destination.top + destination.height * slice.displayTop,
-        destination.width,
-        destination.height * slice.displayHeight,
-      );
-      canvas.drawImageRect(image, source, target, paint);
+      canvas.drawImageRect(image, region.source, region.target, paint);
     }
   }
 
@@ -271,6 +265,85 @@ class _ComicImageErrorView extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+extension _ComicImageSubtitleLayer on ComicImageState {
+  Widget _wrapComicImageSubtitles(
+    BuildContext context,
+    Widget child, {
+    required Size imageSize,
+    required Rect sourceRect,
+    required bool shouldSplit,
+  }) {
+    final subtitle = widget.subtitleImage;
+    if (subtitle == null || SubtitleScope.of(context) == null) {
+      return child;
+    }
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        child,
+        Positioned.fill(
+          child: PageSubtitleLayer(
+            chapter: subtitle.chapter,
+            imageKey: subtitle.imageKey,
+            original: decodedOriginalSize(_imageStream, _imageInfo!),
+            decoded: imageSize,
+            crop: sourceRect,
+            fit: widget.fit ?? BoxFit.scaleDown,
+            alignment: widget.alignment.resolve(
+              Directionality.maybeOf(context),
+            ),
+            split: shouldSplit,
+            invert:
+                widget.splitWideImageInvert ^
+                (widget.matchTextDirection &&
+                    Directionality.maybeOf(context) == TextDirection.rtl),
+            scale: _imageInfo!.scale,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoadingProgress(
+    BuildContext context,
+    double? width,
+    double? height,
+  ) {
+    final progress = SizedBox(
+      width: 24,
+      height: 24,
+      child: CircularProgressIndicator(
+        strokeWidth: 3,
+        backgroundColor: context.colorScheme.surfaceContainer,
+        value:
+            (_loadingProgress != null &&
+                _loadingProgress!.expectedTotalBytes != null &&
+                _loadingProgress!.expectedTotalBytes! != 0)
+            ? _loadingProgress!.cumulativeBytesLoaded /
+                  _loadingProgress!.expectedTotalBytes!
+            : 0,
+      ),
+    );
+    final message = retryProgressMessage;
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Center(
+        child: message == null
+            ? progress
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  progress,
+                  const SizedBox(height: 8),
+                  Text(message, maxLines: 1, overflow: TextOverflow.ellipsis),
+                ],
+              ),
       ),
     );
   }

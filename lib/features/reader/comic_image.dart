@@ -20,6 +20,8 @@ import 'anime4k_shader.dart';
 import 'auto_reading.dart';
 import 'white_border_crop.dart';
 
+import 'subtitles/overlay.dart';
+
 part 'comic_image_split.dart';
 
 class ComicImage extends StatefulWidget {
@@ -44,6 +46,7 @@ class ComicImage extends StatefulWidget {
     this.filterQuality = FilterQuality.medium,
     this.isAntiAlias = false,
     this.splitWideImage = false,
+    this.subtitleImage,
     this.splitWideImageInvert = false,
     this.showImageDimensions = false,
     this.whiteBorderCrop,
@@ -92,6 +95,7 @@ class ComicImage extends StatefulWidget {
   final bool isAntiAlias;
 
   final bool splitWideImage;
+  final ({String chapter, String imageKey})? subtitleImage;
 
   final bool splitWideImageInvert;
 
@@ -643,7 +647,7 @@ class ComicImageState extends State<ComicImage>
           final sourceSize = _sourceRect(cacheSize).size;
           final displaySize =
               widget.splitWideImage && shouldSplitWideImage(cacheSize)
-              ? Size(sourceSize.width / 2, sourceSize.height * 2)
+              ? stackedImageSize(_sourceRect(cacheSize), cacheSize.width / 2)
               : sourceSize;
           if (width == double.infinity) {
             width = constrains.maxWidth;
@@ -715,6 +719,13 @@ class ComicImageState extends State<ComicImage>
                   filterQuality: widget.filterQuality,
                 );
 
+          result = _wrapComicImageSubtitles(
+            context,
+            result,
+            imageSize: imageSize,
+            sourceRect: sourceRect,
+            shouldSplit: shouldSplit,
+          );
           if (!widget.excludeFromSemantics) {
             result = Semantics(
               container: widget.semanticLabel != null,
@@ -735,43 +746,7 @@ class ComicImageState extends State<ComicImage>
                 )
               : result;
         } else {
-          // build progress
-          final progress = SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              backgroundColor: context.colorScheme.surfaceContainer,
-              value:
-                  (_loadingProgress != null &&
-                      _loadingProgress!.expectedTotalBytes != null &&
-                      _loadingProgress!.expectedTotalBytes! != 0)
-                  ? _loadingProgress!.cumulativeBytesLoaded /
-                        _loadingProgress!.expectedTotalBytes!
-                  : 0,
-            ),
-          );
-          final message = retryProgressMessage;
-          return SizedBox(
-            width: width,
-            height: height,
-            child: Center(
-              child: message == null
-                  ? progress
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        progress,
-                        const SizedBox(height: 8),
-                        Text(
-                          message,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-            ),
-          );
+          return _buildLoadingProgress(context, width, height);
         }
       },
     );

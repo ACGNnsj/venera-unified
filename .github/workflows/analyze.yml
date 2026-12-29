@@ -254,6 +254,15 @@ jobs:
       - run: python3 .github/scripts/check_structure_imports.py
       - run: python3 .github/scripts/check_architecture_dependencies.py
       - run: python3 .github/scripts/check_file_size_ratchet.py
+      - name: 验证独立字幕规范和样例
+        shell: bash
+        run: |
+          spec_dir="$(mktemp -d)"
+          trap 'rm -rf "$spec_dir"' EXIT
+          cp -R spec/comic-subtitles "$spec_dir/comic-subtitles"
+          (cd "$spec_dir/comic-subtitles" && /usr/bin/python3 check_examples.py)
+      - name: 验证独立漫画字幕制作工具测试
+        run: /usr/bin/python3 -m unittest discover -s tool/comic_subtitles -p "test_*.py"
       - name: 核对测试文件与执行清单
         run: python3 .github/scripts/test_suites.py --strict-imports --output build/test-audit/inventory.json
       - run: python3 -m unittest discover -s .github/scripts/tests -p "test_*.py"
@@ -268,6 +277,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - name: 加固 sqlite3 原生库下载
         run: python3 .github/scripts/patch_sqlite3_hook.py
+      - name: 验证漫画字幕 Python 与 Dart 双向交换
+        run: /usr/bin/python3 tool/comic_subtitles/interop.py
       - name: 准备并验证独立代码审查工具
         working-directory: tool/code_audit
         run: |

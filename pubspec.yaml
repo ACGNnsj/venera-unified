@@ -85,6 +85,7 @@ dependencies:
   # 1.10.0 ships ORT 1.28.0, requires iOS 16, and uses the maintained
   # masicai/onnxruntime-binaries release mirror with SHA-256 verification.
   flutter_onnxruntime: 1.10.0
+  unorm_dart: ^0.3.4
 
 dev_dependencies:
   flutter_test:

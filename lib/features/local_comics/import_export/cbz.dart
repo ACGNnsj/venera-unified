@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:archive/archive_io.dart' as archive_io;
 import 'package:enough_convert/enough_convert.dart';
@@ -190,6 +191,13 @@ abstract class CBZ {
     if (!layout.hasImages) {
       throw Exception('No images found in the archive');
     }
+    final subtitles = metaData.chapters == null && !layout.useChapterDirectories
+        ? await _inspectArchivedSubtitles(cache, files, layout.cover)
+        : null;
+    final separateCover = files
+        .where((page) => page.name == subtitles?.coverName)
+        .firstOrNull;
+    if (separateCover != null) files.remove(separateCover);
     Map<String, String>? cpMap;
     var dest = Directory(
       FilePath.join(
@@ -236,7 +244,7 @@ abstract class CBZ {
         if (files.isEmpty) {
           throw Exception('No images found in the archive');
         }
-        coverFile = layout.inferredCover!;
+        coverFile = separateCover ?? layout.inferredCover!;
         await coverFile.copyMem(
           FilePath.join(dest.path, 'cover.${coverFile.extension}'),
         );
@@ -277,6 +285,16 @@ abstract class CBZ {
           }
         }
       }
+      if (subtitles != null) {
+        await File(
+          FilePath.join(dest.path, 'book.acbf'),
+        ).writeAsBytes(subtitles.acbf);
+        if (subtitles.manifest case final manifest?) {
+          await File(
+            FilePath.join(dest.path, 'book.pages.json'),
+          ).writeAsBytes(manifest);
+        }
+      }
       var comic = LocalComic(
         id: LocalManager().findValidId(ComicType.local),
         title: metaData.title,
@@ -294,6 +312,71 @@ abstract class CBZ {
     } catch (error, stack) {
       return await output.fail(error, stack);
     }
+  }
+
+  static Future<({String? coverName, Uint8List acbf, Uint8List? manifest})?>
+  _inspectArchivedSubtitles(
+    Directory directory,
+    List<File> pages,
+    File? namedCover,
+  ) async {
+    final Uint8List acbf;
+    final Uint8List? metadata;
+    try {
+      final subtitle = File(FilePath.join(directory.path, 'book.acbf'));
+      if (!await subtitle.exists()) return null;
+      final manifest = File(FilePath.join(directory.path, 'book.pages.json'));
+      final hasManifest = await manifest.exists();
+      final size =
+          await subtitle.length() + (hasManifest ? await manifest.length() : 0);
+      if (size > const SubtitleLimits().bytes) return null;
+      acbf = await subtitle.readAsBytes();
+      metadata = hasManifest ? await manifest.readAsBytes() : null;
+    } on FileSystemException {
+      return null;
+    }
+    final pageExtensions = {
+      for (final page in pages) page.name: page.extension,
+    };
+    final namedCoverName = namedCover?.name;
+    final namedCoverExtension = namedCover?.extension;
+    final original = (
+      coverName: namedCoverName,
+      acbf: acbf,
+      manifest: metadata,
+    );
+    return Isolate.run(() {
+      try {
+        final book = SubtitleDocument.parse(acbf, manifest: metadata);
+        final declaredCover = book.covers.singleOrNull;
+        final coverName =
+            namedCoverName ??
+            (pageExtensions.length > 1 &&
+                    pageExtensions.containsKey(declaredCover) &&
+                    !book.pages.any((page) => page.image == declaredCover)
+                ? declaredCover
+                : null);
+        if (coverName == null) return original;
+        final names = <String, String>{};
+        for (final entry in pageExtensions.entries) {
+          if (entry.key != coverName) {
+            names[entry.key] = '${names.length + 1}.${entry.value}';
+          }
+        }
+        names[coverName] =
+            'cover.${pageExtensions[coverName] ?? namedCoverExtension}';
+        final rebased = rebaseArchivedCover(book, acbf, metadata, names);
+        return (
+          coverName: coverName,
+          acbf: rebased?.acbf ?? acbf,
+          manifest: rebased?.manifest ?? metadata,
+        );
+      } on Exception {
+        return original;
+      } on TypeError {
+        return original;
+      }
+    });
   }
 
   static Future<File> export(LocalComic comic, String outFilePath) async {
