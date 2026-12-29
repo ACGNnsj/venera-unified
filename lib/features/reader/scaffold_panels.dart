@@ -101,6 +101,7 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
       showComments,
       widget.imageWork,
       widget.onDiagnostics != null,
+      widget.subtitleControls?.key,
       appLocale,
       blur,
     );
@@ -113,6 +114,7 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
       onBack: () => unawaited(widget.onExit()),
       actions: [
         ReaderRetryImagesButton(retries: _imageRetries),
+        ?widget.subtitleControls,
         if (widget.onDiagnostics != null &&
             widget.imageWork.diagnostics != null)
           ListenableBuilder(

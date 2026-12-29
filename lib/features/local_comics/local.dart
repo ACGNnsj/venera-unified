@@ -385,6 +385,9 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
     );
   }
 
+  ({String key, bool legacy})? subtitleOwner(String book) =>
+      _repository.subtitleOwner(book);
+
   Future<void> add(LocalComic comic, [String? id]) async {
     LocalComicStorageGuard.instance.write(() => _repository.add(comic, id));
     _rememberComic(comic, id: id);

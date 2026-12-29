@@ -78,6 +78,7 @@ class ReaderScaffold extends StatefulWidget {
     this.readBrightnessSettings,
     this.brightnessChanges,
     this.onDiagnostics,
+    this.subtitleControls,
     this.onScaffoldChanged,
     this.onTranslatePage,
     this.onRemoteKey,
@@ -132,9 +133,8 @@ class ReaderScaffold extends StatefulWidget {
   final Listenable? brightnessChanges;
 
   final VoidCallback? onDiagnostics;
-
+  final Widget? subtitleControls;
   final ValueChanged<KeyEvent>? onRemoteKey;
-
   final VoidCallback? onCancelRemoteKeys;
 
   final ReaderMenuLockPreferences Function()? readMenuLockPreferences;

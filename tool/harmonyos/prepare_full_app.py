@@ -503,7 +503,7 @@ def prepare_project(args):
     # integration_test is copied too: unit tests under test/ import shared
     # fixtures from it, and the analyze gate resolves those imports.
     # Host integration tests read the same canonical examples as source authors.
-    for name in ("lib", "assets", "test", "integration_test", "doc/examples"):
+    for name in ("lib", "assets", "test", "integration_test", "doc/examples", "spec/comic-subtitles/fixtures"):
         destination = require_within(project / name, project)
         if destination.exists():
             shutil.rmtree(destination)
