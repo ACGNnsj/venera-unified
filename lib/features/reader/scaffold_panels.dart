@@ -93,7 +93,13 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
     );
   }
 
-  Widget buildTop() {
+  void _onBarsAnimationEnd() {
+    if (mounted && !_isOpen && _barsMounted) {
+      setState(() => _barsMounted = false);
+    }
+  }
+
+  Widget buildTop({double blur = 15}) {
     final showComments = shouldShowChapterComments();
     final inputs = (
       widget.data.title,
@@ -102,10 +108,12 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
       widget.imageWork,
       widget.onDiagnostics != null,
       appLocale,
+      blur,
     );
     if (_topBar != null && _topBarInputs == inputs) return _topBar!;
     _topBarInputs = inputs;
     return _topBar = ReaderTopBar(
+      blur: blur,
       title: widget.data.title,
       chapterTitle: widget.data.chapterTitle,
       onBack: () => unawaited(widget.onExit()),
@@ -204,9 +212,9 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
     },
   );
 
-  Widget buildBottom() {
+  Widget buildBottom({double blur = 15}) {
     _favorites.bind(widget.createFavoriteQuery());
-    return _buildBottom();
+    return _buildBottom(blur: blur);
   }
 
   Widget buildBrightnessPanel() => _brightnessPanel ??= SettingsSaveScope(
@@ -255,6 +263,23 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
           ],
         ),
       ),
+    );
+  }
+
+  void openChapterComments() {
+    if (!mounted || _isMenuLocked) return;
+    final request = widget.createChapterComments();
+    if (request == null || !request.isCurrent()) return;
+    ReaderSidebarHandle? handle;
+    handle = _sidebarBinding.show(
+      context,
+      ChapterCommentsPage(
+        request: request,
+        work: widget.imageWork,
+        onRetired: () => handle?.close(),
+      ),
+      width: 500,
+      isRequestCurrent: request.isCurrent,
     );
   }
 }

@@ -174,6 +174,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       widget.readBrightnessSettings?.call() ?? widget.data.preferences;
 
   bool _isOpen = false;
+  bool _barsMounted = false;
 
   bool _isMenuLocked = false;
 
@@ -339,9 +340,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     if (!mounted || _isMenuLocked) return;
     setState(() {
       _isOpen = !_isOpen;
-      if (!_isOpen) {
-        _brightnessPanelOpen = false;
-      }
+      if (_isOpen) _barsMounted = true;
+      if (!_isOpen) _brightnessPanelOpen = false;
     });
     _applySystemUiMode();
   }
@@ -459,11 +459,13 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
             top: _isOpen ? 0 : -(topBarHeight + context.padding.top),
             left: 0,
             right: 0,
-            // Insets change immediately when the native/custom frame changes.
-            // Keep content height in sync; animate only its entrance position.
+            onEnd: _onBarsAnimationEnd,
             child: SizedBox(
               height: topBarHeight + context.padding.top,
-              child: _menuRegion(visible: _isOpen, child: buildTop()),
+              child: _menuRegion(
+                visible: _isOpen,
+                child: buildTop(blur: _barsMounted ? 15 : 0),
+              ),
             ),
           ),
           AnimatedPositioned(
@@ -477,7 +479,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
               visible: _isOpen,
               child: ListenableBuilder(
                 listenable: _brightnessChanges,
-                builder: (context, _) => buildBottom(),
+                builder: (context, _) => buildBottom(blur: _barsMounted ? 15 : 0),
               ),
             ),
           ),
@@ -544,7 +546,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     }
   }
 
-  Widget _buildBottom() {
+  Widget _buildBottom({double blur = 15}) {
     // Use maxPage for display (excluding chapter comments page)
     final progress = widget.progress;
     final work = widget.imageWork;
@@ -636,6 +638,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     }
 
     return ReaderBottomBar(
+      blur: blur,
       compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
       actions: _bottomActions!,
@@ -763,23 +766,6 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
 
   bool shouldShowChapterComments() {
     return widget.createChapterComments() != null;
-  }
-
-  void openChapterComments() {
-    if (!mounted || _isMenuLocked) return;
-    final request = widget.createChapterComments();
-    if (request == null || !request.isCurrent()) return;
-    ReaderSidebarHandle? handle;
-    handle = _sidebarBinding.show(
-      context,
-      ChapterCommentsPage(
-        request: request,
-        work: widget.imageWork,
-        onRetired: () => handle?.close(),
-      ),
-      width: 500,
-      isRequestCurrent: request.isCurrent,
-    );
   }
 
   late final _imagePicker = ReaderImagePicker(

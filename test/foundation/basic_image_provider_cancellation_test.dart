@@ -114,22 +114,17 @@ void main() {
     await Future.wait(holders);
   });
 
-  for (final stage in ['exists', 'length', 'read']) {
+  for (final stage in ['length', 'read']) {
     for (final fails in [false, true]) {
       test('reader shutdown drains $stage; fails=$fails', () async {
-        final exists = stage == 'exists' ? Completer<bool>() : null;
         final length = stage == 'length' ? Completer<int>() : null;
         final read = stage == 'read' ? Completer<Uint8List>() : null;
-        final file = _ControlledFile(
-          exists: exists,
-          length: length,
-          read: read,
-        );
+        final file = _ControlledFile(length: length, read: read);
         final provider = _ReaderProvider(file);
         final loading = _start<ReaderImageProvider>(provider);
         await pumpEventQueue();
-        expect(file.existenceChecks, 1);
-        expect(file.lengthChecks, stage == 'exists' ? 0 : 1);
+        expect(file.existenceChecks, 0);
+        expect(file.lengthChecks, 1);
         expect(file.reads, stage == 'read' ? 1 : 0);
 
         final preparation = _Preparation();
@@ -137,19 +132,17 @@ void main() {
         if (fails) {
           final error = FileSystemException('late reader $stage', file.path);
           final stack = StackTrace.fromString('reader native $stage stack');
-          if (exists != null) exists.completeError(error, stack);
           if (length != null) length.completeError(error, stack);
           if (read != null) read.completeError(error, stack);
           await _expectFailure(loading, preparation, error, stack);
         } else {
-          exists?.complete(true);
           length?.complete(3);
           read?.complete(Uint8List.fromList([1, 2, 3]));
           await _expectSuccessfulCancellation(loading, preparation);
         }
         expect(provider.fileCreations, 1);
-        expect(file.existenceChecks, 1);
-        expect(file.lengthChecks, stage == 'exists' ? 0 : 1);
+        expect(file.existenceChecks, 0);
+        expect(file.lengthChecks, 1);
         expect(file.reads, stage == 'read' ? 1 : 0);
       });
     }
@@ -194,14 +187,10 @@ void main() {
 
 class _ControlledFile extends Fake implements File {
   _ControlledFile({
-    Completer<bool>? exists,
     Completer<int>? length,
     Completer<Uint8List>? read,
-  }) : _exists = exists,
-       _length = length,
+  }) : _length = length,
        _read = read;
-
-  final Completer<bool>? _exists;
   final Completer<int>? _length;
   final Completer<Uint8List>? _read;
   int existenceChecks = 0;
@@ -214,7 +203,7 @@ class _ControlledFile extends Fake implements File {
   @override
   Future<bool> exists() {
     existenceChecks++;
-    return _exists?.future ?? Future.value(true);
+    return Future.value(true);
   }
 
   @override

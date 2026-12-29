@@ -158,19 +158,13 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
     try {
       if (imageKey.startsWith('file://')) {
         final file = createLocalFile(imageKey.substring(7));
-        final exists = await file.exists();
-        checkStop();
-        if (exists) {
-          imageBytes = await readFileBytesChecked(
-            file,
-            requireNonEmpty: true,
-            checkStop: checkStop,
-            cancelSignal: BaseImageProvider.cancelSignalOf(checkStop),
-            canRetry: () => BaseImageProvider.canRetryAfterFailure(checkStop),
-          );
-        } else {
-          throw FileSystemException('File not found', file.path);
-        }
+        imageBytes = await readFileBytesChecked(
+          file,
+          requireNonEmpty: true,
+          checkStop: checkStop,
+          cancelSignal: BaseImageProvider.cancelSignalOf(checkStop),
+          canRetry: () => BaseImageProvider.canRetryAfterFailure(checkStop),
+        );
       } else {
         imageBytes = await readImageStream(
           ImageDownloader.loadComicImage(imageKey, sourceKey, cid, eid),

@@ -16,14 +16,17 @@ class ReaderTopBar extends StatelessWidget {
     this.chapterTitle,
     required this.actions,
     required this.onBack,
+    this.blur = 15,
   });
   final String title;
   final String? chapterTitle;
   final List<Widget> actions;
   final VoidCallback onBack;
+  final double blur;
   @override
   Widget build(BuildContext context) {
     return BlurEffect(
+      blur: blur,
       child: Container(
         padding: EdgeInsets.only(top: context.padding.top),
         decoration: BoxDecoration(
