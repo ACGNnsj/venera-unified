@@ -1,10 +1,9 @@
-import 'package:flutter/foundation.dart';
-import 'package:venera_unified/foundation/comic_type.dart';
+part of 'local.dart';
 
 /// Bridges reading-history timestamps and occupied local comic IDs into
 /// [LocalManager] without introducing a direct dependency on the history
 /// feature.
-class LocalHistoryBridge {
+class _LocalHistoryBridge {
   static Map<(String, int), DateTime> Function()? _reader;
   static Listenable? _changes;
   static Set<String>? _cachedLocalIds;
@@ -26,7 +25,8 @@ class LocalHistoryBridge {
 
   static Listenable? get changes => _changes;
 
-  static Map<(String, int), DateTime> readTimes() => _reader?.call() ?? const {};
+  static Map<(String, int), DateTime> readTimes() =>
+      _reader?.call() ?? const {};
 
   static Set<String> readLocalIds() {
     final cached = _cachedLocalIds;

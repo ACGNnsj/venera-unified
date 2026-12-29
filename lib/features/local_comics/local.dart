@@ -4,7 +4,6 @@ import 'package:venera_unified/foundation/missing_download_page.dart';
 import 'local_comic_model.dart';
 import 'local_repository.dart';
 import 'local_chapter_storage.dart';
-import 'local_history_ids.dart';
 import 'local_comic_size_cache.dart';
 import 'local_cover_cache.dart';
 import 'local_deletion_paths.dart';
@@ -58,6 +57,7 @@ import 'local_storage_relocation.dart';
 part 'local_deletion.dart';
 part 'local_storage.dart';
 part 'local_migration.dart';
+part 'local_history_ids.dart';
 
 extension LocalComicFiles on LocalComic {
   File get coverFile => File(FilePath.join(baseDir, cover));
@@ -108,15 +108,15 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   static void configureHistoryTimes({
     Map<(String, int), DateTime> Function()? readHistoryTimes,
     Listenable? historyChanges,
-  }) => LocalHistoryBridge.configure(
+  }) => _LocalHistoryBridge.configure(
     readHistoryTimes: readHistoryTimes,
     historyChanges: historyChanges,
   );
 
-  static Listenable? get historyChanges => LocalHistoryBridge.changes;
+  static Listenable? get historyChanges => _LocalHistoryBridge.changes;
 
   static Map<(String, int), DateTime> readHistoryTimes() =>
-      LocalHistoryBridge.readTimes();
+      _LocalHistoryBridge.readTimes();
 
   static DateTime effectiveDisplayTime(
     LocalComic comic,
@@ -376,7 +376,7 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   @visibleForTesting
   String findValidIdAt(ComicType type, [int? nowMs]) {
     final excludedIds = type == ComicType.local
-        ? LocalHistoryBridge.readLocalIds()
+        ? _LocalHistoryBridge.readLocalIds()
         : const <String>{};
     return _repository.findValidId(
       type,
