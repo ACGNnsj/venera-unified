@@ -1,3 +1,13 @@
+import javax.inject.Inject
+import org.gradle.api.Action
+import org.gradle.process.ExecOperations
+import org.gradle.process.ExecSpec
+
+abstract class Gradle9ExecOpsHolder {
+    @Inject
+    abstract ExecOperations getExecOperations()
+}
+
 allprojects {
     repositories {
         google()
@@ -8,6 +18,57 @@ allprojects {
 rootProject.buildDir = "../build"
 subprojects {
     project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+// AGP 9 removed proguard-android.txt; flutter_inappwebview_android still references it.
+// Redirect to proguard-android-optimize.txt until upstream updates.
+subprojects { project ->
+    if (project.name == "flutter_inappwebview_android") {
+        project.pluginManager.withPlugin("com.android.library") {
+            def androidExt = project.extensions.findByName("android")
+            if (androidExt != null) {
+                def orig = androidExt.metaClass.getMetaMethod("getDefaultProguardFile", String)
+                if (orig != null) {
+                    androidExt.metaClass.getDefaultProguardFile = { String name ->
+                        def resolved = name == "proguard-android.txt" ? "proguard-android-optimize.txt" : name
+                        return orig.invoke(delegate, resolved)
+                    }
+                }
+            }
+        }
+    }
+}
+// Gradle 9 removed Project.exec(Closure); older external cargokit plugins
+// (irondash_engine_context, super_native_extensions) still invoke project.exec { ... }.
+subprojects { project ->
+    if (project.name in ["irondash_engine_context", "super_native_extensions"]) {
+        def execOps = project.objects.newInstance(Gradle9ExecOpsHolder).execOperations
+        project.ext.exec = { Closure closure ->
+            return execOps.exec(new Action<ExecSpec>() {
+                @Override
+                void execute(ExecSpec spec) {
+                    closure.delegate = spec
+                    closure.resolveStrategy = Closure.DELEGATE_FIRST
+                    closure.call(spec)
+                }
+            })
+        }
+    }
+}
+subprojects { project ->
+    def alignAndroidSdk = {
+        if (project.hasProperty("android")) {
+            project.android.ndkVersion = "28.0.13004108"
+            // Align older plugins (e.g. zip_flutter, rhttp, venera_native) to compileSdk 36.
+            if (project.android.compileSdk != null && project.android.compileSdk < 36) {
+                project.android.compileSdk = 36
+            }
+        }
+    }
+    if (project.state.executed) {
+        alignAndroidSdk()
+    } else {
+        project.afterEvaluate { alignAndroidSdk() }
+    }
 }
 subprojects {
     project.evaluationDependsOn(":app")

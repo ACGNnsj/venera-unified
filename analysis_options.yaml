@@ -18,6 +18,11 @@ analyzer:
     # params with explicit `_x = x` initializers; silence the lint that
     # suggests converting them back to `this._x`.
     prefer_initializing_formals: ignore
+    # Flutter 3.50 deprecates package:flutter/material.dart,
+    # package:flutter/cupertino.dart, and their localization delegates in favor
+    # of package:material_ui / package:cupertino_ui, which HarmonyOS
+    # flutter-ohos 3.41.9 does not yet provide.
+    deprecated_member_use: ignore
   exclude:
     # Plugin build runners and local build probes are generated artifacts.
     - build/**

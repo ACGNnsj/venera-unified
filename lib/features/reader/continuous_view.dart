@@ -32,7 +32,9 @@ import 'display_image_provider.dart';
 import 'white_border_crop.dart';
 import 'reader_controller.dart';
 import 'reader_viewport.dart';
+
 import 'package:venera_unified/network/request_scope.dart';
+
 import 'chapter_swipe_indicator.dart';
 part 'continuous_view_waterfall.dart';
 part 'continuous_view_scroll.dart';
@@ -356,6 +358,24 @@ class ContinuousModeState extends State<ReaderContinuousView>
     if (_disposed || !mounted || !identical(navigation, controller)) return;
     // Keep the requested page pending until the final geometry is reported.
     await SchedulerBinding.instance.endOfFrame;
+    if (_disposed || !mounted || !identical(navigation, controller)) return;
+    // Flutter 3.50 scroll animation can finish slightly short of the exact
+    // leading edge; snap sub-pixel drift so equal-area page selection agrees.
+    final position = _scrollController?.hasClients == true
+        ? _scrollController!.position
+        : null;
+    if (itemScrollController.isAttached &&
+        position != null &&
+        position.pixels < position.maxScrollExtent - 0.001) {
+      final target = itemPositionsListener.itemPositions.value
+          .where((item) => item.index == index)
+          .firstOrNull;
+      if (target != null && target.itemLeadingEdge.abs() < 0.01) {
+        itemScrollController.jumpTo(index: index);
+        await SchedulerBinding.instance.endOfFrame;
+        if (_disposed || !mounted || !identical(navigation, controller)) return;
+      }
+    }
     if (identical(navigation, controller)) onPositionChanged();
   }
 

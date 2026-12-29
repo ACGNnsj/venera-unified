@@ -16,8 +16,8 @@ from pathlib import Path
 
 from test_suites import ROOT, load_manifest, matches, paths
 
-KOTLIN_VERSION = "2.2.20"
-COMPILER_SHA256 = "81f0264c9073b5cbbdb3ff8418cf2c5dac076879fc156fa1a6462f5a5acc4420"
+KOTLIN_VERSION = "2.4.20"
+COMPILER_SHA256 = "59e9ca74c7904ef2c122b12114937673ccce68de820a663f0ed66ccf8799e0b7"
 PROFILES = {
     "android-jvm": (KOTLIN_VERSION, COMPILER_SHA256, "android/settings.gradle",
                     r'id "org.jetbrains.kotlin.android" version "([^"]+)"'),

@@ -396,6 +396,8 @@ VERSION_PINS = {
     # flutter_file_dialog 3.x all need dart >=3.12; newest 3.11-era is 3.0.2
     # (API-verified: SaveFileDialogParams.sourceFilePath + saveFile exist).
     "flutter_file_dialog": "3.0.2",
+    # window_manager 0.7 / screen_retriever 0.4 / tray_manager 0.9 require dart ^3.14.
+    "window_manager": "0.6.0", "screen_retriever": "0.3.1", "tray_manager": "0.8.3",
 }
 
 # Hosted packages the HAP pins below the main lock and applies as a path
@@ -411,8 +413,8 @@ def configure_pubspec(text, identity=None):
                   text, count=1, flags=re.M)
     # The fork pins newer SDKs than the OHOS toolchain; the prepared project
     # must still resolve with flutter-ohos 3.41.9 and dart 3.11.5.
-    text = patch_once(text, "  sdk: '>=3.12.0 <4.0.0'", "  sdk: '>=3.11.0 <4.0.0'")
-    text = patch_once(text, "  flutter: 3.47.8", '  flutter: ">=3.41.4 <4.0.0"')
+    text = patch_once(text, "  sdk: '>=3.14.0 <4.0.0'", "  sdk: '>=3.11.0 <4.0.0'")
+    text = patch_once(text, "  flutter: 3.50.4", '  flutter: ">=3.41.4 <4.0.0"')
     for name in PROJECT_PACKAGES:
         text = patch_once(text, f"path: packages/{name}", f"path: ../../../packages/{name}")
     # sqlite3 3.9.2's hook needs the code_assets v2 API (and hooks ^2.2.0);

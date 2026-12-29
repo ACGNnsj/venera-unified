@@ -108,8 +108,8 @@ jobs:
             --target x86_64-linux-android
       - uses: actions/setup-java@v6
         with:
-          distribution: oracle
-          java-version: '17'
+          distribution: 'temurin'
+          java-version: '21'
           cache: gradle
           cache-dependency-path: |
             android/**/*.gradle*
@@ -297,7 +297,7 @@ jobs:
             build_args: --release
             bundle_root: build/macos/Build/Products/Release
           - platform: iOS
-            timeout_minutes: 40
+            timeout_minutes: 70
             runner: macos-26-intel
             target: ios
             architecture: x64

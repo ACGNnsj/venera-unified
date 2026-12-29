@@ -1,6 +1,9 @@
 analyzer:
   errors:
     mixin_inherits_from_not_object: ignore
+    # Flutter 3.50 deprecates package:flutter/material.dart in favor of
+    # package:material_ui, which HarmonyOS flutter-ohos 3.41.9 lacks.
+    deprecated_member_use: ignore
 linter:
   rules:
     - always_declare_return_types

@@ -354,7 +354,7 @@ void main() {
       expect(() => library.cache.count('any'), throwsStateError);
       expect(
         () => library.source.contentVersion.addListener(finalObserver),
-        throwsFlutterError,
+        throwsStateError,
       );
       await File(library.cache.path).delete();
       expect(File(library.cache.path).existsSync(), isFalse);
@@ -406,74 +406,68 @@ void main() {
     },
   );
 
-  test(
-    'preparation freezes public calls and joins direct connection and chapter cleanup',
-    () async {
-      final chapter = gate(_Ops.pages);
-      final connection = gate(true);
-      final ops = _Ops()
-        ..read = ((_, _) => chapter.run())
-        ..checkConnection = (_) async {
-          await connection.run();
-        };
-      final library = create(ops);
-      library.cache.count('any');
-      final pages = library.source.loadComicPages('Book', 'Chapter');
-      final test = library.source.testConnection(settings.connection);
-      await Future.wait([chapter.entered.future, connection.entered.future]);
-      final preparing = library.source.prepareForExit();
-      expect(library.source.prepareForExit(), same(preparing));
-      expect(library.source.isDisposed, isFalse);
-      expect(ops.cancellations, 1);
-      expect(ops.disposals, 0);
-      await expectLater(library.source.loadComics(1), throwsStateError);
-      await expectLater(
-        library.source.loadComicInfo('Other'),
-        throwsStateError,
-      );
-      await expectLater(
-        library.source.loadComicPages('Other', 'Chapter'),
-        throwsStateError,
-      );
-      await expectLater(
-        library.source.getImageLoadingConfig('/001.jpg', 'Book', 'Chapter'),
-        throwsStateError,
-      );
-      expect(
-        () => library.source.getThumbnailLoadingConfig('/001.jpg'),
-        throwsStateError,
-      );
-      expect(
-        (await library.source.testConnection(settings.connection)).error,
-        isTrue,
-      );
-      expect(ops.tests, 1);
-      expect(ops.calls, hasLength(1));
-      var ready = false;
-      unawaited(preparing.then((_) => ready = true));
-      chapter.finish();
-      connection.response.complete(true);
-      await connection.enteredCleanup.future;
-      await pumpEventQueue();
-      expect(ready, isFalse);
-      expect(library.cache.count('any'), 0);
-      connection.releaseCleanup.complete();
-      expect((await pages).error, isTrue);
-      expect((await test).error, isTrue);
-      final release = await preparing;
-      expect(library.source.isDisposed, isFalse);
-      expect(ops.disposals, 0);
-      ops.read = (_, _) async => _Ops.pages;
-      ops.checkConnection = (_) async {};
-      release();
-      release();
-      expect((await library.source.loadComicInfo('Fresh')).success, isTrue);
-      expect(
-        (await library.source.testConnection(settings.connection)).success,
-        isTrue,
-      );
-    },
-  );
+  test('preparation freezes public calls and joins direct connection and chapter cleanup', () async {
+    final chapter = gate(_Ops.pages);
+    final connection = gate(true);
+    final ops = _Ops()
+      ..read = ((_, _) => chapter.run())
+      ..checkConnection = (_) async {
+        await connection.run();
+      };
+    final library = create(ops);
+    library.cache.count('any');
+    final pages = library.source.loadComicPages('Book', 'Chapter');
+    final test = library.source.testConnection(settings.connection);
+    await Future.wait([chapter.entered.future, connection.entered.future]);
+    final preparing = library.source.prepareForExit();
+    expect(library.source.prepareForExit(), same(preparing));
+    expect(library.source.isDisposed, isFalse);
+    expect(ops.cancellations, 1);
+    expect(ops.disposals, 0);
+    await expectLater(library.source.loadComics(1), throwsStateError);
+    await expectLater(library.source.loadComicInfo('Other'), throwsStateError);
+    await expectLater(
+      library.source.loadComicPages('Other', 'Chapter'),
+      throwsStateError,
+    );
+    await expectLater(
+      library.source.getImageLoadingConfig('/001.jpg', 'Book', 'Chapter'),
+      throwsStateError,
+    );
+    expect(
+      () => library.source.getThumbnailLoadingConfig('/001.jpg'),
+      throwsStateError,
+    );
+    expect(
+      (await library.source.testConnection(settings.connection)).error,
+      isTrue,
+    );
+    expect(ops.tests, 1);
+    expect(ops.calls, hasLength(1));
+    var ready = false;
+    unawaited(preparing.then((_) => ready = true));
+    chapter.finish();
+    connection.response.complete(true);
+    await connection.enteredCleanup.future;
+    await pumpEventQueue();
+    expect(ready, isFalse);
+    expect(library.cache.count('any'), 0);
+    connection.releaseCleanup.complete();
+    expect((await pages).error, isTrue);
+    expect((await test).error, isTrue);
+    final release = await preparing;
+    expect(library.source.isDisposed, isFalse);
+    expect(ops.disposals, 0);
+    ops.read = (_, _) async => _Ops.pages;
+    ops.checkConnection = (_) async {};
+    release();
+    release();
+    expect((await library.source.loadComicInfo('Fresh')).success, isTrue);
+    expect(
+      (await library.source.testConnection(settings.connection)).success,
+      isTrue,
+    );
+  });
 
   test(
     'failed preparation drains all requests before restoring admission',
@@ -610,47 +604,44 @@ void main() {
     );
   }
 
-  test(
-    'close during preparation joins existing work and invalidates stale release',
-    () async {
-      final chapter = gate(_Ops.pages);
-      final connection = gate(true);
-      final ops = _Ops()
-        ..read = ((_, _) => chapter.run())
-        ..checkConnection = (_) async {
-          await connection.run();
-        };
-      final library = create(ops);
-      final pages = library.source.loadComicPages('Book', 'Chapter');
-      final test = library.source.testConnection(settings.connection);
-      await Future.wait([chapter.entered.future, connection.entered.future]);
-      final preparing = library.source.prepareForExit();
-      final closing = library.source.closeAndWait();
-      var closed = false;
-      unawaited(closing.then((_) => closed = true));
-      expect(library.source.isDisposed, isTrue);
-      expect(ops.disposals, 1);
-      chapter.finish();
-      await pumpEventQueue();
-      expect(closed, isFalse);
-      connection.finish();
-      expect((await pages).error, isTrue);
-      expect((await test).error, isTrue);
-      final release = await preparing;
-      await closing;
-      release();
-      release();
-      await expectLater(library.source.loadComicInfo('Book'), throwsStateError);
-      await expectLater(library.source.prepareForExit(), throwsStateError);
-      expect(
-        (await library.source.testConnection(settings.connection)).error,
-        isTrue,
-      );
-      expect(ops.calls, hasLength(1));
-      expect(ops.tests, 1);
-      expect(() => library.cache.count('any'), throwsStateError);
-    },
-  );
+  test('close during preparation joins existing work and invalidates stale release', () async {
+    final chapter = gate(_Ops.pages);
+    final connection = gate(true);
+    final ops = _Ops()
+      ..read = ((_, _) => chapter.run())
+      ..checkConnection = (_) async {
+        await connection.run();
+      };
+    final library = create(ops);
+    final pages = library.source.loadComicPages('Book', 'Chapter');
+    final test = library.source.testConnection(settings.connection);
+    await Future.wait([chapter.entered.future, connection.entered.future]);
+    final preparing = library.source.prepareForExit();
+    final closing = library.source.closeAndWait();
+    var closed = false;
+    unawaited(closing.then((_) => closed = true));
+    expect(library.source.isDisposed, isTrue);
+    expect(ops.disposals, 1);
+    chapter.finish();
+    await pumpEventQueue();
+    expect(closed, isFalse);
+    connection.finish();
+    expect((await pages).error, isTrue);
+    expect((await test).error, isTrue);
+    final release = await preparing;
+    await closing;
+    release();
+    release();
+    await expectLater(library.source.loadComicInfo('Book'), throwsStateError);
+    await expectLater(library.source.prepareForExit(), throwsStateError);
+    expect(
+      (await library.source.testConnection(settings.connection)).error,
+      isTrue,
+    );
+    expect(ops.calls, hasLength(1));
+    expect(ops.tests, 1);
+    expect(() => library.cache.count('any'), throwsStateError);
+  });
 }
 
 class _Gate<T> {
@@ -691,8 +682,10 @@ class _Ops extends WebDavLibraryOps {
   void Function()? onCancel;
   Future<List<WebDavLibraryEntry>> Function(WebDavLibraryConfig, String) read =
       (_, _) async => pages;
-  Future<String> Function(WebDavLibraryConfig, String) readMetadata =
-      (_, _) async => '{}';
+  Future<String> Function(WebDavLibraryConfig, String) readMetadata = (
+    _,
+    _,
+  ) async => '{}';
   Future<void> Function(WebDavLibraryConfig) checkConnection = (_) async {};
   Future<void> Function() drain = () async {};
 
