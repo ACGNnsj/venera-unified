@@ -93,12 +93,6 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
     );
   }
 
-  void _onBarsAnimationEnd() {
-    if (mounted && !_isOpen && _barsMounted) {
-      setState(() => _barsMounted = false);
-    }
-  }
-
   Widget buildTop({double blur = 15}) {
     final showComments = shouldShowChapterComments();
     final inputs = (

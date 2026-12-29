@@ -346,6 +346,12 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     _applySystemUiMode();
   }
 
+  void _onBarsAnimationEnd() {
+    if (mounted && !_isOpen && _barsMounted) {
+      setState(() => _barsMounted = false);
+    }
+  }
+
   void update() {
     if (mounted) setState(() {});
   }
@@ -479,7 +485,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
               visible: _isOpen,
               child: ListenableBuilder(
                 listenable: _brightnessChanges,
-                builder: (context, _) => buildBottom(blur: _barsMounted ? 15 : 0),
+                builder: (context, _) =>
+                    buildBottom(blur: _barsMounted ? 15 : 0),
               ),
             ),
           ),

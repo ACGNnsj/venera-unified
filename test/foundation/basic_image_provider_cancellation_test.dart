@@ -186,11 +186,9 @@ void main() {
 }
 
 class _ControlledFile extends Fake implements File {
-  _ControlledFile({
-    Completer<int>? length,
-    Completer<Uint8List>? read,
-  }) : _length = length,
-       _read = read;
+  _ControlledFile({Completer<int>? length, Completer<Uint8List>? read})
+    : _length = length,
+      _read = read;
   final Completer<int>? _length;
   final Completer<Uint8List>? _read;
   int existenceChecks = 0;
