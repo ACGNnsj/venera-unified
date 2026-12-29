@@ -343,9 +343,12 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   }
 
   void _onBarsAnimationEnd() {
-    if (mounted && !_isOpen && _barsMounted) {
-      setState(() => _barsMounted = false);
-    }
+    if (!mounted || _isOpen || !_barsMounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isOpen && _barsMounted) {
+        setState(() => _barsMounted = false);
+      }
+    });
   }
 
   void update() {
