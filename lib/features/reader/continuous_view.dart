@@ -371,9 +371,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       if (target != null && target.itemLeadingEdge.abs() < 0.01) {
         itemScrollController.jumpTo(index: index);
         await SchedulerBinding.instance.endOfFrame;
-        if (_disposed || !mounted || !identical(navigation, controller)) {
-          return;
-        }
+        if (_disposed || !mounted || !identical(navigation, controller)) return;
       }
     }
     if (identical(navigation, controller)) onPositionChanged();
