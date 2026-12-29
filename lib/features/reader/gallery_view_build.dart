@@ -1,15 +1,4 @@
-        final subtitleDisplay = SubtitleScope.of(context);
-        if (subtitleDisplay != null) {
-          unawaited(subtitleDisplay.ensure(data.chapterId));
-        }
-        final hasSubtitles =
-            subtitleDisplay?.hasDialogues(
-              data.chapterId,
-              data.images[images.first],
-            ) ==
-            true;
-        if (!hasSubtitles &&
-            (data.layout.imagesPerPage == 1 || images.length == 1)) {part of 'gallery_view.dart';
+part of 'gallery_view.dart';
 
 extension _GalleryViewBuild on GalleryModeState {
   // Preserve the legacy gallery contract: image processing receives the current
@@ -88,7 +77,18 @@ extension _GalleryViewBuild on GalleryModeState {
       },
       builder: (context, photoPage) {
         final controller = photoPage.controller;
-        if (data.layout.imagesPerPage == 1 || images.length == 1) {
+        final subtitleDisplay = SubtitleScope.of(context);
+        if (subtitleDisplay != null) {
+          unawaited(subtitleDisplay.ensure(data.chapterId));
+        }
+        final hasSubtitles =
+            subtitleDisplay?.hasDialogues(
+              data.chapterId,
+              data.images[images.first],
+            ) ==
+            true;
+        if (!hasSubtitles &&
+            (data.layout.imagesPerPage == 1 || images.length == 1)) {
           final image = _displayImage(data.images[images[0]]);
           final photo = PhotoView(
             backgroundDecoration: decoration,
