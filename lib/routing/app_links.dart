@@ -13,6 +13,7 @@ import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/features/reader/exit_guard.dart';
 import 'package:venera_unified/features/search/search.dart';
 import 'package:venera_unified/routing/pending_app_links.dart';
+import 'package:venera_unified/routing/reading_widget_route.dart';
 
 EventSubscription<Uri> createAppLinkSubscription() => EventSubscription(
   events: AppLinks().uriLinkStream,
@@ -301,6 +302,13 @@ Future<bool> _handleAppLinkScheme(
   Widget Function(String id, String sourceKey)? comicPageBuilder,
 ) async {
   if (uri.scheme != appLinkScheme) return false;
+  if (await handleReadingWidgetLink(
+    uri,
+    isActive: isActive,
+    dismissReader: _dismissReader,
+  )) {
+    return true;
+  }
   final comic = parseComicFromUri(uri);
   if (comic == null) return false;
   final source = ComicSource.find(comic.sourceKey);

@@ -136,6 +136,7 @@ class MainActivity : FlutterFragmentActivity() {
         )
         installMethodChannel(flutterEngine)
         installAuxiliaryChannels(flutterEngine)
+        ReadingWidgets.register(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     /// Installs the venera/method_channel handler.

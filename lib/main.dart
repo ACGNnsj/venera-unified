@@ -15,6 +15,7 @@ import 'package:venera_unified/features/update/in_app_update_dialog.dart';
 import 'package:venera_unified/components/night_mode_overlay.dart';
 import 'package:venera_unified/app_runtime/image_loading.dart';
 import 'package:venera_unified/app_runtime/follow_updates.dart';
+import 'package:venera_unified/app_runtime/reading_widget.dart';
 import 'package:venera_unified/app_runtime/webdav_library.dart';
 import 'package:venera_unified/features/reader/reader.dart'
     show ReaderPlatformEffectsScope, ReaderSessionScope;
@@ -261,6 +262,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     _mount = widget.host.attach(
       stop: () {
         _backgroundSync.stop();
+        ReadingWidgetService.instance.stop();
         _cancelStartupUpdates();
       },
       close: () => closeApplicationMountBindings(
@@ -276,6 +278,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         _interactiveBindings.start();
         _backgroundSync.start();
         _followUpdates.start();
+        ReadingWidgetService.instance.start(
+          sync: _dataSync,
+          followUpdates: _followUpdates,
+        );
         _updateCompletion.start();
         unawaited(
           _startupUpdates.start().catchError((Object error, StackTrace stack) {

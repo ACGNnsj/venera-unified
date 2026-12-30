@@ -93,6 +93,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="venera-unified" android:host="c" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="venera-unified" android:host="reading-widget" />
+            </intent-filter>
             <intent-filter android:label="@string/share_text">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -178,6 +184,78 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <receiver
+            android:name=".ReadingCoverWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_cover_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_cover" />
+        </receiver>
+        <receiver
+            android:name=".ReadingListWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_list_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_list" />
+        </receiver>
+        <receiver
+            android:name=".FollowingCoverWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_following_cover">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_cover" />
+        </receiver>
+        <receiver
+            android:name=".FollowingListWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_following_list">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_list" />
+        </receiver>
+        <receiver
+            android:name=".UpdatesCoverWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_updates_cover">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_cover" />
+        </receiver>
+        <receiver
+            android:name=".UpdatesListWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_updates_list">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_list" />
+        </receiver>
+        <receiver
+            android:name=".LocalCoverWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_local_cover">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_cover" />
+        </receiver>
+        <receiver
+            android:name=".LocalListWidget"
+            android:exported="false"
+            android:label="@string/reading_widget_local_list">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/reading_widget_list" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
