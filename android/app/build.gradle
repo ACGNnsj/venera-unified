@@ -34,6 +34,9 @@ android {
     compileSdk = flutter.compileSdkVersion
     ndkVersion "28.0.13004108"
 
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
     packaging {
         jniLibs {
             useLegacyPackaging true
@@ -210,4 +213,7 @@ dependencies {
     // flutter_onnxruntime 1.9.0 传递依赖 onnxruntime-android:1.28.0，Gradle 取高版本，
     // 这里必须跟它对齐，否则声明的版本会被静默顶掉（APK 里实际就是 1.28.0）。
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.16.1'
+    testImplementation 'org.mockito:mockito-core:5.20.0'
 }

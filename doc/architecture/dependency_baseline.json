@@ -529,6 +529,7 @@
     "app_runtime/app_runtime.dart",
     "app_runtime/init.dart",
     "app_runtime/interactive_platform_bindings.dart",
+    "app_runtime/reading_widget.dart",
     "app_runtime/sync_window_binding.dart",
     "app_shell/app_shell.dart",
     "app_shell/application_update_completion.dart",
@@ -859,6 +860,7 @@
     "routing/page_jump_target.dart",
     "routing/page_replacement.dart",
     "routing/pending_app_links.dart",
+    "routing/reading_widget_route.dart",
     "routing/settings.dart",
     "routing/webview.dart",
     "routing/windows_webview_environment.dart"
@@ -1378,6 +1380,7 @@
     "foundation/reader_preference_store.dart",
     "foundation/reader_preferences.dart",
     "foundation/reader_settings.dart",
+    "foundation/reading_widget_contract.dart",
     "foundation/release_version.dart",
     "foundation/res.dart",
     "foundation/run_snapshots.dart",
