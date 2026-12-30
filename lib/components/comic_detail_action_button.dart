@@ -14,6 +14,7 @@ class ComicDetailActionButton extends StatelessWidget {
     this.isActive,
     this.isLoading,
     this.iconColor,
+    this.reserveText,
   });
 
   final Widget icon;
@@ -31,6 +32,8 @@ class ComicDetailActionButton extends StatelessWidget {
   final Color? iconColor;
 
   final void Function()? onLongPressed;
+
+  final String? reserveText;
 
   @override
   Widget build(BuildContext context) {
@@ -74,11 +77,32 @@ class ComicDetailActionButton extends StatelessWidget {
                       (isActive ?? false) ? (activeIcon ?? icon) : icon,
                     const SizedBox(width: 8),
                     Flexible(
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: reserveText == null
+                          ? Text(
+                              text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          : Stack(
+                              alignment: AlignmentDirectional.centerStart,
+                              children: [
+                                Opacity(
+                                  opacity: 0,
+                                  child: ExcludeSemantics(
+                                    child: Text(
+                                      reserveText!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  text,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
                     ),
                   ],
                 ).paddingHorizontal(16),

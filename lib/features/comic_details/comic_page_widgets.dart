@@ -8,6 +8,7 @@ import 'package:venera_unified/features/comic_details/last_reading.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/history/history.dart';
+import 'package:venera_unified/features/reader/pre_translation_tasks.dart';
 import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/cached_image.dart';
@@ -36,6 +37,8 @@ class ComicActionsBar extends StatelessWidget {
     required this.download,
     required this.continueRead,
     required this.read,
+    this.onPreTranslate,
+    this.onTranslationMenu,
   });
 
   final ComicDetails comic;
@@ -74,14 +77,17 @@ class ComicActionsBar extends StatelessWidget {
 
   final VoidCallback read;
 
+  final VoidCallback? onPreTranslate;
+
+  final VoidCallback? onTranslationMenu;
+
   @override
   Widget build(BuildContext context) {
     bool hasHistory =
         history != null &&
         (history!.ep > 1 || history!.page > 1 || history!.chapterId != null);
-    bool hasUpdate = FavoritesScope.read(
-      context,
-    ).hasNewUpdate(comic.id, comic.comicType);
+    bool hasUpdate = FavoritesScope.read(context)
+        .hasNewUpdate(comic.id, comic.comicType);
 
     Widget buildMainButtonChild(IconData icon, String text) {
       return Row(
@@ -135,6 +141,45 @@ class ComicActionsBar extends StatelessWidget {
                     text: (comic.commentCount ?? 'Comments'.tl).toString(),
                     onPressed: showComments,
                     iconColor: context.useTextColor(Colors.green),
+                  ),
+                if (onPreTranslate != null)
+                  ListenableBuilder(
+                    listenable: PreTranslationTaskManager.instance,
+                    builder: (context, _) {
+                      final task = PreTranslationTaskManager.instance
+                          .runningTaskFor(comic.id, comic.sourceKey);
+                      final translating = 'Translating'.tl;
+                      var label = translating;
+                      if (task != null && task.total != 0) {
+                        final pct = (task.progress * 100)
+                            .clamp(0, 100)
+                            .toStringAsFixed(0);
+                        label = '$translating $pct%';
+                      }
+                      // Reserve the wider active width outside the idle button.
+                      return IndexedStack(
+                        alignment: AlignmentDirectional.centerStart,
+                        index: task == null ? 0 : 1,
+                        children: [
+                          ComicDetailActionButton(
+                            icon: const Icon(Icons.translate_rounded),
+                            text: 'Pre-translate'.tl,
+                            onPressed: onPreTranslate!,
+                            onLongPressed: onTranslationMenu,
+                            iconColor: context.useTextColor(Colors.teal),
+                          ),
+                          ComicDetailActionButton(
+                            icon: const Icon(Icons.translate_rounded),
+                            isActive: true,
+                            text: label,
+                            reserveText: '$translating 100%',
+                            onPressed: onPreTranslate!,
+                            onLongPressed: onTranslationMenu,
+                            iconColor: context.useTextColor(Colors.teal),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ComicDetailActionButton(
                   icon: const Icon(Icons.share),
@@ -316,9 +361,9 @@ class ComicPageLoadingPlaceHolder extends StatelessWidget {
           const Divider(),
           const SizedBox(height: 8),
           Center(
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-            ).fixHeight(24).fixWidth(24),
+            child: CircularProgressIndicator(strokeWidth: 2.4)
+                .fixHeight(24)
+                .fixWidth(24),
           ),
         ],
       ),

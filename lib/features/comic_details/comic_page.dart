@@ -3,7 +3,9 @@ import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/components/comic_cover.dart';
 import 'package:venera_unified/components/file_save_task.dart';
 import 'package:venera_unified/network/request_scope.dart';
+
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:venera_unified/routing/local_reading.dart';
 import 'package:venera_unified/routing/page_replacement.dart';
@@ -126,16 +128,15 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
 
   @override
   void onReadEnd() {
-    history ??= HistoryScope.read(
-      context,
-    ).find(widget.id, ComicType(widget.sourceKey.hashCode));
+    history ??= HistoryScope.read(context)
+        .find(widget.id, ComicType(widget.sourceKey.hashCode));
     update();
   }
 
   @override
-  History? latestHistory() => HistoryScope.read(
-    context,
-  ).find(widget.id, ComicType.fromKey(widget.sourceKey));
+  History? latestHistory() =>
+      HistoryScope.read(context)
+          .find(widget.id, ComicType.fromKey(widget.sourceKey));
 
   @override
   Widget buildLoading() {
@@ -322,6 +323,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
             download: download,
             continueRead: continueRead,
             read: read,
+            onPreTranslate: preTranslate,
+            onTranslationMenu: showTranslationMenu,
           ),
           buildDescription(),
           // The details tags arrive as a namespace map; flattening them lets the
@@ -409,12 +412,10 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     if (comicSource == null) {
       return const Res.error('Comic source not found');
     }
-    isAddToLocalFav = FavoritesScope.read(
-      context,
-    ).isExist(widget.id, ComicType(widget.sourceKey.hashCode));
-    history = HistoryScope.read(
-      context,
-    ).find(widget.id, ComicType(widget.sourceKey.hashCode));
+    isAddToLocalFav = FavoritesScope.read(context)
+        .isExist(widget.id, ComicType(widget.sourceKey.hashCode));
+    history = HistoryScope.read(context)
+        .find(widget.id, ComicType(widget.sourceKey.hashCode));
     return comicSource.loadComicInfo!(widget.id);
   }
 
@@ -578,9 +579,8 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
           ListTile(title: Text("Description".tl)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SelectableText(
-              comic.description!.displayText,
-            ).fixWidth(double.infinity),
+            child: SelectableText(comic.description!.displayText)
+                .fixWidth(double.infinity),
           ),
           const SizedBox(height: 16),
           const Divider(),
