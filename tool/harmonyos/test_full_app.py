@@ -746,13 +746,14 @@ if __name__ == '__main__':
 
 class ReadingWidgetPreparationTests(unittest.TestCase):
     def test_module_registration_and_resource_merge_are_idempotent(self):
-        base_module = json.dumps({
-            "module": {
-                "name": "entry",
-                "type": "entry",
-                "deviceTypes": ["phone", "tablet"],
-            }
-        })
+        base_module = """{
+          // JSON5 comment and trailing commas as emitted by flutter create --platforms ohos
+          "module": {
+            "name": "entry",
+            "type": "entry",
+            "deviceTypes": ["phone", "tablet",],
+          },
+        }"""
         configured = prepare_full_app.configure_reading_widget_module(base_module)
         configured_again = prepare_full_app.configure_reading_widget_module(configured)
         parsed = json.loads(configured_again)

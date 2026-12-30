@@ -535,8 +535,14 @@ READING_WIDGET_STRINGS = {
 }
 
 
+def _parse_json5(text):
+    cleaned = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*[\s\S]*?\*/', lambda match: match.group(1) or "", text)
+    cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+    return json.loads(cleaned)
+
+
 def configure_reading_widget_module(text):
-    data = json.loads(text)
+    data = _parse_json5(text)
     module = data.get("module")
     if not isinstance(module, dict):
         raise ValueError("Missing module section in entry module.json5")
