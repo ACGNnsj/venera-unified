@@ -196,12 +196,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           onClick: () {
             if (!currentSelection()) return;
             deleteComics(selection, isCurrent: currentSelection).then((value) {
-              if (value && currentSelection()) {
-                setState(() {
-                  multiSelectMode = false;
-                  selectedComics.clear();
-                });
-              }
+              if (value && currentSelection()) _exitSelection();
             });
           },
         ),
