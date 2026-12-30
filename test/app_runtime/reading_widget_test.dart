@@ -55,7 +55,7 @@ void main() {
       'time': DateTime(2026, 12, 30).millisecondsSinceEpoch,
       'ep': 3,
       'page': 12,
-      'maxPage': 24,
+      'max_page': 24,
     });
     final followed = FavoriteItemWithUpdateInfo(
       FavoriteItem(
