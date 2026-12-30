@@ -28,6 +28,7 @@ InteractiveBindings createPlatformInteractiveBindings({
   return InteractiveBindings(
     android: App.isAndroid,
     windows: App.isWindows,
+    appLinks: App.isAndroid || App.isOhos || App.isIOS || App.isMacOS,
     links: createAppLinkSubscription,
     shares: createTextShareSubscription,
     heartbeat: heartbeat.send,

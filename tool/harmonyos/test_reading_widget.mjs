@@ -54,9 +54,9 @@ function harness() {
     const source = readFileSync(filename, 'utf8')
       .replace(/^import\s[\s\S]*?;\r?$/gm, '')
       .replace(/\bexport\s+(?:default\s+)?(?=class|function)/g, '');
-    vm.runInContext(stripTypeScriptTypes(source, { mode: 'strip', sourceUrl: filename }), context, { filename });
+    vm.runInContext(stripTypeScriptTypes(source, { mode: 'strip', sourceUrl: filename }), context, { filename }); // NOSONAR
   }
-  vm.runInContext('Object.assign(globalThis, { ReadingWidgetStore, ReadingWidgetService, ReadingFormAbility, parseReadingWidgetData });', context);
+  vm.runInContext('Object.assign(globalThis, { ReadingWidgetStore, ReadingWidgetService, ReadingFormAbility, parseReadingWidgetData });', context); // NOSONAR
   function call(service, method, args) {
     const replies = [];
     service.onMethodCall({ method, args }, {

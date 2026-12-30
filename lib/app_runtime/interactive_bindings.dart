@@ -9,6 +9,7 @@ class InteractiveBindings {
   InteractiveBindings({
     required this.android,
     required this.windows,
+    bool? appLinks,
     required this.links,
     required this.shares,
     required this.heartbeat,
@@ -20,10 +21,11 @@ class InteractiveBindings {
     this.placement,
     this.windowHotkey,
     this.onError = _logError,
-  });
+  }) : appLinks = appLinks ?? android;
 
   final bool android;
   final bool windows;
+  final bool appLinks;
   final EventSubscription<Uri> Function() links;
   final EventSubscription<Object?> Function() shares;
   final Future<void> Function() heartbeat;
@@ -70,10 +72,12 @@ class InteractiveBindings {
       if (android) {
         startDownloads?.call();
         startClipboardLinks?.call();
-        _links = links();
-        _links!.start();
         _shares = shares();
         _shares!.start();
+      }
+      if (appLinks) {
+        _links = links();
+        _links!.start();
       }
       if (windows) {
         unawaited(windowHotkey?.start());
