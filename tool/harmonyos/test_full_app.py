@@ -742,3 +742,68 @@ class FullAppTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ReadingWidgetPreparationTests(unittest.TestCase):
+    def test_module_registration_and_resource_merge_are_idempotent(self):
+        base_module = json.dumps({
+            "module": {
+                "name": "entry",
+                "type": "entry",
+                "deviceTypes": ["phone", "tablet"],
+            }
+        })
+        configured = prepare_full_app.configure_reading_widget_module(base_module)
+        configured_again = prepare_full_app.configure_reading_widget_module(configured)
+        parsed = json.loads(configured_again)
+        abilities = parsed["module"]["extensionAbilities"]
+        self.assertEqual(len(abilities), 1)
+        self.assertEqual(abilities[0]["name"], "ReadingFormAbility")
+        self.assertEqual(abilities[0]["type"], "form")
+        self.assertEqual(abilities[0]["srcEntry"], "./ets/widget/ReadingFormAbility.ets")
+        self.assertEqual(
+            abilities[0]["metadata"],
+            [{"name": "ohos.extension.form", "resource": "$profile:reading_form"}],
+        )
+
+        with tempfile.TemporaryDirectory() as temporary:
+            resources = Path(temporary) / "resources"
+            base_strings = resources / "base/element/string.json"
+            base_strings.parent.mkdir(parents=True)
+            base_strings.write_text(json.dumps({
+                "string": [{"name": "EntryAbility_label", "value": "Venera Unified (HarmonyOS Beta)"}]
+            }), encoding="utf-8")
+            base_colors = resources / "base/element/color.json"
+            base_colors.write_text(json.dumps({
+                "color": [{"name": "start_window_background", "value": "#FFFFFF"}]
+            }), encoding="utf-8")
+
+            prepare_full_app.configure_reading_widget_resources(resources)
+            prepare_full_app.configure_reading_widget_resources(resources)
+
+            merged_strings = {
+                item["name"]: item["value"]
+                for item in json.loads(base_strings.read_text(encoding="utf-8"))["string"]
+            }
+            self.assertEqual(merged_strings["EntryAbility_label"], "Venera Unified (HarmonyOS Beta)")
+            self.assertEqual(merged_strings["reading_widget_open"], "Open Venera Unified to view comics")
+
+            merged_colors = {
+                item["name"]: item["value"]
+                for item in json.loads(base_colors.read_text(encoding="utf-8"))["color"]
+            }
+            self.assertEqual(merged_colors["start_window_background"], "#FFFFFF")
+            self.assertEqual(merged_colors["reading_widget_background"], "#F8F6FC")
+
+            dark_colors = {
+                item["name"]: item["value"]
+                for item in json.loads((resources / "dark/element/color.json").read_text(encoding="utf-8"))["color"]
+            }
+            self.assertEqual(dark_colors["reading_widget_background"], "#211E28")
+            for locale in ("en_US", "zh_CN", "zh_TW"):
+                locale_strings = {
+                    item["name"]: item["value"]
+                    for item in json.loads((resources / locale / "element/string.json").read_text(encoding="utf-8"))["string"]
+                }
+                self.assertIn("reading_widget_title", locale_strings)
+                self.assertIn("Venera Unified", locale_strings["reading_widget_open"])

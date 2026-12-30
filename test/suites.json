@@ -440,7 +440,7 @@
         "tool/harmonyos/test_*.mjs"
       ],
       "kind": "bridge-behavior",
-      "entry": "node --test tool/harmonyos/test_directory_bridge.mjs",
+      "entry": "node --test tool/harmonyos/test_*.mjs",
       "ci": ".github/workflows/harmonyos-release.yml / unsigned-hap"
     },
     {
