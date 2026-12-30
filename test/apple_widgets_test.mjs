@@ -43,8 +43,22 @@ function openStep(source) {
   return result;
 }
 
+function stripXmlProlog(source) {
+  let out = source;
+  for (const [open, close] of [['<?', '?>'], ['<!DOCTYPE', '>'], ['<!--', '-->']]) {
+    let start = out.indexOf(open);
+    while (start !== -1) {
+      const end = out.indexOf(close, start + open.length);
+      if (end === -1) break;
+      out = out.slice(0, start) + out.slice(end + close.length);
+      start = out.indexOf(open, start);
+    }
+  }
+  return out;
+}
+
 function plist(source) {
-  const tokens = source.replace(/<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->/g, '')
+  const tokens = stripXmlProlog(source)
     .match(/<[^>]+>|[^<]+/g).filter(token => token.trim());
   let index = 1;
   function value() {
@@ -158,11 +172,11 @@ for (const platform of ['ios', 'macos']) {
 
 test('every WidgetKit text has an English, Simplified and Traditional Chinese resource', () => {
   const swift = read('apple/Widgets/ReadingWidgets.swift') + read('apple/Widgets/ReadingWidgetData.swift');
-  const keys = [...swift.matchAll(/NSLocalizedString\("([^"\n]+)"/g)].map(match => match[1]).sort();
+  const keys = [...swift.matchAll(/NSLocalizedString\("([^"\n]+)"/g)].map(match => match[1]).sort((a, b) => a.localeCompare(b));
   for (const locale of ['en', 'zh-Hans', 'zh-Hant']) {
     const entries = [...read(`apple/Widgets/Resources/${locale}.lproj/Localizable.strings`)
       .matchAll(/^"([^"\n]+)"\s*=\s*"([^"\n]+)";$/gm)];
-    assert.deepEqual(entries.map(match => match[1]).sort(), keys, locale);
+    assert.deepEqual(entries.map(match => match[1]).sort((a, b) => a.localeCompare(b)), keys, locale);
     assert.ok(entries.every(match => match[2].trim().length > 0));
   }
 });
