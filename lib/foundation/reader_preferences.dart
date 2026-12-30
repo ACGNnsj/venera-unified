@@ -33,9 +33,11 @@ abstract final class ReaderPreferences {
   static const autoReaderMode = BoolPreference('autoReaderMode', false);
   static const longPressAction = ChoicePreference('longPressAction', 'zoom', [
     'zoom',
+    'menu',
     'autoReading',
     'none',
   ], legacyNullDefault: true);
+  static const imageMenuHaptics = BoolPreference('imageMenuHaptics', true);
   static const longPressZoomPosition = ChoicePreference(
     'longPressZoomPosition',
     'press',
@@ -284,6 +286,7 @@ abstract final class ReaderPreferences {
     quickCollectImage,
     autoReaderMode,
     longPressAction,
+    imageMenuHaptics,
     longPressZoomPosition,
     autoScrollStyle,
     eInkRefreshStyle,

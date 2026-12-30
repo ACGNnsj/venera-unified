@@ -323,7 +323,8 @@ class Settings with ChangeNotifier implements ReaderPreferenceSettings {
   static String? _longPressAction(dynamic values) {
     if (values is! Map) return null;
     final action = values['longPressAction'];
-    if (const ['zoom', 'autoReading', 'none'].contains(action)) return action;
+    if (const ['zoom', 'menu', 'autoReading', 'none'].contains(action))
+      return action;
     final legacy = values['enableLongPressToZoom'];
     return legacy is bool ? (legacy ? 'zoom' : 'none') : null;
   }

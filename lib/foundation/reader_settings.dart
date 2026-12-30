@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/preferences.dart';
+
 import 'comic_layout.dart';
 import 'reader_border_crop.dart';
 import 'reader_preferences.dart';
@@ -79,7 +80,7 @@ class ReaderSettings {
 
   static String? _legacyAction(Map? values) {
     final action = values?['longPressAction'];
-    if (const ['zoom', 'autoReading', 'none'].contains(action)) {
+    if (const ['zoom', 'menu', 'autoReading', 'none'].contains(action)) {
       return action as String;
     }
     final legacy = values?['enableLongPressToZoom'];
@@ -99,6 +100,7 @@ class ReaderSettings {
   String get readerMode => _values['readerMode'] as String;
   String get quickCollectImage => _values['quickCollectImage'] as String;
   String get longPressAction => _values['longPressAction'] as String;
+  bool get imageMenuHaptics => _values['imageMenuHaptics'] as bool;
   String get longPressZoomPosition =>
       _values['longPressZoomPosition'] as String;
   String get autoScrollStyle => _values['autoScrollStyle'] as String;
