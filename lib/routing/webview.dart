@@ -1,5 +1,6 @@
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -19,12 +20,54 @@ import 'package:venera_unified/network/proxy.dart';
 import 'package:venera_unified/foundation/extensions.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/routing/windows_webview_environment.dart';
+
 import 'dart:io' as io;
 
 export 'package:flutter_inappwebview/flutter_inappwebview.dart'
     show WebUri, URLRequest;
 
 final _windowsEnvironments = WindowsWebviewEnvironmentPool();
+
+@visibleForTesting
+ProxyRule? webviewProxyRule(
+  String proxy, {
+  required bool isAndroid,
+  required bool isApple,
+}) {
+  final trimmed = proxy.trim();
+  if (trimmed == 'system' || trimmed == 'direct') return null;
+  final url = trimmed.contains('://') ? trimmed : 'http://$trimmed';
+  if (isAndroid) return ProxyRule(url: url);
+  if (!isApple) return null;
+
+  try {
+    final uri = Uri.parse(url);
+    const schemes = {'http', 'https', 'socks5'};
+    if (!schemes.contains(uri.scheme) ||
+        !RegExp(r'^[a-zA-Z0-9_.:-]+$').hasMatch(uri.host) ||
+        RegExp(r':0*/?$').hasMatch(url) ||
+        (uri.hasPort && (uri.port < 1 || uri.port > 65535)) ||
+        (uri.path.isNotEmpty && uri.path != '/') ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw const FormatException();
+    }
+    final endpoint = uri.replace(userInfo: '', path: '').toString();
+    // The Apple plugin assumes port 80 whenever the URL omits a port.
+    final port = uri.scheme == 'socks5' ? 1080 : uri.port;
+    final address = uri.hasPort ? endpoint : '$endpoint:$port';
+    if (uri.userInfo.isEmpty) return ProxyRule(url: address);
+    final parts = uri.userInfo.split(':');
+    return ProxyRule(
+      url: address,
+      username: Uri.decodeComponent(parts.first),
+      password: Uri.decodeComponent(parts.skip(1).join(':')),
+    );
+  } on FormatException {
+    throw const WebviewEnvironmentException('Invalid proxy address');
+  }
+}
+
 final _controllerEnvironments = Expando<WindowsWebviewEnvironmentLease>();
 
 extension WebviewExtension on InAppWebViewController {
@@ -36,9 +79,8 @@ extension WebviewExtension on InAppWebViewController {
       url = url.substring(0, url.length - 1);
     }
     Future<List<Cookie>> read(WebViewEnvironment? environment) =>
-        CookieManager.instance(
-          webViewEnvironment: environment,
-        ).getCookies(url: WebUri(url), webViewController: this);
+        CookieManager.instance(webViewEnvironment: environment)
+            .getCookies(url: WebUri(url), webViewController: this);
     final lease = _controllerEnvironments[platform];
     if (App.isWindows && lease == null) {
       throw const WebviewEnvironmentException('This webview is closed.');
@@ -128,9 +170,8 @@ class _AppWebviewState extends State<AppWebview> with ContextMenuOwner {
   }
 
   Future<void> _createWebviewEnvironment() async {
-    var proxy = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(NetworkPreferences.proxy);
+    var proxy = GlobalPreferenceStore(appdata.settings)
+        .read(NetworkPreferences.proxy);
     if (App.isHarmonyOS && proxy != 'system' && proxy != 'direct') {
       throw UnsupportedError(
         'Custom WebView proxy override is not integrated in this HarmonyOS experiment. '
@@ -149,18 +190,45 @@ class _AppWebviewState extends State<AppWebview> with ContextMenuOwner {
       _environment = environment;
       return;
     }
-    if (App.isAndroid && proxy != "system" && proxy != "direct") {
-      var proxyAvailable = await WebViewFeature.isFeatureSupported(
+    final trimmed = proxy.trim();
+    final apple = App.isIOS || App.isMacOS;
+    if (!App.isAndroid && !apple) return;
+    final rule = webviewProxyRule(
+      trimmed,
+      isAndroid: App.isAndroid,
+      isApple: apple,
+    );
+    if (App.isAndroid) {
+      final proxyAvailable = await WebViewFeature.isFeatureSupported(
         WebViewFeature.PROXY_OVERRIDE,
       );
-      if (proxyAvailable) {
-        ProxyController proxyController = ProxyController.instance();
-        await proxyController.clearProxyOverride();
-        if (!proxy.contains("://")) {
-          proxy = "http://$proxy";
+      if (!proxyAvailable) {
+        if (rule != null) {
+          throw const WebviewEnvironmentException(
+            'This system does not support manual WebView proxies',
+          );
         }
+        return;
+      }
+    }
+    final proxyController = ProxyController.instance();
+    try {
+      await proxyController.clearProxyOverride();
+      if (rule != null) {
         await proxyController.setProxyOverride(
-          settings: ProxySettings(proxyRules: [ProxyRule(url: proxy)]),
+          settings: ProxySettings(proxyRules: [rule]),
+        );
+      } else if (trimmed == 'direct' && !apple) {
+        await proxyController.setProxyOverride(
+          settings: ProxySettings(directs: ['*']),
+        );
+      }
+    } on MissingPluginException {
+      // The proxy channel is only registered on iOS 17+ and macOS 14+.
+      if (!apple) rethrow;
+      if (rule != null) {
+        throw const WebviewEnvironmentException(
+          'This system does not support manual WebView proxies',
         );
       }
     }
@@ -197,28 +265,31 @@ class _AppWebviewState extends State<AppWebview> with ContextMenuOwner {
               }
             }
 
-            contextMenus
-                .show(context, Offset(context.width, context.padding.top), [
-                  MenuEntry(
-                    icon: Icons.open_in_browser,
-                    text: "Open in Browser".tl,
-                    onClick: () => useUrl((url) async {
-                      await launchUrlString(url);
-                    }),
+            contextMenus.show(
+              context,
+              Offset(context.width, context.padding.top),
+              [
+                MenuEntry(
+                  icon: Icons.open_in_browser,
+                  text: "Open in Browser".tl,
+                  onClick: () => useUrl((url) async {
+                    await launchUrlString(url);
+                  }),
+                ),
+                MenuEntry(
+                  icon: Icons.copy,
+                  text: "Copy link".tl,
+                  onClick: () => useUrl(
+                    (url) => Clipboard.setData(ClipboardData(text: url)),
                   ),
-                  MenuEntry(
-                    icon: Icons.copy,
-                    text: "Copy link".tl,
-                    onClick: () => useUrl(
-                      (url) => Clipboard.setData(ClipboardData(text: url)),
-                    ),
-                  ),
-                  MenuEntry(
-                    icon: Icons.refresh,
-                    text: "Reload".tl,
-                    onClick: () => target.reload(),
-                  ),
-                ]);
+                ),
+                MenuEntry(
+                  icon: Icons.refresh,
+                  text: "Reload".tl,
+                  onClick: () => target.reload(),
+                ),
+              ],
+            );
           },
         ),
       ),
