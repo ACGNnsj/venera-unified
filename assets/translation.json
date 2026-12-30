@@ -1833,7 +1833,10 @@
     "Re-translate this comic?": "重新翻译这部漫画？",
     "This clears translations for the selected languages and text scope, keeps the glossary, and lets you translate again.": "这会清除当前语言和文本范围下的翻译结果，保留术语表，并允许重新翻译。",
     "@count chapters": "@count 章",
-    "Invert selection": "反选"
+    "Invert selection": "反选",
+    "Invalid proxy address": "代理地址无效",
+    "This system does not support manual WebView proxies": "当前系统不支持为内置网页手动设置代理",
+    "Authenticated manual proxies are not supported by the in-app webview. Use an unauthenticated local proxy or the system proxy.": "内置网页暂不支持需要鉴权的手动代理，请改用免鉴权的本地代理或系统代理。"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3669,7 +3672,10 @@
     "Re-translate this comic?": "重新翻譯此漫畫？",
     "This clears translations for the selected languages and text scope, keeps the glossary, and lets you translate again.": "這會清除目前語言和文字範圍下的翻譯結果，保留術語表，並允許重新翻譯。",
     "@count chapters": "@count 章",
-    "Invert selection": "反選"
+    "Invert selection": "反選",
+    "Invalid proxy address": "代理位址無效",
+    "This system does not support manual WebView proxies": "目前系統不支援為內建網頁手動設定代理",
+    "Authenticated manual proxies are not supported by the in-app webview. Use an unauthenticated local proxy or the system proxy.": "內建網頁暫不支援需要驗證的手動代理，請改用免驗證的本機代理或系統代理。"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5505,6 +5511,9 @@
     "Re-translate this comic?": "이 만화를 다시 번역할까요?",
     "This clears translations for the selected languages and text scope, keeps the glossary, and lets you translate again.": "선택한 언어와 텍스트 범위의 번역 결과를 삭제하고 용어집은 유지하며 다시 번역할 수 있습니다.",
     "@count chapters": "@count화",
-    "Invert selection": "선택 반전"
+    "Invert selection": "선택 반전",
+    "Invalid proxy address": "유효하지 않은 프록시 주소입니다",
+    "This system does not support manual WebView proxies": "이 시스템은 내장 웹페이지의 수동 프록시 설정을 지원하지 않습니다",
+    "Authenticated manual proxies are not supported by the in-app webview. Use an unauthenticated local proxy or the system proxy.": "내장 웹뷰에서는 인증이 필요한 수동 프록시를 지원하지 않습니다. 인증이 없는 로컬 프록시나 시스템 프록시를 사용하세요."
   }
 }
