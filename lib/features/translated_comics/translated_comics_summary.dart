@@ -80,12 +80,12 @@ class _TranslatedComicsSummaryState extends State<TranslatedComicsSummary> {
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.to(() => const TranslatedComicsPage()),
                 ),
-                if (comics.isEmpty)
+                if (totalCount == 0)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                     child: Text('No translation entries'.tl),
                   )
-                else if (widget.showThumbnails)
+                else if (comics.isNotEmpty && widget.showThumbnails)
                   SizedBox(
                     height: 152,
                     child: ListView.builder(

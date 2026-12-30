@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/features/reader/pre_translation_tasks.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/image_translation/translation_config.dart';
 import 'package:venera_unified/foundation/image_translation/translation_store.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
@@ -43,8 +44,14 @@ class _SelectPreTranslateChapterPageState
 
   Set<String> _translatedChapterIds() {
     if (!TranslationStore().isInitialized) return const {};
+    final config = TranslationConfig.of(widget.cid, widget.sourceKey);
     return TranslationStore()
-        .chaptersFor(widget.sourceKey, widget.cid)
+        .chaptersFor(
+          widget.sourceKey,
+          widget.cid,
+          sourceLang: config.sourceLang,
+          targetLang: config.targetLang,
+        )
         .map((c) => c.identity.chapterId)
         .toSet();
   }
@@ -62,8 +69,11 @@ class _SelectPreTranslateChapterPageState
         progress,
       );
       if (progress.total > 0) {
-        if (live.processed >= progress.total) {
+        if (live.done >= progress.total) {
           return 'Translated'.tl;
+        }
+        if (live.processed >= progress.total) {
+          return '${live.done}/${progress.total}';
         }
         final pct = ((live.processed / progress.total) * 100)
             .clamp(0, 100)

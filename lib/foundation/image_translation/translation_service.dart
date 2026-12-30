@@ -382,12 +382,19 @@ class ImageTranslationService with ChangeNotifier {
   /// the current language pair AND the comic's learned glossary, so the next
   /// read / pre-translate starts clean. [eid] limits it to one chapter, in
   /// which case the glossary is kept (other chapters still rely on it).
-  Future<void> retranslate(String cid, String sourceKey, {String? eid}) async {
+  Future<void> retranslate(
+    String cid,
+    String sourceKey, {
+    String? eid,
+    bool clearGlossary = true,
+  }) async {
     if (eid != null) {
       await invalidateScope(chapterScopePrefix(sourceKey, cid, eid));
     } else {
       await invalidateScope(comicScopePrefix(sourceKey, cid));
-      _clearGlossary('$cid@$sourceKey');
+      if (clearGlossary) {
+        _clearGlossary('$cid@$sourceKey');
+      }
     }
     notifyListeners();
   }

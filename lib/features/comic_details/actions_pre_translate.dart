@@ -105,14 +105,19 @@ extension ComicPagePreTranslateActions on ComicPageActions {
       content: 'This clears translations for the selected languages and text scope, keeps the glossary, and lets you translate again.'
           .tl,
       onConfirm: () async {
+        final manager = PreTranslationTaskManager.instance;
+        final comicKey = '${comic.id}@${comic.sourceKey}';
+        for (final task in manager.currentTasks.toList()) {
+          if (task.comicKey == comicKey) {
+            manager.cancel(task.id);
+          }
+        }
         await ImageTranslationService.instance.retranslate(
           comic.id,
           comic.sourceKey,
+          clearGlossary: false,
         );
-        PreTranslationTaskManager.instance.resetComicStatus(
-          comic.id,
-          comic.sourceKey,
-        );
+        manager.resetComicStatus(comic.id, comic.sourceKey);
         if (!context.mounted) return;
         context.showMessage(message: 'Translation results cleared'.tl);
         if (ImageTranslationService.isReadyForComic(

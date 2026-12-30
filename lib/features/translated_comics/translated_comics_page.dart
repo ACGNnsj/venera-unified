@@ -283,6 +283,7 @@ class _TranslatedComicsPageState extends State<TranslatedComicsPage>
         await ImageTranslationService.instance.retranslate(
           comic.comicId,
           comic.sourceKey,
+          clearGlossary: false,
         );
         manager.resetComicStatus(comic.comicId, comic.sourceKey);
         if (mounted) {
