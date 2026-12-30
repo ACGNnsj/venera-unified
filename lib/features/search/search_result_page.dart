@@ -290,11 +290,11 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
   /// 删除某个生效标签：重建关键词并重新搜索
   void removeTag(int index) {
-    final query = SearchQuery.parse(text);
+    final query = SearchQuery.parse(_enteredQuery);
     final tags = [...query.tagFilters];
     if (index < 0 || index >= tags.length) return;
     tags.removeAt(index);
-    search(composeTagQuery(tags, stripTagTokens(text)));
+    search(composeTagQuery(tags, stripTagTokens(_enteredQuery)));
   }
 
   Widget buildAction() {
