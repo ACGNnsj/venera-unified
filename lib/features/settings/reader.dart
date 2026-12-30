@@ -12,6 +12,7 @@ import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/code.dart';
 import 'package:venera_unified/components/layout.dart';
 import 'package:venera_unified/components/scroll.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/features/reader/brightness.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/reader_mode.dart';
@@ -211,7 +212,7 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
                       label: count.toString(),
                       onChanged: (value) =>
                           _saveSourcePreload(sourceKey, value.round()),
-                    ),
+                    ).withLocalOverlay(),
                   ),
                 ),
                 Text(count.toString()),
@@ -711,7 +712,7 @@ class _SessionAutoScrollSpeedSliderState
           });
           widget.onChanged?.call('autoScrollSpeed');
         },
-      ),
+      ).withLocalOverlay(),
     );
   }
 }

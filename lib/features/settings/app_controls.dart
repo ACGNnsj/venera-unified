@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/features/settings/credential_setup_dialog.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -94,7 +95,7 @@ class _HistoryRetentionSettingState
                       .toInt(),
               onChanged: enabled ? _previewDays : null,
               onChangeEnd: enabled ? _save : null,
-            ),
+            ).withLocalOverlay(),
           ),
           if (hasSettingsSaveError)
             Align(

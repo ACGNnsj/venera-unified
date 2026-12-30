@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_unified/components/effects.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
@@ -265,7 +266,7 @@ class ReaderProgressSlider extends StatelessWidget {
                   semanticFormatterCallback: (value) => 'Page @page'.tlParams({
                     'page': '${value.round()} / $count',
                   }),
-                ),
+                ).withLocalOverlay(),
               ),
             ),
           ),
