@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_unified/components/effects.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
+
 import 'information_text.dart';
 import 'top_bar.dart' show readerTopBarMaxWidth;
 
@@ -38,9 +40,9 @@ class ReaderBottomBar extends StatelessWidget {
   /// (off-screen hide offset, brightness panel anchor, and menu-lock clearance).
   static double resolvedHeight(BuildContext context, {required bool compact}) {
     final base = compact ? compactHeight : height;
-    final densityDelta = Theme.of(
-      context,
-    ).visualDensity.baseSizeAdjustment.dy.clamp(0.0, 16.0).toDouble();
+    final densityDelta = Theme.of(context).visualDensity.baseSizeAdjustment.dy
+        .clamp(0.0, 16.0)
+        .toDouble();
     return base + densityDelta;
   }
 
@@ -265,7 +267,7 @@ class ReaderProgressSlider extends StatelessWidget {
                   semanticFormatterCallback: (value) => 'Page @page'.tlParams({
                     'page': '${value.round()} / $count',
                   }),
-                ),
+                ).withLocalOverlay(),
               ),
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/features/settings/credential_setup_dialog.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -68,9 +69,9 @@ class _HistoryRetentionSettingState
   Widget build(BuildContext context) {
     final value =
         _preview ??
-        GlobalPreferenceStore(
-          appdata.settings,
-        ).read(AppPreferences.historyRetentionDays).toDouble();
+        GlobalPreferenceStore(appdata.settings)
+            .read(AppPreferences.historyRetentionDays)
+            .toDouble();
     final enabled =
         acceptsSettingsChanges && !savingSettings && !hasSettingsSaveError;
     return protectSettings(
@@ -94,7 +95,7 @@ class _HistoryRetentionSettingState
                       .toInt(),
               onChanged: enabled ? _previewDays : null,
               onChangeEnd: enabled ? _save : null,
-            ),
+            ).withLocalOverlay(),
           ),
           if (hasSettingsSaveError)
             Align(
@@ -140,9 +141,10 @@ class _CacheLimitDialog extends StatefulWidget {
 
 class _CacheLimitDialogState extends SettingsSaveState<_CacheLimitDialog> {
   late final _controller = TextEditingController(
-    text: GlobalPreferenceStore(
-      appdata.settings,
-    ).read(AppPreferences.cacheSize).toInt().toString(),
+    text: GlobalPreferenceStore(appdata.settings)
+        .read(AppPreferences.cacheSize)
+        .toInt()
+        .toString(),
   );
   String? _error;
 
@@ -220,9 +222,8 @@ class CacheRetentionSetting extends StatelessWidget {
     listenable: appdata.settings,
     builder: (context, _) {
       final days = normalizeCacheRetentionDays(
-        GlobalPreferenceStore(
-          appdata.settings,
-        ).read(AppPreferences.cacheRetentionDays),
+        GlobalPreferenceStore(appdata.settings)
+            .read(AppPreferences.cacheRetentionDays),
       );
       return ListTile(
         title: Text('Keep unused cache'.tl),
@@ -238,9 +239,8 @@ class CacheRetentionSetting extends StatelessWidget {
           onChanged: (value) {
             if (value == null) return;
             appdata.updateSettings((draft) {
-              GlobalPreferenceStore(
-                draft,
-              ).write(AppPreferences.cacheRetentionDays, value);
+              GlobalPreferenceStore(draft)
+                  .write(AppPreferences.cacheRetentionDays, value);
             });
           },
         ),
@@ -340,21 +340,18 @@ class _AuthorizationRequiredSettingState
       () async {
         if (value) {
           // A retry reuses this request's completed read-only support check.
-          checked ??= Future<bool>.sync(checkSupport).catchError((
-            Object error,
-            StackTrace stack,
-          ) {
-            Log.error('Authorization support', error, stack);
-            return false;
-          });
+          checked ??= Future<bool>.sync(checkSupport)
+              .catchError((Object error, StackTrace stack) {
+                Log.error('Authorization support', error, stack);
+                return false;
+              });
           supported = await checked!;
         }
         if (request != _request) return;
         await appdata.updateSettings((draft) {
           if (request != _request) return;
-          GlobalPreferenceStore(
-            draft,
-          ).write(AppPreferences.authorizationRequired, value && supported);
+          GlobalPreferenceStore(draft)
+              .write(AppPreferences.authorizationRequired, value && supported);
         });
       },
       isCurrent: () => request == _request,
@@ -372,9 +369,8 @@ class _AuthorizationRequiredSettingState
   Widget build(BuildContext context) {
     final bool value =
         _preview ??
-        GlobalPreferenceStore(
-          appdata.settings,
-        ).read(AppPreferences.authorizationRequired);
+        GlobalPreferenceStore(appdata.settings)
+            .read(AppPreferences.authorizationRequired);
     return protectSettings(
       Column(
         mainAxisSize: MainAxisSize.min,

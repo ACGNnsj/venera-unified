@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
 
 import 'package:venera_unified/foundation/global_preference_store.dart';
@@ -12,6 +13,7 @@ import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/code.dart';
 import 'package:venera_unified/components/layout.dart';
 import 'package:venera_unified/components/scroll.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/features/reader/brightness.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/reader_mode.dart';
@@ -211,7 +213,7 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
                       label: count.toString(),
                       onChanged: (value) =>
                           _saveSourcePreload(sourceKey, value.round()),
-                    ),
+                    ).withLocalOverlay(),
                   ),
                 ),
                 Text(count.toString()),
@@ -324,9 +326,8 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
           if (AppProfile.current.isTv)
             SwitchSetting.preference(
               title: 'TV low-memory mode'.tl,
-              subtitle:
-                  'Device-only: single page, one-page preloading, 64 MiB image cache and limited image decoding. Long strips and zoom may lose detail. Original files are not changed.'
-                      .tl,
+              subtitle: 'Device-only: single page, one-page preloading, 64 MiB image cache and limited image decoding. Long strips and zoom may lose detail. Original files are not changed.'
+                  .tl,
               preference: TvReaderPolicy.lowMemory,
               onChanged: () => widget.onChanged?.call('readerMode'),
             ).toSliver(),
@@ -456,9 +457,8 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
             onChanged: () {
               widget.onChanged?.call("quickCollectImage");
             },
-            help:
-                "On the image browsing page, you can quickly collect images by sliding horizontally or vertically according to your reading mode"
-                    .tl,
+            help: "On the image browsing page, you can quickly collect images by sliding horizontally or vertically according to your reading mode"
+                .tl,
             comicId: isEnabledSpecificSettings ? widget.comicId : null,
             comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
             useDeviceSettings: useDeviceSpecificSettings,
@@ -572,9 +572,8 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
           if (comicId == null || sourceKey == 'local')
             SwitchSetting.reader(
               title: 'External comic subtitles (experimental)'.tl,
-              subtitle:
-                  'Load ACBF subtitles for local comics from the reader toolbar.'
-                      .tl,
+              subtitle: 'Load ACBF subtitles for local comics from the reader toolbar.'
+                  .tl,
               preference: ReaderPreferences.externalSubtitles,
               onChanged: () => widget.onChanged?.call('externalSubtitles'),
               comicId: isEnabledSpecificSettings ? comicId : null,
@@ -602,9 +601,8 @@ class __CustomImageProcessingState
   @override
   void initState() {
     super.initState();
-    current = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(ImageProcessingPreferences.script);
+    current = GlobalPreferenceStore(appdata.settings)
+        .read(ImageProcessingPreferences.script);
   }
 
   void _saveCode(String value) {
@@ -613,9 +611,8 @@ class __CustomImageProcessingState
     saveSetting(
       ImageProcessingPreferences.script.key,
       () => appdata.updateSettings((draft) {
-        GlobalPreferenceStore(
-          draft,
-        ).write(ImageProcessingPreferences.script, value);
+        GlobalPreferenceStore(draft)
+            .write(ImageProcessingPreferences.script, value);
       }),
     );
   }
@@ -689,9 +686,9 @@ class _SessionAutoScrollSpeedSliderState
   @override
   Widget build(BuildContext context) {
     final preference = ReaderPreferences.autoScrollSpeed;
-    final stored = ReaderPreferenceStore(
-      settings: appdata.settings,
-    ).read(preference).toDouble();
+    final stored = ReaderPreferenceStore(settings: appdata.settings)
+        .read(preference)
+        .toDouble();
     final value = (AutoScrollSession.speedPx ?? stored).clamp(
       preference.min,
       preference.max,
@@ -711,7 +708,7 @@ class _SessionAutoScrollSpeedSliderState
           });
           widget.onChanged?.call('autoScrollSpeed');
         },
-      ),
+      ).withLocalOverlay(),
     );
   }
 }
