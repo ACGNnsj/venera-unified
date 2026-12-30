@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:venera_unified/foundation/event_subscription.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
@@ -9,6 +10,7 @@ class InteractiveBindings {
   InteractiveBindings({
     required this.android,
     required this.windows,
+    bool? appLinks,
     required this.links,
     required this.shares,
     required this.heartbeat,
@@ -20,10 +22,11 @@ class InteractiveBindings {
     this.placement,
     this.windowHotkey,
     this.onError = _logError,
-  });
+  }) : appLinks = appLinks ?? android;
 
   final bool android;
   final bool windows;
+  final bool appLinks;
   final EventSubscription<Uri> Function() links;
   final EventSubscription<Object?> Function() shares;
   final Future<void> Function() heartbeat;
@@ -70,8 +73,12 @@ class InteractiveBindings {
       if (android) {
         startDownloads?.call();
         startClipboardLinks?.call();
+      }
+      if (appLinks) {
         _links = links();
         _links!.start();
+      }
+      if (android) {
         _shares = shares();
         _shares!.start();
       }

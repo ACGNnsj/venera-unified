@@ -195,7 +195,7 @@ jobs:
       - name: Test the pinned platform tools
         run: |
           python3 -m unittest discover -s tool/harmonyos -p 'test_*.py' -v
-          node --test tool/harmonyos/test_directory_bridge.mjs
+          node --test tool/harmonyos/test_*.mjs
           command -v 7z
           df -h .
 

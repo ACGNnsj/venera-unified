@@ -1,5 +1,6 @@
+import { AbilityConstant, Want } from '@kit.AbilityKit';
 import {
-  FlutterAbility, FlutterEngine, MethodCall, MethodCallHandler, MethodChannel, MethodResult
+  Any, EventChannel, EventSink, FlutterAbility, FlutterEngine, MethodCall, MethodCallHandler, MethodChannel, MethodResult, StreamHandler
 } from '@ohos/flutter_ohos';
 import { picker, fileIo, fileUri } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
@@ -10,6 +11,7 @@ import { image } from '@kit.ImageKit';
 import { uniformTypeDescriptor } from '@kit.ArkData';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
+import { ReadingWidgetService } from '../widget/ReadingWidgetService';
 
 interface Receipt {
   path: string;
@@ -55,13 +57,117 @@ class BrowserHandler implements MethodCallHandler {
   }
 }
 
+
+const MAX_WIDGET_PARAMS_BYTES = 16 * 1024;
+const MAX_WIDGET_LINK_LENGTH = 4096;
+const MAX_PENDING_WIDGET_LINKS = 8;
+
+class ReadingWidgetLinkBridge implements MethodCallHandler, StreamHandler {
+  private pending: string[] = [];
+  private events?: EventSink;
+  private initialLink: string | null = null;
+  private latestLink: string | null = null;
+  private draining: boolean = false;
+  private disposed: boolean = false;
+
+  onMethodCall(call: MethodCall, result: MethodResult): void {
+    if (this.disposed) {
+      result.error('INCOMING_CLOSED', 'Reading widget links have been disposed.', null);
+    } else if (call.method === 'getInitialLink') {
+      result.success(this.initialLink);
+    } else if (call.method === 'getLatestLink') {
+      result.success(this.latestLink);
+    } else {
+      result.notImplemented();
+    }
+  }
+
+  onListen(_args: Any, events: EventSink): void {
+    if (this.disposed) return;
+    this.events = events;
+    this.drain();
+  }
+
+  onCancel(_args: Any): void {
+    this.events = undefined;
+  }
+
+  handleWant(want: Want, initial: boolean = false): void {
+    if (this.disposed || want === undefined || want === null) return;
+    let widgetUri = want.parameters?.['venera.readingWidget.uri'];
+    const formParams = want.parameters?.['params'];
+    if (widgetUri === undefined && typeof formParams === 'string' && formParams.length <= MAX_WIDGET_PARAMS_BYTES) {
+      try {
+        const parsed = JSON.parse(formParams) as Record<string, string>;
+        widgetUri = parsed['venera.readingWidget.uri'];
+      } catch (_) {}
+    }
+    if (typeof widgetUri !== 'string' || widgetUri.length > MAX_WIDGET_LINK_LENGTH) return;
+    if (!/^venera-unified:\/\/reading-widget\/(history|following|updates|local)$/.test(widgetUri) &&
+        !/^venera-unified:\/\/reading-widget\/(?:following\/|updates\/|local\/)?read\?id=[^&#]+&type=-?\d+$/.test(widgetUri)) {
+      return;
+    }
+    if (initial && this.initialLink === null) this.initialLink = widgetUri;
+    this.latestLink = widgetUri;
+    if (this.pending.length < MAX_PENDING_WIDGET_LINKS) {
+      this.pending.push(widgetUri);
+      this.drain();
+    }
+  }
+
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.events = undefined;
+    this.pending.length = 0;
+    this.initialLink = null;
+    this.latestLink = null;
+  }
+
+  private drain(): void {
+    if (this.draining) return;
+    this.draining = true;
+    try {
+      while (!this.disposed && this.events !== undefined && this.pending.length > 0) {
+        const value = this.pending.shift()!;
+        this.events.success(value);
+      }
+    } finally {
+      this.draining = false;
+    }
+  }
+}
+
 export default class EntryAbility extends FlutterAbility implements MethodCallHandler {
   private appChannel: MethodChannel | null = null;
   private browserChannel: MethodChannel | null = null;
+  private readingWidgetChannel: MethodChannel | null = null;
+  private appLinksMethodChannel: MethodChannel | null = null;
+  private appLinksEventChannel: EventChannel | null = null;
+  private readingWidgetLinks: ReadingWidgetLinkBridge | null = null;
+  private pendingWant?: Want;
   private receipts: Map<string, Receipt> = new Map();
   private directoryReceipts: Map<string, DirectoryReceipt> = new Map();
   private selecting: boolean = false;
   private pdfReceipts: Map<string, PdfReceipt> = new Map();
+
+  onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.pendingWant = want;
+    super.onCreate(want, launchParam);
+    this.deliverInitialWant();
+  }
+
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    super.onNewWant(want, launchParam);
+    this.readingWidgetLinks?.handleWant(want, false);
+  }
+
+  private deliverInitialWant(): void {
+    if (this.readingWidgetLinks === null || this.pendingWant === undefined) return;
+    const want = this.pendingWant;
+    this.pendingWant = undefined;
+    this.readingWidgetLinks.handleWant(want, true);
+  }
 
   configureFlutterEngine(engine: FlutterEngine): void {
     super.configureFlutterEngine(engine);
@@ -70,6 +176,14 @@ export default class EntryAbility extends FlutterAbility implements MethodCallHa
     this.appChannel.setMethodCallHandler(this);
     this.browserChannel = new MethodChannel(engine.getDartExecutor(), 'plugins.flutter.io/url_launcher');
     this.browserChannel.setMethodCallHandler(new BrowserHandler(this));
+    this.readingWidgetChannel = new MethodChannel(engine.getDartExecutor(), 'venera/reading_widget');
+    this.readingWidgetChannel.setMethodCallHandler(new ReadingWidgetService(this.context.filesDir));
+    this.readingWidgetLinks = new ReadingWidgetLinkBridge();
+    this.appLinksMethodChannel = new MethodChannel(engine.getDartExecutor(), 'com.llfbandit.app_links/messages');
+    this.appLinksMethodChannel.setMethodCallHandler(this.readingWidgetLinks);
+    this.appLinksEventChannel = new EventChannel(engine.getDartExecutor(), 'com.llfbandit.app_links/events');
+    this.appLinksEventChannel.setStreamHandler(this.readingWidgetLinks);
+    this.deliverInitialWant();
   }
 
   async onMethodCall(call: MethodCall, result: MethodResult): Promise<void> {
@@ -483,8 +597,17 @@ export default class EntryAbility extends FlutterAbility implements MethodCallHa
   cleanUpFlutterEngine(engine: FlutterEngine): void {
     this.appChannel?.setMethodCallHandler(null);
     this.browserChannel?.setMethodCallHandler(null);
+    this.readingWidgetChannel?.setMethodCallHandler(null);
+    this.appLinksMethodChannel?.setMethodCallHandler(null);
+    this.appLinksEventChannel?.setStreamHandler(null);
+    this.readingWidgetLinks?.dispose();
     this.appChannel = null;
     this.browserChannel = null;
+    this.readingWidgetChannel = null;
+    this.appLinksMethodChannel = null;
+    this.appLinksEventChannel = null;
+    this.readingWidgetLinks = null;
+    this.pendingWant = undefined;
     super.cleanUpFlutterEngine(engine);
   }
 }

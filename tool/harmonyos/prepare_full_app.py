@@ -471,6 +471,115 @@ def apply_analyze_excludes(text, excludes):
     return text.replace(marker, block, 1)
 
 
+
+READING_FORM_ABILITY = {
+    "name": "ReadingFormAbility",
+    "srcEntry": "./ets/widget/ReadingFormAbility.ets",
+    "type": "form",
+    "exported": True,
+    "metadata": [{"name": "ohos.extension.form", "resource": "$profile:reading_form"}],
+}
+
+READING_WIDGET_COLORS = {
+    "base": [
+        {"name": "reading_widget_background", "value": "#F8F6FC"},
+        {"name": "reading_widget_text", "value": "#25212D"},
+        {"name": "reading_widget_secondary", "value": "#6D6579"},
+        {"name": "reading_widget_placeholder", "value": "#E8E1F0"},
+        {"name": "reading_widget_accent", "value": "#6750A4"},
+        {"name": "reading_widget_badge", "value": "#9A5A00"},
+    ],
+    "dark": [
+        {"name": "reading_widget_background", "value": "#211E28"},
+        {"name": "reading_widget_text", "value": "#F3EDF7"},
+        {"name": "reading_widget_secondary", "value": "#CAC2D4"},
+        {"name": "reading_widget_placeholder", "value": "#3D3549"},
+        {"name": "reading_widget_accent", "value": "#D0BCFF"},
+        {"name": "reading_widget_badge", "value": "#FFBE62"},
+    ],
+}
+
+READING_WIDGET_STRINGS = {
+    "base": [
+        {"name": "reading_widget_following", "value": "Following"},
+        {"name": "reading_widget_updates", "value": "Latest check"},
+        {"name": "reading_widget_local", "value": "Local comics"},
+        {"name": "reading_widget_title", "value": "Recent reading"},
+        {"name": "reading_widget_description", "value": "View comics and continue reading."},
+        {"name": "reading_widget_open", "value": "Open Venera Unified to view comics"},
+    ],
+    "en_US": [
+        {"name": "reading_widget_following", "value": "Following"},
+        {"name": "reading_widget_updates", "value": "Latest check"},
+        {"name": "reading_widget_local", "value": "Local comics"},
+        {"name": "reading_widget_title", "value": "Recent reading"},
+        {"name": "reading_widget_description", "value": "View comics and continue reading."},
+        {"name": "reading_widget_open", "value": "Open Venera Unified to view comics"},
+    ],
+    "zh_CN": [
+        {"name": "reading_widget_following", "value": "追更"},
+        {"name": "reading_widget_updates", "value": "最近检查"},
+        {"name": "reading_widget_local", "value": "本地漫画"},
+        {"name": "reading_widget_title", "value": "最近阅读"},
+        {"name": "reading_widget_description", "value": "查看漫画并继续阅读。"},
+        {"name": "reading_widget_open", "value": "打开 Venera Unified 查看漫画"},
+    ],
+    "zh_TW": [
+        {"name": "reading_widget_following", "value": "追更"},
+        {"name": "reading_widget_updates", "value": "最近檢查"},
+        {"name": "reading_widget_local", "value": "本機漫畫"},
+        {"name": "reading_widget_title", "value": "最近閱讀"},
+        {"name": "reading_widget_description", "value": "查看漫畫並繼續閱讀。"},
+        {"name": "reading_widget_open", "value": "開啟 Venera Unified 查看漫畫"},
+    ],
+}
+
+
+def _parse_json5(text):
+    cleaned = re.sub(r'("(?:\\.|[^"\\])*")|//[^\n]*|/\*[\s\S]*?\*/', lambda match: match.group(1) or "", text)
+    cleaned = re.sub(r",(\s*[}\]])", r"\1", cleaned)
+    return json.loads(cleaned)
+
+
+def configure_reading_widget_module(text):
+    data = _parse_json5(text)
+    module = data.get("module")
+    if not isinstance(module, dict):
+        raise ValueError("Missing module section in entry module.json5")
+    extensions = [
+        item for item in module.get("extensionAbilities", [])
+        if not (isinstance(item, dict) and item.get("name") == READING_FORM_ABILITY["name"])
+    ]
+    extensions.append(READING_FORM_ABILITY)
+    module["extensionAbilities"] = extensions
+    return json.dumps(data, indent=2) + "\n"
+
+
+def _merge_element_entries(path, key, additions):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        data = json.loads(path.read_text(encoding="utf-8"))
+    else:
+        data = {key: []}
+    existing = data.get(key)
+    if not isinstance(existing, list):
+        raise ValueError(f"Expected {key} list in {path}")
+    by_name = {item["name"]: idx for idx, item in enumerate(existing) if isinstance(item, dict) and "name" in item}
+    for entry in additions:
+        if entry["name"] in by_name:
+            existing[by_name[entry["name"]]] = dict(entry)
+        else:
+            existing.append(dict(entry))
+    path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def configure_reading_widget_resources(entry_resources):
+    for qualifier, colors in READING_WIDGET_COLORS.items():
+        _merge_element_entries(entry_resources / qualifier / "element/color.json", "color", colors)
+    for qualifier, strings in READING_WIDGET_STRINGS.items():
+        _merge_element_entries(entry_resources / qualifier / "element/string.json", "string", strings)
+
+
 def app_source_manifest():
     require_committed_inputs("pubspec.yaml", "pubspec.lock", "CHANGELOG.md", "release.json",
                              "lib", "assets", "shaders", "packages")
@@ -557,7 +666,7 @@ def prepare_project(args):
     profile = project / "ohos/build-profile.json5"
     profile.write_text(configure_profile(profile.read_text(encoding="utf-8"), CONFIG["harmonyCiSdk"]["targetSdk"]), encoding="utf-8")
     module = project / "ohos/entry/src/main/module.json5"
-    module.write_text(configure_device_types(module.read_text(encoding="utf-8")), encoding="utf-8")
+    module.write_text(configure_reading_widget_module(configure_device_types(module.read_text(encoding="utf-8"))), encoding="utf-8")
     app_json = project / "ohos/AppScope/app.json5"
     app = json.loads(app_json.read_text(encoding="utf-8"))
     app["app"].update(bundleName=FULL_CONFIG["bundle_name"], versionName=identity["hap_version_name"],
@@ -577,6 +686,7 @@ def prepare_project(args):
         for name in ("app_icon.png", "icon.png"):
             if (root / "media" / name).exists():
                 shutil.copy2(ROOT / "assets/app_icon.png", root / "media" / name)
+    configure_reading_widget_resources(project / "ohos/entry/src/main/resources")
     native = verify_native_report(args.native_dir / "native-build.json", args.native_dir / "arm64-v8a")
     extras = json.loads((args.extra_native_dir / "extra-native-build.json").read_text(encoding="utf-8"))
     if (extras.get("status") != "cross_compile_pass" or extras.get("dependencies") != records or
