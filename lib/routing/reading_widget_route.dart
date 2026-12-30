@@ -1,10 +1,7 @@
-import 'package:flutter/widgets.dart';
 import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates.dart';
 import 'package:venera_unified/features/history/history.dart';
-import 'package:venera_unified/features/history/history_manager.dart';
-import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
@@ -13,7 +10,6 @@ import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/favorite_item.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
-import 'package:venera_unified/foundation/history_model.dart';
 import 'package:venera_unified/foundation/keyword_filter.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/reading_widget_contract.dart';
