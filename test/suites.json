@@ -268,14 +268,18 @@
   "external": [
     {
       "id": "comic-subtitle-examples",
-      "include": ["spec/comic-subtitles/check_examples.py"],
+      "include": [
+        "spec/comic-subtitles/check_examples.py"
+      ],
       "kind": "script-behavior",
       "entry": "python spec/comic-subtitles/check_examples.py",
       "ci": ".github/workflows/analyze.yml / analyze"
     },
     {
       "id": "comic-subtitle-author",
-      "include": ["tool/comic_subtitles/test_*.py"],
+      "include": [
+        "tool/comic_subtitles/test_*.py"
+      ],
       "kind": "script-behavior",
       "entry": "python -m unittest discover -s tool/comic_subtitles",
       "ci": ".github/workflows/analyze.yml / analyze"
@@ -515,6 +519,16 @@
       "kind": "native",
       "entry": "cargo test --locked --manifest-path native/Cargo.toml -p venera_anime4k; cargo test --locked --manifest-path native/Cargo.toml -p venera_jpg_encode; cargo test --locked --manifest-path native/Cargo.toml -p venera_zip_stream",
       "ci": ".github/workflows/build.yml / Build"
+    },
+    {
+      "id": "android-widgets",
+      "include": [
+        "android/app/src/test/kotlin/io/github/venera/unified/ReadingWidgetsTest.kt"
+      ],
+      "kind": "native-android",
+      "entry": "android/gradlew :app:testGeneralDebugUnitTest",
+      "ci": null,
+      "manual": "Robolectric widget layout verification runs with the Android Gradle unit test task."
     }
   ],
   "default_execution": {

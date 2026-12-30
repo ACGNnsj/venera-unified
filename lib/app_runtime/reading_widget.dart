@@ -512,7 +512,10 @@ class ReadingWidgetService with WidgetsBindingObserver {
       if (coverBytes != null) {
         bytes = await coverBytes!(comic).timeout(const Duration(seconds: 8));
       } else {
-        final customFile = ComicCoverStore.fileFor(comic.sourceKey, comic.id);
+        final customFile = ComicCoverStore.fileForComic(
+          comic.sourceKey,
+          comic.id,
+        );
         if (customFile != null && customFile.existsSync()) {
           bytes = await customFile.readAsBytes();
         } else {

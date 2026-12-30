@@ -65,7 +65,7 @@ bool isReadingWidgetComicVisible(Comic comic) {
       title: comic.title,
       subtitle: comic.subtitle,
       description: comic.description,
-      tags: comic.tags,
+      tags: comic.tags ?? const [],
       comicId: '${comic.sourceKey}@${comic.id}',
     );
     return match == null || match.rule.action != KeywordRuleAction.hide;
