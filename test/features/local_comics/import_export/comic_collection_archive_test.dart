@@ -287,7 +287,43 @@ void main() {
       archive.ArchiveFile.bytes('Book.cbz', [2]),
     ]);
     expect((await inspectComicArchive(source)).cbzFiles, isNull);
+    expect((await inspectComicArchive(source)).volumeFiles, isNull);
   });
+
+  test(
+    'volumeFiles recognizes archived PDF and mixed CBZ/PDF volumes',
+    () async {
+      writeZip([
+        archive.ArchiveFile.bytes('Vol 10.pdf', [1]),
+        archive.ArchiveFile.bytes('Vol 2.pdf', [2]),
+        archive.ArchiveFile.bytes('__MACOSX/._Vol 2.pdf', [3]),
+        archive.ArchiveFile.bytes('.DS_Store', [4]),
+      ]);
+      final rootPdf = await inspectComicArchive(source);
+      expect(rootPdf.cbzFiles, isNull);
+      expect(rootPdf.volumeFiles, ['Vol 2.pdf', 'Vol 10.pdf']);
+
+      writeZip([
+        archive.ArchiveFile.bytes('Series/Vol 2.pdf', [1]),
+        archive.ArchiveFile.bytes('Series/Vol 1.cbz', [2]),
+        archive.ArchiveFile.bytes('Series/.DS_Store', [3]),
+      ]);
+      final nestedMixed = await inspectComicArchive(source);
+      expect(nestedMixed.cbzFiles, isNull);
+      expect(nestedMixed.volumeFiles, ['Series/Vol 1.cbz', 'Series/Vol 2.pdf']);
+
+      writeZip([
+        archive.ArchiveFile.bytes('1.jpg', [1]),
+        archive.ArchiveFile.bytes('Vol 1.pdf', [2]),
+      ]);
+      expect((await inspectComicArchive(source)).volumeFiles, isNull);
+
+      writeZip([
+        archive.ArchiveFile.bytes('Outer/Inner/Vol 1.pdf', [1]),
+      ]);
+      expect((await inspectComicArchive(source)).volumeFiles, isNull);
+    },
+  );
 
   test('bounded individual extraction permits root pages', () async {
     writeZip([
