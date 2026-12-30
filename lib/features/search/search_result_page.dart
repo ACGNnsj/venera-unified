@@ -1,6 +1,5 @@
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
-
 import 'dart:async';
 import 'dart:convert';
 
