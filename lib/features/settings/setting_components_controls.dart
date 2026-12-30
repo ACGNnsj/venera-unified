@@ -330,13 +330,19 @@ class _SliderSettingState extends _SettingState<SliderSetting, num> {
           widget.valueFormatter?.call(value) ?? value.toString(),
           style: ts.s12,
         ),
-        subtitle: Slider(
-          value: value,
-          onChanged: change,
-          divisions: ((widget.max - widget.min) / widget.interval).toInt(),
-          min: widget.min,
-          max: widget.max,
-        ).withLocalOverlay(),
+        subtitle: IgnoreBaseline(
+          child: Overlay.wrap(
+            alwaysSizeToContent: true,
+            clipBehavior: Clip.none,
+            child: Slider(
+              value: value,
+              onChanged: change,
+              divisions: ((widget.max - widget.min) / widget.interval).toInt(),
+              min: widget.min,
+              max: widget.max,
+            ),
+          ),
+        ),
       ),
     );
   }
