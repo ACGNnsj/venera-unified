@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/translated_comics/translated_comics_page.dart';
-import 'package:venera_unified/foundation/comic_descriptor.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 import 'package:venera_unified/foundation/image_translation/translation_store.dart';

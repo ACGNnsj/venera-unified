@@ -7,6 +7,14 @@ import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/reader/pre_translation_tasks.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 
+class _TestSource extends Fake implements ComicSource {
+  @override
+  final String key = 'test_pretranslate_source';
+
+  @override
+  final CommentsLoader? commentsLoader = null;
+}
+
 void main() {
   testWidgets(
     'ComicActionsBar keeps idle Pre-translate button compact and tracks live progress',
@@ -21,21 +29,14 @@ void main() {
         manager.notifyListeners();
       });
 
-      final source = ComicSource.fromJson({
-        'name': 'Test Source',
-        'key': 'test_pretranslate_source',
-        'version': '1.0.0',
-        'minAppVersion': '1.0.0',
-        'url': '',
-        'filePath': '',
+      final source = _TestSource();
+      final comic = ComicDetails.fromJson({
+        'comicId': 'comic-1',
+        'title': 'Sample Comic',
+        'cover': '',
+        'tags': <String, List<String>>{},
+        'sourceKey': source.key,
       });
-      final comic = ComicDetails(
-        sourceKey: source.key,
-        comicId: 'comic-1',
-        title: 'Sample Comic',
-        cover: '',
-        tags: const {},
-      );
       var tapped = 0;
 
       await tester.pumpWidget(

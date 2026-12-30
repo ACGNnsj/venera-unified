@@ -5,17 +5,17 @@ import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
+import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/reader/pre_translation_tasks.dart';
-import 'package:venera_unified/foundation/comic_descriptor.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 import 'package:venera_unified/foundation/image_translation/translation_store.dart';
 import 'package:venera_unified/foundation/translations.dart';
-import 'package:venera_unified/routing/comic_navigation.dart';
+import 'package:venera_unified/routing/comic_navigation.dart' as comic_nav;
 
 typedef _ComicMetadata = ({String title, String cover});
 
@@ -255,7 +255,7 @@ class _TranslatedComicsPageState extends State<TranslatedComicsPage>
   }
 
   Future<void> _openDetails(_TranslationComicEntry item) async {
-    await openComicPage(
+    await comic_nav.openComicPage(
       context,
       id: item.comicId,
       sourceKey: item.sourceKey,
@@ -299,7 +299,6 @@ class _TranslatedComicsPageState extends State<TranslatedComicsPage>
     final comics = items.map(_asComic).toList();
     return Scaffold(
       body: SmoothCustomScrollView(
-        scrollbarTopPadding: context.padding.top + 56,
         slivers: [
           SliverAppbar(title: Text('Translation Library'.tl)),
           SliverToBoxAdapter(
@@ -359,7 +358,7 @@ class _TranslatedComicsPageState extends State<TranslatedComicsPage>
           else
             SliverGridComics(
               comics: comics,
-              keywordScope: ComicKeywordScope.library,
+              keywordScope: ComicKeywordScope.personal,
               showHiddenCount: false,
               badgeBuilder: (comic) {
                 final item = items.firstWhere(
