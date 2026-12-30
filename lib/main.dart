@@ -103,7 +103,9 @@ void main(List<String> args) {
       () async {
         try {
           WidgetsFlutterBinding.ensureInitialized();
-          if (App.isWindows) await prepareWindowsStorage();
+          if (App.isWindows) {
+            await prepareWindowsStorage(showWindow: showStartupFailureWindow);
+          }
           if (Platform.isAndroid) {
             GestureBinding.instance.resamplingEnabled = true;
           }

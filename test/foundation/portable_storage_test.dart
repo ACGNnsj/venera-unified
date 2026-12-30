@@ -158,8 +158,25 @@ void main() {
     },
   );
 
+  test('usePortable rejects missing settings when copied', () async {
+    writeValidAppdata(systemData);
+    final storage = PortableStorage(appDir);
+    storage.select(PortableMode.copy);
+    await storage.copyFrom((
+      data: systemData.path,
+      cache: systemCache.path,
+    ), (_) {});
+
+    File(p.join(storage.paths.data, 'appdata.json')).deleteSync();
+    expect(
+      () => storage.usePortable(),
+      throwsA(PortableFailure.invalidSettings),
+    );
+    expect(storage.active, isFalse);
+  });
+
   test(
-    'usePortable rejects corrupt SQLite or missing settings when copied',
+    'usePortable preserves backup recovery when appdata.json.bak is valid',
     () async {
       writeValidAppdata(systemData);
       final storage = PortableStorage(appDir);
@@ -169,12 +186,34 @@ void main() {
         cache: systemCache.path,
       ), (_) {});
 
-      File(p.join(storage.paths.data, 'appdata.json')).deleteSync();
-      expect(
-        () => storage.usePortable(),
-        throwsA(PortableFailure.invalidSettings),
+      final primary = File(p.join(storage.paths.data, 'appdata.json'));
+      primary.copySync('${primary.path}.bak');
+      primary.writeAsStringSync('{corrupt');
+
+      storage.usePortable();
+      expect(storage.active, isTrue);
+      storage.close();
+    },
+  );
+
+  test(
+    'copyFrom rejects corrupt SQLite database without publishing profile',
+    () async {
+      writeValidAppdata(systemData);
+      File(
+        p.join(systemData.path, 'history.db'),
+      ).writeAsStringSync('not a valid sqlite database');
+      final storage = PortableStorage(appDir);
+      storage.select(PortableMode.copy);
+
+      await expectLater(
+        storage.copyFrom((
+          data: systemData.path,
+          cache: systemCache.path,
+        ), (_) {}),
+        throwsA(anything),
       );
-      expect(storage.active, isFalse);
+      expect(storage.mode, PortableMode.copy);
     },
   );
 }

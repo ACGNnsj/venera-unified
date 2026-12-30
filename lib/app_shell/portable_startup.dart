@@ -3,14 +3,16 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:venera_unified/app_shell/auth_page.dart';
-import 'package:venera_unified/app_shell/startup_failure.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/auth_storage.dart';
 import 'package:venera_unified/foundation/portable_storage.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 /// Resolve storage before session recovery, logging, databases or sync can run.
-Future<void> prepareWindowsStorage({bool interactive = true}) async {
+Future<void> prepareWindowsStorage({
+  bool interactive = true,
+  Future<void> Function()? showWindow,
+}) async {
   final storage = PortableStorage(File(Platform.resolvedExecutable).parent);
   var systemOnly = false;
   while (true) {
@@ -23,7 +25,11 @@ Future<void> prepareWindowsStorage({bool interactive = true}) async {
         final system = (data: resolved.dataPath, cache: resolved.cachePath);
         if (mode == PortableMode.copy) {
           if (!interactive) throw PortableFailure.busy;
-          final copy = await _showStartup(storage: storage, source: system);
+          final copy = await _showStartup(
+            storage: storage,
+            source: system,
+            showWindow: showWindow,
+          );
           if (copy) continue;
           systemOnly = true;
         }
@@ -56,6 +62,7 @@ Future<void> prepareWindowsStorage({bool interactive = true}) async {
         storage: storage,
         error: error,
         allowSystem: !systemOnly && error != PortableFailure.busy,
+        showWindow: showWindow,
       );
       if (!retry) systemOnly = true;
     }
@@ -67,6 +74,7 @@ Future<bool> _showStartup({
   StoragePaths? source,
   Object? error,
   bool allowSystem = true,
+  Future<void> Function()? showWindow,
 }) async {
   await AppTranslation.init();
   final choice = Completer<bool>();
@@ -87,7 +95,7 @@ Future<bool> _showStartup({
       ),
     ),
   );
-  await showStartupFailureWindow();
+  if (showWindow != null) await showWindow();
   return choice.future;
 }
 

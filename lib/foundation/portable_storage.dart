@@ -290,28 +290,54 @@ Map<String, dynamic> _checkConfiguration(
   String folder, {
   bool requireSettings = false,
 }) {
-  try {
-    final implicit = File(p.join(folder, 'implicitData.json'));
-    if (PortableStorage._exists(implicit) &&
-        jsonDecode(implicit.readAsStringSync()) is! Map) {
-      throw PortableFailure.invalidSettings;
+  bool isValidJsonMap(File file) {
+    try {
+      return jsonDecode(file.readAsStringSync()) is Map;
+    } on FormatException {
+      return false;
     }
-    final file = File(p.join(folder, 'appdata.json'));
-    if (!PortableStorage._exists(file)) {
-      if (requireSettings) throw PortableFailure.invalidSettings;
-      return {};
+  }
+
+  Map<String, dynamic>? readValidAppdata(File file) {
+    try {
+      final config = jsonDecode(file.readAsStringSync());
+      if (config is! Map ||
+          config['settings'] is! Map<String, dynamic> ||
+          config['searchHistory'] is! List ||
+          (config['searchHistory'] as List).any((item) => item is! String)) {
+        return null;
+      }
+      return config['settings'] as Map<String, dynamic>;
+    } on FormatException {
+      return null;
     }
-    final config = jsonDecode(file.readAsStringSync());
-    if (config is! Map ||
-        config['settings'] is! Map<String, dynamic> ||
-        config['searchHistory'] is! List ||
-        (config['searchHistory'] as List).any((item) => item is! String)) {
-      throw PortableFailure.invalidSettings;
-    }
-    return config['settings'] as Map<String, dynamic>;
-  } on FormatException {
+  }
+
+  final implicit = File(p.join(folder, 'implicitData.json'));
+  final implicitBak = File('${implicit.path}.bak');
+  final hasImplicit = PortableStorage._exists(implicit);
+  final hasImplicitBak = PortableStorage._exists(implicitBak);
+  if ((hasImplicit || hasImplicitBak) &&
+      !(hasImplicit && isValidJsonMap(implicit)) &&
+      !(hasImplicitBak && isValidJsonMap(implicitBak))) {
     throw PortableFailure.invalidSettings;
   }
+
+  final primary = File(p.join(folder, 'appdata.json'));
+  final backup = File('${primary.path}.bak');
+  final hasPrimary = PortableStorage._exists(primary);
+  final hasBackup = PortableStorage._exists(backup);
+  if (!hasPrimary && !hasBackup) {
+    if (requireSettings) throw PortableFailure.invalidSettings;
+    return {};
+  }
+  final parsed =
+      (hasPrimary ? readValidAppdata(primary) : null) ??
+      (hasBackup ? readValidAppdata(backup) : null);
+  if (parsed == null) {
+    throw PortableFailure.invalidSettings;
+  }
+  return parsed;
 }
 
 // Keep callbacks and widget state out of the worker's closure.
