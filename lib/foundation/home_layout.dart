@@ -49,6 +49,12 @@ const List<HomeSectionMeta> kHomeSections = [
     supportsThumbnails: true,
   ),
   HomeSectionMeta(
+    id: 'translatedComics',
+    titleKey: 'Translation Library',
+    icon: Icons.translate_rounded,
+    supportsThumbnails: true,
+  ),
+  HomeSectionMeta(
     id: 'local',
     titleKey: 'Local',
     icon: Icons.folder_outlined,

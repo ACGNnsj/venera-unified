@@ -1,6 +1,7 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/menu.dart';
+import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/side_bar.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
@@ -38,9 +40,13 @@ import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/routing/page_jump_target.dart';
 import 'package:venera_unified/foundation/res.dart';
+import 'package:venera_unified/features/comic_details/pre_translate_dialog.dart';
 import 'package:venera_unified/features/comic_details/rating_dialog.dart';
+import 'package:venera_unified/features/reader/pre_translation_tasks.dart';
+import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 
 part 'actions_download_dialog.dart';
+part 'actions_pre_translate.dart';
 
 /// Where "continue reading" opens, or null when the saved chapter is gone.
 ///
@@ -173,9 +179,8 @@ abstract mixin class ComicPageActions {
 
   Future<void> quickFavorite() async {
     if (_addingQuickFavorite != null) return;
-    var folder = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.quickFavorite);
+    var folder = GlobalPreferenceStore(appdata.settings)
+        .read(FavoritePreferences.quickFavorite);
     if (folder == null) {
       return;
     }
@@ -213,9 +218,8 @@ abstract mixin class ComicPageActions {
   Widget buildReadLaterAction() => ReadLaterButton(
     comic: _toFavoriteItem(),
     onChanged: () {
-      isAddToLocalFav = FavoritesScope.read(
-        context,
-      ).isExist(comic.id, comic.comicType);
+      isAddToLocalFav = FavoritesScope.read(context)
+          .isExist(comic.id, comic.comicType);
       update();
     },
   );

@@ -226,6 +226,30 @@
       "history"
     ],
     [
+      "translated_comics",
+      "comic_source"
+    ],
+    [
+      "translated_comics",
+      "comic_widgets"
+    ],
+    [
+      "translated_comics",
+      "favorites"
+    ],
+    [
+      "translated_comics",
+      "history"
+    ],
+    [
+      "translated_comics",
+      "local_comics"
+    ],
+    [
+      "translated_comics",
+      "reader"
+    ],
+    [
       "webdav_library",
       "comic_source"
     ],
@@ -557,9 +581,9 @@
     "components/scroll.dart",
     "components/select.dart",
     "components/select_dialog.dart",
-    "components/slider_overlay.dart",
     "components/settings_save_state.dart",
     "components/side_bar.dart",
+    "components/slider_overlay.dart",
     "components/structured_comment_content.dart",
     "components/summary_header.dart",
     "components/toolbox.dart",
@@ -574,6 +598,7 @@
     "features/comic_collection/comic_collections_page.dart",
     "features/comic_details/actions.dart",
     "features/comic_details/actions_download_dialog.dart",
+    "features/comic_details/actions_pre_translate.dart",
     "features/comic_details/archive_download_dialog.dart",
     "features/comic_details/chapter_order.dart",
     "features/comic_details/chapters.dart",
@@ -586,6 +611,7 @@
     "features/comic_details/comments_preview.dart",
     "features/comic_details/cover_viewer.dart",
     "features/comic_details/favorite.dart",
+    "features/comic_details/pre_translate_dialog.dart",
     "features/comic_details/rating_dialog.dart",
     "features/comic_details/thumbnails.dart",
     "features/comic_source/comic_source.dart",
@@ -734,12 +760,12 @@
     "features/reader/scaffold_panels.dart",
     "features/reader/settings_panel.dart",
     "features/reader/shell_host.dart",
-    "features/reader/subtitles/mount_dialog.dart",
-    "features/reader/subtitles/controls.dart",
-    "features/reader/subtitles/overlay.dart",
-    "features/reader/subtitles/panel_dialog.dart",
     "features/reader/sidebar_binding.dart",
     "features/reader/status_info.dart",
+    "features/reader/subtitles/controls.dart",
+    "features/reader/subtitles/mount_dialog.dart",
+    "features/reader/subtitles/overlay.dart",
+    "features/reader/subtitles/panel_dialog.dart",
     "features/reader/top_bar.dart",
     "features/reader/tv_input.dart",
     "features/search/aggregated_search_page.dart",
@@ -802,6 +828,9 @@
     "features/sync/data_sync_scope.dart",
     "features/sync/sync.dart",
     "features/sync/sync_status_summary.dart",
+    "features/translated_comics/translated_comics.dart",
+    "features/translated_comics/translated_comics_page.dart",
+    "features/translated_comics/translated_comics_summary.dart",
     "features/update/in_app_update_dialog.dart",
     "features/webdav_library/webdav_library.dart",
     "features/webdav_library/webdav_library_scope.dart",

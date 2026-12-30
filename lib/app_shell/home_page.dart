@@ -15,6 +15,7 @@ import 'package:venera_unified/features/follow_updates/follow_updates.dart';
 import 'package:venera_unified/features/image_favorites/image_favorites.dart';
 import 'package:venera_unified/features/search/search.dart';
 import 'package:venera_unified/features/sync/sync.dart';
+import 'package:venera_unified/features/translated_comics/translated_comics.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
 class HomePage extends StatefulWidget {
@@ -75,13 +76,19 @@ class _HomePageState extends State<HomePage> {
         key: const ValueKey('history'),
         manager: HistoryScope.read(context),
         favoriteChanges: FavoritesScope.read(context),
-        favoritedIdentities: () => FavoritesScope.read(
-          context,
-        ).getAllComics().map((item) => (item.id, item.type.value)).toSet(),
+        favoritedIdentities: () =>
+            FavoritesScope.read(context)
+                .getAllComics()
+                .map((item) => (item.id, item.type.value))
+                .toSet(),
         showThumbnails: config.showThumbnails,
       ),
       'readLater' => ReadLaterSummary(
         key: const ValueKey('readLater'),
+        showThumbnails: config.showThumbnails,
+      ),
+      'translatedComics' => TranslatedComicsSummary(
+        key: const ValueKey('translatedComics'),
         showThumbnails: config.showThumbnails,
       ),
       'local' => LocalComicsSummary(
