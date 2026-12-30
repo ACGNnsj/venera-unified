@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:venera_unified/foundation/event_subscription.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/window_placement_tracker.dart';
@@ -72,12 +73,14 @@ class InteractiveBindings {
       if (android) {
         startDownloads?.call();
         startClipboardLinks?.call();
-        _shares = shares();
-        _shares!.start();
       }
       if (appLinks) {
         _links = links();
         _links!.start();
+      }
+      if (android) {
+        _shares = shares();
+        _shares!.start();
       }
       if (windows) {
         unawaited(windowHotkey?.start());
