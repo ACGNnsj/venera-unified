@@ -11,11 +11,15 @@ void main() {
     addTearDown(tester.view.reset);
 
     var currentPage = 0;
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final observer = NaviObserver();
     await tester.pumpWidget(
       MaterialApp(
         home: StatefulBuilder(
           builder: (context, setState) {
             return NaviPane(
+              navigatorKey: navigatorKey,
+              observer: observer,
               initialPage: currentPage,
               onPageChanged: (index) => setState(() => currentPage = index),
               paneItems: [
