@@ -310,7 +310,10 @@ void main() {
       ]);
       final nestedMixed = await inspectComicArchive(source);
       expect(nestedMixed.cbzFiles, isNull);
-      expect(nestedMixed.volumeFiles, ['Series/Vol 1.cbz', 'Series/Vol 2.pdf']);
+      expect(nestedMixed.volumeFiles, [
+        p.join('Series', 'Vol 1.cbz'),
+        p.join('Series', 'Vol 2.pdf'),
+      ]);
 
       writeZip([
         archive.ArchiveFile.bytes('1.jpg', [1]),
