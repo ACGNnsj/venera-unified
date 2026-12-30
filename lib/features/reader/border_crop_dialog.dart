@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/reader_border_crop.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -85,7 +86,7 @@ class _ReaderBorderCropDialogState extends State<_ReaderBorderCropDialog> {
             label: _percent(value),
             semanticFormatterCallback: _percent,
             onChanged: (value) => _setInset(left, value),
-          ),
+          ).withLocalOverlay(),
         ),
       ],
     );

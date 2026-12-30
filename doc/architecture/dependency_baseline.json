@@ -557,6 +557,7 @@
     "components/scroll.dart",
     "components/select.dart",
     "components/select_dialog.dart",
+    "components/slider_overlay.dart",
     "components/settings_save_state.dart",
     "components/side_bar.dart",
     "components/structured_comment_content.dart",

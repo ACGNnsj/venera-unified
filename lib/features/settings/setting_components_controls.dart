@@ -336,7 +336,7 @@ class _SliderSettingState extends _SettingState<SliderSetting, num> {
           divisions: ((widget.max - widget.min) / widget.interval).toInt(),
           min: widget.min,
           max: widget.max,
-        ),
+        ).withLocalOverlay(),
       ),
     );
   }

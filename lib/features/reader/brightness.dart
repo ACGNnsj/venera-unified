@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 import 'brightness_policy.dart';
@@ -130,7 +131,7 @@ class ReaderBrightnessControl extends StatelessWidget {
                           onChangeEnd: (value) {
                             onBrightnessChangeEnd?.call(value.round());
                           },
-                        ),
+                        ).withLocalOverlay(),
                       ),
                       const Icon(Icons.brightness_high, size: 20),
                     ],

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:venera_unified/components/slider_overlay.dart';
 import 'package:venera_unified/foundation/theme_colors.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
@@ -101,7 +102,7 @@ class _ThemeColorDialogState extends State<ThemeColorDialog> {
                         divisions: 255,
                         label: '${(color.toARGB32() >> channel.$2) & 255}',
                         onChanged: (value) => setChannel(channel.$2, value),
-                      ),
+                      ).withLocalOverlay(),
                     ),
                     SizedBox(
                       width: 28,
