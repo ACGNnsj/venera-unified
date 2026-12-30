@@ -20,6 +20,7 @@ AppLanguage resolveAppLanguage(String preference, List<Locale> systemLocales) {
     'zh-CN' => AppLanguage.simplifiedChinese,
     'zh-TW' => AppLanguage.traditionalChinese,
     'en-US' => AppLanguage.english,
+    'ko-KR' => AppLanguage.korean,
     _ => null,
   };
   if (selected != null) return selected;
@@ -37,6 +38,7 @@ AppLanguage resolveAppLanguage(String preference, List<Locale> systemLocales) {
           ? AppLanguage.traditionalChinese
           : AppLanguage.simplifiedChinese;
     }
+    if (locale.languageCode == 'ko') return AppLanguage.korean;
     if (locale.languageCode == 'en') return AppLanguage.english;
   }
   return AppLanguage.english;

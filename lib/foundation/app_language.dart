@@ -6,7 +6,8 @@ import 'preferences.dart';
 enum AppLanguage {
   simplifiedChinese('zh-CN', '简体中文', Locale('zh', 'CN'), 'zh_CN'),
   traditionalChinese('zh-TW', '繁體中文', Locale('zh', 'TW'), 'zh_TW'),
-  english('en-US', 'English', Locale('en'), 'en_US');
+  english('en-US', 'English', Locale('en'), 'en_US'),
+  korean('ko-KR', '한국어', Locale('ko', 'KR'), 'ko_KR');
 
   const AppLanguage(
     this.preference,
@@ -26,6 +27,7 @@ enum AppLanguage {
     'zh-CN',
     'zh-TW',
     'en-US',
+    'ko-KR',
   ]);
 
   static final preferenceIds = List<String>.unmodifiable(
