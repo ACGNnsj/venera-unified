@@ -127,7 +127,24 @@ Win32Window::~Win32Window() {
 Win32Window::CreateResult Win32Window::Create(const std::wstring& title,
                                              const Point& origin,
                                              const Size& size) {
-  HWND hwnd = ::FindWindow(kWindowClassName, title.c_str());
+  // A portable copy in another directory has its own data and window.
+  wchar_t current[32768];
+  const DWORD length = GetModuleFileNameW(nullptr, current, 32768);
+  HWND hwnd = nullptr;
+  while ((hwnd = FindWindowExW(nullptr, hwnd, kWindowClassName, title.c_str()))) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+    if (!process) continue;
+    wchar_t other[32768];
+    DWORD other_length = 32768;
+    const bool same =
+        QueryFullProcessImageNameW(process, 0, other, &other_length) &&
+        length == other_length && length < 32768 &&
+        _wcsicmp(current, other) == 0;
+    CloseHandle(process);
+    if (same) break;
+  }
   if (hwnd) {
     LogWindowsStartup("Existing instance found");
     ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_SHOW);

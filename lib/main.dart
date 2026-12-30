@@ -30,7 +30,9 @@ import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
 import 'dart:async';
+
 import 'package:venera_unified/app_runtime/sync_window_binding.dart';
 import 'package:desktop_webview_window/desktop_webview_window.dart';
 import 'package:dynamic_color/dynamic_color.dart';
@@ -43,10 +45,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:venera_unified/app_runtime/app_runtime.dart';
 import 'package:venera_unified/app_shell/app_shell.dart';
 import 'package:venera_unified/app_shell/application_update_completion.dart';
+import 'package:venera_unified/app_shell/portable_startup.dart';
 import 'package:venera_unified/app_shell/startup_failure.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/session_guard.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
+
 import 'components/gesture.dart';
 import 'foundation/system_bar_insets.dart';
 import 'components/tv_navigation.dart';
@@ -55,7 +59,9 @@ import 'components/message.dart';
 import 'components/window_selection_task.dart';
 import 'foundation/app.dart';
 import 'foundation/app_profile.dart';
+
 import 'package:venera_unified/routing/app_navigation.dart';
+
 import 'foundation/app_language.dart';
 import 'foundation/app_locale.dart';
 import 'foundation/dialog_layout.dart';
@@ -97,6 +103,7 @@ void main(List<String> args) {
       () async {
         try {
           WidgetsFlutterBinding.ensureInitialized();
+          if (App.isWindows) await prepareWindowsStorage();
           if (Platform.isAndroid) {
             GestureBinding.instance.resamplingEnabled = true;
           }
@@ -353,9 +360,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       unawaited(FollowUpdateBackground.trigger());
     }
     if (!App.isMobile ||
-        !GlobalPreferenceStore(
-          appdata.settings,
-        ).read(AppPreferences.authorizationRequired)) {
+        !GlobalPreferenceStore(appdata.settings)
+            .read(AppPreferences.authorizationRequired)) {
       return;
     }
     if (state == AppLifecycleState.inactive && hideContentOverlay == null) {
@@ -483,9 +489,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       );
     }
     Widget home;
-    if (GlobalPreferenceStore(
-      appdata.settings,
-    ).read(AppPreferences.authorizationRequired)) {
+    if (GlobalPreferenceStore(appdata.settings)
+        .read(AppPreferences.authorizationRequired)) {
       home = AuthPage(
         onSuccessfulAuth: () {
           appNavigation.rootContext.toReplacement(
@@ -518,9 +523,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           navigatorKey: appNavigation.rootNavigatorKey,
           navigatorObservers: [_updateCompletion.rootObserver],
           darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),
-          themeMode: switch (GlobalPreferenceStore(
-            appdata.settings,
-          ).appearance.themeMode) {
+          themeMode: switch (GlobalPreferenceStore(appdata.settings)
+              .appearance
+              .themeMode) {
             'light' => ThemeMode.light,
             'dark' => ThemeMode.dark,
             _ => ThemeMode.system,
@@ -557,9 +562,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               /// chrome (app bars, menus, rails) is laid out for.
               final mediaQuery = MediaQuery.of(context);
               final systemScale = mediaQuery.textScaler.scale(1.0);
-              final userScale = GlobalPreferenceStore(
-                appdata.settings,
-              ).appearance.uiFontScale;
+              final userScale = GlobalPreferenceStore(appdata.settings)
+                  .appearance
+                  .uiFontScale;
               final effectiveScale = effectiveTextScale(systemScale, userScale);
               if (systemScale != effectiveScale) {
                 widget = MediaQuery(
