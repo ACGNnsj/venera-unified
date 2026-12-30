@@ -2,6 +2,7 @@ import 'package:venera_unified/foundation/app_language.dart';
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:venera_unified/foundation/app_sync_preferences.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/components/window_hotkey_scope.dart';
+import 'package:venera_unified/features/settings/portable_mode_setting.dart';
 import 'package:venera_unified/features/settings/window_hotkey_setting.dart';
 import 'package:venera_unified/features/settings/keyboard_shortcuts_settings.dart';
 import 'package:venera_unified/features/settings/launcher_icon_settings.dart';
@@ -94,6 +96,8 @@ class _AppSettingsState extends State<AppSettings> {
         SliverAppbar(title: Text("App".tl)),
         SettingPartTitle(title: "Data".tl, icon: Icons.storage),
         const LocalStorageSettings().toSliver(),
+        if (App.isWindows && App.portableStorage != null)
+          PortableModeSetting(storage: App.portableStorage!).toSliver(),
         ListTile(
           title: SettingsHighlightedText(text: "Cache Size".tl),
           subtitle: Text(bytesToReadableString(CacheManager().currentSize)),
@@ -201,9 +205,8 @@ class _AppSettingsState extends State<AppSettings> {
         ).toSliver(),
         CallbackSetting(
           title: "WebDAV Comic Library".tl,
-          subtitle:
-              "Online reading uses directory image structure only; CBZ is kept for archive backup and restore."
-                  .tl,
+          subtitle: "Online reading uses directory image structure only; CBZ is kept for archive backup and restore."
+              .tl,
           callback: () async {
             showPopUpWidget(
               context,
@@ -225,9 +228,8 @@ class _AppSettingsState extends State<AppSettings> {
         if (App.isAndroid)
           SwitchSetting.preference(
             title: 'Prevent screen capture'.tl,
-            subtitle:
-                'Blocks screenshots and blanks the app thumbnail in the task switcher.'
-                    .tl,
+            subtitle: 'Blocks screenshots and blanks the app thumbnail in the task switcher.'
+                .tl,
             preference: AppPreferences.secureWindow,
             onChanged: () => applySecureWindow(),
           ).toSliver(),
@@ -238,9 +240,8 @@ class _AppSettingsState extends State<AppSettings> {
           if (App.isWindows)
             SwitchSetting.preference(
               title: 'Minimize to tray'.tl,
-              subtitle:
-                  'Closing the window hides it into the tray instead of exiting.'
-                      .tl,
+              subtitle: 'Closing the window hides it into the tray instead of exiting.'
+                  .tl,
               preference: AppPreferences.minimizeToTray,
             ).toSliver(),
           ListTile(

@@ -1,12 +1,16 @@
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates_manager.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/portable_storage.dart';
 import 'package:venera_unified/features/favorites/favorites_api.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 
@@ -30,6 +34,35 @@ Future<void> runHeadlessMode(List<String> args) async {
   }
   final request = parsed.data;
   WidgetsFlutterBinding.ensureInitialized();
+  if (App.isWindows) {
+    final storage = PortableStorage(File(Platform.resolvedExecutable).parent);
+    try {
+      final mode = storage.mode;
+      if (mode == PortableMode.copy) {
+        throw PortableFailure.busy;
+      } else if (mode == PortableMode.enabled) {
+        storage.usePortable();
+        App.dataPath = storage.paths.data;
+        App.cachePath = storage.paths.cache;
+      } else {
+        final resolved = await App.resolveWindowsSystemStoragePaths();
+        storage.useSystem((
+          data: resolved.dataPath,
+          cache: resolved.cachePath,
+        ), recovering: mode == PortableMode.disabled);
+        App.dataPath = resolved.dataPath;
+        App.cachePath = resolved.cachePath;
+      }
+      App.portableStorage = storage;
+    } catch (error) {
+      storage.close();
+      cliPrint({
+        'status': 'error',
+        'message': 'Windows storage unavailable: $error',
+      });
+      exit(1);
+    }
+  }
   if (args.contains('--ignore-disheadless-log')) {
     Log.isMuted = true;
   }
@@ -67,9 +100,8 @@ Future<void> runHeadlessMode(List<String> args) async {
         break;
       case HeadlessCommand.updateSubscribe:
         commandExitCode = await runHeadlessSubscriptionCommand(
-          folder: GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.followUpdatesFolder),
+          folder: GlobalPreferenceStore(appdata.settings)
+              .read(FavoritePreferences.followUpdatesFolder),
           selected: request.comic,
           updateSelected: _updateSelectedSubscription,
           updateAll: (folder) => updateFolder(folder, true).map(

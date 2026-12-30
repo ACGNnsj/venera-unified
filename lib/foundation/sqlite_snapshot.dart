@@ -1,4 +1,5 @@
 import 'dart:io';
+
 import 'package:sqlite3/sqlite3.dart';
 
 /// Produces a standalone SQLite backup, including committed WAL contents.
@@ -38,5 +39,18 @@ Future<void> createSqliteSnapshot(
       }
     }
     rethrow;
+  }
+}
+
+/// Verifies that a copied SQLite database passes `PRAGMA quick_check`.
+void validateSqliteSnapshot(String path) {
+  final db = sqlite3.open(path, mode: OpenMode.readOnly);
+  try {
+    final result = db.select('PRAGMA quick_check;');
+    if (result.isEmpty || result.first.values.first != 'ok') {
+      throw StateError('SQLite integrity check failed for $path');
+    }
+  } finally {
+    db.close();
   }
 }

@@ -351,6 +351,12 @@ final settingsSearchIndex = <SettingsSearchEntry>[
     keywords: ['path'],
   ),
   const SettingsSearchEntry('Set New Storage Path', 5, keywords: ['path']),
+  SettingsSearchEntry(
+    'Portable mode',
+    5,
+    keywords: const ['Windows', 'UserData', 'portable', '便携', '可攜'],
+    visible: () => App.isWindows && App.portableStorage != null,
+  ),
   const SettingsSearchEntry('Cache Size', 5, keywords: ['cache']),
   const SettingsSearchEntry('Clear Cache', 5, keywords: ['cache']),
   const SettingsSearchEntry('Cache Limit', 5, keywords: ['cache']),

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:yaml/yaml.dart';
 
 import 'harmonyos.dart';
+import 'portable_storage.dart';
 
 class _App {
   String version = "0.0.0";
@@ -39,6 +40,7 @@ class _App {
 
   late String dataPath;
   late String cachePath;
+  PortableStorage? portableStorage;
   String? externalStoragePath;
 
   static const _windowsCompanyDirectory = 'com.github.cyrilpeng';
@@ -56,33 +58,38 @@ class _App {
     // concurrently, then publish paths and report failures in the
     // historical serial order (version, cache, data) so error
     // attribution and partial state are unchanged on failure.
-    final results = await Future.wait([
-      _initBranch(() async {
-        await _initVersion();
-        return true;
-      }),
-      _initBranch(
-        () async => _writablePath((await getApplicationCacheDirectory()).path),
-      ),
-      _initBranch(
-        () async =>
-            _writablePath((await getApplicationSupportDirectory()).path),
-      ),
-    ]);
-    for (final result in results) {
-      if (result is _InitBranchFailure) {
-        Error.throwWithStackTrace(result.error, result.stackTrace);
+    if (portableStorage != null) {
+      await _initVersion();
+    } else {
+      final results = await Future.wait([
+        _initBranch(() async {
+          await _initVersion();
+          return true;
+        }),
+        _initBranch(
+          () async =>
+              _writablePath((await getApplicationCacheDirectory()).path),
+        ),
+        _initBranch(
+          () async =>
+              _writablePath((await getApplicationSupportDirectory()).path),
+        ),
+      ]);
+      for (final result in results) {
+        if (result is _InitBranchFailure) {
+          Error.throwWithStackTrace(result.error, result.stackTrace);
+        }
       }
-    }
-    cachePath = results[1] as String;
-    dataPath = results[2] as String;
-    if (isWindows) {
-      final paths = await _prepareWindowsStoragePaths(
-        dataPath: dataPath,
-        cachePath: cachePath,
-      );
-      dataPath = paths.dataPath;
-      cachePath = paths.cachePath;
+      cachePath = results[1] as String;
+      dataPath = results[2] as String;
+      if (isWindows) {
+        final paths = await _prepareWindowsStoragePaths(
+          dataPath: dataPath,
+          cachePath: cachePath,
+        );
+        dataPath = paths.dataPath;
+        cachePath = paths.cachePath;
+      }
     }
     if (isAndroid) {
       externalStoragePath = (await getExternalStorageDirectory())!.path;
@@ -155,6 +162,19 @@ class _App {
   @visibleForTesting
   Future<void> migrateLegacyWindowsPathForTesting(String currentPath) {
     return _migrateLegacyWindowsPath(currentPath);
+  }
+
+  /// Resolves the stable system data and cache directories on Windows
+  /// (including legacy directory migration and writability fallback).
+  Future<({String dataPath, String cachePath})>
+  resolveWindowsSystemStoragePaths() async {
+    final cache = await _writablePath(
+      (await getApplicationCacheDirectory()).path,
+    );
+    final data = await _writablePath(
+      (await getApplicationSupportDirectory()).path,
+    );
+    return _prepareWindowsStoragePaths(dataPath: data, cachePath: cache);
   }
 
   @visibleForTesting
