@@ -12,6 +12,7 @@ class AppDelegate: FlutterAppDelegate {
         forName: NSApplication.willTerminateNotification, object: nil, queue: .main
       ) { [weak self] _ in self?.directoryAccess.close() }
       guard let controller = mainFlutterWindow?.contentViewController as? FlutterViewController else { return }
+      ReadingWidgetBridge.register(messenger: controller.engine.binaryMessenger)
       let methodChannel = FlutterMethodChannel(name: "venera/method_channel", binaryMessenger: controller.engine.binaryMessenger)
 
       methodChannel.setMethodCallHandler { (call, result) in
