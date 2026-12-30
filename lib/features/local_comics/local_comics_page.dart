@@ -29,6 +29,7 @@ import 'package:venera_unified/foundation/favorite_item.dart';
 import 'package:venera_unified/foundation/favorites_store_scope.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_export.dart';
 import 'package:venera_unified/routing/comic_archive_navigation.dart';
+import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
@@ -176,6 +177,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     );
   }
 
+  void _exitSelection() => setState(() {
+    multiSelectMode = false;
+    selectedComics.clear();
+  });
+
   Widget buildMultiSelectMenu() {
     final selection = selectedComics.keys.toList();
     bool currentSelection() =>
@@ -190,12 +196,7 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           onClick: () {
             if (!currentSelection()) return;
             deleteComics(selection, isCurrent: currentSelection).then((value) {
-              if (value && currentSelection()) {
-                setState(() {
-                  multiSelectMode = false;
-                  selectedComics.clear();
-                });
-              }
+              if (value && currentSelection()) _exitSelection();
             });
           },
         ),
@@ -211,6 +212,13 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             );
           },
         ),
+        if (selectedComics.isNotEmpty)
+          addToCollectionMenuEntry(
+            context,
+            targetComics: selection,
+            isCurrent: currentSelection,
+            onExitSelection: _exitSelection,
+          ),
         if (selectedComics.length == 1)
           MenuEntry(
             icon: Icons.folder_open,
@@ -234,20 +242,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             },
           ),
         if (selectedComics.isNotEmpty)
-          MenuEntry(
-            icon: Icons.cloud_upload_outlined,
-            text: "Archive to WebDAV".tl,
-            onClick: () {
-              if (!currentSelection()) return;
-              archiveComics(selection).then((value) {
-                if (value && currentSelection()) {
-                  setState(() {
-                    multiSelectMode = false;
-                    selectedComics.clear();
-                  });
-                }
-              });
-            },
+          archiveComicsMenuEntry(
+            targetComics: selection,
+            isCurrent: currentSelection,
+            archive: archiveComics,
+            onExitSelection: _exitSelection,
           ),
         if (selectedComics.isNotEmpty)
           rebuildChapterIndexMenuEntry(
@@ -499,9 +498,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                 MenuEntry(
                   icon: Icons.watch_later_outlined,
                   text:
-                      FavoritesStoreScope.read(
-                        context,
-                      ).isInReadLater(c.id, (c as LocalComic).comicType)
+                      FavoritesStoreScope.read(context)
+                          .isInReadLater(c.id, (c as LocalComic).comicType)
                       ? 'Remove from read later'.tl
                       : 'Read later'.tl,
                   onClick: () async {
