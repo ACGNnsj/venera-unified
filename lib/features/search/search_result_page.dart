@@ -96,9 +96,8 @@ class _SearchResultPageState extends State<SearchResultPage> {
 
   Future<void> _recordSearchHistory(String text) async {
     try {
-      final detailed = GlobalPreferenceStore(
-        appdata.settings,
-      ).read(DiscoveryPreferences.searchHistoryDetailedMode);
+      final detailed = GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.searchHistoryDetailedMode);
       final source = ComicSource.find(sourceKey);
       if (detailed && source != null) {
         _entry = SearchHistoryEntry(
@@ -160,9 +159,8 @@ class _SearchResultPageState extends State<SearchResultPage> {
     return applySearchLanguageFilter(
       text,
       sourceKey: sourceKey,
-      setting: GlobalPreferenceStore(
-        appdata.settings,
-      ).read(DiscoveryPreferences.autoAddLanguageFilter),
+      setting: GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.autoAddLanguageFilter),
     );
   }
 
