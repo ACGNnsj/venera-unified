@@ -56,7 +56,9 @@ class Rustup {
 
     // To list all non-custom toolchains, we need to filter out lines that
     // don't start with "stable", "beta", or "nightly".
-    Pattern nonCustom = RegExp(r"^(stable|beta|nightly)");
+    Pattern nonCustom = RegExp(
+      r"^(stable|beta|nightly|[0-9]+[.][0-9]+([.][0-9]+)?(-|$))",
+    );
     final lines = res.stdout
         .toString()
         .split('\n')
