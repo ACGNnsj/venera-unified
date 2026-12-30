@@ -491,6 +491,8 @@ void _copyProfile(String data, String cache, String target, SendPort send) {
     'image_translation.db',
     'cookie.db',
     'cache.db',
+    'webdav_library.db',
+    'comic-subtitles.db',
     p.join('data', 'venera.db'),
   ]) {
     final file = File(p.join(copied, path));
