@@ -41,11 +41,19 @@ ProxyRule? webviewProxyRule(
   if (!isApple) return null;
 
   try {
-    final uri = Uri.parse(url);
+    final schemeSep = url.indexOf('://');
+    if (schemeSep <= 0) throw const FormatException();
+    final schemePrefix = url.substring(0, schemeSep + 3);
+    final rest = url.substring(schemeSep + 3);
+    final atIndex = rest.lastIndexOf('@');
+    final rawUserInfo = atIndex >= 0 ? rest.substring(0, atIndex) : '';
+    final hostAndTail = atIndex >= 0 ? rest.substring(atIndex + 1) : rest;
+    final endpointUrl = '$schemePrefix$hostAndTail';
+    final uri = Uri.parse(endpointUrl);
     const schemes = {'http', 'https', 'socks5'};
     if (!schemes.contains(uri.scheme) ||
         !RegExp(r'^[a-zA-Z0-9_.:-]+$').hasMatch(uri.host) ||
-        RegExp(r':0*/?$').hasMatch(url) ||
+        RegExp(r':0*/?$').hasMatch(endpointUrl) ||
         (uri.hasPort && (uri.port < 1 || uri.port > 65535)) ||
         (uri.path.isNotEmpty && uri.path != '/') ||
         uri.hasQuery ||
@@ -56,12 +64,20 @@ ProxyRule? webviewProxyRule(
     // The Apple plugin assumes port 80 whenever the URL omits a port.
     final port = uri.scheme == 'socks5' ? 1080 : uri.port;
     final address = uri.hasPort ? endpoint : '$endpoint:$port';
-    if (uri.userInfo.isEmpty) return ProxyRule(url: address);
-    final parts = uri.userInfo.split(':');
+    if (rawUserInfo.isEmpty) return ProxyRule(url: address);
+    String decodeCredential(String value) {
+      try {
+        return Uri.decodeComponent(value);
+      } on ArgumentError {
+        return value;
+      }
+    }
+
+    final parts = rawUserInfo.split(':');
     return ProxyRule(
       url: address,
-      username: Uri.decodeComponent(parts.first),
-      password: Uri.decodeComponent(parts.skip(1).join(':')),
+      username: decodeCredential(parts.first),
+      password: decodeCredential(parts.skip(1).join(':')),
     );
   } on FormatException {
     throw const WebviewEnvironmentException('Invalid proxy address');
@@ -219,6 +235,7 @@ class _AppWebviewState extends State<AppWebview> with ContextMenuOwner {
           settings: ProxySettings(proxyRules: [rule]),
         );
       } else if (trimmed == 'direct' && !apple) {
+        // ProxySettings.directs is Android-only; WKWebsiteDataStore has no direct override.
         await proxyController.setProxyOverride(
           settings: ProxySettings(directs: ['*']),
         );
