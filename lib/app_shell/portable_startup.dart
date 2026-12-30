@@ -129,9 +129,7 @@ class _PortableStartupPageState extends State<PortableStartupPage> {
   Future<void> _unlock(Map<String, dynamic> settings) async {
     final source = widget.source;
     if (source == null) throw PortableFailure.invalidCopy;
-    final previousDirectory = AuthStorage.debugDirectory;
-    try {
-      AuthStorage.debugDirectory = Directory(source.data);
+    await AuthStorage.withDirectoryOverride(Directory(source.data), () async {
       final unlocked = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
           builder: (context) => Scaffold(
@@ -152,9 +150,7 @@ class _PortableStartupPageState extends State<PortableStartupPage> {
         ),
       );
       if (unlocked != true) throw PortableFailure.cancelled;
-    } finally {
-      AuthStorage.debugDirectory = previousDirectory;
-    }
+    });
   }
 
   void _finish(bool proceed) {

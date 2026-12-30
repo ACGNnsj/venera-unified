@@ -39,8 +39,25 @@ class AuthStorage {
   @visibleForTesting
   static Directory? debugDirectory;
 
+  static Directory? _directoryOverride;
+
+  /// Temporarily reads/writes `auth.json` under [directory] (for example, when
+  /// unlocking a system profile before copying it into Windows portable storage).
+  static Future<T> withDirectoryOverride<T>(
+    Directory directory,
+    Future<T> Function() action,
+  ) async {
+    final previous = _directoryOverride;
+    _directoryOverride = directory;
+    try {
+      return await action();
+    } finally {
+      _directoryOverride = previous;
+    }
+  }
+
   static File get _file => File(
-    '${(debugDirectory?.path ?? App.dataPath)}${Platform.pathSeparator}auth.json',
+    '${(_directoryOverride?.path ?? debugDirectory?.path ?? App.dataPath)}${Platform.pathSeparator}auth.json',
   );
 
   static Future<Map<String, dynamic>?> _readFile() async {
