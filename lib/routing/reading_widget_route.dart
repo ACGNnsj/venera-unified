@@ -34,6 +34,26 @@ String readingWidgetComicUri(
   kind: kind,
 );
 
+String? readingWidgetSafeSourceKey(Comic comic) {
+  try {
+    return comic.sourceKey;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Returns true when the comic's source is masked by ContentGuard (blur or hide)
+/// so unaltered cover artwork is never published to the home screen.
+bool isReadingWidgetCoverMasked(Comic comic) {
+  final sourceKey = readingWidgetSafeSourceKey(comic);
+  if (sourceKey == null) return false;
+  try {
+    return ContentGuard().shouldMask(sourceKey);
+  } catch (_) {
+    return true;
+  }
+}
+
 /// Evaluates source visibility, content guard, and personal keyword hide rules
 /// before exposing a comic on a home-screen widget or reopening it from one.
 bool isReadingWidgetComicVisible(Comic comic) {
@@ -44,9 +64,11 @@ bool isReadingWidgetComicVisible(Comic comic) {
     final hasLocal =
         comic is LocalComic || LocalManager().find(comic.id, type) != null;
     if (!hasLocal && source == null) return false;
+    final sourceKey = readingWidgetSafeSourceKey(comic);
     final guard = ContentGuard();
-    if (guard.strength == ContentMaskStrength.hide &&
-        guard.shouldMask(comic.sourceKey)) {
+    if (sourceKey != null &&
+        guard.strength == ContentMaskStrength.hide &&
+        guard.shouldMask(sourceKey)) {
       return false;
     }
     if (!comicKeywordFilteringEnabled(
@@ -62,7 +84,7 @@ bool isReadingWidgetComicVisible(Comic comic) {
       subtitle: comic.subtitle,
       description: comic.description,
       tags: comic.tags ?? const [],
-      comicId: '${comic.sourceKey}@${comic.id}',
+      comicId: sourceKey == null ? comic.id : '$sourceKey@${comic.id}',
     );
     return match == null || match.rule.action != KeywordRuleAction.hide;
   } catch (_) {
@@ -91,7 +113,7 @@ bool isReadingWidgetLocalReadable(LocalComic comic) {
     if (comic.comicType == ComicType.local) {
       return comic.coverFile.parent.existsSync();
     }
-    return comic.downloadedChapters.isNotEmpty &&
+    return (comic.chapters == null || comic.downloadedChapters.isNotEmpty) &&
         comic.coverFile.parent.existsSync();
   } catch (_) {
     return false;
@@ -171,6 +193,9 @@ Future<bool> handleReadingWidgetLink(
       mainContext.showMessage(message: 'This comic is no longer available'.tl);
     }
 
+    appNavigation.rootNavigatorKey.currentState?.popUntil(
+      (route) => route.isFirst,
+    );
     mainContext.to(
       () => switch (target.kind) {
         ReadingWidgetKind.history => const HistoryPage(),
