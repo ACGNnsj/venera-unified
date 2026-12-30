@@ -26,38 +26,32 @@ void main() {
     expect(socks?.url, 'socks5://127.0.0.1:1080');
   });
 
-  test(
-    'Apple validates proxy URL, defaults ports, and decodes credentials',
-    () {
-      final httpDefault = webviewProxyRule(
-        'proxy.example.com',
-        isAndroid: false,
-        isApple: true,
-      );
-      expect(httpDefault?.url, 'http://proxy.example.com:80');
-      expect(httpDefault?.username, isNull);
-      expect(httpDefault?.password, isNull);
+  test('Apple validates proxy URL and defaults omitted ports', () {
+    final httpDefault = webviewProxyRule(
+      'proxy.example.com',
+      isAndroid: false,
+      isApple: true,
+    );
+    expect(httpDefault?.url, 'http://proxy.example.com:80');
 
-      final socksDefault = webviewProxyRule(
-        'socks5://proxy.example.com',
-        isAndroid: false,
-        isApple: true,
-      );
-      expect(socksDefault?.url, 'socks5://proxy.example.com:1080');
+    final socksDefault = webviewProxyRule(
+      'socks5://proxy.example.com',
+      isAndroid: false,
+      isApple: true,
+    );
+    expect(socksDefault?.url, 'socks5://proxy.example.com:1080');
 
-      final auth = webviewProxyRule(
-        'http://alice:p%40ss%3A1@127.0.0.1:8080/',
-        isAndroid: false,
-        isApple: true,
-      );
-      expect(auth?.url, 'http://127.0.0.1:8080');
-      expect(auth?.username, 'alice');
-      expect(auth?.password, 'p@ss:1');
-    },
-  );
+    final explicit = webviewProxyRule(
+      'http://127.0.0.1:8080/',
+      isAndroid: false,
+      isApple: true,
+    );
+    expect(explicit?.url, 'http://127.0.0.1:8080');
+  });
 
-  test('Apple rejects malformed or unsupported proxy URLs', () {
+  test('Apple rejects malformed, authenticated, or unsupported proxy URLs', () {
     for (final invalid in [
+      'http://alice:pass@127.0.0.1:8080',
       'socks4://127.0.0.1:1080',
       'http://127.0.0.1:0',
       'http://127.0.0.1:7890/path',
