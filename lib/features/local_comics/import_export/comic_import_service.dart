@@ -26,6 +26,7 @@ import 'comic_copy_metadata.dart';
 import 'comic_copy_record.dart';
 import 'cbz.dart';
 import 'comic_collection_archive.dart';
+import 'pdf_import.dart';
 
 part 'comic_import_service_sources.dart';
 part 'comic_import_service_copies.dart';
@@ -174,16 +175,28 @@ class ComicImportResult {
   final List<PendingComicCopy> pendingCopies;
 }
 
+typedef ArchivePdfImporter = Future<LocalComic> Function(
+  File file, {
+  Future<void> Function(LocalComic comic)? registerComic,
+});
+
+Future<LocalComic> _defaultArchivePdfImporter(
+  File file, {
+  Future<void> Function(LocalComic comic)? registerComic,
+}) => PdfComicImporter.import(file, registerComic: registerComic);
+
 /// Resolves dependencies only after data/storage admission, then keeps the same
 /// local manager throughout scanning, copying, registration and compensation.
 class ComicImportService {
   const ComicImportService({
     required this.localManager,
     required this.favoritesManager,
+    this.importPdf = _defaultArchivePdfImporter,
   });
 
   final LocalManager Function() localManager;
   final FavoritesStore Function() favoritesManager;
+  final ArchivePdfImporter importPdf;
 
   Future<ComicImportResult> archives(
     Directory directory, {
@@ -261,6 +274,7 @@ class ComicImportService {
       manager,
       favoritesManager,
       recovery,
+      importPdf,
     );
     try {
       return await action(operation);
@@ -298,13 +312,20 @@ class ComicImportService {
 }
 
 class ComicImportOperation {
-  ComicImportOperation._(this._manager, this._favoritesManager, this._recovery);
+  ComicImportOperation._(
+    this._manager,
+    this._favoritesManager,
+    this._recovery,
+    this._importPdf,
+  );
 
   final LocalManager _manager;
 
   final FavoritesStore Function() _favoritesManager;
 
   final bool _recovery;
+
+  final ArchivePdfImporter _importPdf;
 
   bool _active = true;
 
@@ -329,7 +350,7 @@ class ComicImportOperation {
           ? await inspectComicArchive(source, limits: limits)
           : null;
       checkStop?.call();
-      final children = index?.cbzFiles;
+      final children = index?.volumeFiles;
       if (children == null) {
         await CBZ.import(
           source,
@@ -348,6 +369,14 @@ class ComicImportOperation {
           checkStop?.call();
           final child = File(path.join(workspace.path, name));
           try {
+            if (path.extension(name).toLowerCase() == '.pdf') {
+              await _importPdf(
+                child,
+                registerComic: (comic) => _registerComic(comic, folder: folder),
+              );
+              count++;
+              continue;
+            }
             final remaining = ComicArchiveLimits(
               maxEntries: entriesLeft,
               maxExpandedBytes: bytesLeft,

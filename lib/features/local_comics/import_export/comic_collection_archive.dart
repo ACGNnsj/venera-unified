@@ -27,12 +27,21 @@ class ComicArchiveIndex {
 
   /// Only an archive of CBZ files at its root or in one common outer folder.
   /// Image/chapter archives keep their existing single-comic interpretation.
-  List<String>? get cbzFiles {
+  List<String>? get cbzFiles => _volumeFiles(const {'.cbz'});
+
+  /// An archive of standalone comic volumes (CBZ and/or PDF) at its root or in
+  /// one common outer folder. Image/chapter archives keep their existing
+  /// single-comic interpretation.
+  List<String>? get volumeFiles => _volumeFiles(const {'.cbz', '.pdf'});
+
+  List<String>? _volumeFiles(Set<String> extensions) {
     final visible = files
         .where((name) => !p.split(name).any(isIgnoredComicStorageEntry))
         .toList();
     if (visible.isEmpty ||
-        visible.any((name) => p.extension(name).toLowerCase() != '.cbz')) {
+        visible.any(
+          (name) => !extensions.contains(p.extension(name).toLowerCase()),
+        )) {
       return null;
     }
     final parts = visible.map(p.split).toList();
