@@ -29,6 +29,7 @@ import 'package:venera_unified/foundation/favorite_item.dart';
 import 'package:venera_unified/foundation/favorites_store_scope.dart';
 import 'package:venera_unified/features/local_comics/import_export/import_export.dart';
 import 'package:venera_unified/routing/comic_archive_navigation.dart';
+import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
@@ -211,6 +212,19 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             );
           },
         ),
+        if (selectedComics.isNotEmpty)
+          MenuEntry(
+            icon: Icons.library_books_outlined,
+            text: "Add to collection".tl,
+            onClick: () {
+              if (!currentSelection()) return;
+              setState(() {
+                multiSelectMode = false;
+                selectedComics.clear();
+              });
+              showAddToCollectionDialog(context, selection);
+            },
+          ),
         if (selectedComics.length == 1)
           MenuEntry(
             icon: Icons.folder_open,
@@ -499,9 +513,8 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
                 MenuEntry(
                   icon: Icons.watch_later_outlined,
                   text:
-                      FavoritesStoreScope.read(
-                        context,
-                      ).isInReadLater(c.id, (c as LocalComic).comicType)
+                      FavoritesStoreScope.read(context)
+                          .isInReadLater(c.id, (c as LocalComic).comicType)
                       ? 'Remove from read later'.tl
                       : 'Read later'.tl,
                   onClick: () async {
