@@ -92,9 +92,12 @@ extension _ReaderSettingsMobile on _ReaderSettingsState {
         preference: ReaderPreferences.longPressAction,
         optionTranslation: {
           'zoom': 'Zoom image'.tl,
+          'menu': 'Image actions'.tl,
           'autoReading': 'Start or stop automatic reading'.tl,
           'none': 'No action'.tl,
         },
+        help: 'Hold an image still for 0.7 seconds, then release to open the menu. Swipe to cancel. On desktop, right-click the image.'
+            .tl,
         onChanged: () {
           _setState(() {});
           widget.onChanged?.call('longPressAction');
@@ -103,6 +106,23 @@ extension _ReaderSettingsMobile on _ReaderSettingsState {
         comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
         useDeviceSettings: useDeviceSpecificSettings,
       ).toSliver(),
+      SliverAnimatedVisibility(
+        visible:
+            App.isMobile && _value(ReaderPreferences.longPressAction) == 'menu',
+        child: SwitchSetting.reader(
+          title: 'Vibrate on image long press'.tl,
+          subtitle:
+              'Feel a light vibration when you can release to open the menu.'
+                  .tl,
+          preference: ReaderPreferences.imageMenuHaptics,
+          onChanged: () {
+            widget.onChanged?.call('imageMenuHaptics');
+          },
+          comicId: isEnabledSpecificSettings ? widget.comicId : null,
+          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+          useDeviceSettings: useDeviceSpecificSettings,
+        ),
+      ),
       SliverAnimatedVisibility(
         visible: _value(ReaderPreferences.longPressAction) == 'zoom',
         child: SelectSetting.reader(
@@ -160,9 +180,8 @@ extension _ReaderSettingsMobile on _ReaderSettingsState {
         visible: _isVerticalFlowMode,
         child: SwitchSetting.reader(
           title: 'Crop white side borders'.tl,
-          subtitle:
-              'Only changes Continuous and Waterfall display. Original images are kept.'
-                  .tl,
+          subtitle: 'Only changes Continuous and Waterfall display. Original images are kept.'
+              .tl,
           preference: ReaderPreferences.cropWhiteBorders,
           onChanged: () => widget.onChanged?.call('cropWhiteBorders'),
           comicId: isEnabledSpecificSettings ? widget.comicId : null,
@@ -172,9 +191,8 @@ extension _ReaderSettingsMobile on _ReaderSettingsState {
       ),
       SwitchSetting.reader(
         title: 'Page margin'.tl,
-        subtitle:
-            'Continuous mode keeps pages connected; margins stay beside the reading area.'
-                .tl,
+        subtitle: 'Continuous mode keeps pages connected; margins stay beside the reading area.'
+            .tl,
         preference: ReaderPreferences.readerPageMarginEnabled,
         onChanged: () {
           _setState(() {});
@@ -219,9 +237,8 @@ extension _ReaderSettingsMobile on _ReaderSettingsState {
             _value(ReaderPreferences.splitDualPage) == true,
         child: SwitchSetting.reader(
           title: 'Swap split dual page order'.tl,
-          subtitle:
-              'Turn this on when the split page order does not match the reading direction'
-                  .tl,
+          subtitle: 'Turn this on when the split page order does not match the reading direction'
+              .tl,
           preference: ReaderPreferences.splitDualPageInvert,
           onChanged: () {
             widget.onChanged?.call('splitDualPageInvert');
@@ -235,9 +252,8 @@ extension _ReaderSettingsMobile on _ReaderSettingsState {
         visible: _usesMode((mode) => mode == 'continuousTopToBottom'),
         child: SelectSetting.reader(
           title: 'Split wide pages'.tl,
-          help:
-              'Cuts a landscape page, usually two pages scanned as one, down the middle and stacks the halves so each fills the screen width. For comics read right to left, choose "Right half on top".'
-                  .tl,
+          help: 'Cuts a landscape page, usually two pages scanned as one, down the middle and stacks the halves so each fills the screen width. For comics read right to left, choose "Right half on top".'
+              .tl,
           preference: ReaderPreferences.splitWidePages,
           optionTranslation: {
             'off': 'Off'.tl,

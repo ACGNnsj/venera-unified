@@ -229,7 +229,13 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   const SettingsSearchEntry(
     'Long press action',
     1,
-    keywords: ['gesture', 'zoom'],
+    keywords: ['gesture', 'zoom', 'image actions', 'right-click'],
+  ),
+  SettingsSearchEntry(
+    'Vibrate on image long press',
+    1,
+    keywords: const ['haptics', 'vibration', '震动', '振动', '震動', '振動'],
+    visible: () => App.isMobile,
   ),
   const SettingsSearchEntry(
     'Long press zoom position',

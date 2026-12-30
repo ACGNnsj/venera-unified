@@ -26,6 +26,7 @@ import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
 import 'reader_page_types.dart';
 import 'reader_page_state.dart';
 import 'reader_page_state_helpers.dart';
@@ -81,9 +82,8 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
           : mode.isWaterfall
           ? ReaderDiagnosticMode.waterfall
           : ReaderDiagnosticMode.continuous,
-      processingEnabled: GlobalPreferenceStore(
-        appdata.settings,
-      ).read(ImageProcessingPreferences.enabled),
+      processingEnabled: GlobalPreferenceStore(appdata.settings)
+          .read(ImageProcessingPreferences.enabled),
       appVersion: App.buildVersion,
       refreshRate: View.of(context).display.refreshRate,
     );
@@ -345,7 +345,8 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
         preferences.enableDoubleTapToZoom == settings.enableDoubleTapToZoom &&
         preferences.enableTapToTurnPages == settings.enableTapToTurnPages &&
         preferences.reverseTapToTurnPages == settings.reverseTapToTurnPages &&
-        preferences.longPressAction == settings.longPressAction;
+        preferences.longPressAction == settings.longPressAction &&
+        preferences.imageMenuHaptics == settings.imageMenuHaptics;
     bool current() => targetCurrent() && (route?.isCurrent ?? true);
     void turn(bool forward) {
       if (current() && viewport != null && !content.isLoading) {
@@ -371,6 +372,7 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
           settings.enableTapToTurnPages,
           settings.reverseTapToTurnPages,
           settings.longPressAction,
+          settings.imageMenuHaptics,
         ),
         ids,
         titles,
