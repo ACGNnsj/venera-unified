@@ -62,6 +62,7 @@ void main() {
     required Object identity,
     required List<String> calls,
     required bool haptics,
+    bool? isMobileOverride,
   }) {
     final viewport = _TestViewport();
     return MaterialApp(
@@ -109,6 +110,7 @@ void main() {
             toggleMenu: () => calls.add('menu'),
             openSettings: () {},
             openChapters: () {},
+            isMobileOverride: isMobileOverride,
             child: const SizedBox.expand(),
           ),
         ),
@@ -193,7 +195,29 @@ void main() {
       final changes = ValueNotifier(0);
       addTearDown(changes.dispose);
 
-      // Disabled: no haptic.
+      // Enabled on mobile: fires lightImpact once when ready.
+      await tester.pumpWidget(
+        buildDetector(
+          work: work,
+          changes: changes,
+          identity: Object(),
+          calls: [],
+          haptics: true,
+          isMobileOverride: true,
+        ),
+      );
+      final g0 = await tester.startGesture(const Offset(400, 300));
+      await tester.pump(const Duration(milliseconds: 750));
+      expect(impacts, ['HapticFeedbackType.lightImpact']);
+      await g0.up();
+      await tester.pumpAndSettle();
+
+      // Dismiss the opened menu before testing disabled haptics.
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      impacts.clear();
+
+      // Disabled on mobile: no haptic.
       await tester.pumpWidget(
         buildDetector(
           work: work,
@@ -201,6 +225,7 @@ void main() {
           identity: Object(),
           calls: [],
           haptics: false,
+          isMobileOverride: true,
         ),
       );
       final g1 = await tester.startGesture(const Offset(400, 300));

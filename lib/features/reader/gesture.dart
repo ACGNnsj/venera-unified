@@ -32,6 +32,7 @@ class ReaderGestureDetector extends StatefulWidget {
     required this.toggleMenu,
     required this.openSettings,
     required this.openChapters,
+    this.isMobileOverride,
     required this.child,
   });
   final ImageWork imageWork;
@@ -41,6 +42,8 @@ class ReaderGestureDetector extends StatefulWidget {
   final bool Function() isMenuOpen;
   final bool Function() isMenuLocked;
   final VoidCallback toggleMenu, openSettings, openChapters;
+  @visibleForTesting
+  final bool? isMobileOverride;
   final Widget child;
   @override
   State<ReaderGestureDetector> createState() => ReaderGestureDetectorState();
@@ -59,7 +62,7 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
   List<ReaderDragListener> _drag = [];
   ReaderGestureRequest? _sequence, _tapTarget;
   ({ReaderGestureRequest request, Offset global, Offset local})? _pendingTap;
-  Timer? _tapTimer, _longPressTimer;
+  Timer? _tapTimer, _longPressTimer, _imageMenuTimer;
   VoidCallback? _releasePause, _releaseZoom;
   int? _primaryPointer;
   Offset _movement = Offset.zero;
@@ -69,6 +72,8 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
   bool _longPressUsed = false, _ignoreNextTap = false, _inactive = false;
 
   void _cancelImageMenu() {
+    _imageMenuTimer?.cancel();
+    _imageMenuTimer = null;
     _imageMenuOrigin = null;
     _imageMenuReady = false;
   }
@@ -274,64 +279,73 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
         event.kind != PointerDeviceKind.mouse;
     if (isImageMenu) {
       _imageMenuOrigin = event.position;
-    }
-    _longPressTimer = Timer(
-      isImageMenu ? _imageMenuDelay : _longPressDelay,
-      () {
-        _longPressTimer = null;
+      _imageMenuTimer = Timer(_imageMenuDelay, () {
+        _imageMenuTimer = null;
         if (!_accepts(request)) {
           _retire();
           return;
         }
-        if (_primaryPointer != event.pointer || _pointers.length != 1) return;
-        if (isImageMenu) {
-          if (_imageMenuOrigin == null ||
-              _movement.distanceSquared > _imageMenuSlopSquared ||
-              widget.isMenuLocked()) {
-            return;
-          }
-          // A held finger can still start a swipe. Only commit on release.
-          cancelPendingTap();
-          _longPressUsed = true;
-          _imageMenuReady = true;
-          if (App.isMobile && request.preferences.imageMenuHaptics) {
-            unawaited(HapticFeedback.lightImpact().catchError((Object _) {}));
-          }
+        if (_primaryPointer != event.pointer ||
+            _pointers.length != 1 ||
+            _drag.isNotEmpty ||
+            _imageMenuOrigin == null ||
+            _movement.distanceSquared > _imageMenuSlopSquared ||
+            widget.isMenuLocked()) {
           return;
         }
+        // A held finger can still start a swipe. Only commit on release.
         cancelPendingTap();
         _longPressUsed = true;
-        if (_movement.distanceSquared < _distanceSquared) {
-          switch (request.preferences.longPressAction) {
-            case 'zoom':
-              final viewport = request.viewport;
-              if (viewport != null) {
-                _releaseZoom = () => viewport.handleLongPressUp(_lastPosition);
-                viewport.handleLongPressDown(event.position);
-              }
-            case 'autoReading':
-              request.toggleAutomaticReading();
+        _imageMenuReady = true;
+        if ((widget.isMobileOverride ?? App.isMobile) &&
+            request.preferences.imageMenuHaptics) {
+          unawaited(HapticFeedback.lightImpact().catchError((Object _) {}));
+        }
+      });
+    }
+    _longPressTimer = Timer(_longPressDelay, () {
+      _longPressTimer = null;
+      if (!_accepts(request)) {
+        _retire();
+        return;
+      }
+      if (_primaryPointer != event.pointer || _pointers.length != 1) return;
+      if (_movement.distanceSquared < _distanceSquared) {
+        if (isImageMenu) return;
+        cancelPendingTap();
+        _longPressUsed = true;
+        switch (request.preferences.longPressAction) {
+          case 'zoom':
+            final viewport = request.viewport;
+            if (viewport != null) {
+              _releaseZoom = () => viewport.handleLongPressUp(_lastPosition);
+              viewport.handleLongPressDown(event.position);
+            }
+          case 'autoReading':
+            request.toggleAutomaticReading();
+        }
+      } else {
+        cancelPendingTap();
+        _cancelImageMenu();
+        _longPressUsed = true;
+        final generation = _generation;
+        _drag = List.of(_dragListeners);
+        for (final listener in List.of(_drag)) {
+          if (generation != _generation) return;
+          if (!_accepts(request)) {
+            _retire();
+            return;
           }
-        } else {
-          final generation = _generation;
-          _drag = List.of(_dragListeners);
-          for (final listener in List.of(_drag)) {
-            if (generation != _generation) return;
-            if (!_accepts(request)) {
-              _retire();
-              return;
-            }
-            if (!_dragListeners.contains(listener)) continue;
-            listener.onStart?.call(event.position);
-            if (generation == _generation &&
-                _accepts(request) &&
-                _dragListeners.contains(listener)) {
-              listener.onMove?.call(_movement);
-            }
+          if (!_dragListeners.contains(listener)) continue;
+          listener.onStart?.call(event.position);
+          if (generation == _generation &&
+              _accepts(request) &&
+              _dragListeners.contains(listener)) {
+            listener.onMove?.call(_movement);
           }
         }
-      },
-    );
+      }
+    });
   }
 
   void _onMove(PointerMoveEvent event) {
@@ -347,8 +361,6 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
       if (_imageMenuOrigin != null &&
           _movement.distanceSquared > _imageMenuSlopSquared) {
         _cancelImageMenu();
-        _longPressTimer?.cancel();
-        _longPressTimer = null;
       }
     }
     for (final listener in List.of(_drag)) {
