@@ -423,7 +423,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       final korean = appLocale.languageCode == 'ko';
       font = korean ? 'Noto Sans CJK KR' : 'Noto Sans CJK';
       fallback = [
-        if (korean) ...['Noto Sans KR', 'Malgun Gothic', '맑은 고딕'],
+        if (korean) 'Noto Sans KR',
+        if (korean) 'Malgun Gothic',
+        if (korean) '맑은 고딕',
         'Segoe UI',
         'Noto Sans SC',
         'Noto Sans TC',
