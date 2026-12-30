@@ -57,8 +57,12 @@ void main() {
     }
   });
 
-  test('bundled dictionaries cover both registered Chinese languages', () {
-    expect(AppTranslation.translations.keys.toSet(), {'zh_CN', 'zh_TW'});
+  test('bundled dictionaries cover all non-English registered languages', () {
+    expect(AppTranslation.translations.keys.toSet(), {
+      'zh_CN',
+      'zh_TW',
+      'ko_KR',
+    });
   });
 
   test('switching languages translates confirmation and preserves fallback', () {
@@ -67,6 +71,7 @@ void main() {
     for (final (language, expected) in [
       ('zh-CN', '下载备份会覆盖本地修改，是否继续？'),
       ('zh-TW', '下載備份會覆寫本機修改，是否繼續？'),
+      ('ko-KR', '다운로드한 백업이 로컬 변경 사항을 덮어씁니다. 계속하시겠습니까?'),
       ('en-US', confirmation),
       ('zh-CN', '下载备份会覆盖本地修改，是否继续？'),
     ]) {
@@ -81,7 +86,7 @@ void main() {
       '@a and @amount: @a / @unknown'.tlParams({'a': '@amount', 'amount': 10}),
       '@amount and 10: @amount / @unknown',
     );
-    for (final language in ['zh-CN', 'zh-TW', 'en-US']) {
+    for (final language in ['zh-CN', 'zh-TW', 'en-US', 'ko-KR']) {
       appdata.settings['language'] = language;
       expect('Page @page'.tlParams({'page': 12}), isNot(contains('@page')));
       expect('Page @page'.tlParams({'page': 12}), contains('12'));

@@ -15,7 +15,13 @@ void main() {
   test(
     'language registry keeps IDs, options, locales and resource keys aligned',
     () {
-      expect(AppLanguage.preferenceIds, ['system', 'zh-CN', 'zh-TW', 'en-US']);
+      expect(AppLanguage.preferenceIds, [
+        'system',
+        'zh-CN',
+        'zh-TW',
+        'en-US',
+        'ko-KR',
+      ]);
       expect(AppLanguage.options.keys, AppLanguage.preferenceIds);
       expect(
         AppLanguage.supportedLocales,
@@ -23,7 +29,7 @@ void main() {
       );
       expect(
         AppLanguage.values.map((language) => language.translationKey).toSet(),
-        {'zh_CN', 'zh_TW', 'en_US'},
+        {'zh_CN', 'zh_TW', 'en_US', 'ko_KR'},
       );
       for (final language in AppLanguage.values) {
         expect(resolveAppLanguage(language.preference, const []), language);
@@ -53,6 +59,11 @@ void main() {
     test('en-US selects English', () {
       appdata.settings['language'] = 'en-US';
       expect(appLocale, const Locale('en'));
+    });
+
+    test('ko-KR selects Korean', () {
+      appdata.settings['language'] = 'ko-KR';
+      expect(appLocale, const Locale('ko', 'KR'));
     });
 
     test('explicit choice overrides the reported system locale', () {
@@ -170,6 +181,25 @@ void main() {
         name: 'en-GB: English',
         system: [const Locale('en', 'GB')],
         expected: const Locale('en'),
+      ),
+      (
+        name: 'ko-KR: Korean',
+        system: [const Locale('ko', 'KR')],
+        expected: const Locale('ko', 'KR'),
+      ),
+      (
+        name: 'ko without region: Korean',
+        system: [const Locale('ko')],
+        expected: const Locale('ko', 'KR'),
+      ),
+      (
+        name: 'Korean regional variant wins before English',
+        system: [
+          const Locale('fr'),
+          const Locale('ko', 'US'),
+          const Locale('en'),
+        ],
+        expected: const Locale('ko', 'KR'),
       ),
       (
         name: 'non zh/en language falls back to English',
