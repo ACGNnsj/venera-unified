@@ -230,9 +230,9 @@ class _DoubleLineSelectSettingsState
                     builder: (context) {
                       return ContentDialog(
                         title: "Help".tl,
-                        content: Text(
-                          widget.help!,
-                        ).paddingHorizontal(16).fixWidth(double.infinity),
+                        content: Text(widget.help!)
+                            .paddingHorizontal(16)
+                            .fixWidth(double.infinity),
                         actions: [
                           Button.filled(
                             onPressed: context.pop,
@@ -339,9 +339,9 @@ class _EndSelectorSelectSettingState
                     builder: (context) {
                       return ContentDialog(
                         title: "Help".tl,
-                        content: Text(
-                          widget.help!,
-                        ).paddingHorizontal(16).fixWidth(double.infinity),
+                        content: Text(widget.help!)
+                            .paddingHorizontal(16)
+                            .fixWidth(double.infinity),
                         actions: [
                           Button.filled(
                             onPressed: context.pop,
