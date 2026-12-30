@@ -353,8 +353,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       unawaited(FollowUpdateBackground.trigger());
     }
     if (!App.isMobile ||
-        !GlobalPreferenceStore(appdata.settings)
-            .read(AppPreferences.authorizationRequired)) {
+        !GlobalPreferenceStore(
+          appdata.settings,
+        ).read(AppPreferences.authorizationRequired)) {
       return;
     }
     if (state == AppLifecycleState.inactive && hideContentOverlay == null) {
@@ -419,12 +420,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     String? font;
     List<String>? fallback;
     if (App.isLinux || App.isWindows) {
-      final korean = appLocale.languageCode == 'ko';
-      font = korean ? 'Noto Sans CJK KR' : 'Noto Sans CJK';
+      font = 'Noto Sans CJK';
       fallback = [
-        if (korean) 'Noto Sans KR',
-        if (korean) 'Malgun Gothic',
-        if (korean) '맑은 고딕',
         'Segoe UI',
         'Noto Sans SC',
         'Noto Sans TC',
@@ -486,8 +483,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       );
     }
     Widget home;
-    if (GlobalPreferenceStore(appdata.settings)
-        .read(AppPreferences.authorizationRequired)) {
+    if (GlobalPreferenceStore(
+      appdata.settings,
+    ).read(AppPreferences.authorizationRequired)) {
       home = AuthPage(
         onSuccessfulAuth: () {
           appNavigation.rootContext.toReplacement(
@@ -520,9 +518,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           navigatorKey: appNavigation.rootNavigatorKey,
           navigatorObservers: [_updateCompletion.rootObserver],
           darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),
-          themeMode: switch (GlobalPreferenceStore(appdata.settings)
-              .appearance
-              .themeMode) {
+          themeMode: switch (GlobalPreferenceStore(
+            appdata.settings,
+          ).appearance.themeMode) {
             'light' => ThemeMode.light,
             'dark' => ThemeMode.dark,
             _ => ThemeMode.system,
@@ -559,9 +557,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               /// chrome (app bars, menus, rails) is laid out for.
               final mediaQuery = MediaQuery.of(context);
               final systemScale = mediaQuery.textScaler.scale(1.0);
-              final userScale = GlobalPreferenceStore(appdata.settings)
-                  .appearance
-                  .uiFontScale;
+              final userScale = GlobalPreferenceStore(
+                appdata.settings,
+              ).appearance.uiFontScale;
               final effectiveScale = effectiveTextScale(systemScale, userScale);
               if (systemScale != effectiveScale) {
                 widget = MediaQuery(
