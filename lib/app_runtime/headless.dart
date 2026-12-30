@@ -1,7 +1,9 @@
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -44,10 +46,10 @@ Future<void> runHeadlessMode(List<String> args) async {
         App.cachePath = storage.paths.cache;
       } else {
         final resolved = await App.resolveWindowsSystemStoragePaths();
-        storage.useSystem(
-          (data: resolved.dataPath, cache: resolved.cachePath),
-          recovering: mode == PortableMode.disabled,
-        );
+        storage.useSystem((
+          data: resolved.dataPath,
+          cache: resolved.cachePath,
+        ), recovering: mode == PortableMode.disabled);
         App.dataPath = resolved.dataPath;
         App.cachePath = resolved.cachePath;
       }
@@ -98,9 +100,8 @@ Future<void> runHeadlessMode(List<String> args) async {
         break;
       case HeadlessCommand.updateSubscribe:
         commandExitCode = await runHeadlessSubscriptionCommand(
-          folder: GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.followUpdatesFolder),
+          folder: GlobalPreferenceStore(appdata.settings)
+              .read(FavoritePreferences.followUpdatesFolder),
           selected: request.comic,
           updateSelected: _updateSelectedSubscription,
           updateAll: (folder) => updateFolder(folder, true).map(

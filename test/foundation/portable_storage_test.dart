@@ -200,9 +200,8 @@ void main() {
     'copyFrom rejects corrupt SQLite database without publishing profile',
     () async {
       writeValidAppdata(systemData);
-      File(
-        p.join(systemData.path, 'history.db'),
-      ).writeAsStringSync('not a valid sqlite database');
+      File(p.join(systemData.path, 'history.db'))
+          .writeAsStringSync('not a valid sqlite database');
       final storage = PortableStorage(appDir);
       storage.select(PortableMode.copy);
 
