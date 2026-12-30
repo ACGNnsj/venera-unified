@@ -177,6 +177,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     );
   }
 
+  void _exitSelection() => setState(() {
+    multiSelectMode = false;
+    selectedComics.clear();
+  });
+
   Widget buildMultiSelectMenu() {
     final selection = selectedComics.keys.toList();
     bool currentSelection() =>
@@ -213,17 +218,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
           },
         ),
         if (selectedComics.isNotEmpty)
-          MenuEntry(
-            icon: Icons.library_books_outlined,
-            text: "Add to collection".tl,
-            onClick: () {
-              if (!currentSelection()) return;
-              setState(() {
-                multiSelectMode = false;
-                selectedComics.clear();
-              });
-              showAddToCollectionDialog(context, selection);
-            },
+          addToCollectionMenuEntry(
+            context,
+            targetComics: selection,
+            isCurrent: currentSelection,
+            onExitSelection: _exitSelection,
           ),
         if (selectedComics.length == 1)
           MenuEntry(
@@ -248,20 +247,11 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
             },
           ),
         if (selectedComics.isNotEmpty)
-          MenuEntry(
-            icon: Icons.cloud_upload_outlined,
-            text: "Archive to WebDAV".tl,
-            onClick: () {
-              if (!currentSelection()) return;
-              archiveComics(selection).then((value) {
-                if (value && currentSelection()) {
-                  setState(() {
-                    multiSelectMode = false;
-                    selectedComics.clear();
-                  });
-                }
-              });
-            },
+          archiveComicsMenuEntry(
+            targetComics: selection,
+            isCurrent: currentSelection,
+            archive: archiveComics,
+            onExitSelection: _exitSelection,
           ),
         if (selectedComics.isNotEmpty)
           rebuildChapterIndexMenuEntry(

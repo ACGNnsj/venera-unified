@@ -273,3 +273,38 @@ MenuEntry rebuildChapterIndexMenuEntry(
 Widget buildLocalChapterIndexMenuButton(BuildContext context) {
   return MenuButton(entries: [rebuildChapterIndexMenuEntry(context)]);
 }
+
+MenuEntry addToCollectionMenuEntry(
+  BuildContext context, {
+  required List<LocalComic> targetComics,
+  required bool Function() isCurrent,
+  required VoidCallback onExitSelection,
+}) {
+  return MenuEntry(
+    icon: Icons.library_books_outlined,
+    text: 'Add to collection'.tl,
+    onClick: () {
+      if (!isCurrent()) return;
+      onExitSelection();
+      showAddToCollectionDialog(context, targetComics);
+    },
+  );
+}
+
+MenuEntry archiveComicsMenuEntry({
+  required List<LocalComic> targetComics,
+  required bool Function() isCurrent,
+  required Future<bool> Function(List<LocalComic>) archive,
+  required VoidCallback onExitSelection,
+}) {
+  return MenuEntry(
+    icon: Icons.cloud_upload_outlined,
+    text: 'Archive to WebDAV'.tl,
+    onClick: () {
+      if (!isCurrent()) return;
+      archive(targetComics).then((value) {
+        if (value && isCurrent()) onExitSelection();
+      });
+    },
+  );
+}
