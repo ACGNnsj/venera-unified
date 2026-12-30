@@ -22,8 +22,17 @@ class _SingleBottomNaviWidget extends StatefulWidget {
 class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
     with SingleTickerProviderStateMixin {
   late AnimationController controller;
+  late final _tooltipKey = GlobalKey<TooltipState>();
 
   bool isHovering = false;
+
+  void _onOhosTooltipTriggered() {
+    // Flutter OH skips haptics in Feedback.forLongPress. Match Android's
+    // single pulse when the tooltip first opens.
+    if (_tooltipKey.currentState?.ensureTooltipVisible() == true) {
+      HapticFeedback.vibrate().ignore();
+    }
+  }
 
   @override
   void dispose() {
@@ -98,60 +107,75 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
           maxContentWidth - iconSize - 4,
         );
         final showLabel = labelValue > 0 && availableLabelWidth >= 16;
+        final tooltipTheme = App.isOhos ? TooltipTheme.of(context) : null;
+        final useOhosFeedback =
+            tooltipTheme != null &&
+            tooltipTheme.enableFeedback != false &&
+            (tooltipTheme.triggerMode ?? TooltipTriggerMode.longPress) ==
+                TooltipTriggerMode.longPress;
 
-        return Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Container(
-                width: math.min(64.0, maxContentWidth),
-                height: 28,
-                decoration: BoxDecoration(
-                  borderRadius: const BorderRadius.all(Radius.circular(32)),
-                  color: isHovering
-                      ? colorScheme.surfaceContainer
-                      : Colors.transparent,
+        return Tooltip(
+          key: useOhosFeedback ? _tooltipKey : null,
+          message: widget.entry.label,
+          excludeFromSemantics: true,
+          enableFeedback: useOhosFeedback ? false : null,
+          onTriggered: useOhosFeedback ? _onOhosTooltipTriggered : null,
+          child: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Container(
+                  width: math.min(64.0, maxContentWidth),
+                  height: 28,
+                  decoration: BoxDecoration(
+                    borderRadius: const BorderRadius.all(Radius.circular(32)),
+                    color: isHovering
+                        ? colorScheme.surfaceContainer
+                        : Colors.transparent,
+                  ),
                 ),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: maxContentWidth),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      widget.enabled
-                          ? widget.entry.activeIcon
-                          : widget.entry.icon,
-                      size: iconSize,
-                      color: contentColor,
-                      semanticLabel: showLabel ? null : widget.entry.label,
-                    ),
-                    if (showLabel) ...[
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            maxWidth: availableLabelWidth,
-                          ),
-                          child: Text(
-                            widget.entry.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: contentColor.withValues(alpha: labelValue),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxContentWidth),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        widget.enabled
+                            ? widget.entry.activeIcon
+                            : widget.entry.icon,
+                        size: iconSize,
+                        color: contentColor,
+                        semanticLabel: showLabel ? null : widget.entry.label,
+                      ),
+                      if (showLabel) ...[
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: availableLabelWidth,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            softWrap: false,
+                            child: Text(
+                              widget.entry.label,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: contentColor.withValues(
+                                  alpha: labelValue,
+                                ),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: false,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
