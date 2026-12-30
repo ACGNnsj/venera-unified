@@ -114,6 +114,7 @@ class ReadingWidgetService with WidgetsBindingObserver {
     LocalManager().addListener(onDataChanged);
     LocalFavoritesManager().addListener(onDataChanged);
     ComicSourceManager().addListener(onDataChanged);
+    SourceVisibility.instance.addListener(onDataChanged);
     appdata.settings.addListener(onDataChanged);
     ComicCoverStore.changes.addListener(onDataChanged);
     _sync?.addListener(onDataChanged);
@@ -131,6 +132,7 @@ class ReadingWidgetService with WidgetsBindingObserver {
     LocalManager().removeListener(onDataChanged);
     LocalFavoritesManager().removeListener(onDataChanged);
     ComicSourceManager().removeListener(onDataChanged);
+    SourceVisibility.instance.removeListener(onDataChanged);
     appdata.settings.removeListener(onDataChanged);
     ComicCoverStore.changes.removeListener(onDataChanged);
     _sync?.removeListener(onDataChanged);
@@ -285,7 +287,9 @@ class ReadingWidgetService with WidgetsBindingObserver {
                       ? 'New updates'.tl
                       : '',
                   'pageProgress': _pageProgress(comic),
-                  'coverPath': _covers[_coverKey(comic)] ?? '',
+                  'coverPath': isReadingWidgetCoverMasked(comic)
+                      ? ''
+                      : (_covers[_coverKey(comic)] ?? ''),
                   'uri': readingWidgetComicUri(comic, kind),
                 },
               )
@@ -317,6 +321,7 @@ class ReadingWidgetService with WidgetsBindingObserver {
         for (var i = 0; i < count; i++) {
           if (revision != _revision) return;
           final comic = comics[i];
+          if (isReadingWidgetCoverMasked(comic)) continue;
           final key = _coverKey(comic);
           var path = _covers[key];
           if (path == null || !File(path).existsSync()) {
@@ -350,7 +355,11 @@ class ReadingWidgetService with WidgetsBindingObserver {
         }
       }
       if (ReadingWidgetKind.values.every(kinds.contains)) {
-        _pruneCovers(collections.values.expand((items) => items));
+        _pruneCovers(
+          collections.values
+              .expand((items) => items)
+              .where((comic) => !isReadingWidgetCoverMasked(comic)),
+        );
       }
     } on MissingPluginException {
       // Desktop and older platform hosts have no home-screen widget bridge.
@@ -425,11 +434,17 @@ class ReadingWidgetService with WidgetsBindingObserver {
     return (history.page / total * 100).round().clamp(0, 100);
   }
 
-  String _coverKey(Comic comic) => jsonEncode([
-    readingWidgetComicType(comic).value,
-    comic.id,
-    ComicCoverStore.reference(comic.sourceKey, comic.id) ?? comic.cover,
-  ]);
+  String _coverKey(Comic comic) {
+    final sourceKey = readingWidgetSafeSourceKey(comic);
+    return jsonEncode([
+      readingWidgetComicType(comic).value,
+      comic.id,
+      (sourceKey == null
+              ? null
+              : ComicCoverStore.reference(sourceKey, comic.id)) ??
+          comic.cover,
+    ]);
+  }
 
   String get _dataPath => dataPathProvider?.call() ?? App.dataPath;
 
@@ -485,13 +500,15 @@ class ReadingWidgetService with WidgetsBindingObserver {
     if (comic is LocalComic) return LocalComicImageProvider(comic);
     if (comic is History) return HistoryImageProvider(comic);
     if (comic.cover.trim().isEmpty) return null;
-    if (comic.sourceKey == 'local') {
+    final sourceKey = readingWidgetSafeSourceKey(comic);
+    if (sourceKey == null) return null;
+    if (sourceKey == 'local') {
       final local = LocalManager().find(comic.id, ComicType.local);
       return local == null ? null : LocalComicImageProvider(local);
     }
     return CachedImageProvider(
       comic.cover,
-      sourceKey: comic.sourceKey,
+      sourceKey: sourceKey,
       cid: comic.id,
       maxWidth: 320,
     );
@@ -510,10 +527,10 @@ class ReadingWidgetService with WidgetsBindingObserver {
       if (coverBytes != null) {
         bytes = await coverBytes!(comic).timeout(const Duration(seconds: 8));
       } else {
-        final customFile = ComicCoverStore.fileForComic(
-          comic.sourceKey,
-          comic.id,
-        );
+        final sourceKey = readingWidgetSafeSourceKey(comic);
+        final customFile = sourceKey == null
+            ? null
+            : ComicCoverStore.fileForComic(sourceKey, comic.id);
         if (customFile != null && customFile.existsSync()) {
           bytes = await customFile.readAsBytes();
         } else {

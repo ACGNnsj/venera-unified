@@ -43,8 +43,7 @@ class LocalListWidget : ReadingWidgetProvider(ReadingKind.LOCAL, false)
 
 open class ReadingWidgetProvider(private val kind: ReadingKind, private val covers: Boolean) : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val snapshot = ReadingWidgets.load(context, kind)
-        ids.forEach { ReadingWidgets.render(context, manager, it, covers, snapshot) }
+        ReadingWidgets.renderFromStorage(context, manager, ids, kind, covers)
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -53,7 +52,7 @@ open class ReadingWidgetProvider(private val kind: ReadingKind, private val cove
         id: Int,
         newOptions: Bundle,
     ) {
-        ReadingWidgets.render(context, manager, id, covers, ReadingWidgets.load(context, kind))
+        ReadingWidgets.renderFromStorage(context, manager, intArrayOf(id), kind, covers)
     }
 }
 
@@ -82,7 +81,19 @@ data class ReadingWidgetSnapshot(
 )
 
 object ReadingWidgets {
+    private val renderLock = Any()
     private const val PREFERENCES = "reading_widgets"
+
+    fun renderFromStorage(
+        context: Context,
+        manager: AppWidgetManager,
+        ids: IntArray,
+        kind: ReadingKind,
+        covers: Boolean,
+    ) = synchronized(renderLock) {
+        val snapshot = load(context, kind)
+        ids.forEach { render(context, manager, it, covers, snapshot) }
+    }
     private const val SNAPSHOT = "snapshot"
     private const val MAX_ITEMS = 6
     private const val MAX_IMAGE_SIZE = 256
@@ -105,20 +116,23 @@ object ReadingWidgets {
                         return@setMethodCallHandler
                     }
                     try {
-                        val snapshot = parse(appContext, json)
-                        val wasLocked = preferences(appContext).getBoolean("locked", true)
-                        val editor = preferences(appContext).edit()
-                        if (snapshot.locked || wasLocked) {
-                            ReadingKind.entries.forEach { editor.remove("${SNAPSHOT}_${it.key}") }
-                        }
-                        if (!snapshot.locked) editor.putString("${SNAPSHOT}_${snapshot.kind.key}", json)
-                        val stored = editor.putBoolean("locked", snapshot.locked).commit()
-                        val manager = AppWidgetManager.getInstance(appContext)
-                        providers(appContext).forEach { (kind, covers, ids) ->
-                            if (kind == snapshot.kind || snapshot.locked || wasLocked) {
-                                val data = if (kind == snapshot.kind) snapshot else load(appContext, kind)
-                                ids.forEach { render(appContext, manager, it, covers, data) }
+                        val stored = synchronized(renderLock) {
+                            val snapshot = parse(appContext, json)
+                            val wasLocked = preferences(appContext).getBoolean("locked", true)
+                            val editor = preferences(appContext).edit()
+                            if (snapshot.locked || wasLocked) {
+                                ReadingKind.entries.forEach { editor.remove("${SNAPSHOT}_${it.key}") }
                             }
+                            if (!snapshot.locked) editor.putString("${SNAPSHOT}_${snapshot.kind.key}", json)
+                            val committed = editor.putBoolean("locked", snapshot.locked).commit()
+                            val manager = AppWidgetManager.getInstance(appContext)
+                            providers(appContext).forEach { (kind, covers, ids) ->
+                                if (kind == snapshot.kind || snapshot.locked || wasLocked) {
+                                    val data = if (kind == snapshot.kind) snapshot else load(appContext, kind)
+                                    ids.forEach { render(appContext, manager, it, covers, data) }
+                                }
+                            }
+                            committed
                         }
                         if (stored) {
                             result.success(null)
