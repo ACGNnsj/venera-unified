@@ -132,11 +132,23 @@ void main() {
       }),
     );
   });
-  tearDown(() {
+  tearDown(() async {
     ComicSourceManager().remove(_key);
     LocalManager.current?.dispose();
     Log.isMuted = false;
-    temporary.deleteSync(recursive: true);
+    for (var attempt = 0; ; attempt++) {
+      try {
+        if (temporary.existsSync()) {
+          temporary.deleteSync(recursive: true);
+        }
+        break;
+      } on PathAccessException {
+        if (attempt >= 20) {
+          break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    }
   });
 
   Future<void> add({bool local = false, bool writeImage = true}) async {
