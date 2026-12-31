@@ -28,9 +28,9 @@ tasks.register('testShareOwnership', JavaExec) {
 // suite. Gradle 9 fails Test tasks with no discovered JUnit tests by default,
 // which breaks :share_plus:testShareOwnership when it reads testDebugUnitTest's
 // classpath.
-tasks.withType(Test).configureEach {
-    if (hasProperty('failOnNoDiscoveredTests')) {
-        failOnNoDiscoveredTests = false
+tasks.withType(Test).configureEach { task ->
+    if (task.metaClass.respondsTo(task, 'getFailOnNoDiscoveredTests')) {
+        task.failOnNoDiscoveredTests.set(false)
     }
 }
 
