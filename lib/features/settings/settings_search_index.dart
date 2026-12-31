@@ -7,9 +7,8 @@ import 'package:venera_unified/foundation/tap_grid.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 bool _isTapGridEnabled() {
-  final raw = ReaderPreferenceStore(
-    settings: appdata.settings,
-  ).read(ReaderPreferences.tapZoneGrid);
+  final store = ReaderPreferenceStore(settings: appdata.settings);
+  final raw = store.read(ReaderPreferences.tapZoneGrid);
   return TapGridProfile.parse(raw)?.enabled == true;
 }
 

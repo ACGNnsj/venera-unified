@@ -66,6 +66,11 @@ class ReaderTapGridSetting extends StatelessWidget {
     final enabled = profile?.enabled == true;
     final current = profile ?? defaultProfile;
     final colors = context.colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final muted = colors.onSurfaceVariant;
+    final hint = enabled
+        ? 'Tap a region to edit. Overrides Page turn mode, including Off.'
+        : 'Grid preview is not active. Turn it on or edit a region to use this layout.';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -82,13 +87,7 @@ class ReaderTapGridSetting extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                (enabled
-                        ? 'Tap a region to edit. Overrides Page turn mode, including Off.'
-                        : 'Grid preview is not active. Turn it on or edit a region to use this layout.')
-                    .tl,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              Text(hint.tl, style: textTheme.bodySmall),
               const SizedBox(height: 12),
               _preview(context, current),
               const SizedBox(height: 8),
@@ -102,19 +101,14 @@ class ReaderTapGridSetting extends StatelessWidget {
                       size: 16,
                       color: colors.onSurfaceVariant,
                     ),
-                    Text(
-                      'No action'.tl,
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
+                    Text('No action'.tl, style: textTheme.bodySmall),
                   ],
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 'Keep at least one toolbar cell.'.tl,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                style: textTheme.bodySmall?.copyWith(color: muted),
               ),
               const SizedBox(height: 4),
               Wrap(
@@ -241,6 +235,8 @@ class ReaderTapGridSetting extends StatelessWidget {
     final isToolbar = action == TapGridAction.toolbar;
     final isNone = action == TapGridAction.none;
     final foreground = isToolbar ? colors.onPrimaryContainer : colors.onSurface;
+    final bodySmall = Theme.of(context).textTheme.bodySmall;
+    final weight = isToolbar ? FontWeight.w600 : FontWeight.w500;
     return PopupMenuButton<TapGridAction>(
       key: ValueKey('tap-grid-cell-$index'),
       tooltip: '${index + 1}: ${_label(action)}',
@@ -302,13 +298,10 @@ class ReaderTapGridSetting extends StatelessWidget {
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: foreground,
-                                      fontWeight: isToolbar
-                                          ? FontWeight.w600
-                                          : FontWeight.w500,
-                                    ),
+                                style: bodySmall?.copyWith(
+                                  color: foreground,
+                                  fontWeight: weight,
+                                ),
                               ),
                             ],
                           ),

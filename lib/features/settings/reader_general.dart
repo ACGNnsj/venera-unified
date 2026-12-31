@@ -5,9 +5,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
     required bool isEnabledSpecificSettings,
     required bool useDeviceSpecificSettings,
   }) {
-    final gridProfile = TapGridProfile.parse(
-      _value(ReaderPreferences.tapZoneGrid),
-    );
+    final rawGrid = _value(ReaderPreferences.tapZoneGrid);
+    final gridProfile = TapGridProfile.parse(rawGrid);
     final gridEnabled = gridProfile?.enabled == true;
     final defaultGrid = TapGridProfile.defaults(
       _value(ReaderPreferences.readerMode),
@@ -39,11 +38,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
                 comicId: comicId,
                 sourceKey: sourceKey,
               );
-              final latest =
-                  TapGridProfile.parse(
-                    store.read(ReaderPreferences.tapZoneGrid),
-                  ) ??
-                  defaultGrid;
+              final raw = store.read(ReaderPreferences.tapZoneGrid);
+              final latest = TapGridProfile.parse(raw) ?? defaultGrid;
               final next = transform(latest);
               if (next == null) return;
               store.write(ReaderPreferences.tapZoneGrid, next.encode());
