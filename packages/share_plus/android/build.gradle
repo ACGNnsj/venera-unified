@@ -29,7 +29,9 @@ tasks.register('testShareOwnership', JavaExec) {
 // which breaks :share_plus:testShareOwnership when it reads testDebugUnitTest's
 // classpath.
 tasks.withType(Test).configureEach {
-    failOnNoDiscoveredTests = false
+    if (hasProperty('failOnNoDiscoveredTests')) {
+        failOnNoDiscoveredTests = false
+    }
 }
 
 rootProject.allprojects {
