@@ -71,34 +71,63 @@ def stage_bundle(bundle, destination):
     shutil.copyfile(ROOT / "LICENSE", destination / "LICENSE")
 
 
+def _rpm_ere_literal(name):
+    # RPM macro expansion can consume backslashes. Use POSIX ERE literal
+    # character classes so exact library names survive both macro and regex layers.
+    return "".join(f"[{char}]" if char in ".+()" else char for char in name)
+
+
+def rpm_launcher():
+    return """#!/bin/sh
+# path_provider_linux opens libgio-2.0.so (an unversioned name).
+# Resolve it to the system's versioned GIO rather than a bundled copy,
+# so getApplicationId() shares GTK's GApplication and preserves the XDG ID.
+native_path=/opt/venera-unified-compat
+# If Dart JNI is bundled, resolve the active system JRE's libjvm.so server
+# directory for this process only.
+if [ -f /opt/venera-unified/lib/libdartjni.so ] && [ -x /usr/bin/java ]; then
+    java_executable=$(readlink -f /usr/bin/java)
+    jvm_dir="${java_executable%/bin/java}/lib/server"
+    if [ -f "$jvm_dir/libjvm.so" ]; then
+        native_path="$native_path:$jvm_dir"
+    fi
+fi
+export LD_LIBRARY_PATH="$native_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+exec /opt/venera-unified/venera-unified "$@"
+"""
+
+
 def rpm_spec(version, build, private_libs):
     # Private Flutter/plugin libraries must not become global RPM provides, nor
     # requirements on a nonexistent system package. Keep system ELF requirements.
-    excluded = "|".join(re.escape(name) for name in sorted(private_libs))
-    return f"""%global __provides_exclude_from ^/opt/venera-unified/.*$
-%global __requires_exclude ^({excluded})(\\(.*\\))?$
+    excluded = "|".join(_rpm_ere_literal(name) for name in sorted(private_libs))
+    return f"""%global __provides_exclude_from ^/opt/venera-unified(-compat)?/.*$
+%global __requires_exclude ^({excluded})([(].*[)])?$
 %global _build_id_links none
 %global __os_install_post %{{nil}}
+%global _rpmformat 4
 Name: venera-unified
 Version: {version}
 Release: {build}
 Summary: VeneraUnified comic reader
 License: GPL-3.0-only
 URL: https://github.com/ACGNnsj/venera-unified
-Requires: gtk3, webkit2gtk4.1, libavif
+Requires: gtk3, webkit2gtk4.1, libavif, libayatana-appindicator-gtk3, glib-networking, glib2%{{?_isa}}
 
 %description
 A cross-platform comic reader with JavaScript source extensions and local reading.
 
 %install
-mkdir -p "%{{buildroot}}/opt" "%{{buildroot}}/usr/bin" "%{{buildroot}}/usr/share/applications" "%{{buildroot}}/usr/share/icons/hicolor/256x256/apps"
+mkdir -p "%{{buildroot}}/opt" "%{{buildroot}}/opt/venera-unified-compat" "%{{buildroot}}/usr/bin" "%{{buildroot}}/usr/share/applications" "%{{buildroot}}/usr/share/icons/hicolor/256x256/apps"
 cp -a "%{{_sourcedir}}/app" "%{{buildroot}}/opt/venera-unified"
-ln -s /opt/venera-unified/venera-unified "%{{buildroot}}/usr/bin/venera-unified"
+install -m755 "%{{_sourcedir}}/venera-unified-launcher.sh" "%{{buildroot}}/usr/bin/venera-unified"
+ln -s /usr/lib64/libgio-2.0.so.0 "%{{buildroot}}/opt/venera-unified-compat/libgio-2.0.so"
 install -m644 "%{{_sourcedir}}/venera-unified.desktop" "%{{buildroot}}/usr/share/applications/"
 install -m644 "%{{_sourcedir}}/venera-unified.png" "%{{buildroot}}/usr/share/icons/hicolor/256x256/apps/"
 
 %files
 /opt/venera-unified
+/opt/venera-unified-compat
 /usr/bin/venera-unified
 /usr/share/applications/venera-unified.desktop
 /usr/share/icons/hicolor/256x256/apps/venera-unified.png
@@ -123,6 +152,9 @@ def build_rpm(bundle, out, arch, version, work):
     sources.mkdir(parents=True)
     (top / "SPECS").mkdir()
     stage_bundle(bundle, sources / "app")
+    (sources / "venera-unified-launcher.sh").write_text(
+        rpm_launcher(), encoding="utf-8", newline="\n"
+    )
     (sources / "venera-unified.desktop").write_text(desktop_file("venera-unified"), encoding="utf-8")
     shutil.copyfile(ROOT / "assets/app_icon.png", sources / "venera-unified.png")
     libs = {p.name for p in (bundle / "lib").rglob("*.so*")}
