@@ -1,16 +1,22 @@
 import 'source_failure_presentation.dart';
 import 'source_tool_page.dart';
+
 import 'package:venera_unified/components/tv_navigation.dart';
+
 import 'source_visibility.dart';
+
 import 'dart:async';
+
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/js_engine.dart';
+
 import 'dart:convert';
 import 'dart:io' as io;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -94,9 +100,8 @@ class _Body extends StatefulWidget {
 /// disabled and non-search sources keep their installation positions.
 List<ComicSource> orderedInstalledSources(List<ComicSource> installed) {
   final configured =
-      GlobalPreferenceStore(
-        appdata.settings,
-      ).read(DiscoveryPreferences.searchSources) ??
+      GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.searchSources) ??
       const <String>[];
   if (configured.isEmpty) return List<ComicSource>.of(installed);
   final byKey = {
@@ -124,9 +129,8 @@ AppBar _sourceAppbar(BuildContext context, String title) => AppBar(
     maxLines: 1,
     overflow: TextOverflow.ellipsis,
   ),
-  titleTextStyle: Theme.of(
-    context,
-  ).textTheme.titleLarge?.copyWith(fontSize: 20),
+  titleTextStyle: Theme.of(context).textTheme.titleLarge
+      ?.copyWith(fontSize: 20),
   toolbarHeight: (MediaQuery.textScalerOf(context).scale(20) * 1.5 + 16).clamp(
     56,
     double.infinity,
@@ -247,9 +251,8 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
                           child: SourceManagementEmptyState(
                             icon: Icons.extension_outlined,
                             title: 'No installed sources'.tl,
-                            description:
-                                'Add a source link or JS/JSON file, or browse your saved repositories.'
-                                    .tl,
+                            description: 'Add a source link or JS/JSON file, or browse your saved repositories.'
+                                .tl,
                           ),
                         ),
                       for (var source in sources)
@@ -381,30 +384,31 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
         replace: (target, script) =>
             manager.replaceScript(target, script, validate: validatePath),
       );
-      final prepared = await task.run<({String? draft, String? script})>((
-        _,
-      ) async {
-        if (App.isDesktop) {
-          try {
-            final draft = await files.createDraft(
-              sourcePath: source.filePath,
-              cachePath: cachePath,
-            );
+      final prepared = await task
+          .run<({String? draft, String? script, bool fallback})>((_) async {
+            var desktopFallback = false;
+            if (App.isDesktop) {
+              try {
+                final draft = await files.createDraft(
+                  sourcePath: source.filePath,
+                  cachePath: cachePath,
+                );
+                checkOrigin();
+                await files.openEditor(draft);
+                checkOrigin();
+                return (draft: draft, script: null, fallback: false);
+              } on SelectionCancelled {
+                rethrow;
+              } catch (_) {
+                // Preserve the built-in fallback only for this original owner.
+                checkOrigin();
+                desktopFallback = true;
+              }
+            }
+            final script = await files.read(source.filePath);
             checkOrigin();
-            await files.openEditor(draft);
-            checkOrigin();
-            return (draft: draft, script: null);
-          } on SelectionCancelled {
-            rethrow;
-          } catch (_) {
-            // Preserve the built-in fallback only for this original owner.
-            checkOrigin();
-          }
-        }
-        final script = await files.read(source.filePath);
-        checkOrigin();
-        return (draft: null, script: script);
-      });
+            return (draft: null, script: script, fallback: desktopFallback);
+          });
       checkOrigin();
       if (!mounted) return;
       if (prepared.draft case final draft?) {
@@ -417,6 +421,13 @@ class _BodyState extends State<_Body> with SingleTickerProviderStateMixin {
           ),
         );
       } else {
+        if (prepared.fallback) {
+          context.showMessage(
+            message:
+                'Could not open VS Code. Opening the built-in editor instead.'
+                    .tl,
+          );
+        }
         await context.to(
           () => SourceScriptEditor(
             script: prepared.script!,
