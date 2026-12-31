@@ -58,7 +58,7 @@ class LinuxPackagesTest(unittest.TestCase):
 
     def test_rpm_filters_only_bundled_library_requirements(self):
         content = packages.rpm_spec("1.16.0", "225", {"libflutter_linux_gtk.so", "librhttp.so", "libstdc++.so.6"})
-        expression = re.search(r"^%global __requires_exclude (.+)$", content, re.M).group(1)
+        expression = re.search(r"^%global __requires_exclude (.+)$", content, re.MULTILINE).group(1)
         self.assertNotIn("\\", expression)
         self.assertRegex("librhttp.so()(64bit)", expression)
         self.assertRegex("libflutter_linux_gtk.so()(64bit)", expression)
@@ -71,7 +71,7 @@ class LinuxPackagesTest(unittest.TestCase):
         content = packages.rpm_spec("1.16.0", "225", {"libflutter_linux_gtk.so"})
         self.assertIn("%global _rpmformat 4", content)
         self.assertIn("%global __provides_exclude_from ^/opt/venera-unified(-compat)?/.*$", content)
-        requires_line = re.search(r"^Requires:\s*(.+)$", content, re.M).group(1)
+        requires_line = re.search(r"^Requires:\s*(.+)$", content, re.MULTILINE).group(1)
         for dep in (
             "gtk3",
             "webkit2gtk4.1",
