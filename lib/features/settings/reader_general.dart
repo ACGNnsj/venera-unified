@@ -107,9 +107,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       ).toSliver(),
       SwitchSetting.reader(
         title: "E-Ink display refresh".tl,
-        subtitle:
-            "Flash the screen after page changes to reduce ghosting on E-Ink displays. Only applies to Gallery modes."
-                .tl,
+        subtitle: "Flash the screen after page changes to reduce ghosting on E-Ink displays. Only applies to Gallery modes."
+            .tl,
         preference: ReaderPreferences.eInkRefreshEnabled,
         onChanged: () {
           _setState(() {});
@@ -172,9 +171,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       if (EinkPanel.rippleSupported) ...[
         SwitchSetting.reader(
           title: "Ripple page turn".tl,
-          subtitle:
-              "Use the system ripple effect when turning pages in gallery modes. Only works on supported e-ink panels."
-                  .tl,
+          subtitle: "Use the system ripple effect when turning pages in gallery modes. Only works on supported e-ink panels."
+              .tl,
           preference: ReaderPreferences.eInkRipplePageTurn,
           onChanged: () {
             _setState(() {});
@@ -203,9 +201,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       ],
       SwitchSetting.reader(
         title: "Flash white screen on page turn".tl,
-        subtitle:
-            "Useful for reducing ghosting on e-ink screens. Only applies to paged modes."
-                .tl,
+        subtitle: "Useful for reducing ghosting on e-ink screens. Only applies to paged modes."
+            .tl,
         preference: ReaderPreferences.flashOnPageTurn,
         onChanged: () {
           widget.onChanged?.call("flashOnPageTurn");
@@ -296,9 +293,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       ).toSliver(),
       SwitchSetting.reader(
         title: 'Skip unavailable images during automatic reading'.tl,
-        subtitle:
-            'Skip failed images at the normal pace; wait for loading images before continuing.'
-                .tl,
+        subtitle: 'Skip failed images at the normal pace; wait for loading images before continuing.'
+            .tl,
         preference: ReaderPreferences.autoReadingSkipUnavailableImages,
         onChanged: () {
           _setState(() {});
