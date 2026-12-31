@@ -158,7 +158,20 @@ jobs:
           set +o pipefail
           sdk_root="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
           if [ ! -d "$sdk_root/ndk/28.0.13004108" ]; then
-            yes | sdkmanager "ndk;28.0.13004108" > /dev/null
+            sdkmanager_bin="$(command -v sdkmanager || true)"
+            if [ -z "$sdkmanager_bin" ]; then
+              for candidate in "$sdk_root/cmdline-tools/latest/bin/sdkmanager" "$sdk_root"/cmdline-tools/*/bin/sdkmanager; do
+                if [ -x "$candidate" ]; then
+                  sdkmanager_bin="$candidate"
+                  break
+                fi
+              done
+            fi
+            if [ -z "$sdkmanager_bin" ]; then
+              echo "::error::未找到 sdkmanager（ANDROID_HOME=$sdk_root）" >&2
+              exit 1
+            fi
+            yes | "$sdkmanager_bin" --install "ndk;28.0.13004108" > /dev/null
           fi
       - name: 打包 Android 原生库
         run: |
@@ -547,7 +560,7 @@ jobs:
   Build_IOS:
     if: ${{ inputs.build_ios }}
     runs-on: macos-26-intel
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
