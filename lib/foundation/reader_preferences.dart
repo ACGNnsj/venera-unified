@@ -1,4 +1,5 @@
 import 'preferences.dart';
+import 'tap_grid.dart';
 
 abstract final class ReaderPreferences {
   static const modes = [
@@ -185,6 +186,7 @@ abstract final class ReaderPreferences {
     'reverseTapToTurnPages',
     false,
   );
+  static const tapZoneGrid = StringPreference(TapGridProfile.settingKey, '');
   static const enablePageAnimation = BoolPreference(
     'enablePageAnimation',
     true,
@@ -311,6 +313,7 @@ abstract final class ReaderPreferences {
     autoReadingPauseOnLongPress,
     enableTapToTurnPages,
     reverseTapToTurnPages,
+    tapZoneGrid,
     enablePageAnimation,
     readerBrightnessEnabled,
     eInkRefreshEnabled,

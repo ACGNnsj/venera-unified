@@ -5,27 +5,66 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
     required bool isEnabledSpecificSettings,
     required bool useDeviceSpecificSettings,
   }) {
+    final gridProfile = TapGridProfile.parse(
+      _value(ReaderPreferences.tapZoneGrid),
+    );
+    final gridEnabled = gridProfile?.enabled == true;
+    final defaultGrid = TapGridProfile.defaults(
+      _value(ReaderPreferences.readerMode),
+      tapToTurn: _value(ReaderPreferences.enableTapToTurnPages),
+      reverse: _value(ReaderPreferences.reverseTapToTurnPages),
+    );
     return [
-      SwitchSetting.reader(
-        title: "Tap to turn Pages".tl,
-        preference: ReaderPreferences.enableTapToTurnPages,
-        onChanged: () {
-          widget.onChanged?.call("enableTapToTurnPages");
+      ReaderTapGridSetting(
+        profile: gridProfile,
+        defaultProfile: defaultGrid,
+        onChanged: (profile) async {
+          final comicId = isEnabledSpecificSettings ? widget.comicId : null;
+          final sourceKey = isEnabledSpecificSettings
+              ? widget.comicSource
+              : null;
+          await appdata.updateSettings((draft) {
+            final store = ReaderPreferenceStore(
+              settings: draft,
+              scope: comicId != null
+                  ? ReaderPreferenceScope.comic
+                  : useDeviceSpecificSettings
+                  ? ReaderPreferenceScope.device
+                  : ReaderPreferenceScope.global,
+              comicId: comicId,
+              sourceKey: sourceKey,
+            );
+            store.write(ReaderPreferences.tapZoneGrid, profile.encode());
+          });
+          if (!mounted) return;
+          _setState(() {});
+          widget.onChanged?.call(TapGridProfile.settingKey);
         },
-        comicId: isEnabledSpecificSettings ? widget.comicId : null,
-        comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-        useDeviceSettings: useDeviceSpecificSettings,
       ).toSliver(),
-      SwitchSetting.reader(
-        title: "Reverse tap to turn Pages".tl,
-        preference: ReaderPreferences.reverseTapToTurnPages,
-        onChanged: () {
-          widget.onChanged?.call("reverseTapToTurnPages");
-        },
-        comicId: isEnabledSpecificSettings ? widget.comicId : null,
-        comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
-        useDeviceSettings: useDeviceSpecificSettings,
-      ).toSliver(),
+      if (!gridEnabled)
+        SwitchSetting.reader(
+          title: "Tap to turn Pages".tl,
+          preference: ReaderPreferences.enableTapToTurnPages,
+          onChanged: () {
+            _setState(() {});
+            widget.onChanged?.call("enableTapToTurnPages");
+          },
+          comicId: isEnabledSpecificSettings ? widget.comicId : null,
+          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+          useDeviceSettings: useDeviceSpecificSettings,
+        ).toSliver(),
+      if (!gridEnabled)
+        SwitchSetting.reader(
+          title: "Reverse tap to turn Pages".tl,
+          preference: ReaderPreferences.reverseTapToTurnPages,
+          onChanged: () {
+            _setState(() {});
+            widget.onChanged?.call("reverseTapToTurnPages");
+          },
+          comicId: isEnabledSpecificSettings ? widget.comicId : null,
+          comicSource: isEnabledSpecificSettings ? widget.comicSource : null,
+          useDeviceSettings: useDeviceSpecificSettings,
+        ).toSliver(),
       SwitchSetting.reader(
         title: "Page animation".tl,
         preference: ReaderPreferences.enablePageAnimation,

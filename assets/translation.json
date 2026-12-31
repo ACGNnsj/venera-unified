@@ -1880,7 +1880,15 @@
     "No new updates": "暂无更新",
     "Start reading": "开始阅读",
     "Ch. @chapter · @page/@total": "@chapter 章 · @page/@total 页",
-    "Ch. @chapter · p. @page": "@chapter 章 · @page 页"
+    "Ch. @chapter · p. @page": "@chapter 章 · @page 页",
+    "Custom tap grid": "自定义九宫格点击区域",
+    "Grid preview is not active. Turn it on or edit a region to use this layout.": "当前仅为预览。开启开关或编辑任一区域即可使用此布局。",
+    "Tap a region to edit. Overrides Page turn mode, including Off.": "点击区域更改操作，优先于翻页模式（包括关闭）。",
+    "Toggle toolbar": "显示/隐藏工具栏",
+    "Toolbar": "工具栏",
+    "Anti-accidental tap preset": "防误触预设",
+    "Restore default grid": "恢复默认九宫格",
+    "Keep at least one toolbar cell.": "请至少保留一个工具栏区域。"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3763,7 +3771,15 @@
     "No new updates": "暫無更新",
     "Start reading": "開始閱讀",
     "Ch. @chapter · @page/@total": "@chapter 章 · @page/@total 頁",
-    "Ch. @chapter · p. @page": "@chapter 章 · @page 頁"
+    "Ch. @chapter · p. @page": "@chapter 章 · @page 頁",
+    "Custom tap grid": "自訂九宮格點擊區域",
+    "Grid preview is not active. Turn it on or edit a region to use this layout.": "目前僅為預覽。開啟開關或編輯任一區域即可使用此版面。",
+    "Tap a region to edit. Overrides Page turn mode, including Off.": "點擊區域變更操作，優先於翻頁模式（包括關閉）。",
+    "Toggle toolbar": "顯示/隱藏工具列",
+    "Toolbar": "工具列",
+    "Anti-accidental tap preset": "防誤觸預設",
+    "Restore default grid": "恢復預設九宮格",
+    "Keep at least one toolbar cell.": "請至少保留一個工具列區域。"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5646,6 +5662,14 @@
     "No new updates": "새 업데이트 없음",
     "Start reading": "읽기 시작",
     "Ch. @chapter · @page/@total": "@chapter화 · @page/@total",
-    "Ch. @chapter · p. @page": "@chapter화 · @page쪽"
+    "Ch. @chapter · p. @page": "@chapter화 · @page쪽",
+    "Custom tap grid": "사용자 지정 9분할 탭 영역",
+    "Grid preview is not active. Turn it on or edit a region to use this layout.": "현재 미리보기 상태입니다. 스위치를 켜거나 영역을 편집하면 이 레이아웃이 적용됩니다.",
+    "Tap a region to edit. Overrides Page turn mode, including Off.": "영역을 탭하여 동작을 편집하세요. 페이지 넘김 모드(끄기 포함)보다 우선합니다.",
+    "Toggle toolbar": "도구 모음 표시/숨기기",
+    "Toolbar": "도구 모음",
+    "Anti-accidental tap preset": "오터치 방지 프리셋",
+    "Restore default grid": "기본 9분할 복원",
+    "Keep at least one toolbar cell.": "도구 모음 영역은 최소 하나 이상 유지해야 합니다."
   }
 }

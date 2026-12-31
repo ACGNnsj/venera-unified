@@ -345,6 +345,7 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
         preferences.enableDoubleTapToZoom == settings.enableDoubleTapToZoom &&
         preferences.enableTapToTurnPages == settings.enableTapToTurnPages &&
         preferences.reverseTapToTurnPages == settings.reverseTapToTurnPages &&
+        preferences.tapZoneGrid == settings.tapZoneGrid &&
         preferences.longPressAction == settings.longPressAction &&
         preferences.imageMenuHaptics == settings.imageMenuHaptics;
     bool current() => targetCurrent() && (route?.isCurrent ?? true);
@@ -371,6 +372,7 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
           settings.enableDoubleTapToZoom,
           settings.enableTapToTurnPages,
           settings.reverseTapToTurnPages,
+          settings.tapZoneGrid,
           settings.longPressAction,
           settings.imageMenuHaptics,
         ),
