@@ -46,7 +46,8 @@ class ReleaseIdentityTest(unittest.TestCase):
             self.root,
             'ios/Runner.xcodeproj/project.pbxproj',
             'PRODUCT_BUNDLE_IDENTIFIER = io.github.venera.unified;\n'
-            'PRODUCT_BUNDLE_IDENTIFIER = io.github.venera.unified.RunnerTests;\n',
+            'PRODUCT_BUNDLE_IDENTIFIER = io.github.venera.unified.RunnerTests;\n'
+            'PRODUCT_BUNDLE_IDENTIFIER = io.github.venera.unified.ReadingWidgets;\n',
         )
         write(self.root, 'linux/CMakeLists.txt', 'set(APPLICATION_ID "io.github.venera.unified")\n')
         write(
@@ -103,6 +104,17 @@ class ReleaseIdentityTest(unittest.TestCase):
             'ios/Runner.xcodeproj/project.pbxproj',
             'PRODUCT_BUNDLE_IDENTIFIER = io.github.venera.unified;\n'
             'PRODUCT_BUNDLE_IDENTIFIER = io.github.other.unified;\n',
+        )
+        with self.assertRaises(identity.IdentityError):
+            identity.collect(self.root)
+
+    def test_rejects_detached_ios_extension_identifier(self):
+        self.write_defaults()
+        write(
+            self.root,
+            'ios/Runner.xcodeproj/project.pbxproj',
+            'PRODUCT_BUNDLE_IDENTIFIER = io.github.venera.unified;\n'
+            'PRODUCT_BUNDLE_IDENTIFIER = io.github.other.unified.ReadingWidgets;\n',
         )
         with self.assertRaises(identity.IdentityError):
             identity.collect(self.root)
