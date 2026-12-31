@@ -1,6 +1,47 @@
 part of 'reader.dart';
 
 extension _ReaderSettingsGeneral on _ReaderSettingsState {
+  void _editTapGrid({
+    required bool isEnabledSpecificSettings,
+    required bool useDeviceSpecificSettings,
+    required TapGridProfile defaultGrid,
+    required TapGridTransform transform,
+  }) {
+    if (!acceptsSettingsChanges) return;
+    final comicId = isEnabledSpecificSettings ? widget.comicId : null;
+    final sourceKey = isEnabledSpecificSettings ? widget.comicSource : null;
+    final ReaderPreferenceScope scope;
+    if (comicId != null) {
+      scope = ReaderPreferenceScope.comic;
+    } else if (useDeviceSpecificSettings) {
+      scope = ReaderPreferenceScope.device;
+    } else {
+      scope = ReaderPreferenceScope.global;
+    }
+    final target = (widget.comicId, widget.comicSource);
+    saveSetting(
+      (TapGridProfile.settingKey, scope, comicId, sourceKey),
+      () => appdata.updateSettings((draft) {
+        final store = ReaderPreferenceStore(
+          settings: draft,
+          scope: scope,
+          comicId: comicId,
+          sourceKey: sourceKey,
+        );
+        final raw = store.read(ReaderPreferences.tapZoneGrid);
+        final latest = TapGridProfile.parse(raw) ?? defaultGrid;
+        final next = transform(latest);
+        if (next == null) return;
+        store.write(ReaderPreferences.tapZoneGrid, next.encode());
+      }),
+      onSaved: () {
+        if (mounted) _setState(() {});
+        widget.onChanged?.call(TapGridProfile.settingKey);
+      },
+      isCurrent: () => (widget.comicId, widget.comicSource) == target,
+    );
+  }
+
   List<Widget> _generalSlivers({
     required bool isEnabledSpecificSettings,
     required bool useDeviceSpecificSettings,
@@ -17,40 +58,12 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       ReaderTapGridSetting(
         profile: gridProfile,
         defaultProfile: defaultGrid,
-        onEdit: (transform) {
-          if (!acceptsSettingsChanges) return;
-          final comicId = isEnabledSpecificSettings ? widget.comicId : null;
-          final sourceKey = isEnabledSpecificSettings
-              ? widget.comicSource
-              : null;
-          final scope = comicId != null
-              ? ReaderPreferenceScope.comic
-              : useDeviceSpecificSettings
-              ? ReaderPreferenceScope.device
-              : ReaderPreferenceScope.global;
-          final target = (widget.comicId, widget.comicSource);
-          saveSetting(
-            (TapGridProfile.settingKey, scope, comicId, sourceKey),
-            () => appdata.updateSettings((draft) {
-              final store = ReaderPreferenceStore(
-                settings: draft,
-                scope: scope,
-                comicId: comicId,
-                sourceKey: sourceKey,
-              );
-              final raw = store.read(ReaderPreferences.tapZoneGrid);
-              final latest = TapGridProfile.parse(raw) ?? defaultGrid;
-              final next = transform(latest);
-              if (next == null) return;
-              store.write(ReaderPreferences.tapZoneGrid, next.encode());
-            }),
-            onSaved: () {
-              if (mounted) _setState(() {});
-              widget.onChanged?.call(TapGridProfile.settingKey);
-            },
-            isCurrent: () => (widget.comicId, widget.comicSource) == target,
-          );
-        },
+        onEdit: (transform) => _editTapGrid(
+          isEnabledSpecificSettings: isEnabledSpecificSettings,
+          useDeviceSpecificSettings: useDeviceSpecificSettings,
+          defaultGrid: defaultGrid,
+          transform: transform,
+        ),
       ).toSliver(),
       if (!gridEnabled)
         SwitchSetting.reader(
