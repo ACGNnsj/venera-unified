@@ -529,6 +529,15 @@
       "entry": "android/gradlew :app:testGeneralDebugUnitTest",
       "ci": null,
       "manual": "Robolectric widget layout verification runs with the Android Gradle unit test task."
+    },
+    {
+      "id": "apple-widgets",
+      "include": [
+        "test/apple_widgets_test.mjs"
+      ],
+      "kind": "xcode-config-contract",
+      "entry": "node --test test/apple_widgets_test.mjs",
+      "ci": ".github/workflows/analyze.yml / analyze"
     }
   ],
   "default_execution": {

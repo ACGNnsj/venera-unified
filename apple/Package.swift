@@ -7,8 +7,8 @@ let package = Package(
     products: [.library(name: "VeneraDirectoryAccess", targets: ["VeneraDirectoryAccess"])],
     targets: [
         .target(name: "VeneraDirectoryAccess", path: ".",
-                exclude: ["ScopedDirectoryAccessTests.swift"], sources: ["ScopedDirectoryAccess.swift"]),
+                exclude: ["ScopedDirectoryAccessTests.swift", "Widgets"], sources: ["ScopedDirectoryAccess.swift"]),
         .testTarget(name: "VeneraDirectoryAccessTests", dependencies: ["VeneraDirectoryAccess"], path: ".",
-                    exclude: ["ScopedDirectoryAccess.swift"], sources: ["ScopedDirectoryAccessTests.swift"])
+                    exclude: ["ScopedDirectoryAccess.swift", "Widgets"], sources: ["ScopedDirectoryAccessTests.swift"])
     ]
 )

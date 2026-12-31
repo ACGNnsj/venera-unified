@@ -263,6 +263,8 @@ jobs:
       - name: 核对测试文件与执行清单
         run: python3 .github/scripts/test_suites.py --strict-imports --output build/test-audit/inventory.json
       - run: python3 -m unittest discover -s .github/scripts/tests -p "test_*.py"
+      - name: 验证苹果阅读小组件工程与本地化资源
+        run: node --test test/apple_widgets_test.mjs
       - name: 保存测试清单
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
