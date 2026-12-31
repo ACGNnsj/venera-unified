@@ -1,8 +1,12 @@
 import 'dart:async';
+
 import 'source_failure.dart';
+
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
+
 import 'source_failure_presentation.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -12,8 +16,10 @@ import 'package:venera_unified/network/app_dio.dart';
 
 import 'source_import.dart';
 import 'source_inspection_task.dart';
+
 import 'package:venera_unified/network/request_scope.dart';
 import 'package:venera_unified/foundation/log.dart';
+
 import 'source_installations_scope.dart';
 import 'source_repositories.dart';
 
@@ -51,7 +57,19 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
 
   void _showPreview(SourceImportPreview preview) {
     _preview = preview;
-    _repositoryName.text = preview.name;
+    if (preview.catalog != null && preview.url != null) {
+      final existing = SourceRepositories.instance.all
+          .where((r) => r.url == preview.url)
+          .firstOrNull;
+      _repositoryName.text =
+          existing?.name ??
+          SourceRepositories.availableRepositoryName(
+            preview.url!,
+            baseName: preview.name,
+          );
+    } else {
+      _repositoryName.text = preview.name;
+    }
     _selected.clear();
     for (final entry in preview.catalog?.entries ?? <SourceCatalogEntry>[]) {
       if (SourceInstallationsScope.of(context).manager.find(entry.key) ==
@@ -231,9 +249,17 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
             final existing = SourceRepositories.instance.all
                 .where((r) => r.url == preview.url)
                 .firstOrNull;
+            final resolvedName =
+                existing?.name ??
+                (repositoryName.trim().isNotEmpty
+                    ? repositoryName
+                    : SourceRepositories.availableRepositoryName(
+                        preview.url!,
+                        baseName: preview.name,
+                      ));
             request = SourceRepositories.instance.prepareSave(
               id: existing?.id,
-              name: existing?.name ?? repositoryName,
+              name: resolvedName,
               url: preview.url!,
               catalogContents: preview.contents,
             );
@@ -449,9 +475,8 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
                           contentPadding: EdgeInsets.zero,
                           title: Text(entry.name),
                           subtitle: Text(
-                            SourceInstallationsScope.of(
-                                      context,
-                                    ).manager.find(entry.key) !=
+                            SourceInstallationsScope.of(context).manager
+                                        .find(entry.key) !=
                                     null
                                 ? 'Installed'.tl
                                 : '${entry.key} · ${entry.version}',
@@ -459,9 +484,8 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
                           value: _selected.contains(entry.key),
                           onChanged:
                               _installing ||
-                                  SourceInstallationsScope.of(
-                                        context,
-                                      ).manager.find(entry.key) !=
+                                  SourceInstallationsScope.of(context).manager
+                                          .find(entry.key) !=
                                       null
                               ? null
                               : (value) => setState(() {

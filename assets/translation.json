@@ -1888,7 +1888,8 @@
     "Toolbar": "工具栏",
     "Anti-accidental tap preset": "防误触预设",
     "Restore default grid": "恢复默认九宫格",
-    "Keep at least one toolbar cell.": "请至少保留一个工具栏区域。"
+    "Keep at least one toolbar cell.": "请至少保留一个工具栏区域。",
+    "Leave blank to name from URL": "留空则根据链接自动命名"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3779,7 +3780,8 @@
     "Toolbar": "工具列",
     "Anti-accidental tap preset": "防誤觸預設",
     "Restore default grid": "恢復預設九宮格",
-    "Keep at least one toolbar cell.": "請至少保留一個工具列區域。"
+    "Keep at least one toolbar cell.": "請至少保留一個工具列區域。",
+    "Leave blank to name from URL": "留空則依連結自動命名"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5670,6 +5672,7 @@
     "Toolbar": "도구 모음",
     "Anti-accidental tap preset": "오터치 방지 프리셋",
     "Restore default grid": "기본 9분할 복원",
-    "Keep at least one toolbar cell.": "도구 모음 영역은 최소 하나 이상 유지해야 합니다."
+    "Keep at least one toolbar cell.": "도구 모음 영역은 최소 하나 이상 유지해야 합니다.",
+    "Leave blank to name from URL": "비워 두면 URL에서 이름을 자동으로 가져옵니다"
   }
 }
