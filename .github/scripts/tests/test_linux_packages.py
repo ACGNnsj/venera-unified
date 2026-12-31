@@ -57,12 +57,41 @@ class LinuxPackagesTest(unittest.TestCase):
             packages.versions("1.17.0\n%post")
 
     def test_rpm_filters_only_bundled_library_requirements(self):
-        content = packages.rpm_spec("1.16.0", "225", {"libflutter_linux_gtk.so", "librhttp.so"})
+        content = packages.rpm_spec("1.16.0", "225", {"libflutter_linux_gtk.so", "librhttp.so", "libstdc++.so.6"})
         expression = re.search(r"^%global __requires_exclude (.+)$", content, re.M).group(1)
+        self.assertNotIn("\\", expression)
         self.assertRegex("librhttp.so()(64bit)", expression)
         self.assertRegex("libflutter_linux_gtk.so()(64bit)", expression)
+        self.assertRegex("libstdc++.so.6()(64bit)", expression)
+        self.assertNotRegex("librhttpXso()(64bit)", expression)
         self.assertNotRegex("libgtk-3.so.0()(64bit)", expression)
         self.assertNotRegex("libc.so.6(GLIBC_2.35)(64bit)", expression)
+
+    def test_rpm_spec_hardens_runtime_compat_and_format(self):
+        content = packages.rpm_spec("1.16.0", "225", {"libflutter_linux_gtk.so"})
+        self.assertIn("%global _rpmformat 4", content)
+        self.assertIn("%global __provides_exclude_from ^/opt/venera-unified(-compat)?/.*$", content)
+        requires_line = re.search(r"^Requires:\s*(.+)$", content, re.M).group(1)
+        for dep in (
+            "gtk3",
+            "webkit2gtk4.1",
+            "libavif",
+            "libayatana-appindicator-gtk3",
+            "glib-networking",
+            "glib2%{?_isa}",
+        ):
+            self.assertIn(dep, requires_line)
+        self.assertIn('install -m755 "%{_sourcedir}/venera-unified-launcher.sh" "%{buildroot}/usr/bin/venera-unified"', content)
+        self.assertIn('ln -s /usr/lib64/libgio-2.0.so.0 "%{buildroot}/opt/venera-unified-compat/libgio-2.0.so"', content)
+        self.assertIn("/opt/venera-unified-compat", content)
+
+    def test_rpm_launcher_uses_compat_dir_and_forwards_args(self):
+        launcher = packages.rpm_launcher()
+        self.assertTrue(launcher.startswith("#!/bin/sh\n"))
+        self.assertNotIn("\r", launcher)
+        self.assertIn("native_path=/opt/venera-unified-compat", launcher)
+        self.assertIn('LD_LIBRARY_PATH="$native_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"', launcher)
+        self.assertIn('exec /opt/venera-unified/venera-unified "$@"', launcher)
 
     def test_rpm_requirement_must_include_libavif(self):
         package = Path("venera-unified-1.16.0-225.x86_64.rpm")
