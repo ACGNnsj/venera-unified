@@ -2,6 +2,7 @@ import 'package:venera_unified/features/comic_source/source_installations_scope.
 import 'package:venera_unified/features/comic_source/comic_source_manager.dart';
 import 'package:venera_unified/features/comic_source/source_repositories.dart';
 import 'package:venera_unified/features/comic_source/source_failure.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -63,33 +64,30 @@ void main() {
     },
   );
 
-  test(
-    'content determines type regardless of extension and never executes JS',
-    () {
-      final script = SourceImportPreview.parse(
-        'throw new Error("must not execute");\nclass Demo extends ComicSource {}',
-        url: 'https://example.test/catalog.json',
-      );
-      expect(script.catalog, isNull);
-      expect(script.name, 'Demo');
-      final list = SourceImportPreview.parse(
-        '\uFEFF${catalog('one.js')}',
-        url: 'https://example.test/repo/list.js',
-      );
-      expect(
-        list.catalog!.entries.single.url,
-        'https://example.test/repo/one.js',
-      );
-    },
-  );
+  test('content determines type regardless of extension and never executes JS', () {
+    final script = SourceImportPreview.parse(
+      'throw new Error("must not execute");\nclass Demo extends ComicSource {}',
+      url: 'https://example.test/catalog.json',
+    );
+    expect(script.catalog, isNull);
+    expect(script.name, 'Demo');
+    final list = SourceImportPreview.parse(
+      '\uFEFF${catalog('one.js')}',
+      url: 'https://example.test/repo/list.js',
+    );
+    expect(
+      list.catalog!.entries.single.url,
+      'https://example.test/repo/one.js',
+    );
+  });
 
   test(
     'local JSON supports absolute links and asks for a base for relative paths',
     () {
       expect(
-        SourceImportPreview.parse(
-          catalog('https://example.test/one.js'),
-        ).catalog!.entries,
+        SourceImportPreview.parse(catalog('https://example.test/one.js'))
+            .catalog!
+            .entries,
         hasLength(1),
       );
       expect(
@@ -213,4 +211,18 @@ void main() {
       expect(queue.tasks.length, taskCount);
     },
   );
+
+  test('catalog preview derives smart repository name from hosting URL', () {
+    final github = SourceImportPreview.parse(
+      catalog('one.js'),
+      url: 'https://raw.githubusercontent.com/venera-app/venera-configs/main/index.json',
+    );
+    expect(github.name, 'venera-configs');
+
+    final jsdelivr = SourceImportPreview.parse(
+      catalog('one.js'),
+      url: 'https://cdn.jsdelivr.net/gh/venera-app/my-configs@dev/index.json',
+    );
+    expect(jsdelivr.name, 'my-configs');
+  });
 }

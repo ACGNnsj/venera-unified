@@ -1,4 +1,5 @@
 import 'package:venera_unified/features/comic_source/source_failure.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -235,37 +236,34 @@ void main() {
       },
     );
 
-    test(
-      'renaming a repository updates the label but keeps the origin snapshot',
-      () {
-        appdata.settings['comicSourceRepositories'] = [
-          _repoMap('r1', 'Old Name', 'https://one.example.com/index.json'),
-        ];
-        appdata.settings['comicSourceOrigins'] = {
-          'key': {
-            'kind': 'repository',
-            'repositoryId': 'r1',
-            'repositoryName': 'Old Name',
-            'url': 'https://one.example.com/source.js',
-          },
-        };
+    test('renaming a repository updates the label but keeps the origin snapshot', () {
+      appdata.settings['comicSourceRepositories'] = [
+        _repoMap('r1', 'Old Name', 'https://one.example.com/index.json'),
+      ];
+      appdata.settings['comicSourceOrigins'] = {
+        'key': {
+          'kind': 'repository',
+          'repositoryId': 'r1',
+          'repositoryName': 'Old Name',
+          'url': 'https://one.example.com/source.js',
+        },
+      };
 
-        expect(SourceRepositories.instance.originLabel('key'), 'Old Name');
+      expect(SourceRepositories.instance.originLabel('key'), 'Old Name');
 
-        // Renaming the stored repository (what a successful save does) must make
-        // the label follow the live record while the origin snapshot stays until
-        // the repository is removed.
-        appdata.settings['comicSourceRepositories'] = [
-          _repoMap('r1', 'New Name', 'https://one.example.com/index.json'),
-        ];
+      // Renaming the stored repository (what a successful save does) must make
+      // the label follow the live record while the origin snapshot stays until
+      // the repository is removed.
+      appdata.settings['comicSourceRepositories'] = [
+        _repoMap('r1', 'New Name', 'https://one.example.com/index.json'),
+      ];
 
-        expect(SourceRepositories.instance.originLabel('key'), 'New Name');
-        expect(
-          SourceRepositories.instance.originFor('key')?.repositoryName,
-          'Old Name',
-        );
-      },
-    );
+      expect(SourceRepositories.instance.originLabel('key'), 'New Name');
+      expect(
+        SourceRepositories.instance.originFor('key')?.repositoryName,
+        'Old Name',
+      );
+    });
   });
 
   group('migrate', () {
@@ -365,30 +363,24 @@ void main() {
       },
     );
 
-    test(
-      'migrates the legacy catalog url into one repository only once',
-      () async {
-        appdata.settings['comicSourceListUrl'] =
-            'https://legacy.example.com/index.json';
+    test('migrates the legacy catalog url into one repository only once', () async {
+      appdata.settings['comicSourceListUrl'] =
+          'https://legacy.example.com/index.json';
 
-        await SourceRepositories.instance.migrate();
+      await SourceRepositories.instance.migrate();
 
-        final repositories = SourceRepositories.instance.all;
-        expect(repositories, hasLength(1));
-        expect(repositories.single.name, 'legacy.example.com');
-        expect(
-          repositories.single.url,
-          'https://legacy.example.com/index.json',
-        );
-        expect(appdata.settings['comicSourceRepositoriesMigrated'], isTrue);
+      final repositories = SourceRepositories.instance.all;
+      expect(repositories, hasLength(1));
+      expect(repositories.single.name, 'legacy.example.com');
+      expect(repositories.single.url, 'https://legacy.example.com/index.json');
+      expect(appdata.settings['comicSourceRepositoriesMigrated'], isTrue);
 
-        // The user removes the migrated repository; a later run must not recreate
-        // it because the migration flag is already set.
-        appdata.settings['comicSourceRepositories'] = <Map<String, dynamic>>[];
-        await SourceRepositories.instance.migrate();
-        expect(SourceRepositories.instance.all, isEmpty);
-      },
-    );
+      // The user removes the migrated repository; a later run must not recreate
+      // it because the migration flag is already set.
+      appdata.settings['comicSourceRepositories'] = <Map<String, dynamic>>[];
+      await SourceRepositories.instance.migrate();
+      expect(SourceRepositories.instance.all, isEmpty);
+    });
 
     test('migration keeps existing repositories', () async {
       appdata.settings['comicSourceRepositories'] = [
@@ -785,17 +777,14 @@ void main() {
                 Response<String>(
                   requestOptions: options,
                   statusCode: 200,
-                  data: options.uri.host == 'bad.example'
-                      ? '{}'
-                      : '[{"key":"other","name":"Other","version":"1.0.0","url":"https://good.example/other.js"}]',
+                  data: options.uri.host == 'bad.example' ? '{}' : '[{"key":"other","name":"Other","version":"1.0.0","url":"https://good.example/other.js"}]',
                 ),
               );
             },
           ),
         );
-        final result = await SourceRepositories(
-          client: dio,
-        ).checkUpdates([_source('a'), _source('b')]);
+        final result = await SourceRepositories(client: dio)
+            .checkUpdates([_source('a'), _source('b')]);
         expect(result.skipped, 2);
         expect(result.failures, hasLength(2));
         expect(result.failures.first.repository, 'Bad catalog');
@@ -986,6 +975,81 @@ void main() {
       'repositoryId': 'r1',
       'repositoryName': 'Repo',
       'url': 'https://example.com/source.js',
+    });
+  });
+
+  group('smart default repository naming', () {
+    test('derives readable repository names for common hosting URLs', () {
+      expect(
+        SourceRepositories.defaultRepositoryName(
+          'https://raw.githubusercontent.com/venera-app/venera-configs/main/index.json',
+        ),
+        'venera-configs',
+      );
+      expect(
+        SourceRepositories.defaultRepositoryName(
+          'https://cdn.jsdelivr.net/gh/venera-app/venera-configs@main/index.json',
+        ),
+        'venera-configs',
+      );
+      expect(
+        SourceRepositories.defaultRepositoryName(
+          'https://codeberg.org/owner/my-sources/raw/branch/main/index.json',
+        ),
+        'my-sources',
+      );
+      expect(
+        SourceRepositories.defaultRepositoryName(
+          'https://sources.example/team/index.json',
+        ),
+        'sources.example/team',
+      );
+      expect(
+        SourceRepositories.defaultRepositoryName(
+          'https://sources.example/index.json',
+        ),
+        'sources.example',
+      );
+      expect(
+        SourceRepositories.defaultRepositoryName('not-a-url'),
+        'not-a-url',
+      );
+    });
+
+    test('numbers duplicate repository names case-insensitively and respects excludeId', () {
+      const existing = [
+        SourceRepository(
+          id: 'r1',
+          name: 'venera-configs',
+          url: 'https://raw.githubusercontent.com/a/venera-configs/main/index.json',
+        ),
+        SourceRepository(
+          id: 'r2',
+          name: 'Venera-Configs 1',
+          url: 'https://raw.githubusercontent.com/b/venera-configs/main/index.json',
+        ),
+      ];
+      expect(
+        SourceRepositories.availableRepositoryName(
+          'https://raw.githubusercontent.com/c/venera-configs/main/index.json',
+          existing: existing,
+        ),
+        'venera-configs 2',
+      );
+      expect(
+        SourceRepositories.availableRepositoryName(
+          'https://raw.githubusercontent.com/a/venera-configs/main/index.json',
+          existing: existing,
+          excludeId: 'r1',
+        ),
+        'venera-configs',
+      );
+    });
+
+    test('legacy migration uses smart default repository name', () async {
+      appdata.settings['comicSourceListUrl'] = 'https://raw.githubusercontent.com/venera-app/venera-configs/main/index.json';
+      await SourceRepositories.instance.migrate();
+      expect(SourceRepositories.instance.all.single.name, 'venera-configs');
     });
   });
 }

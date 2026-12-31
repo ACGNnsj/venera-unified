@@ -1,8 +1,13 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
+
 import 'dart:async';
+
 import 'source_failure.dart';
+
 import 'package:venera_unified/components/settings_save_state.dart';
+
 import 'source_failure_presentation.dart';
+
 import 'package:flutter/material.dart';
 import 'package:dio/dio.dart' show Dio;
 import 'package:venera_unified/components/pop_up_widget.dart';
@@ -13,7 +18,9 @@ import 'source.dart';
 import 'source_repositories.dart';
 import 'source_installations_scope.dart';
 import 'source_inspection_task.dart';
+
 import 'package:venera_unified/foundation/log.dart';
+
 import 'source_installation_widgets.dart';
 
 part 'source_repository_page_dialogs.dart';
@@ -57,9 +64,8 @@ class SourceRepositoriesPanel extends StatelessWidget {
             SourceManagementEmptyState(
               icon: Icons.inventory_2_outlined,
               title: 'No repositories yet'.tl,
-              description:
-                  'Add a repository using its source list URL. Installed sources are managed in the Installed tab.'
-                      .tl,
+              description: 'Add a repository using its source list URL. Installed sources are managed in the Installed tab.'
+                  .tl,
             ),
           for (final repository in store.all)
             Card.outlined(
@@ -210,12 +216,11 @@ class SourceRepositoriesPanel extends StatelessWidget {
       barrierDismissible: false,
       builder: (_) => _RepositoryActionDialog(
         title: 'Remove repository'.tl,
-        content:
-            'Remove "@name"? Its @count linked sources, their settings and your reading data will be kept. These sources will no longer be included in repository update checks.'
-                .tlParams({
-                  'name': repository.name,
-                  'count': _linkedCount(repository).toString(),
-                }),
+        content: 'Remove "@name"? Its @count linked sources, their settings and your reading data will be kept. These sources will no longer be included in repository update checks.'
+            .tlParams({
+              'name': repository.name,
+              'count': _linkedCount(repository).toString(),
+            }),
         perform: () => SourceRepositories.instance.remove(repository),
       ),
     );
@@ -264,9 +269,17 @@ class _RepositoryEditorState extends SettingsSaveState<_RepositoryEditor> {
       () async {
         error = null;
         try {
+          final effectiveName = capturedName.trim().isNotEmpty
+              ? capturedName
+              : (capturedUrl.trim().isNotEmpty
+                    ? SourceRepositories.availableRepositoryName(
+                        capturedUrl,
+                        excludeId: id,
+                      )
+                    : capturedName);
           request ??= SourceRepositories.instance.prepareSave(
             id: id,
-            name: capturedName,
+            name: effectiveName,
             url: capturedUrl,
             createClient: createClient,
           );
@@ -318,7 +331,7 @@ class _RepositoryEditorState extends SettingsSaveState<_RepositoryEditor> {
                 enabled: !busy,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  hintText: 'A name you recognize'.tl,
+                  hintText: 'Leave blank to name from URL'.tl,
                 ),
               ),
             ),
@@ -484,12 +497,8 @@ class _SourceRepositoryCatalogPageState
         barrierDismissible: false,
         builder: (_) => _RepositoryActionDialog(
           title: 'Link repository'.tl,
-          content:
-              'Use "@repository" for future updates of "@source"? The installed script and its settings will be kept until you update it.'
-                  .tlParams({
-                    'repository': repository.name,
-                    'source': source.name,
-                  }),
+          content: 'Use "@repository" for future updates of "@source"? The installed script and its settings will be kept until you update it.'
+              .tlParams({'repository': repository.name, 'source': source.name}),
           perform: () =>
               SourceRepositories.instance.link(source.key, repository, entry),
         ),
@@ -506,9 +515,8 @@ class _SourceRepositoryCatalogPageState
           'Repository changed. Refresh the list and try again.'.tl,
         );
       }
-      SourceInstallationsScope.of(
-        context,
-      ).enqueueRepository(widget.repository, entry);
+      SourceInstallationsScope.of(context)
+          .enqueueRepository(widget.repository, entry);
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -628,9 +636,8 @@ class _SourceRepositoryCatalogPageState
   Widget _entry(BuildContext context, SourceCatalogEntry entry) {
     final installed =
         SourceInstallationsScope.of(context).manager.find(entry.key) != null;
-    final matchingTask = SourceInstallationsScope.of(
-      context,
-    ).taskFor(sourceKey: entry.key, url: entry.url);
+    final matchingTask = SourceInstallationsScope.of(context)
+        .taskFor(sourceKey: entry.key, url: entry.url);
     // Share active work across repositories. A past failure belongs only to
     // its original entry, so another repository can start a fresh attempt.
     final task =
