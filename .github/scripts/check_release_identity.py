@@ -28,6 +28,7 @@ ISS_NAME_RE = re.compile(r'^#define\s+MyAppName\s+"([^"]+)"', re.MULTILINE)
 ISS_EXE_RE = re.compile(r'^#define\s+MyAppExeName\s+"([^"]+)"', re.MULTILINE)
 ISS_APPID_RE = re.compile(r"^AppId=\{\{?([0-9A-Fa-f\-]{36})", re.MULTILINE)
 PUBSPEC_NAME_RE = re.compile(r"^name:\s*(\S+)", re.MULTILINE)
+IOS_DERIVED_SUFFIXES = (".RunnerTests", ".ReadingWidgets")
 
 
 class IdentityError(Exception):
@@ -60,13 +61,26 @@ def collect(root: Path) -> dict[str, str]:
         raise IdentityError("没找到 macOS PRODUCT_BUNDLE_IDENTIFIER")
     macos = macos_ids[0]
 
-    # RunnerTests 之类带后缀的标识是测试宿主，不参与身份校验。
+    # RunnerTests / ReadingWidgets 之类带后缀的标识是测试宿主或应用扩展，
+    # 校验其前缀与主包一致即可，不作为独立主包身份。
     ios_all = NS_BUNDLE_RE.findall(_read(root, "ios/Runner.xcodeproj/project.pbxproj"))
-    ios_ids = {value for value in ios_all if not value.endswith(".RunnerTests")}
+    ios_ids = {value for value in ios_all if not value.endswith(IOS_DERIVED_SUFFIXES)}
     if not ios_ids:
         raise IdentityError("没找到 iOS PRODUCT_BUNDLE_IDENTIFIER")
     if len(ios_ids) > 1:
         raise IdentityError(f"iOS PRODUCT_BUNDLE_IDENTIFIER 有多个不一致的取值：{sorted(ios_ids)}")
+    ios_main = next(iter(ios_ids))
+    detached_ios = sorted(
+        {
+            value
+            for value in ios_all
+            if value != ios_main and not value.startswith(f"{ios_main}.")
+        }
+    )
+    if detached_ios:
+        raise IdentityError(
+            f"iOS 扩展或测试目标的 PRODUCT_BUNDLE_IDENTIFIER 与主包 {ios_main} 不同源：{detached_ios}"
+        )
 
     linux = _single(LINUX_ID_RE, _read(root, "linux/CMakeLists.txt"), "Linux APPLICATION_ID")
 
@@ -81,7 +95,7 @@ def collect(root: Path) -> dict[str, str]:
         "android": android,
         "android_ns": android_ns,
         "macos": macos,
-        "ios": next(iter(ios_ids)),
+        "ios": ios_main,
         "linux": linux,
         "windows_name": windows_name,
         "windows_exe": windows_exe,
