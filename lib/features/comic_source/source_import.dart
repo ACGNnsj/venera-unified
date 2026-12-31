@@ -1,5 +1,7 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
+
 import 'source_failure.dart';
+
 import 'dart:convert';
 
 import 'package:venera_unified/foundation/translations.dart';
@@ -11,9 +13,8 @@ import 'source_text_request.dart';
 
 class SourceImportNeedsBaseUrl implements Exception {
   @override
-  String toString() =>
-      'This list uses relative script paths. Enter the original list URL to resolve them.'
-          .tl;
+  String toString() => 'This list uses relative script paths. Enter the original list URL to resolve them.'
+      .tl;
 }
 
 /// Previewing never evaluates a source or modifies installed sources.
@@ -64,7 +65,10 @@ class SourceImportPreview {
       return SourceImportPreview(
         contents: contents,
         name:
-            fileName ?? (url == null ? 'Source list'.tl : Uri.parse(url).host),
+            fileName ??
+            (url == null
+                ? 'Source list'.tl
+                : SourceRepositories.defaultRepositoryName(url)),
         url: url,
         catalog: SourceRepositories.parseCatalog(
           contents,

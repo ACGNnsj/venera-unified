@@ -1,6 +1,8 @@
 import 'source_failure.dart';
+
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -183,7 +185,7 @@ class SourceRepositories extends ChangeNotifier {
                 SourceRepository(
                   id: const Uuid().v4(),
                   name: Uri.tryParse(legacy)?.host.isNotEmpty == true
-                      ? Uri.parse(legacy).host
+                      ? defaultRepositoryName(legacy)
                       : 'Migrated repository'.tl,
                   url: legacy,
                 ).toJson(),
@@ -227,6 +229,66 @@ class SourceRepositories extends ChangeNotifier {
       throw const SourceFailure(SourceFailureCode.invalidUrl);
     }
     return uri.removeFragment().toString();
+  }
+
+  /// Derives a short, readable default repository name from a catalog URL,
+  /// preferring the repository name over a branch name such as "main".
+  static String defaultRepositoryName(String url) {
+    final trimmed = url.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.host.isEmpty) {
+      return trimmed;
+    }
+    final host = uri.host.toLowerCase();
+    final List<String> path;
+    try {
+      path = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    } on FormatException {
+      return uri.host;
+    }
+    if (path.length >= 4 && host == 'raw.githubusercontent.com') {
+      return path[1];
+    }
+    if (path.length >= 4 && host == 'cdn.jsdelivr.net' && path[0] == 'gh') {
+      final repo = path[2].split('@').first;
+      if (repo.isNotEmpty) return repo;
+    }
+    if (path.length >= 6 && path[2] == 'raw' && path[3] == 'branch') {
+      return path[1];
+    }
+    final segments = path
+        .where((s) => !s.toLowerCase().endsWith('.json'))
+        .toList();
+    if (segments.isEmpty) {
+      return uri.host;
+    }
+    return '${uri.host}/${segments.last}';
+  }
+
+  /// Picks a non-colliding repository name derived from [url] (or [baseName]),
+  /// appending ` 1`, ` 2`, ... when an existing repository already uses it.
+  static String availableRepositoryName(
+    String url, {
+    Iterable<SourceRepository>? existing,
+    String? excludeId,
+    String? baseName,
+  }) {
+    final base =
+        (baseName?.trim().isNotEmpty == true
+                ? baseName!.trim()
+                : defaultRepositoryName(url))
+            .trim();
+    if (base.isEmpty) return base;
+    final used = {
+      for (final repo in existing ?? instance.all)
+        if (excludeId == null || repo.id != excludeId)
+          repo.name.trim().toLowerCase(),
+    };
+    var candidate = base;
+    for (var i = 1; used.contains(candidate.toLowerCase()); i++) {
+      candidate = '$base $i';
+    }
+    return candidate;
   }
 
   Future<SourceCatalog> load(
@@ -276,9 +338,8 @@ class SourceRepositories extends ChangeNotifier {
           record['name'] is! String ||
           record['version'] is! String ||
           !RegExp(r'^\w+$').hasMatch(key) ||
-          !RegExp(
-            r'^\d+\.\d+\.\d+(?:[.\-].+)?$',
-          ).hasMatch(record['version'] as String)) {
+          !RegExp(r'^\d+\.\d+\.\d+(?:[.\-].+)?$')
+              .hasMatch(record['version'] as String)) {
         skipped.add(label);
         continue;
       }
@@ -395,9 +456,8 @@ class SourceRepositories extends ChangeNotifier {
     SourceRepository repository,
     SourceCatalogEntry entry,
   ) => _edit((draft) {
-    final current = _repositories(
-      draft,
-    ).firstWhereOrNull((r) => r.id == repository.id);
+    final current = _repositories(draft)
+        .firstWhereOrNull((r) => r.id == repository.id);
     if (entry.key != key || current?.url != repository.url) {
       throw const SourceFailure(SourceFailureCode.repositoryChanged);
     }
