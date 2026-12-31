@@ -1888,7 +1888,19 @@
     "Toolbar": "工具栏",
     "Anti-accidental tap preset": "防误触预设",
     "Restore default grid": "恢复默认九宫格",
-    "Keep at least one toolbar cell.": "请至少保留一个工具栏区域。"
+    "Keep at least one toolbar cell.": "请至少保留一个工具栏区域。",
+    "Local OCR acceleration": "本地 OCR 硬件加速",
+    "This device": "此设备",
+    "CPU only": "仅 CPU",
+    "No recent OCR run": "暂无近期 OCR 运行记录",
+    "Last OCR run used @modes": "上次 OCR 使用：@modes",
+    "CPU fallback used": "已回退至 CPU",
+    "Could not save the OCR preference.": "无法保存 OCR 加速偏好。",
+    "Tests text detection on this device and keeps a faster option if results match. The first run may take longer.": "会在本机测试文本检测并与 CPU 结果比对，一致则保留更快的加速后端。首次运行可能稍慢。",
+    "Microsoft GPU acceleration for Windows. Works with DirectX 12 graphics from NVIDIA, AMD or Intel.": "适用于 Windows 的微软 GPU 加速，支持 NVIDIA、AMD 或 Intel 的 DirectX 12 显卡。",
+    "Could not check acceleration options.": "无法检测可用的硬件加速选项。",
+    "@mode is unavailable. OCR will use the CPU.": "@mode 当前不可用，OCR 将使用 CPU。",
+    "Available modes vary by device and model. Some steps may still use the CPU. Online translation and text removal are unchanged.": "可用模式因设备和模型而异，部分步骤仍可能使用 CPU。在线翻译与文字擦除不受影响。"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3779,7 +3791,19 @@
     "Toolbar": "工具列",
     "Anti-accidental tap preset": "防誤觸預設",
     "Restore default grid": "恢復預設九宮格",
-    "Keep at least one toolbar cell.": "請至少保留一個工具列區域。"
+    "Keep at least one toolbar cell.": "請至少保留一個工具列區域。",
+    "Local OCR acceleration": "本機 OCR 硬體加速",
+    "This device": "此裝置",
+    "CPU only": "僅 CPU",
+    "No recent OCR run": "尚無近期 OCR 執行記錄",
+    "Last OCR run used @modes": "上次 OCR 使用：@modes",
+    "CPU fallback used": "已回退至 CPU",
+    "Could not save the OCR preference.": "無法儲存 OCR 加速偏好。",
+    "Tests text detection on this device and keeps a faster option if results match. The first run may take longer.": "會在本機測試文字偵測並與 CPU 結果比對，一致則保留較快的加速後端。首次執行可能稍慢。",
+    "Microsoft GPU acceleration for Windows. Works with DirectX 12 graphics from NVIDIA, AMD or Intel.": "適用於 Windows 的微軟 GPU 加速，支援 NVIDIA、AMD 或 Intel 的 DirectX 12 顯示卡。",
+    "Could not check acceleration options.": "無法偵測可用的硬體加速選項。",
+    "@mode is unavailable. OCR will use the CPU.": "@mode 目前無法使用，OCR 將使用 CPU。",
+    "Available modes vary by device and model. Some steps may still use the CPU. Online translation and text removal are unchanged.": "可用模式因裝置與模型而異，部分步驟仍可能使用 CPU。線上翻譯與文字擦除不受影響。"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5670,6 +5694,18 @@
     "Toolbar": "도구 모음",
     "Anti-accidental tap preset": "오터치 방지 프리셋",
     "Restore default grid": "기본 9분할 복원",
-    "Keep at least one toolbar cell.": "도구 모음 영역은 최소 하나 이상 유지해야 합니다."
+    "Keep at least one toolbar cell.": "도구 모음 영역은 최소 하나 이상 유지해야 합니다.",
+    "Local OCR acceleration": "로컬 OCR 하드웨어 가속",
+    "This device": "이 기기",
+    "CPU only": "CPU 전용",
+    "No recent OCR run": "최근 OCR 실행 기록 없음",
+    "Last OCR run used @modes": "마지막 OCR 사용: @modes",
+    "CPU fallback used": "CPU 폴백 사용됨",
+    "Could not save the OCR preference.": "OCR 가속 설정을 저장할 수 없습니다.",
+    "Tests text detection on this device and keeps a faster option if results match. The first run may take longer.": "이 기기에서 텍스트 감지를 테스트하고 결과가 일치하면 더 빠른 가속 옵션을 유지합니다. 첫 실행은 더 오래 걸릴 수 있습니다.",
+    "Microsoft GPU acceleration for Windows. Works with DirectX 12 graphics from NVIDIA, AMD or Intel.": "Windows용 Microsoft GPU 가속입니다. NVIDIA, AMD 또는 Intel DirectX 12 그래픽에서 작동합니다.",
+    "Could not check acceleration options.": "가속 옵션을 확인할 수 없습니다.",
+    "@mode is unavailable. OCR will use the CPU.": "@mode을(를) 사용할 수 없습니다. OCR이 CPU를 사용합니다.",
+    "Available modes vary by device and model. Some steps may still use the CPU. Online translation and text removal are unchanged.": "사용 가능한 모드는 기기와 모델에 따라 다르며 일부 단계는 여전히 CPU를 사용할 수 있습니다. 온라인 번역과 텍스트 제거는 변경되지 않습니다."
   }
 }

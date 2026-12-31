@@ -78,6 +78,7 @@ class Settings with ChangeNotifier implements ReaderPreferenceSettings {
     // Launcher icon preset id (see LauncherIconPreset): the alias enabled on
     // this device's system must not propagate to another device.
     'appLauncherIcon': 'default',
+    'imageTranslationAcceleration': 'auto',
   };
 
   /// Legacy heterogeneous settings bridge; typed consumers use preference snapshots.
