@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
+
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
@@ -542,20 +543,18 @@ void main() {
     );
   }
 
-  test(
-    'waterfall exit joins a cancelled primary HTTP call and a late JS fallback error',
-    () async {
-      App.version = 'test';
-      App.isInitialized = false;
-      final adapter = _FallbackChapterAdapter();
-      final engine = JsEngine.create(
-        createHttpClient: () =>
-            Dio(BaseOptions(validateStatus: (_) => true))
-              ..httpClientAdapter = adapter,
-        loadInitScript: () => File('assets/init.js').readAsBytes(),
-      );
-      await engine.init();
-      engine.runCode('''
+  test('waterfall exit joins a cancelled primary HTTP call and a late JS fallback error', () async {
+    App.version = 'test';
+    App.isInitialized = false;
+    final adapter = _FallbackChapterAdapter();
+    final engine = JsEngine.create(
+      createHttpClient: () =>
+          Dio(BaseOptions(validateStatus: (_) => true))
+            ..httpClientAdapter = adapter,
+      loadInitScript: () => File('assets/init.js').readAsBytes(),
+    );
+    await engine.init();
+    engine.runCode('''
         void (globalThis.nativeChapterCalls = 0);
         void (ComicSource.sources.$_key = {comic: {
           loadEp: async (id, episode) => {
@@ -570,72 +569,68 @@ void main() {
           }
         }});
       ''');
-      final callbacks = JsCallbackScope();
-      final parser = SourceImagesParser(
-        SourceParserContext(
-          key: _key,
-          name: 'HTTP fallback chapter',
-          callbacks: callbacks,
-          identity: JsSourceIdentity(
-            engine,
-            engine.runCode(
-                  '__sourceRuntime.identity(ComicSource.sources.$_key)',
-                )
-                as String,
-          ),
+    final callbacks = JsCallbackScope();
+    final parser = SourceImagesParser(
+      SourceParserContext(
+        key: _key,
+        name: 'HTTP fallback chapter',
+        callbacks: callbacks,
+        identity: JsSourceIdentity(
+          engine,
+          engine.runCode('__sourceRuntime.identity(ComicSource.sources.$_key)')
+              as String,
         ),
-      );
-      ComicSourceManager().remove(_key);
-      ComicSourceManager().add(source(parser.parseLoadComicPagesFunc()!));
-      final work = ImageWork();
-      final controller =
-          WaterfallController(
-            maxChapter: 2,
-            imageWork: work,
-            load: (chapter, scope) => load(chapter: chapter, scope: scope),
-            chapterId: (chapter) => _chapters.ids.elementAt(chapter - 1),
-            onChanged: () {},
-            onPreviousError: (_, _) => fail('unexpected UI error'),
-          )..initialize(
-            WaterfallChapterSegment(
-              chapter: 1,
-              eid: 'first',
-              images: ['first-page'],
-            ),
-          );
-      try {
-        final loading = controller.ensureAfter(current: 1, threshold: 1);
-        await adapter.primaryStarted.future;
-        var prepared = false;
-        final checked = work.prepareForExit().then((release) {
-          prepared = true;
-          release();
-        });
-        await loading;
-        await adapter.fallbackStarted.future;
-        expect(adapter.requests.first.cancelToken!.isCancelled, true);
-        expect(prepared, false);
-        adapter.fallbackResponse.complete(
-          ResponseBody.fromString('{"error":"bad_request"}', 400),
+      ),
+    );
+    ComicSourceManager().remove(_key);
+    ComicSourceManager().add(source(parser.parseLoadComicPagesFunc()!));
+    final work = ImageWork();
+    final controller =
+        WaterfallController(
+          maxChapter: 2,
+          imageWork: work,
+          load: (chapter, scope) => load(chapter: chapter, scope: scope),
+          chapterId: (chapter) => _chapters.ids.elementAt(chapter - 1),
+          onChanged: () {},
+          onPreviousError: (_, _) => fail('unexpected UI error'),
+        )..initialize(
+          WaterfallChapterSegment(
+            chapter: 1,
+            eid: 'first',
+            images: ['first-page'],
+          ),
         );
-        await checked;
-        expect(engine.runCode('nativeChapterCalls'), 1);
-        expect(adapter.requests.map((request) => request.path), [
-          'https://fixture.invalid/primary',
-          'https://fixture.invalid/fallback',
-        ]);
-        expect(controller.flow.lastChapter, 1);
-        expect(controller.afterError, isNull);
-        expect(engine.debugOwnedReferenceCount, 0);
-      } finally {
-        if (!adapter.fallbackResponse.isCompleted) {
-          adapter.fallbackResponse.complete(ResponseBody.fromString('', 400));
-        }
-        await controller.dispose();
-        callbacks.dispose();
-        await engine.closeAndWait();
+    try {
+      final loading = controller.ensureAfter(current: 1, threshold: 1);
+      await adapter.primaryStarted.future;
+      var prepared = false;
+      final checked = work.prepareForExit().then((release) {
+        prepared = true;
+        release();
+      });
+      await loading;
+      await adapter.fallbackStarted.future;
+      expect(adapter.requests.first.cancelToken!.isCancelled, true);
+      expect(prepared, false);
+      adapter.fallbackResponse.complete(
+        ResponseBody.fromString('{"error":"bad_request"}', 400),
+      );
+      await checked;
+      expect(engine.runCode('nativeChapterCalls'), 1);
+      expect(adapter.requests.map((request) => request.path), [
+        'https://fixture.invalid/primary',
+        'https://fixture.invalid/fallback',
+      ]);
+      expect(controller.flow.lastChapter, 1);
+      expect(controller.afterError, isNull);
+      expect(engine.debugOwnedReferenceCount, 0);
+    } finally {
+      if (!adapter.fallbackResponse.isCompleted) {
+        adapter.fallbackResponse.complete(ResponseBody.fromString('', 400));
       }
-    },
-    skip: !nativeAvailable ? 'QuickJS native library unavailable' : false,
-  );
+      await controller.dispose();
+      callbacks.dispose();
+      await engine.closeAndWait();
+    }
+  }, skip: !nativeAvailable ? 'QuickJS native library unavailable' : false);
 }
