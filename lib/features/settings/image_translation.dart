@@ -9,7 +9,10 @@ import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
+import 'package:venera_unified/features/settings/translation_acceleration_setting.dart';
 import 'package:venera_unified/features/settings/translation_languages.dart';
+import 'package:venera_unified/foundation/image_translation/translation_acceleration.dart';
+import 'package:venera_unified/foundation/image_translation/translation_worker.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/image_translation/glossary_file.dart';
@@ -142,9 +145,9 @@ class _ImageTranslationSettingsState
       context: context,
       builder: (context) => ContentDialog(
         title: 'Delete provider'.tl,
-        content: Text(
-          'Delete this provider?'.tl,
-        ).paddingHorizontal(16).fixWidth(double.infinity),
+        content: Text('Delete this provider?'.tl)
+            .paddingHorizontal(16)
+            .fixWidth(double.infinity),
         actions: [
           Button.filled(onPressed: context.pop, child: Text('Cancel'.tl)),
           Button.filled(
@@ -184,9 +187,9 @@ class _ImageTranslationSettingsState
     final modelsReady = TranslationModels.isReadyFor(sourceLang);
     final providers = LlmProviderStore.providers;
     final activeId = LlmProviderStore.activeId;
-    final requiredIds = TranslationModels.requiredFor(
-      sourceLang,
-    ).map((c) => c.id).toSet();
+    final requiredIds = TranslationModels.requiredFor(sourceLang)
+        .map((c) => c.id)
+        .toSet();
     final comicKeys = <String>{
       ...ImageTranslationService.enabledComicKeys,
       ..._extraComicKeys,
@@ -356,6 +359,16 @@ class _ImageTranslationSettingsState
             ).toSliver(),
           for (final key in comicKeys) _GlossaryCard(comicKey: key).toSliver(),
           SettingPartTitle(title: 'Translation models'.tl, icon: Icons.memory),
+          TranslationAccelerationSetting(
+            selected: TranslationAcceleration.selected,
+            onChanged: (backend) async {
+              await TranslationAcceleration.select(
+                backend,
+                onApplied: TranslationWorker.instance.release,
+              );
+              if (mounted) setState(() {});
+            },
+          ).toSliver(),
           for (final component in TranslationModels.all)
             _ModelTile(
               component: component,

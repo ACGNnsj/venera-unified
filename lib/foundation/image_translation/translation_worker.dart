@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:isolate';
 import 'dart:math' as math;
+
 import 'ocr_image_ops.dart';
 
 export 'ocr_image_ops.dart';
@@ -12,6 +13,7 @@ import 'package:venera_unified/foundation/image_translation/ort_backend_check.da
 import 'package:venera_unified/foundation/image_translation/ocr_preprocess_native.dart';
 import 'package:venera_unified/foundation/image_translation/ort_ffi.dart';
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
+import 'package:venera_unified/foundation/image_translation/translation_acceleration.dart';
 import 'package:venera_unified/foundation/image_translation/translation_performance_config.dart';
 import 'package:venera_unified/foundation/image_translation/worker_pool_selection.dart';
 import 'package:venera_unified/foundation/file_system.dart';
@@ -190,6 +192,7 @@ class _OcrPageRequest {
     this.sourceLang,
     this.paths,
     this.intraThreads,
+    this.accelerationMode,
   );
 
   final int id;
@@ -201,6 +204,15 @@ class _OcrPageRequest {
   final String sourceLang;
   final WorkerModelPaths paths;
   final int intraThreads;
+  final String accelerationMode;
+}
+
+class _OcrPageResult {
+  const _OcrPageResult(this.blocks, this.usedProviders, this.fellBack);
+
+  final List<OcrBlock> blocks;
+  final List<String> usedProviders;
+  final bool fellBack;
 }
 
 class _ReleaseRequest {
@@ -359,13 +371,22 @@ class TranslationWorker {
     // avoids oversubscribing the CPU (which would make more workers slower).
     var intraThreads = (Platform.numberOfProcessors ~/ poolSize).clamp(1, 4);
     var worker = _pickWorker(poolSize);
+    var accelerationMode = TranslationAcceleration.selected.name;
     return worker
         .ocrPage(
           image,
           sourceLang: sourceLang,
           paths: paths,
           intraThreads: intraThreads,
+          accelerationMode: accelerationMode,
         )
+        .then((result) {
+          TranslationAcceleration.recordRun(
+            usedProviders: result.usedProviders,
+            fellBack: result.fellBack,
+          );
+          return result.blocks;
+        })
         .whenComplete(() => _isWarm = true);
   }
 
@@ -471,13 +492,14 @@ class _IsolateWorker {
     return await completer.future as T;
   }
 
-  Future<List<OcrBlock>> ocrPage(
+  Future<_OcrPageResult> ocrPage(
     RgbaImage image, {
     required String sourceLang,
     required WorkerModelPaths paths,
     required int intraThreads,
+    required String accelerationMode,
   }) {
-    return _request<List<OcrBlock>>(
+    return _request<_OcrPageResult>(
       (id) => _OcrPageRequest(
         id,
         TransferableTypedData.fromList([image.pixels]),
@@ -486,6 +508,7 @@ class _IsolateWorker {
         sourceLang,
         paths,
         intraThreads,
+        accelerationMode,
       ),
     );
   }
@@ -519,8 +542,8 @@ void _workerMain(SendPort mainPort) {
   port.listen((message) {
     if (message is _OcrPageRequest) {
       try {
-        var blocks = state.ocrPage(message);
-        mainPort.send(_WorkerResponse(message.id, blocks, null));
+        var result = state.ocrPage(message);
+        mainPort.send(_WorkerResponse(message.id, result, null));
       } catch (e, s) {
         mainPort.send(_WorkerResponse(message.id, null, '$e\n$s'));
       }

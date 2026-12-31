@@ -16,17 +16,55 @@ class _WorkerState {
   /// 本页加速 EP 输出偏差过大、已整体回退 CPU。
   bool _cpuOnly = false;
 
+  String _accelerationMode = TranslationBackend.auto.name;
+  String? _explicitProvider;
+  final _pageUsedProviders = <String>{};
+  bool _pageFellBack = false;
+
   /// worker 生命周期内被判定不可信的模型路径；之后一直走 CPU。
   final _rejectedModels = <String>{};
 
   OrtFfiSession _session(String path) {
-    if (_cpuOnly || _rejectedModels.contains(path)) {
+    if (_cpuOnly) {
       return _cpuSession(path);
     }
-    return _sessions.putIfAbsent(
-      path,
-      () => OrtFfiSession.open(path, intraOpThreads: _intraThreads),
-    );
+    if (_rejectedModels.contains(path)) {
+      _pageFellBack = true;
+      return _cpuSession(path);
+    }
+    final existing = _sessions[path];
+    if (existing != null) {
+      if (existing.executionProvider == null &&
+          (_explicitProvider != null ||
+              OrtRuntime.open().defaultExecutionProviders.isNotEmpty)) {
+        _pageFellBack = true;
+      }
+      return existing;
+    }
+    final explicit = _explicitProvider;
+    if (explicit != null) {
+      try {
+        final opened = OrtFfiSession.open(
+          path,
+          intraOpThreads: _intraThreads,
+          executionProvider: explicit,
+        );
+        _sessions[path] = opened;
+        return opened;
+      } on Exception catch (e) {
+        debugPrint('[ORT] 指定的 $explicit 不可用，回退 CPU：$e');
+        _rejectedModels.add(path);
+        _pageFellBack = true;
+        return _cpuSession(path);
+      }
+    }
+    final opened = OrtFfiSession.open(path, intraOpThreads: _intraThreads);
+    if (opened.executionProvider == null &&
+        OrtRuntime.open().defaultExecutionProviders.isNotEmpty) {
+      _pageFellBack = true;
+    }
+    _sessions[path] = opened;
+    return opened;
   }
 
   OrtFfiSession _cpuSession(String path) {
@@ -46,11 +84,13 @@ class _WorkerState {
   ) {
     if (_cpuOnly) {
       var cpu = _cpuSession(path);
+      _pageUsedProviders.add('CPU');
       return cpu.run(build(cpu));
     }
     var session = _session(path);
     var inputs = build(session);
     if (session.executionProvider == null || _verifiedModels.contains(path)) {
+      _pageUsedProviders.add(session.executionProvider ?? 'CPU');
       return session.run(inputs);
     }
     var checked = runAgainstCpuReference(
@@ -61,10 +101,13 @@ class _WorkerState {
     debugPrint('[ORT] ${checked.check.describe()}');
     if (!checked.check.accepted) {
       _cpuOnly = true;
+      _pageFellBack = true;
       _rejectedModels.add(path);
+      _pageUsedProviders.add('CPU');
       return checked.outputs;
     }
     _verifiedModels.add(path);
+    _pageUsedProviders.add(session.executionProvider!);
     return checked.outputs;
   }
 
@@ -74,9 +117,13 @@ class _WorkerState {
     String path,
     Map<String, OrtInput> Function(OrtFfiSession session) build,
   ) {
-    if (_cpuOnly) return _cpuSession(path);
+    if (_cpuOnly) {
+      _pageUsedProviders.add('CPU');
+      return _cpuSession(path);
+    }
     var session = _session(path);
     if (session.executionProvider == null || _verifiedModels.contains(path)) {
+      _pageUsedProviders.add(session.executionProvider ?? 'CPU');
       return session;
     }
     var checked = runAgainstCpuReference(
@@ -87,10 +134,13 @@ class _WorkerState {
     debugPrint('[ORT] ${checked.check.describe()}');
     if (!checked.check.accepted) {
       _cpuOnly = true;
+      _pageFellBack = true;
       _rejectedModels.add(path);
+      _pageUsedProviders.add('CPU');
       return _cpuSession(path);
     }
     _verifiedModels.add(path);
+    _pageUsedProviders.add(session.executionProvider!);
     return session;
   }
 
@@ -103,6 +153,8 @@ class _WorkerState {
       session.close();
     }
     _cpuSessions.clear();
+    _verifiedModels.clear();
+    _rejectedModels.clear();
     _jaVocab = null;
   }
 
@@ -110,16 +162,30 @@ class _WorkerState {
   // OCR page
   // -------------------------------------------------------------------------
 
-  List<OcrBlock> ocrPage(_OcrPageRequest req) {
+  _OcrPageResult ocrPage(_OcrPageRequest req) {
+    if (req.accelerationMode != _accelerationMode) {
+      release();
+      _accelerationMode = req.accelerationMode;
+    }
+    final backend = TranslationBackend.fromSetting(_accelerationMode);
+    _explicitProvider = backend.ortProviderName;
     _intraThreads = req.intraThreads;
-    _cpuOnly = false;
+    _cpuOnly = backend == TranslationBackend.cpu;
+    _pageUsedProviders.clear();
+    _pageFellBack = false;
     var image = RgbaImage(
       req.width,
       req.height,
       req.pixels.materialize().asUint8List(),
     );
     var boxes = _detectBoxes(image, req.paths);
-    if (boxes.isEmpty) return const [];
+    if (boxes.isEmpty) {
+      return _OcrPageResult(
+        const [],
+        _pageUsedProviders.toList(),
+        _pageFellBack,
+      );
+    }
     var clusters = clusterOcrBoxes(boxes, image.width, image.height);
     clusters.sort((a, b) => ocrBoundsOf(a).top.compareTo(ocrBoundsOf(b).top));
     const maxBlocks = 32;
@@ -184,7 +250,7 @@ class _WorkerState {
         ),
       );
     }
-    return blocks;
+    return _OcrPageResult(blocks, _pageUsedProviders.toList(), _pageFellBack);
   }
 
   /// Median height of a cluster's line boxes — an estimate of the original

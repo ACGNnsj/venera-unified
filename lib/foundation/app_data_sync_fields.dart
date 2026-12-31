@@ -25,6 +25,7 @@ const appDataDeviceOnlyFields = {
   // rest, and a binding free on one PC may be taken on another.
   'keyboardShortcuts',
   'tvLowMemoryMode',
+  'imageTranslationAcceleration',
 };
 
 const appDataOptionalArchiveFields = {'backupWebdav', 'backupWebdavPath'};

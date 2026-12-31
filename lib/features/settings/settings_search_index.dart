@@ -324,6 +324,20 @@ final settingsSearchIndex = <SettingsSearchEntry>[
     keywords: ['translation', 'model', 'ocr'],
   ),
   const SettingsSearchEntry(
+    'Local OCR acceleration',
+    1,
+    keywords: [
+      'translation',
+      'ocr',
+      'gpu',
+      'cpu',
+      'directml',
+      'coreml',
+      'xnnpack',
+      'acceleration',
+    ],
+  ),
+  const SettingsSearchEntry(
     'Custom languages',
     1,
     keywords: ['language', 'OCR', 'model'],
