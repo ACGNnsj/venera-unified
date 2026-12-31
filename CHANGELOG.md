@@ -6,13 +6,13 @@
 
 ### 发布说明
 
-- 正式版 `1.23.0+255`。可从 v1.22.x 直接覆盖安装（包名、签名证书一致）。
+- 正式版 `1.23.0+255`。Android、Windows 与 Linux 等官方打包/签名渠道可从 v1.22.x 直接覆盖安装；iOS 未签名 IPA 需继续使用同一 Apple ID 签名侧载。
 - 升级前建议照常备份应用数据。
 - 鸿蒙继续通过独立 Actions 工作流提供未签名 Beta 测试包：[HarmonyOS Beta](https://github.com/ACGNnsj/venera-unified/actions/workflows/harmonyos-release.yml)。本次正式版不包含 HAP，鸿蒙设备验收仍待完成。
 
 ### 新增
 
-- **全平台桌面阅读小组件**：新增阅读记录小组件与深链直达路由，覆盖 Android 桌面微件、iOS / macOS WidgetKit 以及鸿蒙 FormExtensionAbility 卡片模板。
+- **桌面阅读小组件**：新增阅读记录小组件与深链直达路由，覆盖 Android 桌面微件、iOS / macOS WidgetKit 以及鸿蒙 FormExtensionAbility 卡片模板。
 - **阅读器交互与体验**：
   - 支持自定义九宫格点击区域与漫画页实时预览。
   - 支持长按松手弹出图片操作菜单与可选触觉反馈；连续阅读模式支持最高 5x 纵向缩放。
