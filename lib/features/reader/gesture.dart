@@ -527,15 +527,14 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
       widget.toggleMenu();
       return true;
     }
+    if (request.onCommentsPage) return true;
     switch (action) {
       case TapGridAction.prev:
         if (request.viewport != null) request.turnPage(false);
       case TapGridAction.next:
         if (request.viewport != null) request.turnPage(true);
       case TapGridAction.toolbar:
-        if (!request.onCommentsPage && !widget.isMenuLocked()) {
-          widget.toggleMenu();
-        }
+        if (!widget.isMenuLocked()) widget.toggleMenu();
       case TapGridAction.none:
         break;
     }

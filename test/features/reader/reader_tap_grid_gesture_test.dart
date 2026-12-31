@@ -124,12 +124,12 @@ void main() {
     expect(harness.calls, ['menu-close']);
   });
 
-  testWidgets('toolbar cell respects menu lock and comments page', (
+  testWidgets('toolbar respects menu lock and comments page blocks all cells', (
     tester,
   ) async {
     final harness = _Harness()
       ..menuLocked = true
-      ..tapZoneGrid = TapGridProfile.antiAccidental().encode();
+      ..tapZoneGrid = 'on:prev,none,next,prev,toolbar,next,prev,none,next';
     await tester.pumpWidget(harness.build());
 
     await tester.tapAt(const Offset(150, 300));
@@ -139,7 +139,12 @@ void main() {
     harness
       ..menuLocked = false
       ..onCommentsPage = true;
+    // Toolbar, prev, and next must all be blocked on the comments page.
     await tester.tapAt(const Offset(150, 300));
+    await tester.pump();
+    await tester.tapAt(const Offset(50, 100));
+    await tester.pump();
+    await tester.tapAt(const Offset(250, 100));
     await tester.pump();
     expect(harness.calls, isEmpty);
   });

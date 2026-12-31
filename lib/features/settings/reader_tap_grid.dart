@@ -33,17 +33,19 @@ class _TapGridComicBackdrop extends StatelessWidget {
   }
 }
 
+typedef TapGridTransform = TapGridProfile? Function(TapGridProfile current);
+
 class ReaderTapGridSetting extends StatelessWidget {
   const ReaderTapGridSetting({
     super.key,
     required this.profile,
     required this.defaultProfile,
-    required this.onChanged,
+    required this.onEdit,
   });
 
   final TapGridProfile? profile;
   final TapGridProfile defaultProfile;
-  final ValueChanged<TapGridProfile> onChanged;
+  final ValueChanged<TapGridTransform> onEdit;
 
   String _label(TapGridAction action) => switch (action) {
     TapGridAction.prev => 'Previous page'.tl,
@@ -68,11 +70,11 @@ class ReaderTapGridSetting extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
-          title: SettingsHighlightedText('Custom tap grid'.tl),
+          title: SettingsHighlightedText(text: 'Custom tap grid'.tl),
           trailing: Switch(
             key: const ValueKey('tap-grid-enabled'),
             value: enabled,
-            onChanged: (value) => onChanged(current.withEnabled(value)),
+            onChanged: (value) => onEdit((latest) => latest.withEnabled(value)),
           ),
         ),
         Padding(
@@ -121,11 +123,12 @@ class ReaderTapGridSetting extends StatelessWidget {
                 alignment: WrapAlignment.center,
                 children: [
                   FilledButton.tonal(
-                    onPressed: () => onChanged(TapGridProfile.antiAccidental()),
+                    onPressed: () =>
+                        onEdit((_) => TapGridProfile.antiAccidental()),
                     child: Text('Anti-accidental tap preset'.tl),
                   ),
                   TextButton(
-                    onPressed: () => onChanged(defaultProfile),
+                    onPressed: () => onEdit((_) => defaultProfile),
                     child: Text('Restore default grid'.tl),
                   ),
                 ],
@@ -251,8 +254,7 @@ class ReaderTapGridSetting extends StatelessWidget {
           ),
       ],
       onSelected: (choice) {
-        final next = current.withAction(index, choice);
-        if (next != null) onChanged(next.withEnabled(true));
+        onEdit((latest) => latest.withAction(index, choice)?.withEnabled(true));
       },
       child: Ink(
         color: isToolbar

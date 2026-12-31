@@ -1,6 +1,17 @@
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/launcher_icon.dart';
+import 'package:venera_unified/foundation/reader_preference_store.dart';
+import 'package:venera_unified/foundation/reader_preferences.dart';
+import 'package:venera_unified/foundation/tap_grid.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
+bool _isTapGridEnabled() {
+  final raw = ReaderPreferenceStore(
+    settings: appdata.settings,
+  ).read(ReaderPreferences.tapZoneGrid);
+  return TapGridProfile.parse(raw)?.enabled == true;
+}
 
 /// Searchable index of unified settings (A12, mirrors VeneraX #10 behaviour).
 ///
@@ -124,6 +135,8 @@ final settingsSearchIndex = <SettingsSearchEntry>[
       'gesture',
       'tap',
       'tap zones',
+      'tap to turn',
+      'reverse tap to turn',
       '3x3',
       'anti-accidental tap',
       'toolbar',
@@ -138,15 +151,17 @@ final settingsSearchIndex = <SettingsSearchEntry>[
       '點擊區域',
     ],
   ),
-  const SettingsSearchEntry(
+  SettingsSearchEntry(
     'Tap to turn Pages',
     1,
-    keywords: ['tap', 'gesture'],
+    keywords: const ['tap', 'gesture'],
+    visible: () => !_isTapGridEnabled(),
   ),
-  const SettingsSearchEntry(
+  SettingsSearchEntry(
     'Reverse tap to turn Pages',
     1,
-    keywords: ['tap', 'gesture'],
+    keywords: const ['tap', 'gesture'],
+    visible: () => !_isTapGridEnabled(),
   ),
   const SettingsSearchEntry('Page animation', 1),
   const SettingsSearchEntry(

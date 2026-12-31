@@ -17,7 +17,10 @@ void main() {
               child: ReaderTapGridSetting(
                 profile: current,
                 defaultProfile: defaultProfile,
-                onChanged: (next) => setState(() => current = next),
+                onEdit: (transform) {
+                  final next = transform(current ?? defaultProfile);
+                  if (next != null) setState(() => current = next);
+                },
               ),
             ),
           ),

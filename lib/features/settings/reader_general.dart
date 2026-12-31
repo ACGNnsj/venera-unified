@@ -18,27 +18,42 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       ReaderTapGridSetting(
         profile: gridProfile,
         defaultProfile: defaultGrid,
-        onChanged: (profile) async {
+        onEdit: (transform) {
+          if (!acceptsSettingsChanges) return;
           final comicId = isEnabledSpecificSettings ? widget.comicId : null;
           final sourceKey = isEnabledSpecificSettings
               ? widget.comicSource
               : null;
-          await appdata.updateSettings((draft) {
-            final store = ReaderPreferenceStore(
-              settings: draft,
-              scope: comicId != null
-                  ? ReaderPreferenceScope.comic
-                  : useDeviceSpecificSettings
-                  ? ReaderPreferenceScope.device
-                  : ReaderPreferenceScope.global,
-              comicId: comicId,
-              sourceKey: sourceKey,
-            );
-            store.write(ReaderPreferences.tapZoneGrid, profile.encode());
-          });
-          if (!mounted) return;
-          _setState(() {});
-          widget.onChanged?.call(TapGridProfile.settingKey);
+          final scope = comicId != null
+              ? ReaderPreferenceScope.comic
+              : useDeviceSpecificSettings
+              ? ReaderPreferenceScope.device
+              : ReaderPreferenceScope.global;
+          final target = (widget.comicId, widget.comicSource);
+          saveSetting(
+            (TapGridProfile.settingKey, scope, comicId, sourceKey),
+            () => appdata.updateSettings((draft) {
+              final store = ReaderPreferenceStore(
+                settings: draft,
+                scope: scope,
+                comicId: comicId,
+                sourceKey: sourceKey,
+              );
+              final latest =
+                  TapGridProfile.parse(
+                    store.read(ReaderPreferences.tapZoneGrid),
+                  ) ??
+                  defaultGrid;
+              final next = transform(latest);
+              if (next == null) return;
+              store.write(ReaderPreferences.tapZoneGrid, next.encode());
+            }),
+            onSaved: () {
+              if (mounted) _setState(() {});
+              widget.onChanged?.call(TapGridProfile.settingKey);
+            },
+            isCurrent: () => (widget.comicId, widget.comicSource) == target,
+          );
         },
       ).toSliver(),
       if (!gridEnabled)
