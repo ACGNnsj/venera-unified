@@ -1014,6 +1014,12 @@ void main() {
         SourceRepositories.defaultRepositoryName('not-a-url'),
         'not-a-url',
       );
+      expect(
+        SourceRepositories.defaultRepositoryName(
+          'https://sources.example/%FF/index.json',
+        ),
+        'sources.example',
+      );
     });
 
     test('numbers duplicate repository names case-insensitively and respects excludeId', () {

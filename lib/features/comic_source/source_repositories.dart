@@ -240,7 +240,12 @@ class SourceRepositories extends ChangeNotifier {
       return trimmed;
     }
     final host = uri.host.toLowerCase();
-    final path = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    final List<String> path;
+    try {
+      path = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+    } on FormatException {
+      return uri.host;
+    }
     if (path.length >= 4 && host == 'raw.githubusercontent.com') {
       return path[1];
     }

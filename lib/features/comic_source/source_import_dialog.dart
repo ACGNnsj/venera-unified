@@ -57,12 +57,19 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
 
   void _showPreview(SourceImportPreview preview) {
     _preview = preview;
-    _repositoryName.text = preview.catalog != null && preview.url != null
-        ? SourceRepositories.availableRepositoryName(
+    if (preview.catalog != null && preview.url != null) {
+      final existing = SourceRepositories.instance.all
+          .where((r) => r.url == preview.url)
+          .firstOrNull;
+      _repositoryName.text =
+          existing?.name ??
+          SourceRepositories.availableRepositoryName(
             preview.url!,
             baseName: preview.name,
-          )
-        : preview.name;
+          );
+    } else {
+      _repositoryName.text = preview.name;
+    }
     _selected.clear();
     for (final entry in preview.catalog?.entries ?? <SourceCatalogEntry>[]) {
       if (SourceInstallationsScope.of(context).manager.find(entry.key) ==
