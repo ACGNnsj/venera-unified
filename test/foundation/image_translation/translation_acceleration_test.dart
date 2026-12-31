@@ -11,11 +11,9 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late Directory tempDir;
-  late String previousDataPath;
   late Map<String, dynamic> previousSettings;
 
   setUp(() {
-    previousDataPath = App.dataPath;
     tempDir = Directory.systemTemp.createTempSync('translation-accel-');
     App.dataPath = tempDir.path;
     previousSettings = Map<String, dynamic>.from(
@@ -26,7 +24,6 @@ void main() {
 
   tearDown(() {
     previousSettings.forEach((key, value) => appdata.settings[key] = value);
-    App.dataPath = previousDataPath;
     TranslationAcceleration.lastRun.value = null;
     if (tempDir.existsSync()) {
       tempDir.deleteSync(recursive: true);
