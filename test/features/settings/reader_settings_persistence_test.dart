@@ -317,6 +317,8 @@ void main() {
       appdata.settings['deviceSpecificSettings'] = <String, dynamic>{
         'other-device': {'enabled': true, 'readerBrightness': 90},
       };
+      await tester.binding.setSurfaceSize(const Size(360, 9000));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(_host(const ReaderSettings()));
       final release = Completer<void>();
       final exclusive = AppDataOperations.instance.run(() => release.future);

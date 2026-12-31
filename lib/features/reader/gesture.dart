@@ -9,6 +9,7 @@ import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_work.dart';
+import 'package:venera_unified/foundation/tap_grid.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 import 'clipboard_image.dart';
@@ -489,6 +490,7 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
     if (!_accepts(request)) return;
     final viewport = request.viewport;
     if (viewport?.handleOnTap(global) == true || !_accepts(request)) return;
+    if (_handleTapGrid(request, local)) return;
     if (widget.isMenuOpen()) {
       widget.toggleMenu();
       return;
@@ -507,6 +509,36 @@ class ReaderGestureDetectorState extends State<ReaderGestureDetector>
       }
     }
     if (!widget.isMenuLocked()) widget.toggleMenu();
+  }
+
+  /// A valid, enabled grid consumes every single tap, including no-op cells.
+  /// The image viewport gets first refusal (e.g. while scrolling).
+  bool _handleTapGrid(ReaderGestureRequest request, Offset local) {
+    final profile = TapGridProfile.parse(request.preferences.tapZoneGrid);
+    if (profile == null || !profile.enabled) return false;
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return true;
+    final index = tapGridIndex(local, box.size);
+    if (index == null) return true;
+    final action = profile.actions[index];
+    if (action == TapGridAction.none) return true;
+    // A tap capable of doing something still dismisses open chrome first.
+    if (widget.isMenuOpen()) {
+      widget.toggleMenu();
+      return true;
+    }
+    if (request.onCommentsPage) return true;
+    switch (action) {
+      case TapGridAction.prev:
+        if (request.viewport != null) request.turnPage(false);
+      case TapGridAction.next:
+        if (request.viewport != null) request.turnPage(true);
+      case TapGridAction.toolbar:
+        if (!widget.isMenuLocked()) widget.toggleMenu();
+      case TapGridAction.none:
+        break;
+    }
+    return true;
   }
 
   void _showMenu(ReaderGestureRequest request, Offset location) {

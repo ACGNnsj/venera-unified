@@ -116,6 +116,7 @@ flutter:
     - assets/opencc/
     - assets/launcher_icon_default.png
     - assets/launcher_icon_purple.png
+    - assets/reader/tap_grid_preview.webp
     - assets/launcher_icon_green.png
     - assets/launcher_icon_orange.png
     - assets/launcher_icon_silver.png

@@ -132,6 +132,7 @@ class ReaderSettings {
       _values['autoReadingPauseOnLongPress'] as bool;
   bool get enableTapToTurnPages => _values['enableTapToTurnPages'] as bool;
   bool get reverseTapToTurnPages => _values['reverseTapToTurnPages'] as bool;
+  String get tapZoneGrid => _values['tapZoneGrid'] as String;
   bool get enablePageAnimation => _values['enablePageAnimation'] as bool;
   bool get readerBrightnessEnabled =>
       _values['readerBrightnessEnabled'] as bool;
