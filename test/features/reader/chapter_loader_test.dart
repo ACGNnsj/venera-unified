@@ -136,7 +136,7 @@ void main() {
     ComicSourceManager().remove(_key);
     LocalManager.current?.dispose();
     Log.isMuted = false;
-    for (var attempt = 0; ; attempt++) {
+    for (var attempt = 0; attempt <= 20; attempt++) {
       try {
         if (temporary.existsSync()) {
           temporary.deleteSync(recursive: true);
