@@ -24,6 +24,16 @@ tasks.register('testShareOwnership', JavaExec) {
     classpath = files(tasks.named('testDebugUnitTest').map { it.classpath })
 }
 
+// ShareOwnershipTest is a standalone JVM main() harness rather than a JUnit
+// suite. Gradle 9 fails Test tasks with no discovered JUnit tests by default,
+// which breaks :share_plus:testShareOwnership when it reads testDebugUnitTest's
+// classpath.
+tasks.withType(Test).configureEach {
+    if (hasProperty('failOnNoDiscoveredTests')) {
+        failOnNoDiscoveredTests = false
+    }
+}
+
 rootProject.allprojects {
     repositories {
         google()
