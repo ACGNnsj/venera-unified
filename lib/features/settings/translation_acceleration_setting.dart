@@ -85,7 +85,7 @@ class _AccelerationDialogState extends State<_AccelerationDialog> {
 
   Widget? _description(TranslationBackend mode) => switch (mode) {
     TranslationBackend.auto => Text(
-      'Tests text detection on this device and keeps a faster option if results match. The first run may take longer.'
+      'Tries hardware acceleration on this device, verifies accuracy against the CPU, and falls back to the CPU if needed. The first run may take longer.'
           .tl,
     ),
     TranslationBackend.directML => Text(

@@ -12,6 +12,7 @@ import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/translation_acceleration_setting.dart';
 import 'package:venera_unified/features/settings/translation_languages.dart';
 import 'package:venera_unified/foundation/image_translation/translation_acceleration.dart';
+import 'package:venera_unified/foundation/image_translation/translation_worker.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/file_interaction.dart';
 import 'package:venera_unified/foundation/image_translation/glossary_file.dart';
@@ -361,7 +362,10 @@ class _ImageTranslationSettingsState
           TranslationAccelerationSetting(
             selected: TranslationAcceleration.selected,
             onChanged: (backend) async {
-              await TranslationAcceleration.select(backend);
+              await TranslationAcceleration.select(
+                backend,
+                onApplied: TranslationWorker.instance.release,
+              );
               if (mounted) setState(() {});
             },
           ).toSliver(),

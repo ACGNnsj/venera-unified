@@ -3,7 +3,6 @@ import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/image_translation/ort_ffi.dart';
-import 'package:venera_unified/foundation/image_translation/translation_worker.dart';
 
 /// Local ONNX Runtime execution provider preference for OCR inference.
 enum TranslationBackend {
@@ -63,20 +62,28 @@ abstract final class TranslationAcceleration {
   static const settingKey = 'imageTranslationAcceleration';
 
   static final lastRun = ValueNotifier<TranslationAccelerationReport?>(null);
+  static bool _needsPersist = false;
 
   static TranslationBackend get selected =>
       TranslationBackend.fromSetting(appdata.settings[settingKey]);
 
-  /// Persists [value] locally on this device, clears stale diagnostics, and
-  /// releases existing OCR worker sessions so the next run picks it up.
-  static Future<void> select(TranslationBackend value) async {
-    if (selected == value) return;
+  /// Persists [value] locally on this device and clears stale diagnostics.
+  /// Workers automatically recreate sessions on the next run when the selected
+  /// mode changes, or callers may also release idle worker sessions eagerly.
+  static Future<void> select(
+    TranslationBackend value, {
+    VoidCallback? onApplied,
+  }) async {
+    if (selected == value && !_needsPersist) return;
+    _needsPersist = true;
     await appdata.updateSettings(
       (draft) => draft[settingKey] = value.name,
       sync: false,
+      persistIfUnchanged: true,
     );
+    _needsPersist = false;
     lastRun.value = null;
-    TranslationWorker.instance.release();
+    onApplied?.call();
   }
 
   /// Records the providers actually used by the latest OCR page run.

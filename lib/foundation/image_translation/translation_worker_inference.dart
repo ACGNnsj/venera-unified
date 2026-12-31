@@ -25,31 +25,46 @@ class _WorkerState {
   final _rejectedModels = <String>{};
 
   OrtFfiSession _session(String path) {
-    if (_cpuOnly || _rejectedModels.contains(path)) {
+    if (_cpuOnly) {
       return _cpuSession(path);
     }
-    return _sessions.putIfAbsent(path, () {
-      final explicit = _explicitProvider;
-      if (explicit != null) {
-        try {
-          return OrtFfiSession.open(
-            path,
-            intraOpThreads: _intraThreads,
-            executionProvider: explicit,
-          );
-        } on Exception catch (e) {
-          debugPrint('[ORT] 指定的 $explicit 不可用，回退 CPU：$e');
-          _pageFellBack = true;
-          return _cpuSession(path);
-        }
-      }
-      final opened = OrtFfiSession.open(path, intraOpThreads: _intraThreads);
-      if (opened.executionProvider == null &&
-          OrtRuntime.open().defaultExecutionProviders.isNotEmpty) {
+    if (_rejectedModels.contains(path)) {
+      _pageFellBack = true;
+      return _cpuSession(path);
+    }
+    final existing = _sessions[path];
+    if (existing != null) {
+      if (existing.executionProvider == null &&
+          (_explicitProvider != null ||
+              OrtRuntime.open().defaultExecutionProviders.isNotEmpty)) {
         _pageFellBack = true;
       }
-      return opened;
-    });
+      return existing;
+    }
+    final explicit = _explicitProvider;
+    if (explicit != null) {
+      try {
+        final opened = OrtFfiSession.open(
+          path,
+          intraOpThreads: _intraThreads,
+          executionProvider: explicit,
+        );
+        _sessions[path] = opened;
+        return opened;
+      } on Exception catch (e) {
+        debugPrint('[ORT] 指定的 $explicit 不可用，回退 CPU：$e');
+        _rejectedModels.add(path);
+        _pageFellBack = true;
+        return _cpuSession(path);
+      }
+    }
+    final opened = OrtFfiSession.open(path, intraOpThreads: _intraThreads);
+    if (opened.executionProvider == null &&
+        OrtRuntime.open().defaultExecutionProviders.isNotEmpty) {
+      _pageFellBack = true;
+    }
+    _sessions[path] = opened;
+    return opened;
   }
 
   OrtFfiSession _cpuSession(String path) {
