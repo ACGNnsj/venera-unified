@@ -8,8 +8,7 @@ import 'package:venera_unified/foundation/release_version.dart';
 
 Map<String, dynamic> assetJson({
   String name = 'VeneraUnified-1.19.0-android-arm64-v8a.apk',
-  String url =
-      'https://github.com/CyrilPeng/venera-next/releases/download/v1.19.0/VeneraUnified-1.19.0-android-arm64-v8a.apk',
+  String url = 'https://github.com/ACGNnsj/venera-unified/releases/download/v1.19.0/VeneraUnified-1.19.0-android-arm64-v8a.apk',
   int size = 42,
   String? digest,
 }) => {
@@ -23,13 +22,13 @@ UpdateRelease releaseWith(List<String> names) => UpdateRelease(
   version: '1.19.0',
   title: 'v1.19.0',
   body: '',
-  url: 'https://github.com/CyrilPeng/venera-next/releases',
+  url: 'https://github.com/ACGNnsj/venera-unified/releases',
   assets: [
     for (final name in names)
       UpdateAsset(
         name: name,
         url:
-            'https://github.com/CyrilPeng/venera-next/releases/download/v1.19.0/$name',
+            'https://github.com/ACGNnsj/venera-unified/releases/download/v1.19.0/$name',
         size: 42,
       ),
   ],
@@ -48,8 +47,7 @@ void main() {
       expect(
         UpdateAsset.fromJson(
           assetJson(
-            url:
-                'https://github.com/venera-app/venera-prime/releases/download/v2.6.3/app.apk',
+            url: 'https://github.com/venera-app/venera-prime/releases/download/v2.6.3/app.apk',
           ),
         ),
         isNull,
@@ -60,8 +58,7 @@ void main() {
       expect(
         UpdateAsset.fromJson(
           assetJson(
-            url:
-                'https://objects.githubusercontent.com/CyrilPeng/venera-next/releases/download/v1.19.0/app.apk',
+            url: 'https://objects.githubusercontent.com/ACGNnsj/venera-unified/releases/download/v1.19.0/app.apk',
           ),
         ),
         isNull,
@@ -69,8 +66,7 @@ void main() {
       expect(
         UpdateAsset.fromJson(
           assetJson(
-            url:
-                'http://github.com/CyrilPeng/venera-next/releases/download/v1.19.0/app.apk',
+            url: 'http://github.com/ACGNnsj/venera-unified/releases/download/v1.19.0/app.apk',
           ),
         ),
         isNull,
@@ -120,7 +116,7 @@ void main() {
         version: '1.19.0',
         title: 'v1.19.0',
         body: '',
-        url: 'https://github.com/CyrilPeng/venera-next/releases',
+        url: 'https://github.com/ACGNnsj/venera-unified/releases',
         assets: [
           assetJson(),
           assetJson(name: 'evil.apk', url: 'https://example.com/evil.apk'),

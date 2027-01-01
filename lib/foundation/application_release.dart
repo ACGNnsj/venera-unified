@@ -7,7 +7,9 @@
 /// ApplicationReleaseAsset.verify accepts that verdict as signatureValid.
 library;
 
-const applicationReleaseRepository = 'CyrilPeng/venera-next';
+import 'changelog_document.dart';
+
+const applicationReleaseRepository = 'ACGNnsj/venera-unified';
 
 enum ApplicationReleaseVerification {
   verified,
@@ -35,8 +37,8 @@ class ApplicationReleaseAsset {
   final String? sha256;
 
   static const _repoSegments = [
-    'CyrilPeng',
-    'venera-next',
+    'ACGNnsj',
+    'venera-unified',
     'releases',
     'download',
   ];
@@ -123,3 +125,37 @@ List<Map<String, dynamic>> verifiedReleaseAssets(
         'digest': asset.sha256 == null ? null : 'sha256:${asset.sha256}',
       },
 ];
+
+/// Extracts the release greeting and version-scoped notes from a GitHub
+/// release body, falling back to the raw trimmed body for unversioned notes.
+({String notes, List<String> greeting}) applicationReleaseContent(
+  String body,
+  String version,
+) {
+  final sections = parseChangelog(body);
+  final index = findChangelogVersion(sections, version);
+  if (index != null) {
+    final section = sections[index];
+    return (notes: section.lines.join('\n'), greeting: section.greeting);
+  }
+  if (sections.any(
+    (section) =>
+        section.isUnreleased ||
+        RegExp(r'^\[?[vV]?\d+\.\d+\.\d+').hasMatch(section.title),
+  )) {
+    return (notes: '', greeting: const <String>[]);
+  }
+  final unversioned = body.replaceFirst(RegExp(r'^\uFEFF'), '').trimLeft();
+  if (version.trim().isNotEmpty &&
+      RegExp(
+        r'^<!-- (?:VeneraNext|VeneraUnified): release greeting -->(?:\r?\n|$)',
+      ).hasMatch(unversioned)) {
+    final wrapped = parseChangelog('## ${version.trim()}\n$unversioned');
+    final wrappedIndex = findChangelogVersion(wrapped, version);
+    if (wrappedIndex != null) {
+      final section = wrapped[wrappedIndex];
+      return (notes: section.lines.join('\n'), greeting: section.greeting);
+    }
+  }
+  return (notes: body.trim(), greeting: const <String>[]);
+}

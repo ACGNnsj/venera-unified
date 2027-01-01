@@ -5,7 +5,7 @@ void main() {
   const tag = 'v2.0.0';
   const name = 'VeneraNext-2.0.0-android.apk';
   const official =
-      'https://github.com/CyrilPeng/venera-next/releases/download/v2.0.0/VeneraNext-2.0.0-android.apk';
+      'https://github.com/ACGNnsj/venera-unified/releases/download/v2.0.0/VeneraNext-2.0.0-android.apk';
   final hash = 'a' * 64;
 
   Map<String, Object> assetJson({
@@ -35,8 +35,8 @@ void main() {
 
   test('foreign repositories, mirrors and rewritten URLs are rejected', () {
     for (final url in [
-      official.replaceFirst('CyrilPeng', 'OtherAccount'),
-      official.replaceFirst('venera-next', 'other-next'),
+      official.replaceFirst('ACGNnsj', 'OtherAccount'),
+      official.replaceFirst('venera-unified', 'other-unified'),
       'https://v4.gh-proxy.org/$official',
       official.replaceFirst('https:', 'http:'),
       '$official?token=example',
@@ -98,4 +98,51 @@ void main() {
     expect(filtered, hasLength(2));
     expect(filtered.last['digest'], isNull);
   });
+
+  test('only a short greeting for the requested version is promoted', () {
+    ({String notes, List<String> greeting}) read(
+      String heading, {
+      String version = '2.0.0-rc.1',
+    }) => applicationReleaseContent(
+      '\uFEFF<!-- VeneraUnified: release greeting\r\n## v2.0.0-rc.1 -->\r\n'
+      '$heading\r\n\r\n- Changes\r\n\r\n## Windows\r\nFooter',
+      version,
+    );
+
+    expect(read('# 祝好').greeting, ['祝好']);
+    expect(read('# 祝好').notes, '- Changes');
+    final different = read('# 祝好', version: '2.0.0');
+    expect(different.greeting, isEmpty);
+    expect(different.notes, isEmpty);
+    for (final heading in [
+      '# *Untrusted formatting*',
+      '# ${'a' * 161}',
+      '# One\n# Two\n# Three',
+    ]) {
+      final malformed = read(heading);
+      expect(malformed.greeting, isEmpty);
+      expect(malformed.notes, '$heading\n\n- Changes');
+    }
+  });
+
+  test(
+    'standalone greeting marker in unversioned release body is promoted',
+    () {
+      final content = applicationReleaseContent(
+        '<!-- VeneraNext: release greeting -->\n'
+            '# 祝好\n\n'
+            '- Offline reading\n',
+        '2.0.0',
+      );
+      expect(content.greeting, ['祝好']);
+      expect(content.notes, '- Offline reading');
+
+      final plain = applicationReleaseContent(
+        '- Plain release notes\n',
+        '2.0.0',
+      );
+      expect(plain.greeting, isEmpty);
+      expect(plain.notes, '- Plain release notes');
+    },
+  );
 }
