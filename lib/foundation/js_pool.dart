@@ -18,6 +18,7 @@ abstract class JsPoolEngine {
 class JSPool {
   static final int _maxInstances = 4;
   final List<JsPoolEngine> _instances = [];
+  final List<JsPoolEngine> _retired = [];
   Future<void>? _initFuture;
   Future<void>? _closeFuture;
   int _generation = 0;
@@ -42,7 +43,7 @@ class JSPool {
         StateError('JS pool requires failed resource cleanup'),
       );
     }
-    _instances.removeWhere((worker) => worker.isClosed);
+    _retireClosed();
     if (_instances.length >= _maxInstances) {
       return Future.value();
     }
@@ -52,7 +53,7 @@ class JSPool {
   Future<void> _init() async {
     final created = <JsPoolEngine>[];
     try {
-      _instances.removeWhere((worker) => worker.isClosed);
+      _retireClosed();
       final missing = _maxInstances - _instances.length;
       if (missing <= 0) {
         return;
@@ -76,7 +77,7 @@ class JSPool {
         }),
       );
       if (cleanupErrors.isNotEmpty) {
-        _instances.addAll(failedCleanup);
+        _retired.addAll(failedCleanup);
         _cleanupRequired = true;
         Error.throwWithStackTrace(
           JsPoolInitializationFailure(error, cleanupErrors),
@@ -117,15 +118,16 @@ class JSPool {
         // ignore initialization failures while closing
       }
     }
-    var instances = List<JsPoolEngine>.from(_instances);
+    var instances = <JsPoolEngine>[..._instances, ..._retired];
     _instances.clear();
+    _retired.clear();
     final errors = <({Object error, StackTrace stack})>[];
     await Future.wait(
       instances.map((instance) async {
         try {
           await instance.close();
         } catch (error, stack) {
-          _instances.add(instance);
+          _retired.add(instance);
           errors.add((error: error, stack: stack));
         }
       }),
@@ -142,6 +144,7 @@ class JSPool {
     if (_closeFuture != null || generation != _generation) {
       throw StateError('JS pool closed before task admission');
     }
+    _retireClosed();
     if (_instances.isEmpty) {
       throw Exception("JSPool failed to initialize.");
     }
@@ -152,6 +155,14 @@ class JSPool {
       }
     }
     return selectedInstance.execute(jsFunction, args);
+  }
+
+  void _retireClosed() {
+    for (var i = _instances.length - 1; i >= 0; i--) {
+      if (_instances[i].isClosed) {
+        _retired.add(_instances.removeAt(i));
+      }
+    }
   }
 }
 

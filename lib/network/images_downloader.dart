@@ -623,7 +623,9 @@ abstract class ImageDownloader {
         );
         return;
       }
-      await CacheManager().delete(cacheKey);
+      try {
+        await CacheManager().delete(cacheKey);
+      } catch (_) {}
     }
 
     var configs = <String, dynamic>{};

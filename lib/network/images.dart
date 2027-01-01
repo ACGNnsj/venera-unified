@@ -102,8 +102,30 @@ Future<Map<String, dynamic>> _resolveImageConfig(
 /// signatures [detectFileType] does not recognize.
 bool isCachedReaderImage(Uint8List data) {
   if (data.length >= 26 && data[0] == 0x42 && data[1] == 0x4d) return true;
-  if (data.length >= 5 && data[0] == 0 && data[1] == 0 && data[2] != 0) {
-    return true;
-  }
+  if (_isValidWbmp(data)) return true;
   return data.isNotEmpty && detectFileType(data).mime.startsWith('image/');
+}
+
+bool _isValidWbmp(Uint8List data) {
+  if (data.length < 5 || data[0] != 0 || data[1] != 0) return false;
+  var offset = 2;
+  int? readUintVar() {
+    var value = 0;
+    for (var i = 0; i < 4; i++) {
+      if (offset >= data.length) return null;
+      final byte = data[offset++];
+      value = (value << 7) | (byte & 0x7f);
+      if ((byte & 0x80) == 0) return value;
+    }
+    return null;
+  }
+
+  final width = readUintVar();
+  final height = readUintVar();
+  if (width == null || height == null || width <= 0 || height <= 0) {
+    return false;
+  }
+  final rowBytes = (width + 7) ~/ 8;
+  final remaining = data.length - offset;
+  return remaining > 0 && rowBytes <= remaining ~/ height;
 }

@@ -39,5 +39,16 @@ void main() {
       isCachedReaderImage(Uint8List.fromList(utf8.encode('{"error":true}'))),
       isFalse,
     );
+    // Reject zero-prefixed binary headers (e.g. MP4 ftyp box) and truncated WBMP.
+    expect(
+      isCachedReaderImage(
+        Uint8List.fromList([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]),
+      ),
+      isFalse,
+    );
+    expect(
+      isCachedReaderImage(Uint8List.fromList([0x00, 0x00, 0x08, 0x08, 0x00])),
+      isFalse,
+    );
   });
 }

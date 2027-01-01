@@ -201,18 +201,31 @@ void main() {
     },
   );
 
-  test('init prunes closed workers and replenishes missing slots', () async {
+  test('init retires closed workers, replenishes slots, and close still surfaces retired cleanup errors', () async {
     final engines = <_FakeJsPoolEngine>[];
+    final retiredFailure = StateError('retired close failed');
+    var failRetiredClose = true;
     var index = 0;
     final pool = JSPool.create(
       loadJsInit: () async => Uint8List(0),
       createEngine: (_) {
-        final engine = _FakeJsPoolEngine(name: 'engine-${index++}');
+        final i = index++;
+        final engine = _FakeJsPoolEngine(
+          name: 'engine-$i',
+          onClose: i == 0
+              ? () {
+                  if (failRetiredClose) throw retiredFailure;
+                }
+              : null,
+        );
         engines.add(engine);
         return engine;
       },
     );
-    addTearDown(pool.close);
+    addTearDown(() async {
+      failRetiredClose = false;
+      await pool.close();
+    });
 
     await pool.init();
     expect(engines, hasLength(4));
@@ -222,6 +235,14 @@ void main() {
     await pool.init();
     expect(engines, hasLength(5));
     expect(engines.last.name, 'engine-4');
+
+    await expectLater(pool.close(), throwsA(same(retiredFailure)));
+    expect(engines[0].closeCount, 1);
+    expect(engines.skip(1).every((e) => e.closeCount == 1), isTrue);
+
+    failRetiredClose = false;
+    await pool.close();
+    expect(engines[0].closeCount, 2);
   });
 
   test('validateJsComputeTransferValue skips TypedData and rejects Future', () {
