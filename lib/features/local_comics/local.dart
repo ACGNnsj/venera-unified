@@ -23,6 +23,7 @@ export 'local_sort_type.dart';
 export 'local_comic_model.dart';
 
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 import 'package:venera_saf/venera_saf.dart';
@@ -58,6 +59,7 @@ part 'local_deletion.dart';
 part 'local_storage.dart';
 part 'local_migration.dart';
 part 'local_history_ids.dart';
+part 'local_subtitle_lookup.dart';
 
 extension LocalComicFiles on LocalComic {
   File get coverFile => File(FilePath.join(baseDir, cover));
@@ -577,11 +579,16 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
   }
 
   Future<List<String>> getImages(String id, ComicType type, Object ep) async {
+    final comic =
+        find(id, type) ?? (throw OperationFailure.message("Comic Not Found"));
+    return imagesForComic(comic, ep);
+  }
+
+  /// List files for an already resolved book without querying the library again.
+  Future<List<String>> imagesForComic(LocalComic comic, Object ep) async {
     if (ep is! String && ep is! int) {
       throw OperationFailure.message("Invalid ep");
     }
-    var comic =
-        find(id, type) ?? (throw OperationFailure.message("Comic Not Found"));
     var directory = Directory(comic.baseDir);
     var chapterId = '';
     if (comic.hasChapters) {

@@ -14,6 +14,46 @@ import 'package:venera_unified/foundation/harmonyos.dart';
 import '../../support/native_test_environment.dart';
 
 void main() {
+  testWidgets(
+    'the progress badge does not move actions when page digits change',
+    (tester) async {
+      Future<void> show(int page) => tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 430,
+              child: ReaderBottomBar(
+                label: 'E1 : P$page',
+                labelSample: 'E10 : P9999',
+                page: page,
+                maxPage: 9999,
+                actions: const [
+                  Icon(Icons.favorite),
+                  Icon(Icons.save),
+                  Icon(Icons.share),
+                  Icon(Icons.search),
+                  Icon(Icons.more_horiz),
+                ],
+                isOpen: true,
+                reversed: false,
+                onPrevious: () {},
+                onNext: () {},
+                onPageChanged: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await show(1);
+      final before = tester.getCenter(find.byIcon(Icons.favorite));
+      final badge = find.text('E1 : P1').evaluate().isNotEmpty;
+      await show(9999);
+      expect(find.text('E1 : P9999').evaluate().isNotEmpty, badge);
+      expect(tester.getCenter(find.byIcon(Icons.favorite)), before);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('closing bottom controls cancels an in-flight progress drag', (
     tester,
   ) async {
@@ -523,9 +563,9 @@ void main() {
         );
         expect(
           autoButton.color,
-          Theme.of(
-            tester.element(find.byIcon(Icons.play_circle_outline)),
-          ).colorScheme.primary,
+          Theme.of(tester.element(find.byIcon(Icons.play_circle_outline)))
+              .colorScheme
+              .primary,
         );
         expect(find.byTooltip('Automatic reading action'), findsOneWidget);
       }

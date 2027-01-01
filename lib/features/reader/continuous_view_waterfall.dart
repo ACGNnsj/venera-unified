@@ -250,6 +250,7 @@ extension _ContinuousWaterfall on ContinuousModeState {
     if (imageRef == null) return;
     _scrollController?.resetLayoutAnchor();
     _isNavigatingWaterfallLocation = true;
+    _center = null;
     _setState(() {
       _setReaderLocation(imageRef);
       navigation.setJumpToLastPage(false);

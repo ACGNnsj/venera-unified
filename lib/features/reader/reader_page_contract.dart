@@ -33,6 +33,7 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/reader_settings.dart';
 import 'package:venera_unified/foundation/reader_preference_store.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+
 import 'reader_page_types.dart';
 
 mixin ReaderStateContract<S extends ReaderStateHost>
@@ -44,6 +45,13 @@ mixin ReaderStateContract<S extends ReaderStateHost>
   void updateShell();
 
   void onViewportChanged(ReaderImageViewController viewport, bool attached);
+
+  ReaderActionImage? get readerActionImage {
+    final viewport = imageViewController;
+    return viewport is ReaderCenteredViewport && !mode.isGallery
+        ? (viewport as ReaderCenteredViewport).centeredImage
+        : null;
+  }
 
   ReaderImagePickContext? readImagePickContext();
 

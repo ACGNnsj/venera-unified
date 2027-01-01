@@ -1,6 +1,8 @@
 import 'dart:async';
+
 import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/components/tv_navigation.dart';
+
 import 'tv_input.dart';
 
 import 'package:venera_unified/features/reader/status_info.dart';
@@ -17,7 +19,6 @@ import 'package:venera_unified/features/history/history_api.dart'
 import 'package:venera_unified/features/reader/image_favorite_controller.dart';
 import 'package:venera_unified/features/reader/image_retry.dart';
 import 'package:venera_unified/features/reader/brightness.dart';
-import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/features/reader/chapter_comments.dart';
 import 'package:venera_unified/features/reader/comments_controller.dart';
 import 'package:venera_unified/features/reader/chapter_navigation.dart';
@@ -27,12 +28,16 @@ import 'package:venera_unified/features/reader/chapter_menu.dart';
 import 'package:venera_unified/features/reader/eink_refresh.dart';
 import 'package:venera_unified/features/reader/eink_refresh_controller.dart';
 import 'package:venera_unified/features/reader/eink_ripple.dart';
+
 import 'page_margin.dart';
+
 import 'package:venera_unified/features/reader/gesture_port.dart';
 import 'package:venera_unified/features/reader/image_favorite_swipe.dart';
 import 'package:venera_unified/features/reader/platform_effects_controller.dart';
+
 import 'shell_data.dart';
 import 'progress_navigation.dart';
+
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/reader/image_export.dart';
 import 'package:venera_unified/features/reader/image_export_binding.dart';
@@ -585,6 +590,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       appLocale,
       MediaQuery.disableAnimationsOf(context),
       _favorites.status,
+      _favorites.loadingPlaceholder,
       _favorites.collecting,
       _favorites.canCollect,
       widget.onFullscreen != null,
@@ -600,6 +606,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       _bottomActions = buildReaderBottomActions(
         context,
         imageFavoriteStatus: _favorites.status,
+        loadingPlaceholder: _favorites.loadingPlaceholder,
         imageCollecting: _favorites.collecting,
         onCollect: _favorites.canCollect ? addImageFavorite : null,
         onRetryImageStatus: _favorites.retry,
@@ -621,12 +628,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
         onBrightness: () =>
             setState(() => _brightnessPanelOpen = !_brightnessPanelOpen),
         automaticReading: ReaderAutomaticReadingAction(
-          tooltip: switch (widget.data.automaticReading) {
-            AutoReadingStatus.waiting =>
-              'Automatic reading is waiting for content'.tl,
-            AutoReadingStatus.paused => 'Automatic reading is paused'.tl,
-            _ => 'Start or stop automatic reading'.tl,
-          },
+          tooltip: readerAutoReadingTooltip(widget.data.automaticReading),
           active: widget.data.automaticReadingActive,
           playing: widget.data.automaticReadingActive,
           onPressed: () {
@@ -647,6 +649,11 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       blur: blur,
       compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
+      labelSample: readerBottomBarLabelSample(
+        widget.data.hasChapters,
+        progress.maxChapter,
+        progress.maxPage,
+      ),
       actions: _bottomActions!,
       page: progress.page,
       maxPage: progress.maxPage,
@@ -681,21 +688,17 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   }
 
   ReaderImageExportBinding? _exporter;
-
   ReaderImageExportBinding get _imageExporter =>
       _exporter ??= ReaderImageExportBinding(
         context: context,
         work: widget.imageWork,
         cancelSelection: _selectionOverlay.cancel,
-        createRequest: () => widget.createImageExport(),
+        createRequest: widget.createImageExport,
         pick: _pickImage,
       );
-
   void saveCurrentImage() => unawaited(_imageExporter.export(sharing: false));
-
   void saveCurrentImageAs() =>
       unawaited(_imageExporter.export(sharing: false, chooseLocation: true));
-
   void share() => unawaited(_imageExporter.export(sharing: true));
 
   void openSetting() {
@@ -706,9 +709,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     final work = widget.imageWork;
     bool isCurrent() =>
         mounted && identical(widget.imageWork, work) && request.isCurrent();
-    setState(() {
-      _brightnessPanelOpen = false;
-    });
+    setState(() => _brightnessPanelOpen = false);
     _openSideBar(
       ReaderSettingsPanel(
         request: request,
@@ -770,15 +771,11 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   void _openSideBar(Widget widget, {double width = 400}) =>
       _sidebarBinding.show(context, widget, width: width);
 
-  bool shouldShowChapterComments() {
-    return widget.createChapterComments() != null;
-  }
-
+  bool shouldShowChapterComments() => widget.createChapterComments() != null;
   late final _imagePicker = ReaderImagePicker(
     current: () => mounted ? widget.readImagePickContext() : null,
     selectPosition: _showSelectImageOverlay,
   );
-
   final _selectionOverlay = ReaderImageSelectionOverlay();
 
   void openChapterComments() {

@@ -221,6 +221,7 @@ extension _LocalFavoritesState on _LocalFavoritesPageState {
           reading.then<void>(
             (value) {
               if (!acceptResult()) return;
+              _store.rememberFolder(folder, _observedDataPath, value);
               if (_canRefresh) {
                 _setState(() => _replaceComics(value));
               } else {

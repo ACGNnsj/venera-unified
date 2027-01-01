@@ -1087,6 +1087,7 @@
     "features/local_comics/local_sort_type.dart",
     "features/local_comics/local_storage.dart",
     "features/local_comics/local_storage_guard.dart",
+    "features/local_comics/local_subtitle_lookup.dart",
     "features/local_comics/local_storage_migration.dart",
     "features/local_comics/local_storage_relocation.dart",
     "features/random/random_comic_picker.dart",

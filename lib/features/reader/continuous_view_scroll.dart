@@ -159,26 +159,77 @@ extension _ContinuousScroll on ContinuousModeState {
             viewport: viewportBounds,
             currentIndex: currentIndex,
           );
-    if (page == null) return;
-    var imageRef = _imageRefAt(page);
-    if (imageRef == null) return;
-    if (crossChapter) {
-      if (_isRestoringPrependedSegmentPosition ||
-          _isNavigatingWaterfallLocation) {
-        // The update dropped here would be lost once the flag clears and
-        // no further layout change fires it; retry on the next frame.
-        _schedulePositionUpdate();
-        return;
-      }
-      if (imageRef.position.chapter != currentChapter ||
-          imageRef.position.imageNumber != currentPage) {
-        _setReaderLocation(imageRef);
-        widget.onUpdate();
-      }
-    } else if (page != currentPage) {
-      navigation.reportPage(page);
-      widget.onUpdate();
+    void updateCenter(int? fallbackPage) {
+      if (!data.vertical) return;
+      // Menu actions use the center, independently of the progress anchor.
+      // Keep the owning segment when an adjacent chapter straddles the center.
+      final index = resolveCenteredReaderImage(
+        images: visible.map(
+          (image) => (index: image.index, bounds: image.bounds),
+        ),
+        viewport: viewportBounds,
+        currentIndex: fallbackPage ?? currentIndex,
+      );
+      final targetIndex = index ?? fallbackPage;
+      final position = targetIndex == null
+          ? null
+          : _imageRefAt(targetIndex)?.position;
+      final owner = position == null
+          ? null
+          : position.chapter == currentChapter
+          ? images
+          : _segmentOfChapter(position.chapter)?.images;
+      _center = position == null || owner == null
+          ? null
+          : (
+              chapter: position.chapter,
+              chapterId: position.chapterId,
+              images: owner,
+              index: position.imageNumber - 1,
+            );
+      _centerContent = _center == null ? null : navigation.content;
     }
+
+    final previousCenter = centeredImage;
+    if (page == null) {
+      if (!(crossChapter &&
+          (_isRestoringPrependedSegmentPosition ||
+              _isNavigatingWaterfallLocation))) {
+        updateCenter(null);
+        if (previousCenter != centeredImage) widget.onUpdate();
+      }
+      return;
+    }
+    var imageRef = _imageRefAt(page);
+    if (imageRef == null) {
+      if (!(crossChapter &&
+          (_isRestoringPrependedSegmentPosition ||
+              _isNavigatingWaterfallLocation))) {
+        updateCenter(null);
+        if (previousCenter != centeredImage) widget.onUpdate();
+      }
+      return;
+    }
+    if (crossChapter &&
+        (_isRestoringPrependedSegmentPosition ||
+            _isNavigatingWaterfallLocation)) {
+      // The update dropped here would be lost once the flag clears and
+      // no further layout change fires it; retry on the next frame.
+      _schedulePositionUpdate();
+      return;
+    }
+    final progressChanged =
+        imageRef.position.chapter != currentChapter ||
+        imageRef.position.imageNumber != currentPage;
+    if (progressChanged) {
+      if (crossChapter) {
+        _setReaderLocation(imageRef);
+      } else {
+        navigation.reportPage(page);
+      }
+    }
+    updateCenter(page);
+    if (progressChanged || previousCenter != centeredImage) widget.onUpdate();
     // Equal-sized short pages can keep the current page away from either edge.
     // Prefetch from the visible range instead of relying on page selection.
     var firstVisible = page;

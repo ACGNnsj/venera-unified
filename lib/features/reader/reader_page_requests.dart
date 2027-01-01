@@ -27,6 +27,7 @@ import 'package:venera_unified/features/reader/chapter_navigation.dart';
 import 'package:venera_unified/foundation/app_profile.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+
 import 'reader_page_types.dart';
 import 'reader_page_state.dart';
 import 'reader_page_state_helpers.dart';
@@ -206,7 +207,8 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
   @override
   ReaderImageExportRequest? createImageExportRequest() {
     final content = controller.content;
-    final originalImages = content.images;
+    final target = readerActionImage;
+    final originalImages = target?.images ?? content.images;
     if (readerSessionFrozen ||
         content.isLoading ||
         originalImages == null ||
@@ -215,7 +217,10 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
       return null;
     }
     final snapshot = List<String>.unmodifiable(originalImages);
-    final comic = cid, comicType = type, chapterId = eid, ep = chapter;
+    final comic = cid,
+        comicType = type,
+        chapterId = target?.chapterId ?? eid,
+        ep = target?.chapter ?? chapter;
     final sourceKey = comicType.sourceKey;
     final source = ComicSource.find(sourceKey);
     final chapters = widget.chapters;
@@ -235,19 +240,19 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
           identical(controller.content, content) &&
           cid == comic &&
           type == comicType &&
-          chapter == ep &&
-          eid == chapterId &&
+          (target != null || (chapter == ep && eid == chapterId)) &&
           identical(widget.chapters, chapters) &&
           listEquals(chapters?.ids.toList(growable: false), ids) &&
           listEquals(chapters?.titles.toList(growable: false), titles) &&
-          listEquals(images, snapshot) &&
+          listEquals(target?.images ?? images, snapshot) &&
           identical(ComicSource.find(sourceKey), source),
     );
   }
 
   @override
   ReaderImageFavoriteQuery? createImageFavoriteQuery() {
-    final currentImages = images;
+    final target = readerActionImage;
+    final currentImages = target?.images ?? images;
     if (readerSessionFrozen ||
         currentImages == null ||
         currentImages.isEmpty ||
@@ -255,10 +260,15 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
       return null;
     }
     final access = imageFavorites.capture();
-    final comic = cid, comicType = type, chapterId = eid, imagePage = page;
+    final comic = cid,
+        comicType = type,
+        chapterId = target?.chapterId ?? eid,
+        imagePage = target == null ? page : target.index + 1;
     final layout = pageLayout;
     final currentMode = mode;
-    final range = layout.imageRange(imagePage, currentImages.length);
+    final range = target == null
+        ? layout.imageRange(imagePage, currentImages.length)
+        : (target.index, target.index + 1);
     final sourcePage = range.$2 - range.$1 == 1 ? range.$1 + 1 : null;
     final source = ComicSource.find(comicType.sourceKey);
     return ReaderImageFavoriteQuery(
@@ -280,13 +290,13 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
             !identical(HistoryScope.readImages(context), imageFavorites) ||
             cid != comic ||
             type != comicType ||
-            eid != chapterId ||
-            page != imagePage ||
+            readerActionImage != target ||
+            (target == null && (eid != chapterId || page != imagePage)) ||
             mode != currentMode) {
           return false;
         }
         return pageLayout.sameScreensAs(layout) &&
-            identical(images, currentImages) &&
+            identical(target?.images ?? images, currentImages) &&
             identical(ComicSource.find(comicType.sourceKey), source);
       },
       read: () => sourcePage == null
@@ -302,14 +312,19 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
 
   @override
   ReaderImageFavoriteRequest? createImageFavoriteRequest() {
-    final originalImages = images;
+    final content = controller.content;
+    final target = readerActionImage;
+    final originalImages = target?.images ?? images;
     if (readerSessionFrozen ||
         originalImages == null ||
         originalImages.isEmpty) {
       return null;
     }
     final access = imageFavorites.capture();
-    final comic = cid, comicType = type, chapterId = eid, ep = chapter;
+    final comic = cid,
+        comicType = type,
+        chapterId = target?.chapterId ?? eid,
+        ep = target?.chapter ?? chapter;
     final source = ComicSource.find(comicType.sourceKey);
     final chapters = widget.chapters;
     final ids = chapters?.ids.toList(growable: false);
@@ -328,12 +343,12 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
         !readerSessionFrozen &&
         access.isCurrent &&
         identical(HistoryScope.readImages(context), imageFavorites) &&
+        identical(controller.content, content) &&
         cid == comic &&
         type == comicType &&
-        eid == chapterId &&
-        chapter == ep &&
-        identical(images, originalImages) &&
-        listEquals(images, snapshot) &&
+        (target != null || (eid == chapterId && chapter == ep)) &&
+        identical(target?.images ?? images, originalImages) &&
+        listEquals(target?.images ?? images, snapshot) &&
         identical(widget.chapters, chapters) &&
         listEquals(chapters?.ids.toList(growable: false), ids) &&
         listEquals(chapters?.titles.toList(growable: false), titles) &&

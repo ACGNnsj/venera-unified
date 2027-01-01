@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/features/reader/continuous_data.dart';
 import 'package:venera_unified/features/reader/continuous_view.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
 import 'package:venera_unified/features/reader/image_export.dart';
 import 'package:venera_unified/features/reader/image_picker.dart';
 import 'package:venera_unified/features/reader/reader_controller.dart';
@@ -17,6 +18,90 @@ import 'package:venera_unified/foundation/image_work.dart';
 import 'support/reader_integration_fixture.dart' show ReaderLocalReadGate;
 
 void main() {
+  for (final crossChapter in [false, true]) {
+    testWidgets(
+      'a centered short image is actionable without stealing progress; waterfall=$crossChapter',
+      (tester) async {
+        final fixture = _Fixture(shortPage: 2, crossChapter: crossChapter);
+        try {
+          await fixture.mount(tester);
+          fixture.state.itemScrollController.jumpTo(index: 2, alignment: .48);
+          await fixture.settle(tester);
+          expect(fixture.navigation.state.page, isNot(2));
+          final picker = fixture.picker();
+          addTearDown(picker.dispose);
+          final target = fixture.exportRequest().resolve(
+            (await picker.pick())?.index,
+          );
+          expect(target?.imageNumber, 2);
+          expect(target?.imageKey, fixture.imageKeys[1]);
+          expect(fixture.state.centeredImage?.chapterId, 'chapter-1');
+          fixture.state.scrollController.jumpTo(
+            fixture.state.scrollController.offset + fixture.size.height * 0.38,
+          );
+          await fixture.settle(tester);
+          expect((await picker.pick())?.index, 2);
+        } finally {
+          await fixture.dispose(tester);
+        }
+      },
+    );
+  }
+
+  testWidgets(
+    'centered first page of the next chapter owns its own index and images',
+    (tester) async {
+      final fixture = _Fixture(
+        crossChapter: true,
+        shortPage: 2,
+        showChapterDividers: false,
+        nextStartsShort: true,
+      );
+      try {
+        await fixture.mount(tester);
+        fixture.state.itemScrollController.jumpTo(index: 3);
+        await fixture.settle(tester);
+        expect(fixture.loadedChapters, contains(2));
+        fixture.state.itemScrollController.jumpTo(index: 4, alignment: .4);
+        await fixture.settle(tester);
+        final next = fixture.state.imageStates
+            .whereType<ComicImageState>()
+            .singleWhere((item) {
+              final image =
+                  (item.widget.image as ReaderDisplayImageProvider).image;
+              return image.eid == 'chapter-2' && image.page == 1;
+            });
+        final scroll = fixture.state.scrollController;
+        scroll.jumpTo(
+          scroll.offset +
+              tester.getCenter(find.byWidget(next.widget)).dy -
+              fixture.size.height / 2 -
+              10,
+        );
+        await fixture.settle(tester);
+        final target = fixture.state.centeredImage!;
+        expect(target.chapterId, 'chapter-2');
+        expect(target.index, 0);
+        expect(target.images.first, fixture.imageKeys[1]);
+        expect(fixture.navigation.state.page, isNot(1));
+        // TV dialogue indexes the progress chapter, not the center chapter.
+        final progress = fixture.navigation.state;
+        expect(progress.chapter, 1);
+        expect(fixture.state.currentImageRange, (
+          progress.page - 1,
+          progress.page,
+        ));
+        final picker = fixture.picker();
+        addTearDown(picker.dispose);
+        final picked = (await picker.pick())!;
+        expect(picked.context.chapter, 2);
+        expect(picked.context.images[picked.index], target.images.first);
+      } finally {
+        await fixture.dispose(tester);
+      }
+    },
+  );
+
   for (final mode in ['vertical', 'ltr', 'rtl']) {
     for (final size in [const Size(375, 667), const Size(800, 400)]) {
       testWidgets(
@@ -238,8 +323,10 @@ class _Fixture {
     this.mode = 'vertical',
     this.size = const Size(400, 600),
     this.crossChapter = false,
+    this.nextStartsShort = false,
     Size? imageSize,
     int? shortPage,
+    this.showChapterDividers = true,
     int imageCount = 3,
     bool animatePages = false,
   }) {
@@ -275,6 +362,8 @@ class _Fixture {
   final String mode;
   final Size size;
   final bool crossChapter;
+  final bool nextStartsShort;
+  final bool showChapterDividers;
   final directory = Directory.systemTemp.createTempSync(
     'current-reader-image-',
   );
@@ -298,6 +387,7 @@ class _Fixture {
             vertical: mode == 'vertical',
             reverse: mode == 'rtl',
             crossChapter: crossChapter,
+            showChapterDividers: showChapterDividers,
             firstChapter: true,
             lastChapter: !crossChapter,
             maxChapter: crossChapter ? 2 : 1,
@@ -316,7 +406,9 @@ class _Fixture {
           loadChapter: (chapter, scope) async {
             scope.check();
             loadedChapters.add(chapter);
-            return [imageKeys.first];
+            return nextStartsShort
+                ? [imageKeys[1], imageKeys.first]
+                : [imageKeys.first];
           },
           chapterId: (chapter) => 'chapter-$chapter',
           chapterTitle: (chapter) => 'Chapter $chapter',
@@ -358,8 +450,9 @@ class _Fixture {
   ReaderImagePicker picker() => ReaderImagePicker(
     current: () => ReaderImagePickContext(
       viewport: state,
-      images: navigation.content.images!,
-      chapter: navigation.state.chapter,
+      images: state.centeredImage?.images ?? navigation.content.images!,
+      chapter: state.centeredImage?.chapter ?? navigation.state.chapter,
+      centeredIndex: state.centeredImage?.index,
     ),
     selectPosition: () async =>
         throw StateError('Single current page should not need an overlay'),

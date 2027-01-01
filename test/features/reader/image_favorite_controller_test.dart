@@ -68,6 +68,30 @@ void main() {
     await work.dispose();
   });
 
+  testWidgets(
+    'a quick page change keeps the heart but cannot toggle stale data',
+    (tester) async {
+      controller.bind(query());
+      await tester.pump();
+      final result = Completer<bool>();
+      read = () => result.future;
+      controller.bind(query('next'));
+      expect(
+        controller.loadingPlaceholder,
+        ReaderImageFavoriteStatus.uncollected,
+      );
+      expect(controller.status, ReaderImageFavoriteStatus.loading);
+      await controller.collect(request(), () async => 0);
+      expect(writes, 0);
+      await tester.pump(const Duration(milliseconds: 181));
+      expect(controller.loadingPlaceholder, isNull);
+      result.complete(true);
+      await tester.pump();
+      expect(controller.status, ReaderImageFavoriteStatus.collected);
+      expect(controller.canCollect, isTrue);
+    },
+  );
+
   test(
     'same key does not reuse a query whose captured layout is retired',
     () async {
@@ -95,24 +119,21 @@ void main() {
     },
   );
 
-  test(
-    'ambiguous spread allows selection without claiming an image is uncollected',
-    () async {
-      controller.bind(
-        ReaderImageFavoriteQuery(
-          key: 'spread',
-          read: () async => null,
-          isCurrent: () => true,
-        ),
-      );
-      await settle();
-      expect(controller.status, ReaderImageFavoriteStatus.selectImage);
-      expect(controller.canCollect, isTrue);
-      await controller.collect(request(), () async => 1);
-      expect(writes, 1);
-      expect(results, [ImageFavoriteResult.collected]);
-    },
-  );
+  test('ambiguous spread allows selection without claiming an image is uncollected', () async {
+    controller.bind(
+      ReaderImageFavoriteQuery(
+        key: 'spread',
+        read: () async => null,
+        isCurrent: () => true,
+      ),
+    );
+    await settle();
+    expect(controller.status, ReaderImageFavoriteStatus.selectImage);
+    expect(controller.canCollect, isTrue);
+    await controller.collect(request(), () async => 1);
+    expect(writes, 1);
+    expect(results, [ImageFavoriteResult.collected]);
+  });
 
   test(
     'failure retains diagnostics and repeated retry only rereads status',
