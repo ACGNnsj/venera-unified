@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/features/reader/continuous_data.dart';
 import 'package:venera_unified/features/reader/continuous_view.dart';
+import 'package:venera_unified/features/reader/display_image_provider.dart';
 import 'package:venera_unified/features/reader/image_export.dart';
 import 'package:venera_unified/features/reader/image_picker.dart';
 import 'package:venera_unified/features/reader/reader_controller.dart';
