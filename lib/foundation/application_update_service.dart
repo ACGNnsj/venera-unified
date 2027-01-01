@@ -95,9 +95,8 @@ class ApplicationUpdateService {
         });
     // Registration precedes injected callbacks, which may reenter close.
     _pending[owned] = settled;
-    _checkInstallable(
-      owned,
-    ).then(completion.complete, onError: completion.completeError);
+    _checkInstallable(owned)
+        .then(completion.complete, onError: completion.completeError);
     return completion.future;
   }
 

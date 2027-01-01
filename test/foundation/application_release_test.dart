@@ -124,4 +124,25 @@ void main() {
       expect(malformed.notes, '$heading\n\n- Changes');
     }
   });
+
+  test(
+    'standalone greeting marker in unversioned release body is promoted',
+    () {
+      final content = applicationReleaseContent(
+        '<!-- VeneraNext: release greeting -->\n'
+            '# 祝好\n\n'
+            '- Offline reading\n',
+        '2.0.0',
+      );
+      expect(content.greeting, ['祝好']);
+      expect(content.notes, '- Offline reading');
+
+      final plain = applicationReleaseContent(
+        '- Plain release notes\n',
+        '2.0.0',
+      );
+      expect(plain.greeting, isEmpty);
+      expect(plain.notes, '- Plain release notes');
+    },
+  );
 }

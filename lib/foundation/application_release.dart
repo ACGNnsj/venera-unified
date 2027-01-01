@@ -145,5 +145,17 @@ List<Map<String, dynamic>> verifiedReleaseAssets(
   )) {
     return (notes: '', greeting: const <String>[]);
   }
+  final unversioned = body.replaceFirst(RegExp(r'^\uFEFF'), '').trimLeft();
+  if (version.trim().isNotEmpty &&
+      RegExp(
+        r'^<!-- (?:VeneraNext|VeneraUnified): release greeting -->(?:\r?\n|$)',
+      ).hasMatch(unversioned)) {
+    final wrapped = parseChangelog('## ${version.trim()}\n$unversioned');
+    final wrappedIndex = findChangelogVersion(wrapped, version);
+    if (wrappedIndex != null) {
+      final section = wrapped[wrappedIndex];
+      return (notes: section.lines.join('\n'), greeting: section.greeting);
+    }
+  }
   return (notes: body.trim(), greeting: const <String>[]);
 }
