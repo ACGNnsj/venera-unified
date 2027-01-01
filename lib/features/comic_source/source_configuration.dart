@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 
@@ -27,6 +29,7 @@ class SourceConfigurationChange {
     required String dataPath,
   }) : _key = source.key,
        _path = dataPath,
+       _removedPages = null,
        _pages = (() => _pagesFor([source])),
        _remove = false,
        _changeOrigin = origin != null,
@@ -34,19 +37,21 @@ class SourceConfigurationChange {
        _origin = origin?.toJson();
 
   SourceConfigurationChange.remove(
-    String sourceKey, {
+    ComicSource removedSource, {
     required Iterable<ComicSource> Function() remainingSources,
     required String dataPath,
-  }) : _key = sourceKey,
+  }) : _key = removedSource.key,
        _path = dataPath,
+       _removedPages = (() => _pagesFor([removedSource])),
        _pages = (() => _pagesFor(remainingSources())),
        _remove = true,
        _changeOrigin = true,
-       _expectedOrigin = _originSnapshot(sourceKey),
+       _expectedOrigin = _originSnapshot(removedSource.key),
        _origin = null;
 
   final String _key;
   final String _path;
+  final Map<String, List<String>> Function()? _removedPages;
   final Map<String, List<String>> Function() _pages;
   final bool _remove;
   final bool _changeOrigin;
@@ -99,6 +104,7 @@ class SourceConfigurationChange {
         (draft) {
           _checkPath();
           final pages = _pages();
+          final removedPages = _removedPages?.call();
           final origins = draft['comicSourceOrigins'];
           if (_changeOrigin &&
               !_same(origins is Map ? origins[_key] : null, _expectedOrigin)) {
@@ -112,7 +118,11 @@ class SourceConfigurationChange {
                 ? List<Object?>.of(previous)
                 : <Object?>[];
             final next = _remove
-                ? current.where(entry.value.contains).toSet().toList()
+                ? pruneRemovedEntries(
+                    current,
+                    removed: removedPages?[entry.key] ?? const <String>[],
+                    remaining: entry.value,
+                  )
                 : {...current, ...entry.value}.toList();
             if (_same(previous, next)) continue;
             _before[entry.key] = _copy(previous);
@@ -239,6 +249,23 @@ class SourceConfigurationChange {
         failures: failures,
       );
     }
+  }
+
+  @visibleForTesting
+  static List<Object?> pruneRemovedEntries(
+    List<Object?> current, {
+    required List<String> removed,
+    required List<String> remaining,
+  }) {
+    final removedSet = removed.toSet();
+    final remainingSet = remaining.toSet();
+    final seen = <Object?>{};
+    return [
+      for (final item in current)
+        if (!(removedSet.contains(item) && !remainingSet.contains(item)) &&
+            seen.add(item))
+          item,
+    ];
   }
 
   static bool _same(Object? a, Object? b) => jsonEncode(a) == jsonEncode(b);

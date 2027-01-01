@@ -242,6 +242,10 @@ Win32Window::MessageHandler(HWND hwnd,
       return 0;
     }
     case WM_SIZE: {
+      // Preserve the last valid Flutter layout while minimized.
+      if (wparam == SIZE_MINIMIZED || IsIconic(hwnd)) {
+        return 0;
+      }
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.
