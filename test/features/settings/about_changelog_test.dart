@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/features/settings/changelog_document.dart';
 import 'package:venera_unified/features/settings/settings.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/release_version.dart';
@@ -74,6 +75,56 @@ void main() {
       findsWidgets,
     );
   });
+
+  test('parseChangelog promotes only valid marked release greetings', () {
+    List<ChangelogSection> parseBody(
+      String heading, {
+      String marker = 'VeneraNext',
+    }) => parseChangelog(
+      '\uFEFF<!-- $marker: release greeting\r\n## v2.0.0-rc.1 -->\r\n'
+      '$heading\r\n\r\n- Changes\r\n\r\n## Windows\r\nFooter',
+    );
+
+    final valid = parseBody('# 祝好\r\n# Best wishes');
+    expect(valid.first.title, 'v2.0.0-rc.1');
+    expect(valid.first.greeting, ['祝好', 'Best wishes']);
+    expect(valid.first.lines, ['- Changes']);
+
+    final unified = parseBody('# 祝好', marker: 'VeneraUnified');
+    expect(unified.first.greeting, ['祝好']);
+    expect(unified.first.lines, ['- Changes']);
+
+    for (final heading in [
+      '# *Untrusted formatting*',
+      '# ${'a' * 161}',
+      '# One\n# Two\n# Three',
+    ]) {
+      final malformed = parseBody(heading);
+      expect(malformed.first.greeting, isEmpty);
+      expect(malformed.first.lines.join('\n'), '$heading\n\n- Changes');
+    }
+  });
+
+  testWidgets(
+    'only the selected installed version shows its bundled greeting',
+    (tester) async {
+      final bundle = _ChangelogBundle(
+        () async =>
+            '## v2.0.0\n- Ordinary update\n## v1.9.0\n\n'
+            '<!-- VeneraNext: release greeting -->\n# 祝好\n# Best wishes\n\n- Offline reading',
+      );
+      await tester.pumpWidget(_host(bundle, initialVersion: '1.9.0+15'));
+      await tester.pumpAndSettle();
+      expect(find.text('祝好'), findsOneWidget);
+      expect(find.text('Best wishes'), findsOneWidget);
+      expect(find.text('Offline reading'), findsOneWidget);
+      expect(find.textContaining('release greeting'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('changelog-version-0')));
+      await tester.pumpAndSettle();
+      expect(find.text('Best wishes'), findsNothing);
+      expect(find.text('Ordinary update'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'upgrade entry selects the exact installed version and retains selection across theme changes',
@@ -178,8 +229,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final bundle = _ChangelogBundle(
-          () async =>
-              '## v2.0.0\n### Fixed\n- A long update message that wraps on small screens.\n## v1.0.0\n- Old entry',
+          () async => '## v2.0.0\n### Fixed\n- A long update message that wraps on small screens.\n## v1.0.0\n- Old entry',
         );
         await tester.pumpWidget(
           _host(bundle, brightness: brightness, textScale: 3),

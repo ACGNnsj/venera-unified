@@ -430,6 +430,7 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     }
     isLiked = comic.isLiked ?? false;
     isFavorite = comic.isFavorite ?? false;
+    if (widget.sourceKey != 'local') syncStoredSourceTitle(context, comic);
     // For sources with multi-folder favorites, prefer querying folders to get accurate favorite status
     // Some sources may not set isFavorite reliably when multi-folder is enabled
     if (comicSource.favoriteData?.loadFolders != null && comicSource.isLogged) {

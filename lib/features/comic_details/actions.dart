@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/comic_type.dart';
+import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
@@ -698,4 +700,29 @@ List<int> chapterRangeIndices({
     for (var index = first - 1; index < last; index++)
       if (!skip.contains(index)) index,
   ];
+}
+
+/// Refreshes stored titles in history and downloaded local records when a
+/// live comic details fetch returns an updated title from the source.
+void syncStoredSourceTitle(BuildContext context, ComicDetails comic) {
+  final title = comic.title;
+  if (comic.comicType == ComicType.local || title.trim().isEmpty) return;
+  try {
+    LocalManager().updateDownloadedTitle(comic.id, comic.comicType, title);
+  } catch (error, stack) {
+    Log.error('Refresh downloaded title', error, stack);
+  }
+  final historyManager = HistoryScope.read(context);
+  final existing = historyManager.find(comic.id, comic.comicType);
+  if (existing != null && existing.title != title) {
+    unawaited(
+      historyManager.metadataUpdaterFor(existing)(title: title).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
+        Log.error('Refresh history title', error, stack);
+        return false;
+      }),
+    );
+  }
 }

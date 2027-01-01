@@ -1,7 +1,9 @@
 import 'dart:convert';
+
 import 'package:venera_unified/foundation/sqlite_transaction.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+
 import 'local_comic_model.dart';
 import 'local_comic_row.dart';
 import 'local_sort_type.dart';
@@ -311,6 +313,15 @@ class LocalRepository {
     ))
       [row['id'], row['comic_type'], row['directory']],
   ];
+
+  bool updateDownloadedTitle(String id, ComicType type, String title) {
+    if (type == ComicType.local || title.trim().isEmpty) return false;
+    db.execute(
+      'UPDATE comics SET title = ? WHERE id = ? AND comic_type = ? AND title <> ?',
+      [title, id, type.value, title],
+    );
+    return db.updatedRows != 0;
+  }
 
   void replaceDirectory(
     String id,
