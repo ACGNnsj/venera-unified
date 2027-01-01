@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -25,8 +26,10 @@ part 'images_downloader.dart';
 typedef ThumbnailLoadingConfigResolver =
     FutureOr<Map<String, dynamic>> Function(String sourceKey, String url);
 
-typedef ThumbnailCoverResolver =
-    FutureOr<String?> Function(String sourceKey, String cid);
+typedef ThumbnailCoverResolver = FutureOr<String?> Function(
+  String sourceKey,
+  String cid,
+);
 
 typedef ComicImageLoadingConfigResolver =
     FutureOr<Map<String, dynamic>> Function(
@@ -36,13 +39,12 @@ typedef ComicImageLoadingConfigResolver =
       String eid,
     );
 
-typedef ComicImageLoader =
-    Stream<ImageDownloadProgress> Function(
-      String imageKey,
-      String? sourceKey,
-      String cid,
-      String eid,
-    );
+typedef ComicImageLoader = Stream<ImageDownloadProgress> Function(
+  String imageKey,
+  String? sourceKey,
+  String cid,
+  String eid,
+);
 
 class _ThumbnailRecoveryBudget {
   int remaining = 2;

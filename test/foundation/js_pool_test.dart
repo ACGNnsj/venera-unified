@@ -226,17 +226,16 @@ void main() {
 
   test('validateJsComputeTransferValue skips TypedData and rejects Future', () {
     expect(
-      () => validateJsComputeTransferValue(
-        [Uint8List.fromList([1, 2, 3]), {'bytes': Uint8List(16)}],
-        Set<Object>.identity(),
-      ),
+      () => validateJsComputeTransferValue([
+        Uint8List.fromList([1, 2, 3]),
+        {'bytes': Uint8List(16)},
+      ], Set<Object>.identity()),
       returnsNormally,
     );
     expect(
-      () => validateJsComputeTransferValue(
-        [Future<int>.value(1)],
-        Set<Object>.identity(),
-      ),
+      () => validateJsComputeTransferValue([
+        Future<int>.value(1),
+      ], Set<Object>.identity()),
       throwsStateError,
     );
   });

@@ -32,11 +32,12 @@ void main() {
     });
   });
 
-  Future<dynamic> compute(JsEngine owner, [String code = '() => 42']) =>
-      owner.runCode(
-            'sendMessage({method:"compute", function:${jsonEncode(code)}, args:[]})',
-          )
-          as Future<dynamic>;
+  Future<dynamic> compute(
+    JsEngine owner, [
+    String code = '() => 42',
+  ]) => owner.runCode(
+    'sendMessage({method:"compute", function:${jsonEncode(code)}, args:[]})',
+  ) as Future<dynamic>;
 
   group('engine-owned compute', () {
     test(
@@ -65,48 +66,39 @@ void main() {
       },
     );
 
-    test(
-      'worker image is captured once and cannot be changed by the loader caller',
-      () async {
-        final script = Uint8List.fromList(
-          utf8.encode('globalThis.ownerMarker = 42;'),
-        );
-        var loads = 0;
-        final owner = JsEngine.create(
-          loadInitScript: () async {
-            loads++;
-            return script;
-          },
-        );
-        addTearDown(owner.closeAndWait);
-        await owner.init();
-        script.fillRange(0, script.length, 32);
-        expect(await compute(owner, '() => globalThis.ownerMarker'), 42);
-        expect(loads, 1);
-      },
-    );
+    test('worker image is captured once and cannot be changed by the loader caller', () async {
+      final script = Uint8List.fromList(
+        utf8.encode('globalThis.ownerMarker = 42;'),
+      );
+      var loads = 0;
+      final owner = JsEngine.create(
+        loadInitScript: () async {
+          loads++;
+          return script;
+        },
+      );
+      addTearDown(owner.closeAndWait);
+      await owner.init();
+      script.fillRange(0, script.length, 32);
+      expect(await compute(owner, '() => globalThis.ownerMarker'), 42);
+      expect(loads, 1);
+    });
 
-    test(
-      'nested compute uses the same initialization image and drains every level',
-      () async {
-        final owner = JsEngine.create(
-          loadInitScript: () async =>
-              Uint8List.fromList(utf8.encode('globalThis.ownerMarker = 91;')),
-        );
-        addTearDown(owner.closeAndWait);
-        await owner.init();
-        expect(
-          await compute(
-            owner,
-            '''async () => await sendMessage({method:'compute',
+    test('nested compute uses the same initialization image and drains every level', () async {
+      final owner = JsEngine.create(
+        loadInitScript: () async =>
+            Uint8List.fromList(utf8.encode('globalThis.ownerMarker = 91;')),
+      );
+      addTearDown(owner.closeAndWait);
+      await owner.init();
+      expect(
+        await compute(owner, '''async () => await sendMessage({method:'compute',
         function: "async () => { await sendMessage({method:'delay',time:20}); return globalThis.ownerMarker; }",
-        args:[]})''',
-          ),
-          91,
-        );
-        await owner.closeAndWait().timeout(const Duration(seconds: 5));
-      },
-    );
+        args:[]})'''),
+        91,
+      );
+      await owner.closeAndWait().timeout(const Duration(seconds: 5));
+    });
 
     test('closing an unused runtime does not create a compute pool', () async {
       var created = 0;
@@ -255,102 +247,97 @@ void main() {
       },
     );
 
-    test(
-      'synchronous HTTP close failure cannot hide asynchronous compute cleanup failure',
-      () async {
-        final http = StateError('HTTP close');
-        final compute = StateError('compute close');
-        final adapter = _FailingAdapter(http);
-        final owner = JsEngine.create(
-          loadInitScript: () async => Uint8List(0),
-          createHttpClient: () => Dio()..httpClientAdapter = adapter,
-          createComputeWorker: (_) => _Worker(close: () => throw compute),
-        );
-        await owner.init();
-        expect(
-          await owner.runCode(
-            'sendMessage({method:"compute",function:"() => 42",args:[]})',
+    test('synchronous HTTP close failure cannot hide asynchronous compute cleanup failure', () async {
+      final http = StateError('HTTP close');
+      final compute = StateError('compute close');
+      final adapter = _FailingAdapter(http);
+      final owner = JsEngine.create(
+        loadInitScript: () async => Uint8List(0),
+        createHttpClient: () => Dio()..httpClientAdapter = adapter,
+        createComputeWorker: (_) => _Worker(close: () => throw compute),
+      );
+      await owner.init();
+      expect(
+        await owner.runCode(
+          'sendMessage({method:"compute",function:"() => 42",args:[]})',
+        ),
+        42,
+      );
+      await expectLater(
+        owner.closeAndWait(),
+        throwsA(
+          isA<JsResourceReleaseFailure>().having(
+            (e) => e.failures.map((failure) => failure.error).toList(),
+            'both causes',
+            containsAll([same(http), same(compute)]),
           ),
-          42,
-        );
-        await expectLater(
-          owner.closeAndWait(),
-          throwsA(
-            isA<JsResourceReleaseFailure>().having(
-              (e) => e.failures.map((failure) => failure.error).toList(),
-              'both causes',
-              containsAll([same(http), same(compute)]),
-            ),
-          ),
-        );
-      },
-    );
+        ),
+      );
+    });
 
-    test(
-      'initialization failure waits for compute cleanup despite HTTP close failure',
-      () async {
-        final http = StateError('HTTP close');
-        final workerFailure = StateError('compute close');
-        final cleanup = Completer<void>();
-        final workers = <_Worker>[];
-        final owner = JsEngine.create(
-          loadInitScript: () async => Uint8List.fromList(
-            utf8.encode('''
+    test('initialization failure waits for compute cleanup despite HTTP close failure', () async {
+      final http = StateError('HTTP close');
+      final workerFailure = StateError('compute close');
+      final cleanup = Completer<void>();
+      final workers = <_Worker>[];
+      final owner = JsEngine.create(
+        loadInitScript: () async => Uint8List.fromList(
+          utf8.encode('''
 sendMessage({method:'compute',function:'() => 42',args:[]}).catch(() => {});
 throw new Error('initialization failed');
 '''),
-          ),
-          createHttpClient: () =>
-              Dio()..httpClientAdapter = _FailingAdapter(http),
-          createComputeWorker: (_) {
-            final worker = _Worker(
-              close: () async {
-                await cleanup.future;
-                throw workerFailure;
-              },
-            );
-            workers.add(worker);
-            return worker;
-          },
-        );
-        var settled = false;
-        Object? failure;
-        final initializing = owner.init().then<void>(
-          (_) => settled = true,
-          onError: (Object error) {
-            settled = true;
-            failure = error;
-          },
-        );
-        try {
-          await pumpEventQueue();
-          expect(workers, hasLength(4));
-          expect(settled, isFalse);
-        } finally {
-          cleanup.complete();
-          await initializing;
-          await expectLater(
-            owner.closeAndWait(),
-            throwsA(isA<JsResourceReleaseFailure>()),
+        ),
+        createHttpClient: () =>
+            Dio()..httpClientAdapter = _FailingAdapter(http),
+        createComputeWorker: (_) {
+          final worker = _Worker(
+            close: () async {
+              await cleanup.future;
+              throw workerFailure;
+            },
           );
-        }
-        expect(
-          failure,
-          isA<JsEngineInitializationFailure>()
-              .having(
-                (e) => e.cause.toString(),
-                'initialization cause',
-                contains('initialization failed'),
-              )
-              .having(
-                (e) => (e.cleanupError as JsResourceReleaseFailure).failures
-                    .map((f) => f.error),
-                'cleanup causes',
-                containsAll([same(http), same(workerFailure)]),
-              ),
+          workers.add(worker);
+          return worker;
+        },
+      );
+      var settled = false;
+      Object? failure;
+      final initializing = owner.init().then<void>(
+        (_) => settled = true,
+        onError: (Object error) {
+          settled = true;
+          failure = error;
+        },
+      );
+      try {
+        await pumpEventQueue();
+        expect(workers, hasLength(4));
+        expect(settled, isFalse);
+      } finally {
+        cleanup.complete();
+        await initializing;
+        await expectLater(
+          owner.closeAndWait(),
+          throwsA(isA<JsResourceReleaseFailure>()),
         );
-      },
-    );
+      }
+      expect(
+        failure,
+        isA<JsEngineInitializationFailure>()
+            .having(
+              (e) => e.cause.toString(),
+              'initialization cause',
+              contains('initialization failed'),
+            )
+            .having(
+              (e) => (e.cleanupError as JsResourceReleaseFailure).failures.map(
+                (f) => f.error,
+              ),
+              'cleanup causes',
+              containsAll([same(http), same(workerFailure)]),
+            ),
+      );
+    });
 
     test(
       'worker close failure is retained after all sibling cleanup finishes',
