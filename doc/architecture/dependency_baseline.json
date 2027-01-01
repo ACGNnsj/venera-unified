@@ -1331,6 +1331,7 @@
     "foundation/image_translation/public_translator.dart",
     "foundation/image_translation/rate_limiter.dart",
     "foundation/image_translation/script_translator.dart",
+    "foundation/image_translation/text_detector_geometry.dart",
     "foundation/image_translation/translation_acceleration.dart",
     "foundation/image_translation/translation_config.dart",
     "foundation/image_translation/translation_models.dart",

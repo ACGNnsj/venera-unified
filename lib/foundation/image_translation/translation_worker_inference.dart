@@ -372,8 +372,9 @@ class _WorkerState {
           tile.height,
         );
       } catch (_) {
-        // Native library missing or overflowed; Dart fallback.
-        tileBoxes = detPostprocess(
+        // Native library missing or overflowed; Dart fallback with oriented
+        // DBNet box geometry.
+        tileBoxes = postprocessTextDetections(
           output.data,
           input.width,
           input.height,

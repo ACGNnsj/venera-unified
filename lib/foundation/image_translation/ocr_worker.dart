@@ -10,6 +10,7 @@ import 'ocr_types.dart';
 import 'ort_backend_check.dart';
 import 'ort_ffi.dart';
 import 'ocr_image_ops.dart';
+import 'text_detector_geometry.dart';
 
 export 'ocr_image_ops.dart';
 
@@ -300,8 +301,9 @@ class _OcrPageWorker {
           tile.height,
         );
       } catch (_) {
-        // Native library missing or overflowed; Dart fallback.
-        tileBoxes = detPostprocess(
+        // Native library missing or overflowed; Dart fallback with oriented
+        // DBNet box geometry.
+        tileBoxes = postprocessTextDetections(
           output.data,
           input.width,
           input.height,

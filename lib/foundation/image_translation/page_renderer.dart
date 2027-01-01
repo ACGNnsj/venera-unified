@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/painting.dart';
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
 
@@ -21,15 +22,25 @@ Future<Uint8List> renderTranslatedPage(
   InpaintMode mode = InpaintMode.smart,
 }) async {
   var base = await _baseImage(originalBytes, decoded, mode);
+  final layouts = translationLayoutRects(regions);
   try {
     var recorder = ui.PictureRecorder();
     var canvas = ui.Canvas(recorder);
     canvas.drawImage(base, ui.Offset.zero, ui.Paint());
-    for (var region in regions) {
-      if (mode == InpaintMode.patch) {
-        _drawPatchRegion(canvas, region);
-      } else {
-        _drawErasedRegion(canvas, decoded, region);
+    if (mode == InpaintMode.patch) {
+      // Paint all full-coverage plates first using original region bounds so
+      // overlapping neighbors cannot leave source glyphs exposed or paint over
+      // an earlier region's translated text.
+      for (var region in regions) {
+        _drawPatchPlate(canvas, region);
+      }
+      for (var index = 0; index < regions.length; index++) {
+        var region = regions[index];
+        _drawText(canvas, region, layouts[index], ui.Color(region.textColor));
+      }
+    } else {
+      for (var index = 0; index < regions.length; index++) {
+        _drawErasedRegion(canvas, decoded, regions[index], layouts[index]);
       }
     }
     var picture = recorder.endRecording();
@@ -92,8 +103,71 @@ ui.Rect _rectOf(TranslatedRegion region) => ui.Rect.fromLTRB(
   region.rect.bottom.toDouble(),
 );
 
-/// Legacy patch mode: opaque rounded plate + feathered halo, then the text.
-void _drawPatchRegion(ui.Canvas canvas, TranslatedRegion region) {
+/// Detector padding can make adjacent blocks overlap. Divide only that shared
+/// layout space; source erasure keeps the original per-line rectangles.
+@visibleForTesting
+List<ui.Rect> translationLayoutRects(List<TranslatedRegion> regions) {
+  final result = regions.map(_rectOf).toList();
+  for (var i = 0; i < result.length; i++) {
+    if (regions[i].text.trim().isEmpty ||
+        result[i].width <= 4 ||
+        result[i].height <= 4) {
+      continue;
+    }
+    for (var j = i + 1; j < result.length; j++) {
+      if (regions[j].text.trim().isEmpty ||
+          result[j].width <= 4 ||
+          result[j].height <= 4) {
+        continue;
+      }
+      var a = result[i], b = result[j];
+      final overlap = a.intersect(b);
+      if (overlap.width <= 0 || overlap.height <= 0) continue;
+      final across =
+          overlap.width / math.min(a.width, b.width) <=
+          overlap.height / math.min(a.height, b.height);
+      if (across) {
+        final first = a.center.dx <= b.center.dx;
+        final left = first ? a : b, right = first ? b : a;
+        final boundary = (overlap.left + overlap.right) / 2;
+        if (boundary - left.left < 10 || right.right - boundary < 10) continue;
+        final l = ui.Rect.fromLTRB(
+          left.left,
+          left.top,
+          boundary - 1,
+          left.bottom,
+        );
+        final r = ui.Rect.fromLTRB(
+          boundary + 1,
+          right.top,
+          right.right,
+          right.bottom,
+        );
+        result[i] = first ? l : r;
+        result[j] = first ? r : l;
+      } else {
+        final first = a.center.dy <= b.center.dy;
+        final top = first ? a : b, bottom = first ? b : a;
+        final boundary = (overlap.top + overlap.bottom) / 2;
+        if (boundary - top.top < 10 || bottom.bottom - boundary < 10) continue;
+        final t = ui.Rect.fromLTRB(top.left, top.top, top.right, boundary - 1);
+        final btm = ui.Rect.fromLTRB(
+          bottom.left,
+          boundary + 1,
+          bottom.right,
+          bottom.bottom,
+        );
+        result[i] = first ? t : btm;
+        result[j] = first ? btm : t;
+      }
+    }
+  }
+  return result;
+}
+
+/// Legacy patch mode: opaque rounded plate + feathered halo covering the full
+/// original region rectangle.
+void _drawPatchPlate(ui.Canvas canvas, TranslatedRegion region) {
   var rect = _rectOf(region);
   var background = ui.Color(region.backgroundColor);
 
@@ -117,8 +191,6 @@ void _drawPatchRegion(ui.Canvas canvas, TranslatedRegion region) {
     ui.RRect.fromRectAndRadius(core, radius),
     ui.Paint()..color = background,
   );
-
-  _drawText(canvas, region, rect, ui.Color(region.textColor));
 }
 
 /// Erase mode: the base is already clean, so the text only needs a contrast
@@ -128,8 +200,8 @@ void _drawErasedRegion(
   ui.Canvas canvas,
   RgbaImage decoded,
   TranslatedRegion region,
+  ui.Rect rect,
 ) {
-  var rect = _rectOf(region);
   var backgroundIsDark = _regionIsDark(decoded, region.rect);
   var textColor = backgroundIsDark
       ? const ui.Color(0xFFF5F5F5)
@@ -196,7 +268,7 @@ void _drawText(
     }
     var maxWidth = rect.width - 4;
     var maxHeight = rect.height - 4;
-    var size = _fitFontSize(
+    var size = fittedTranslationFontSize(
       region.text,
       maxWidth,
       maxHeight,
@@ -233,17 +305,14 @@ void _drawText(
   }
 }
 
-/// Stroke width scales with the glyph so the outline reads at any size.
-double _strokeWidth(double fontSize) => math.max(1.5, fontSize * 0.14);
+/// Small glyphs need proportionally thin outlines to keep adjacent lines apart.
+double _strokeWidth(double fontSize) => fontSize * 0.14;
 
-/// Hard floor for the shrink-to-fit search. Nothing below this is legible, and
-/// without it a box the text can never fit into makes the search unbounded.
-const _minGlyphSize = 4.0;
+/// A final fallback for exceptionally long replies in tiny cached rectangles.
+const _minGlyphSize = 1.0;
 
-/// Narrowest width [_horizontalPainter] will lay out at. The fit test must use
-/// this, not the caller's box: `TextPainter.width` reports the layout
-/// constraint, so comparing against a narrower value is never satisfiable.
-const _minLayoutWidth = 8.0;
+/// Keep text layout constraints positive for narrow legacy rectangles.
+const _minLayoutWidth = 0.1;
 
 TextStyle _fillStyle(ui.Color color, double fontSize) => TextStyle(
   color: color,
@@ -333,19 +402,24 @@ void _drawVerticalText(
     cap = math.min(cap, math.max(10.0, lineHeight * 0.9));
   }
   var upper = math.max(10.0, math.min(cap, maxWidth * 0.9));
-  var size = upper;
-  var chosen = _minGlyphSize;
+  var low = _minGlyphSize, high = upper;
+  var chosen = low;
   var perColumn = 1;
   var columns = chars.length;
-  while (true) {
+  // A fixed number of measurements avoids 20% jumps that make a translation
+  // needlessly small when it is just too wide for one more column.
+  for (var attempt = 0; attempt < 10; attempt++) {
+    final size = attempt == 0 ? high : (low + high) / 2;
     var cell = size * 1.15;
     perColumn = math.max(1, (maxHeight / cell).floor());
     columns = (chars.length / perColumn).ceil();
-    if (columns * cell <= maxWidth || size <= _minGlyphSize) {
-      chosen = math.max(_minGlyphSize, size);
-      break;
+    if (columns * cell <= maxWidth && cell <= maxHeight) {
+      chosen = size;
+      low = size;
+      if (attempt == 0) break;
+    } else {
+      high = size;
     }
-    size *= 0.8;
   }
 
   var cellH = chosen * 1.15;
@@ -397,7 +471,8 @@ void _drawVerticalText(
 /// the detected box. The detector's line box already spans the full line with
 /// leading and CJK glyphs fill the em, so the cap sits slightly *below* the box
 /// height (0.9x) to keep the translation from reading larger than the source.
-double _fitFontSize(
+@visibleForTesting
+double fittedTranslationFontSize(
   String text,
   double maxWidth,
   double maxHeight, {
@@ -409,18 +484,27 @@ double _fitFontSize(
   }
   var upper = math.max(10.0, math.min(cap, maxHeight * 0.8));
   var layoutWidth = math.max(_minLayoutWidth, maxWidth);
-  var size = upper;
-  while (size > _minGlyphSize) {
+  var low = _minGlyphSize, high = upper;
+  for (var attempt = 0; attempt < 10; attempt++) {
+    final size = attempt == 0 ? high : (low + high) / 2;
     var painter = _horizontalPainter(
       text,
       size,
       _fillStyle(const ui.Color(0xFF000000), size),
       maxWidth,
     );
-    var fits = painter.height <= maxHeight && painter.width <= layoutWidth;
+    // The painter width is clamped to the constraint even if a glyph spills.
+    // Line metrics retain the actual glyph width.
+    var fits =
+        painter.height <= maxHeight &&
+        painter.computeLineMetrics().every((line) => line.width <= layoutWidth);
     painter.dispose();
-    if (fits) return size;
-    size *= 0.8;
+    if (fits) {
+      low = size;
+      if (attempt == 0) return size;
+    } else {
+      high = size;
+    }
   }
-  return _minGlyphSize;
+  return low;
 }
