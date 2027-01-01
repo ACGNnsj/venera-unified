@@ -45,6 +45,13 @@ mixin ReaderStateContract<S extends ReaderStateHost>
 
   void onViewportChanged(ReaderImageViewController viewport, bool attached);
 
+  ReaderActionImage? get readerActionImage {
+    final viewport = imageViewController;
+    return viewport is ReaderCenteredViewport && !mode.isGallery
+        ? (viewport as ReaderCenteredViewport).centeredImage
+        : null;
+  }
+
   ReaderImagePickContext? readImagePickContext();
 
   Future<ui.Image?> snapshotCurrentPageImage();

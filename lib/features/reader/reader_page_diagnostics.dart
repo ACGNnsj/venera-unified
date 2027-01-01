@@ -121,12 +121,14 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
       return null;
     }
     final viewport = imageViewController;
-    final currentImages = images;
+    final target = readerActionImage;
+    final currentImages = target?.images ?? images;
     if (viewport == null || currentImages == null) return null;
     return ReaderImagePickContext(
       viewport: viewport,
       images: currentImages,
-      chapter: chapter,
+      chapter: target?.chapter ?? chapter,
+      centeredIndex: target?.index,
     );
   }
 

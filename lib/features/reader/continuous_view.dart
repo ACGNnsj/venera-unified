@@ -93,6 +93,7 @@ class ReaderContinuousView extends StatefulWidget {
 class ContinuousModeState extends State<ReaderContinuousView>
     implements
         ReaderImageViewController,
+        ReaderCenteredViewport,
         ReaderScrollNavigationViewport,
         AutoReadingViewport,
         AutoReadingImageViewport {
@@ -109,8 +110,19 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   late var _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
 
+  ReaderActionImage? _center;
+  ReaderContentState? _centerContent;
+
   @override
-  (int, int)? get currentImageRange => (currentPage - 1, currentPage);
+  ReaderActionImage? get centeredImage =>
+      !_disposed &&
+          data.vertical &&
+          identical(navigation.content, _centerContent)
+      ? _center
+      : null;
+
+  @override
+  (int, int) get currentImageRange => (currentPage - 1, currentPage);
 
   ReaderContinuousData get data => widget.data;
 
@@ -242,6 +254,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
       unawaited(_imagePrecache.dispose());
       _imageDownloads = ReaderImageDownloads(work: widget.imageWork);
       _lastPreload = null;
+      _center = null;
       _imagePrecache = ReaderImagePrecache(work: widget.imageWork);
       _bindCacheResume();
       _borderCrop = data.borderCrop;

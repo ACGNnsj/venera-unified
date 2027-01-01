@@ -585,6 +585,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       appLocale,
       MediaQuery.disableAnimationsOf(context),
       _favorites.status,
+      _favorites.loadingPlaceholder,
       _favorites.collecting,
       _favorites.canCollect,
       widget.onFullscreen != null,
@@ -600,6 +601,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       _bottomActions = buildReaderBottomActions(
         context,
         imageFavoriteStatus: _favorites.status,
+        loadingPlaceholder: _favorites.loadingPlaceholder,
         imageCollecting: _favorites.collecting,
         onCollect: _favorites.canCollect ? addImageFavorite : null,
         onRetryImageStatus: _favorites.retry,
@@ -647,6 +649,9 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       blur: blur,
       compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
+      labelSample: widget.data.hasChapters
+          ? 'E${progress.maxChapter} : P${progress.maxPage}'
+          : 'P${progress.maxPage}',
       actions: _bottomActions!,
       page: progress.page,
       maxPage: progress.maxPage,
