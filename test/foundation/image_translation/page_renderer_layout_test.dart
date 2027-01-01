@@ -25,8 +25,10 @@ void main() {
         textAlign: TextAlign.center,
         textDirection: TextDirection.ltr,
       )..layout(maxWidth: 92);
-      expect(painter.width, lessThanOrEqualTo(92));
       expect(painter.height, lessThanOrEqualTo(60));
+      for (final line in painter.computeLineMetrics()) {
+        expect(line.width, lessThanOrEqualTo(92));
+      }
       sizes.add(size);
       painter.dispose();
     }

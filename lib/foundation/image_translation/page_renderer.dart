@@ -27,13 +27,20 @@ Future<Uint8List> renderTranslatedPage(
     var recorder = ui.PictureRecorder();
     var canvas = ui.Canvas(recorder);
     canvas.drawImage(base, ui.Offset.zero, ui.Paint());
-    for (var index = 0; index < regions.length; index++) {
-      var region = regions[index];
-      final layout = layouts[index];
-      if (mode == InpaintMode.patch) {
-        _drawPatchRegion(canvas, region, layout);
-      } else {
-        _drawErasedRegion(canvas, decoded, region, layout);
+    if (mode == InpaintMode.patch) {
+      // Paint all full-coverage plates first using original region bounds so
+      // overlapping neighbors cannot leave source glyphs exposed or paint over
+      // an earlier region's translated text.
+      for (var region in regions) {
+        _drawPatchPlate(canvas, region);
+      }
+      for (var index = 0; index < regions.length; index++) {
+        var region = regions[index];
+        _drawText(canvas, region, layouts[index], ui.Color(region.textColor));
+      }
+    } else {
+      for (var index = 0; index < regions.length; index++) {
+        _drawErasedRegion(canvas, decoded, regions[index], layouts[index]);
       }
     }
     var picture = recorder.endRecording();
@@ -158,8 +165,10 @@ List<ui.Rect> translationLayoutRects(List<TranslatedRegion> regions) {
   return result;
 }
 
-/// Legacy patch mode: opaque rounded plate + feathered halo, then the text.
-void _drawPatchRegion(ui.Canvas canvas, TranslatedRegion region, ui.Rect rect) {
+/// Legacy patch mode: opaque rounded plate + feathered halo covering the full
+/// original region rectangle.
+void _drawPatchPlate(ui.Canvas canvas, TranslatedRegion region) {
+  var rect = _rectOf(region);
   var background = ui.Color(region.backgroundColor);
 
   // Coverage margin scales with the region so original text bleeding past the
@@ -182,8 +191,6 @@ void _drawPatchRegion(ui.Canvas canvas, TranslatedRegion region, ui.Rect rect) {
     ui.RRect.fromRectAndRadius(core, radius),
     ui.Paint()..color = background,
   );
-
-  _drawText(canvas, region, rect, ui.Color(region.textColor));
 }
 
 /// Erase mode: the base is already clean, so the text only needs a contrast
