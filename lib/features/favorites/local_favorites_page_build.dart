@@ -110,7 +110,15 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
       );
     }
 
+    // An empty loading sliver would clamp the saved offset to zero before
+    // the async query (or reading-status filter) can populate the grid.
+    final awaitingGrid =
+        displayedComics.isEmpty &&
+        (isLoading || _isFiltering || _hasListError || _comicsDirty);
     Widget body = SmoothCustomScrollView(
+      key: awaitingGrid
+          ? const ValueKey('loading-favorites')
+          : PageStorageKey('local-favorites-scroll-${widget.folder}'),
       controller: scrollController,
       slivers: [
         if (!searchMode && !multiSelectMode)

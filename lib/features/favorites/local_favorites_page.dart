@@ -291,7 +291,13 @@ class _LocalFavoritesPageState extends State<LocalFavoritesPage> {
       return;
     }
     _queryOwner = WindowSelectionTask(context);
-    updateComics();
+    final cached = _store.cachedFolder(widget.folder, _observedDataPath);
+    if (cached == null || !_canReadObservedFolder) {
+      updateComics();
+    } else {
+      _comicsDirty = false;
+      _replaceComics(cached);
+    }
   }
 
   void _onParentTransition(AnimationStatus status) {
