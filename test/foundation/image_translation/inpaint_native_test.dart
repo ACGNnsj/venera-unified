@@ -94,6 +94,7 @@ void main() {
       expect(n == null, d == null, reason: 'null mismatch region $k');
       if (d == null) continue;
       expect((n!.left, n.top, n.rw, n.rh), (d.left, d.top, d.rw, d.rh));
+      expect(n.backgroundColor, d.backgroundColor, reason: 'bg color $k');
       expect(n.mask, orderedEquals(d.mask), reason: 'mask bytes $k');
     }
     final pairs = [

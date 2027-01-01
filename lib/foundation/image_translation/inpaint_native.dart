@@ -59,10 +59,13 @@ abstract final class InpaintNative {
     throw StateError('Failed to load venera_inpaint: $lastError');
   }
 
-  /// True when the Rust library loaded (version check included).
+  /// True when the Rust library loaded (version + v2 symbol check included).
   static bool get available {
     try {
-      return version() == 1;
+      final lib = _load();
+      return version() == 1 &&
+          lib.providesSymbol('inpaint_compute_mask_v2') &&
+          lib.providesSymbol('inpaint_erase_v2');
     } catch (_) {
       return false;
     }
@@ -85,74 +88,31 @@ abstract final class InpaintNative {
     int,
     int,
     int,
+    Pointer<Int32>,
+    int,
+    int,
     Pointer<Uint8>,
     Pointer<Int32>,
   )?
-  _maskFn;
-  static TextMask? computeMask(RgbaImage image, IntRect region) {
-    _maskFn ??= _load()
-        .lookupFunction<
-          Int32 Function(
-            Pointer<Uint8>,
-            Size,
-            Int32,
-            Int32,
-            Int32,
-            Int32,
-            Int32,
-            Int32,
-            Pointer<Uint8>,
-            Pointer<Int32>,
-          ),
-          int Function(
-            Pointer<Uint8>,
-            int,
-            int,
-            int,
-            int,
-            int,
-            int,
-            int,
-            Pointer<Uint8>,
-            Pointer<Int32>,
-          )
-        >('inpaint_compute_mask');
-    final w = image.width;
-    final h = image.height;
-    final pixPtr = malloc<Uint8>(image.pixels.length);
-    final maskPtr = malloc<Uint8>(w * h);
-    final outPtr = malloc<Int32>(4);
-    try {
-      pixPtr.asTypedList(image.pixels.length).setAll(0, image.pixels);
-      final count = _maskFn!(
-        pixPtr,
-        image.pixels.length,
-        w,
-        h,
-        region.left,
-        region.top,
-        region.right,
-        region.bottom,
-        maskPtr,
-        outPtr,
-      );
-      if (count < 0) return null;
-      final left = outPtr[0], top = outPtr[1];
-      final rw = outPtr[2], rh = outPtr[3];
-      final mask = Uint8List.fromList(maskPtr.asTypedList(rw * rh));
-      return TextMask(left, top, rw, rh, mask);
-    } finally {
-      malloc.free(pixPtr);
-      malloc.free(maskPtr);
-      malloc.free(outPtr);
-    }
-  }
+  _maskV2Fn;
 
-  /// Mirrors [TextInpainter.erase]: sequential compute+erase per region over
-  /// one native pixel transfer (later masks see earlier erases, exactly like
-  /// the Dart loop). One copy in/out per page instead of per region.
-  static RgbaImage erase(RgbaImage image, List<IntRect> regions) {
-    _maskFn ??= _load()
+  static int Function(
+    Pointer<Uint8>,
+    int,
+    int,
+    int,
+    int,
+    int,
+    int,
+    int,
+    Pointer<Int32>,
+    int,
+    int,
+    Pointer<Uint8>,
+    Pointer<Int32>,
+  )
+  _lookupMaskV2() {
+    return _maskV2Fn ??= _load()
         .lookupFunction<
           Int32 Function(
             Pointer<Uint8>,
@@ -161,6 +121,9 @@ abstract final class InpaintNative {
             Int32,
             Int32,
             Int32,
+            Int32,
+            Int32,
+            Pointer<Int32>,
             Int32,
             Int32,
             Pointer<Uint8>,
@@ -175,72 +138,13 @@ abstract final class InpaintNative {
             int,
             int,
             int,
+            Pointer<Int32>,
+            int,
+            int,
             Pointer<Uint8>,
             Pointer<Int32>,
           )
-        >('inpaint_compute_mask');
-    _eraseFn ??= _load()
-        .lookupFunction<
-          Void Function(
-            Pointer<Uint8>,
-            Size,
-            Int32,
-            Int32,
-            Int32,
-            Int32,
-            Int32,
-            Pointer<Uint8>,
-          ),
-          void Function(
-            Pointer<Uint8>,
-            int,
-            int,
-            int,
-            int,
-            int,
-            int,
-            Pointer<Uint8>,
-          )
-        >('inpaint_erase');
-    final w = image.width;
-    final h = image.height;
-    final pixPtr = malloc<Uint8>(image.pixels.length);
-    final maskPtr = malloc<Uint8>(w * h);
-    final outPtr = malloc<Int32>(4);
-    try {
-      pixPtr.asTypedList(image.pixels.length).setAll(0, image.pixels);
-      for (final region in regions) {
-        final count = _maskFn!(
-          pixPtr,
-          image.pixels.length,
-          w,
-          h,
-          region.left,
-          region.top,
-          region.right,
-          region.bottom,
-          maskPtr,
-          outPtr,
-        );
-        if (count < 0) continue;
-        _eraseFn!(
-          pixPtr,
-          image.pixels.length,
-          w,
-          outPtr[0],
-          outPtr[1],
-          outPtr[2],
-          outPtr[3],
-          maskPtr,
-        );
-      }
-      image.pixels.setAll(0, pixPtr.asTypedList(image.pixels.length));
-    } finally {
-      malloc.free(pixPtr);
-      malloc.free(maskPtr);
-      malloc.free(outPtr);
-    }
-    return image;
+        >('inpaint_compute_mask_v2');
   }
 
   static void Function(
@@ -252,10 +156,23 @@ abstract final class InpaintNative {
     int,
     int,
     Pointer<Uint8>,
+    int,
   )?
-  _eraseFn;
-  static void eraseWithMask(RgbaImage image, TextMask m) {
-    _eraseFn ??= _load()
+  _eraseV2Fn;
+
+  static void Function(
+    Pointer<Uint8>,
+    int,
+    int,
+    int,
+    int,
+    int,
+    int,
+    Pointer<Uint8>,
+    int,
+  )
+  _lookupEraseV2() {
+    return _eraseV2Fn ??= _load()
         .lookupFunction<
           Void Function(
             Pointer<Uint8>,
@@ -266,6 +183,7 @@ abstract final class InpaintNative {
             Int32,
             Int32,
             Pointer<Uint8>,
+            Int32,
           ),
           void Function(
             Pointer<Uint8>,
@@ -276,9 +194,146 @@ abstract final class InpaintNative {
             int,
             int,
             Pointer<Uint8>,
+            int,
           )
-        >('inpaint_erase');
-    _runWindow(_eraseFn!, image, m, null);
+        >('inpaint_erase_v2');
+  }
+
+  static Pointer<Int32> _packRegions(List<IntRect> regions) {
+    if (regions.isEmpty) return nullptr;
+    final ptr = malloc<Int32>(regions.length * 4);
+    final view = ptr.asTypedList(regions.length * 4);
+    for (var i = 0; i < regions.length; i++) {
+      final r = regions[i];
+      final base = i * 4;
+      view[base] = r.left;
+      view[base + 1] = r.top;
+      view[base + 2] = r.right;
+      view[base + 3] = r.bottom;
+    }
+    return ptr;
+  }
+
+  static TextMask? computeMask(
+    RgbaImage image,
+    IntRect region, {
+    bool flatFill = false,
+    List<IntRect> textRegions = const [],
+  }) {
+    final maskFn = _lookupMaskV2();
+    final w = image.width;
+    final h = image.height;
+    final pixPtr = malloc<Uint8>(image.pixels.length);
+    final maskPtr = malloc<Uint8>(w * h);
+    final outPtr = malloc<Int32>(5);
+    final regionsPtr = _packRegions(textRegions);
+    try {
+      pixPtr.asTypedList(image.pixels.length).setAll(0, image.pixels);
+      final count = maskFn(
+        pixPtr,
+        image.pixels.length,
+        w,
+        h,
+        region.left,
+        region.top,
+        region.right,
+        region.bottom,
+        regionsPtr,
+        textRegions.length,
+        flatFill ? 1 : 0,
+        maskPtr,
+        outPtr,
+      );
+      if (count < 0) return null;
+      final left = outPtr[0], top = outPtr[1];
+      final rw = outPtr[2], rh = outPtr[3];
+      final bg = outPtr[4] >= 0 ? outPtr[4] : null;
+      final mask = Uint8List.fromList(maskPtr.asTypedList(rw * rh));
+      return TextMask(left, top, rw, rh, mask, backgroundColor: bg);
+    } finally {
+      malloc.free(pixPtr);
+      malloc.free(maskPtr);
+      malloc.free(outPtr);
+      if (regionsPtr != nullptr) malloc.free(regionsPtr);
+    }
+  }
+
+  /// Mirrors [TextInpainter.erase]: sequential compute+erase per region over
+  /// one native pixel transfer (later masks see earlier erases, exactly like
+  /// the Dart loop). One copy in/out per page instead of per region.
+  static RgbaImage erase(RgbaImage image, List<IntRect> regions) {
+    final maskFn = _lookupMaskV2();
+    final eraseFn = _lookupEraseV2();
+    final w = image.width;
+    final h = image.height;
+    final pixPtr = malloc<Uint8>(image.pixels.length);
+    final maskPtr = malloc<Uint8>(w * h);
+    final outPtr = malloc<Int32>(5);
+    final regionsPtr = _packRegions(regions);
+    try {
+      pixPtr.asTypedList(image.pixels.length).setAll(0, image.pixels);
+      for (final region in regions) {
+        final count = maskFn(
+          pixPtr,
+          image.pixels.length,
+          w,
+          h,
+          region.left,
+          region.top,
+          region.right,
+          region.bottom,
+          regionsPtr,
+          regions.length,
+          0,
+          maskPtr,
+          outPtr,
+        );
+        if (count < 0) continue;
+        eraseFn(
+          pixPtr,
+          image.pixels.length,
+          w,
+          outPtr[0],
+          outPtr[1],
+          outPtr[2],
+          outPtr[3],
+          maskPtr,
+          outPtr[4],
+        );
+      }
+      image.pixels.setAll(0, pixPtr.asTypedList(image.pixels.length));
+    } finally {
+      malloc.free(pixPtr);
+      malloc.free(maskPtr);
+      malloc.free(outPtr);
+      if (regionsPtr != nullptr) malloc.free(regionsPtr);
+    }
+    return image;
+  }
+
+  static void eraseWithMask(RgbaImage image, TextMask m) {
+    final eraseFn = _lookupEraseV2();
+    final pixPtr = malloc<Uint8>(image.pixels.length);
+    final maskPtr = malloc<Uint8>(m.mask.length);
+    try {
+      pixPtr.asTypedList(image.pixels.length).setAll(0, image.pixels);
+      maskPtr.asTypedList(m.mask.length).setAll(0, m.mask);
+      eraseFn(
+        pixPtr,
+        image.pixels.length,
+        image.width,
+        m.left,
+        m.top,
+        m.rw,
+        m.rh,
+        maskPtr,
+        m.backgroundColor ?? -1,
+      );
+      image.pixels.setAll(0, pixPtr.asTypedList(image.pixels.length));
+    } finally {
+      malloc.free(pixPtr);
+      malloc.free(maskPtr);
+    }
   }
 
   static void Function(
