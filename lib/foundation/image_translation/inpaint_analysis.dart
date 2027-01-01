@@ -87,7 +87,7 @@ Uint8List _fillPattern(RgbaImage image, TextMask m) {
 // Printed ink sometimes has a different pigment from the lines beneath it.
 // Use a recurring ink colour only when the surrounding artwork has a clearly
 // separate foreground colour. Monochrome line art keeps the geometry check.
-bool _isolateLetteringColor(
+(bool, Uint8List?) _isolateLetteringColor(
   RgbaImage image,
   Uint8List mask,
   int left,
@@ -129,7 +129,7 @@ bool _isolateLetteringColor(
       }
     }
   }
-  if (outside.isEmpty) return false;
+  if (outside.isEmpty) return (false, null);
   final inks = <(int, int)>[];
   for (final entry in counts.entries) {
     if (entry.value < 12 || entry.value < count * .12) continue;
@@ -139,17 +139,19 @@ bool _isolateLetteringColor(
     }
     if (gap >= 9) inks.add((entry.key, (gap * .55).round().clamp(4, 36)));
   }
-  if (inks.isEmpty) return false;
+  if (inks.isEmpty) return (false, null);
+  Uint8List? excluded;
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
       final i = y * w + x;
       if (mask[i] != 0 &&
           !inks.any((ink) => distance(ink.$1, rgb(x, y)) <= ink.$2)) {
         mask[i] = 0;
+        (excluded ??= Uint8List(w * h))[i] = 1;
       }
     }
   }
-  return true;
+  return (true, excluded);
 }
 
 /// Checks 8-connected components so a diagonal or curved line stays whole.

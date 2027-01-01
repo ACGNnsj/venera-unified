@@ -284,7 +284,7 @@ abstract final class TextInpainter {
     }
     if (maskCount == 0 || maskCount > allowedArea * 0.85) return null;
 
-    final separateInk = _isolateLetteringColor(
+    final (separateInk, excluded) = _isolateLetteringColor(
       image,
       mask,
       left,
@@ -326,7 +326,8 @@ abstract final class TextInpainter {
             x >= allowedRight ||
             y < allowedTop ||
             y >= allowedBottom ||
-            protected?[y * rw + x] == 1) {
+            protected?[y * rw + x] == 1 ||
+            excluded?[y * rw + x] == 1) {
           mask[y * rw + x] = 0;
         }
       }

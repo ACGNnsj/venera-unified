@@ -42,7 +42,7 @@ void main() {
     _fillRect(image, 30, 30, 44, 46, 255, 20, 0);
     _fillRect(image, 54, 30, 68, 46, 255, 20, 0);
 
-    final rect = const IntRect(24, 24, 76, 52);
+    final rect = IntRect(24, 24, 76, 52);
     final mask = TextInpainter.computeMask(image, rect);
     expect(mask, isNotNull);
     expect(mask!.backgroundColor, 0x009600);
@@ -61,10 +61,7 @@ void main() {
     // Thick glyph touching the line in the middle.
     _fillRect(image, 55, 26, 72, 54, 15, 15, 15);
 
-    final mask = TextInpainter.computeMask(
-      image,
-      const IntRect(25, 20, 115, 60),
-    );
+    final mask = TextInpainter.computeMask(image, IntRect(25, 20, 115, 60));
     expect(mask, isNotNull);
     final m = mask!;
     // Line pixel away from glyph must stay protected (0).
@@ -73,22 +70,61 @@ void main() {
     expect(m.mask[(28 - m.top) * m.rw + (62 - m.left)], 1);
   });
 
-  test('dense adjacent columns exclude neighbor text from sampling ring', () {
-    final image = _solidImage(120, 120, 255, 255, 255);
-    const col1 = IntRect(20, 20, 46, 100);
-    const col2 = IntRect(50, 20, 76, 100);
-    _fillRect(image, 26, 30, 40, 44, 10, 10, 10);
-    _fillRect(image, 26, 56, 40, 70, 10, 10, 10);
-    _fillRect(image, 56, 30, 70, 44, 10, 10, 10);
-    _fillRect(image, 56, 56, 70, 70, 10, 10, 10);
+  test('pigment separation protects contrasting line from dilation', () {
+    final image = _solidImage(140, 80, 250, 250, 250);
+    // Red glyph on white paper crossed by a 2px black horizontal line.
+    _fillRect(image, 55, 26, 75, 54, 200, 20, 20);
+    _fillRect(image, 0, 40, 140, 42, 15, 15, 15);
 
-    final mask = TextInpainter.computeMask(
+    final mask = TextInpainter.computeMask(image, IntRect(25, 20, 115, 60));
+    expect(mask, isNotNull);
+    final m = mask!;
+    // Black line crossing through the red glyph must stay unmasked (0).
+    expect(m.mask[(40 - m.top) * m.rw + (64 - m.left)], 0);
+    expect(m.mask[(41 - m.top) * m.rw + (64 - m.left)], 0);
+    // Red glyph pixels above and below the line must be masked (1).
+    expect(m.mask[(30 - m.top) * m.rw + (64 - m.left)], 1);
+    expect(m.mask[(50 - m.top) * m.rw + (64 - m.left)], 1);
+  });
+
+  test('dense adjacent columns exclude neighbor ink from sampling ring', () {
+    // Textured interior paper so interior-dominant-paper rescue does not hide
+    // the ring check; alternating stripes on neighbors sit directly on col1's
+    // padded sampling ring (x=23 and x=62).
+    final image = _solidImage(120, 120, 235, 235, 235);
+    for (var y = 0; y < 120; y++) {
+      for (var x = 0; x < 120; x++) {
+        if ((x + y) % 2 == 0) {
+          final i = (y * 120 + x) * 4;
+          image.pixels[i] = 205;
+          image.pixels[i + 1] = 205;
+          image.pixels[i + 2] = 205;
+        }
+      }
+    }
+    final col1 = IntRect(30, 20, 56, 100);
+    final leftNeighbor = IntRect(12, 20, 28, 100);
+    final rightNeighbor = IntRect(58, 20, 74, 100);
+    for (var y = 16; y < 104; y += 4) {
+      _fillRect(image, 20, y, 28, y + 2, 15, 15, 15);
+      _fillRect(image, 58, y, 66, y + 2, 15, 15, 15);
+    }
+    _fillRect(image, 36, 30, 50, 44, 15, 15, 15);
+    _fillRect(image, 36, 56, 50, 70, 15, 15, 15);
+
+    final withoutNeighbors = TextInpainter.computeMask(
       image,
       col1,
-      textRegions: const [col1, col2],
+      flatFill: true,
     );
-    expect(mask, isNotNull);
-    expect(mask!.backgroundColor, 0xffffff);
+    final withNeighbors = TextInpainter.computeMask(
+      image,
+      col1,
+      flatFill: true,
+      textRegions: [col1, leftNeighbor, rightNeighbor],
+    );
+    expect(withoutNeighbors, isNull);
+    expect(withNeighbors, isNotNull);
   });
 
   test('periodic screentone background is reconstructed via pattern fill', () {
@@ -106,16 +142,17 @@ void main() {
     _fillRect(image, 50, 45, 70, 65, 10, 10, 10);
     _fillRect(image, 80, 45, 100, 65, 10, 10, 10);
 
-    final mask = TextInpainter.computeMask(
-      image,
-      const IntRect(40, 35, 115, 75),
-    );
+    final mask = TextInpainter.computeMask(image, IntRect(40, 35, 115, 75));
     expect(mask, isNotNull);
     expect(mask!.backgroundColor, isNull);
 
     TextInpainter.eraseWithMask(image, mask);
-    // Dark ink (10) should be gone from inside the erased glyph.
-    final erased = (55 * image.width + 60) * 4;
-    expect(image.pixels[erased], greaterThan(100));
+    // Inside the erased glyph [50..70, 45..65]:
+    // (56, 48) is on the dark dot phase (56%8==0 < 3, 48%8==0 < 3) -> ~120.
+    // (60, 52) is on the light paper phase (60%8==4 >= 3, 52%8==4 >= 3) -> ~245.
+    final darkPhase = (48 * image.width + 56) * 4;
+    final lightPhase = (52 * image.width + 60) * 4;
+    expect(image.pixels[darkPhase], inInclusiveRange(100, 145));
+    expect(image.pixels[lightPhase], greaterThanOrEqualTo(225));
   });
 }
