@@ -5,19 +5,24 @@ import 'package:path/path.dart' as p;
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 
+String? _readDataPathOrNull() {
+  try {
+    return App.dataPath;
+  } catch (_) {
+    return null;
+  }
+}
+
 void main() {
   test('preserves corrupt appdata.json untouched when quarantine rename fails', () async {
     final dataDir = Directory.systemTemp.createTempSync(
       'venera-appdata-corrupt-',
     );
-    final previousDataPath = App.dataPath;
+    final previousDataPath = _readDataPathOrNull();
     final previousProxy = appdata.settings['proxy'];
     final previousHistory = List<String>.from(appdata.searchHistory);
     addTearDown(() async {
       appdata.debugPreserveCorruptFileHook = null;
-      App.dataPath = previousDataPath;
-      appdata.settings['proxy'] = previousProxy;
-      appdata.searchHistory = previousHistory;
       if (dataDir.existsSync()) {
         dataDir.deleteSync(recursive: true);
       }
@@ -31,6 +36,11 @@ void main() {
       } finally {
         cleanDir.deleteSync(recursive: true);
       }
+      if (previousDataPath != null) {
+        App.dataPath = previousDataPath;
+      }
+      appdata.settings['proxy'] = previousProxy;
+      appdata.searchHistory = previousHistory;
     });
 
     App.dataPath = dataDir.path;
@@ -67,12 +77,10 @@ void main() {
     final dataDir = Directory.systemTemp.createTempSync(
       'venera-implicit-corrupt-',
     );
-    final previousDataPath = App.dataPath;
+    final previousDataPath = _readDataPathOrNull();
     final previousImplicit = Map<String, dynamic>.from(appdata.implicitData);
     addTearDown(() async {
       appdata.debugPreserveCorruptFileHook = null;
-      App.dataPath = previousDataPath;
-      appdata.implicitData = previousImplicit;
       if (dataDir.existsSync()) {
         dataDir.deleteSync(recursive: true);
       }
@@ -84,6 +92,10 @@ void main() {
       } finally {
         cleanDir.deleteSync(recursive: true);
       }
+      if (previousDataPath != null) {
+        App.dataPath = previousDataPath;
+      }
+      appdata.implicitData = previousImplicit;
     });
 
     App.dataPath = dataDir.path;
