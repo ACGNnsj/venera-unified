@@ -8,6 +8,8 @@ import 'package:venera_unified/foundation/log.dart';
 abstract class JsPoolEngine {
   int get pendingTasks;
 
+  bool get isClosed;
+
   Future<dynamic> execute(String jsFunction, List<dynamic> args);
 
   Future<void> close();
@@ -16,6 +18,7 @@ abstract class JsPoolEngine {
 class JSPool {
   static final int _maxInstances = 4;
   final List<JsPoolEngine> _instances = [];
+  final List<JsPoolEngine> _retired = [];
   Future<void>? _initFuture;
   Future<void>? _closeFuture;
   int _generation = 0;
@@ -40,7 +43,8 @@ class JSPool {
         StateError('JS pool requires failed resource cleanup'),
       );
     }
-    if (_instances.isNotEmpty) {
+    _retireClosed();
+    if (_instances.length >= _maxInstances) {
       return Future.value();
     }
     return _initFuture ??= _init();
@@ -49,11 +53,13 @@ class JSPool {
   Future<void> _init() async {
     final created = <JsPoolEngine>[];
     try {
-      if (_instances.isNotEmpty) {
+      _retireClosed();
+      final missing = _maxInstances - _instances.length;
+      if (missing <= 0) {
         return;
       }
       var jsInit = await _loadJsInit();
-      for (int i = 0; i < _maxInstances; i++) {
+      for (int i = 0; i < missing; i++) {
         created.add(_createEngine(jsInit));
       }
       _instances.addAll(created);
@@ -71,7 +77,7 @@ class JSPool {
         }),
       );
       if (cleanupErrors.isNotEmpty) {
-        _instances.addAll(failedCleanup);
+        _retired.addAll(failedCleanup);
         _cleanupRequired = true;
         Error.throwWithStackTrace(
           JsPoolInitializationFailure(error, cleanupErrors),
@@ -112,15 +118,16 @@ class JSPool {
         // ignore initialization failures while closing
       }
     }
-    var instances = List<JsPoolEngine>.from(_instances);
+    var instances = <JsPoolEngine>[..._instances, ..._retired];
     _instances.clear();
+    _retired.clear();
     final errors = <({Object error, StackTrace stack})>[];
     await Future.wait(
       instances.map((instance) async {
         try {
           await instance.close();
         } catch (error, stack) {
-          _instances.add(instance);
+          _retired.add(instance);
           errors.add((error: error, stack: stack));
         }
       }),
@@ -137,6 +144,7 @@ class JSPool {
     if (_closeFuture != null || generation != _generation) {
       throw StateError('JS pool closed before task admission');
     }
+    _retireClosed();
     if (_instances.isEmpty) {
       throw Exception("JSPool failed to initialize.");
     }
@@ -147,6 +155,14 @@ class JSPool {
       }
     }
     return selectedInstance.execute(jsFunction, args);
+  }
+
+  void _retireClosed() {
+    for (var i = _instances.length - 1; i >= 0; i--) {
+      if (_instances[i].isClosed) {
+        _retired.add(_instances.removeAt(i));
+      }
+    }
   }
 }
 
@@ -199,6 +215,9 @@ class IsolateJsEngine implements JsPoolEngine {
 
   @override
   int get pendingTasks => _tasks.length;
+
+  @override
+  bool get isClosed => _isClosed;
 
   IsolateJsEngine(
     Uint8List jsInit, {
@@ -407,12 +426,15 @@ void validateJsComputeTransferValue(dynamic value, Set<Object> seen) {
   if (value is JSRef) {
     throw StateError('JS compute cannot transfer native JavaScript references');
   }
+  if (value is Future) {
+    throw StateError('JS compute cannot transfer Future values');
+  }
   if (value is Map && seen.add(value)) {
     for (final entry in value.entries) {
       validateJsComputeTransferValue(entry.key, seen);
       validateJsComputeTransferValue(entry.value, seen);
     }
-  } else if (value is List && seen.add(value)) {
+  } else if (value is List && value is! TypedData && seen.add(value)) {
     for (final item in value) {
       validateJsComputeTransferValue(item, seen);
     }

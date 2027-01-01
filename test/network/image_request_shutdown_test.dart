@@ -102,41 +102,37 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  test(
-    'production preparation waits for an ignored retired request after same-key replacement',
-    () async {
-      final old = pending();
-      final current = pending();
-      var resolutions = 0;
-      ImageDownloader.configureSourceImageLoading(
-        comicImageLoadingConfig: (_, _, _, _) =>
-            (++resolutions == 1 ? old : current).resolve(),
-      );
-      final first = comic(
-        'image',
-      ).listen((_) => fail('Cancelled image was delivered'));
-      final oldScope = await old.started.future;
-      first.cancel().ignore();
-      expect(oldScope.isCancelled, isTrue);
-      comic('image').listen((_) => fail('Cancelled replacement was delivered'));
-      final currentScope = await current.started.future;
-      expect(resolutions, 2);
+  test('production preparation waits for an ignored retired request after same-key replacement', () async {
+    final old = pending();
+    final current = pending();
+    var resolutions = 0;
+    ImageDownloader.configureSourceImageLoading(
+      comicImageLoadingConfig: (_, _, _, _) =>
+          (++resolutions == 1 ? old : current).resolve(),
+    );
+    final first = comic('image')
+        .listen((_) => fail('Cancelled image was delivered'));
+    final oldScope = await old.started.future;
+    first.cancel().ignore();
+    expect(oldScope.isCancelled, isTrue);
+    comic('image').listen((_) => fail('Cancelled replacement was delivered'));
+    final currentScope = await current.started.future;
+    expect(resolutions, 2);
 
-      var prepared = false;
-      final preparing = prepare();
-      preparing.then((_) => prepared = true);
-      expect(currentScope.isCancelled, isTrue);
-      current.finish();
-      await pumpEventQueue();
-      expect(current.reference.releases, 1);
-      expect(old.reference.releases, 0);
-      expect(prepared, isFalse);
-      old.finish();
-      (await preparing)();
-      expect(old.reference.releases, 1);
-      expect(await cache.findCache('image@source@comic@chapter'), isNull);
-    },
-  );
+    var prepared = false;
+    final preparing = prepare();
+    preparing.then((_) => prepared = true);
+    expect(currentScope.isCancelled, isTrue);
+    current.finish();
+    await pumpEventQueue();
+    expect(current.reference.releases, 1);
+    expect(old.reference.releases, 0);
+    expect(prepared, isFalse);
+    old.finish();
+    (await preparing)();
+    expect(old.reference.releases, 1);
+    expect(await cache.findCache('image@source@comic@chapter'), isNull);
+  });
 
   test(
     'production preparation joins shared, unwrapped and thumbnail requests',
@@ -155,12 +151,10 @@ void main() {
         },
         thumbnailLoadingConfig: (_, _) => thumbnail.resolve(),
       );
-      final first = comic(
-        'shared',
-      ).listen((_) => fail('Unexpected shared result'));
-      final visible = comic(
-        'shared',
-      ).listen((_) => fail('Unexpected visible result'));
+      final first = comic('shared')
+          .listen((_) => fail('Unexpected shared result'));
+      final visible = comic('shared')
+          .listen((_) => fail('Unexpected visible result'));
       final sharedScope = await shared.started.future;
       await first.cancel();
       expect(sharedScope.isCancelled, isFalse);
@@ -207,99 +201,95 @@ void main() {
     },
   );
 
-  test(
-    'all production entry points reject work until every preparation is released',
-    () async {
-      var resolutions = 0;
-      ImageDownloader.configureSourceImageLoading(
-        comicImageLoadingConfig: (_, _, _, _) {
-          resolutions++;
-          throw StateError('Held request reached its resolver');
-        },
-        thumbnailLoadingConfig: (_, _) {
-          resolutions++;
-          throw StateError('Held thumbnail reached its resolver');
-        },
+  test('all production entry points reject work until every preparation is released', () async {
+    var resolutions = 0;
+    ImageDownloader.configureSourceImageLoading(
+      comicImageLoadingConfig: (_, _, _, _) {
+        resolutions++;
+        throw StateError('Held request reached its resolver');
+      },
+      thumbnailLoadingConfig: (_, _) {
+        resolutions++;
+        throw StateError('Held thumbnail reached its resolver');
+      },
+    );
+    final openers = <Stream<ImageDownloadProgress> Function()>[
+      () => comic('cached'),
+      () => ImageDownloader.loadComicImageUnwrapped(
+        'cached',
+        'source',
+        'comic',
+        'chapter',
+      ),
+      () => ImageDownloader.loadThumbnail('thumbnail', 'source'),
+    ];
+    final stale = openers.map((open) => open()).toList();
+    final first = await prepare();
+    final second = await prepare();
+    first();
+    first();
+    for (final open in openers) {
+      await expectLater(
+        Future<void>.sync(() async => open().drain<void>()),
+        throwsA(anything),
       );
-      final openers = <Stream<ImageDownloadProgress> Function()>[
-        () => comic('cached'),
-        () => ImageDownloader.loadComicImageUnwrapped(
-          'cached',
-          'source',
-          'comic',
-          'chapter',
-        ),
-        () => ImageDownloader.loadThumbnail('thumbnail', 'source'),
-      ];
-      final stale = openers.map((open) => open()).toList();
-      final first = await prepare();
-      final second = await prepare();
-      first();
-      first();
-      for (final open in openers) {
-        await expectLater(
-          Future<void>.sync(() async => open().drain<void>()),
-          throwsA(anything),
-        );
-      }
-      expect(resolutions, 0);
-      second();
-      for (final stream in stale) {
-        expect(await stream.toList(), isEmpty);
-      }
-      expect(resolutions, 0);
-      await cache.writeCache('cached@source@comic@chapter', [9, 8, 7]);
-      expect((await comic('cached').single).imageBytes, [9, 8, 7]);
-      expect(resolutions, 0);
-    },
-  );
+    }
+    expect(resolutions, 0);
+    second();
+    for (final stream in stale) {
+      expect(await stream.toList(), isEmpty);
+    }
+    expect(resolutions, 0);
+    const cachedPng = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x01];
+    await cache.writeCache('cached@source@comic@chapter', cachedPng);
+    expect((await comic('cached').single).imageBytes, cachedPng);
+    expect(resolutions, 0);
+  });
 
-  test(
-    'production cleanup failures survive ignored cancellation and are consumed once',
-    () async {
-      final retiredError = StateError('retired callback cleanup');
-      final currentError = StateError('current callback cleanup');
-      final retired = pending(retiredError);
-      final current = pending(currentError);
-      ImageDownloader.configureSourceImageLoading(
-        comicImageLoadingConfig: (_, key, _, _) =>
-            (key == 'retired' ? retired : current).resolve(),
-      );
-      final subscription = comic('retired').listen((_) {});
-      await retired.started.future;
-      subscription.cancel().ignore();
-      retired.finish();
-      await pumpEventQueue();
-      expect(retired.reference.releases, 1);
-      comic('current').listen((_) {});
-      await current.started.future;
-      final preparing = ImageDownloader.prepareForExit();
-      final checked = expectLater(
-        preparing,
-        throwsA(
-          isA<SharedImageRequestFailure>()
-              .having(
-                (failure) => failure.failures,
-                'both request failures',
-                hasLength(2),
-              )
-              .having(
-                (failure) => failure.failures.expand(
-                  (entry) => (entry.error as ImageLoadingConfigCleanupFailure)
-                      .failures
-                      .map((cleanup) => cleanup.error),
-                ),
-                'all original cleanup causes',
-                unorderedEquals([retiredError, currentError]),
+  test('production cleanup failures survive ignored cancellation and are consumed once', () async {
+    final retiredError = StateError('retired callback cleanup');
+    final currentError = StateError('current callback cleanup');
+    final retired = pending(retiredError);
+    final current = pending(currentError);
+    ImageDownloader.configureSourceImageLoading(
+      comicImageLoadingConfig: (_, key, _, _) =>
+          (key == 'retired' ? retired : current).resolve(),
+    );
+    final subscription = comic('retired').listen((_) {});
+    await retired.started.future;
+    subscription.cancel().ignore();
+    retired.finish();
+    await pumpEventQueue();
+    expect(retired.reference.releases, 1);
+    comic('current').listen((_) {});
+    await current.started.future;
+    final preparing = ImageDownloader.prepareForExit();
+    final checked = expectLater(
+      preparing,
+      throwsA(
+        isA<SharedImageRequestFailure>()
+            .having(
+              (failure) => failure.failures,
+              'both request failures',
+              hasLength(2),
+            )
+            .having(
+              (failure) => failure.failures.expand(
+                (entry) => (entry.error as ImageLoadingConfigCleanupFailure)
+                    .failures
+                    .map((cleanup) => cleanup.error),
               ),
-        ),
-      );
-      current.finish();
-      await checked;
-      expect(current.reference.releases, 1);
-      await cache.writeCache('retry@source@comic@chapter', [5]);
-      expect((await comic('retry').single).imageBytes, [5]);
-      (await prepare())();
-    },
-  );
+              'all original cleanup causes',
+              unorderedEquals([retiredError, currentError]),
+            ),
+      ),
+    );
+    current.finish();
+    await checked;
+    expect(current.reference.releases, 1);
+    const retryPng = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x02];
+    await cache.writeCache('retry@source@comic@chapter', retryPng);
+    expect((await comic('retry').single).imageBytes, retryPng);
+    (await prepare())();
+  });
 }

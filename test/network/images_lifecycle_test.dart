@@ -30,7 +30,8 @@ void main() {
   });
 
   test('cached image completes without source resolution or network', () async {
-    await cache.writeCache('image@source@comic@chapter', [1, 2, 3]);
+    const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00];
+    await cache.writeCache('image@source@comic@chapter', png);
     var sourceCalls = 0;
     ImageDownloader.configureSourceImageLoading(
       comicImageLoadingConfig: (a, b, c, d) {
@@ -44,7 +45,7 @@ void main() {
       'comic',
       'chapter',
     ).toList();
-    expect(events.single.imageBytes, [1, 2, 3]);
+    expect(events.single.imageBytes, png);
     expect(sourceCalls, 0);
   });
 

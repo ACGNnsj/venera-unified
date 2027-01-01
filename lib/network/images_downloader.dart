@@ -615,12 +615,17 @@ abstract class ImageDownloader {
     if (cache != null) {
       var data = await cache.readAsBytes();
       scope?.check();
-      yield ImageDownloadProgress(
-        currentBytes: data.length,
-        totalBytes: data.length,
-        imageBytes: data,
-      );
-      return;
+      if (isCachedReaderImage(data)) {
+        yield ImageDownloadProgress(
+          currentBytes: data.length,
+          totalBytes: data.length,
+          imageBytes: data,
+        );
+        return;
+      }
+      try {
+        await CacheManager().delete(cacheKey);
+      } catch (_) {}
     }
 
     var configs = <String, dynamic>{};

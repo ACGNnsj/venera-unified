@@ -200,6 +200,66 @@ void main() {
       expect(engines, hasLength(6));
     },
   );
+
+  test('init retires closed workers, replenishes slots, and close still surfaces retired cleanup errors', () async {
+    final engines = <_FakeJsPoolEngine>[];
+    final retiredFailure = StateError('retired close failed');
+    var failRetiredClose = true;
+    var index = 0;
+    final pool = JSPool.create(
+      loadJsInit: () async => Uint8List(0),
+      createEngine: (_) {
+        final i = index++;
+        final engine = _FakeJsPoolEngine(
+          name: 'engine-$i',
+          onClose: i == 0
+              ? () {
+                  if (failRetiredClose) throw retiredFailure;
+                }
+              : null,
+        );
+        engines.add(engine);
+        return engine;
+      },
+    );
+    addTearDown(() async {
+      failRetiredClose = false;
+      await pool.close();
+    });
+
+    await pool.init();
+    expect(engines, hasLength(4));
+
+    // Simulate one worker crashing/closing unexpectedly.
+    engines[0].isClosed = true;
+    await pool.init();
+    expect(engines, hasLength(5));
+    expect(engines.last.name, 'engine-4');
+
+    await expectLater(pool.close(), throwsA(same(retiredFailure)));
+    expect(engines[0].closeCount, 1);
+    expect(engines.skip(1).every((e) => e.closeCount == 1), isTrue);
+
+    failRetiredClose = false;
+    await pool.close();
+    expect(engines[0].closeCount, 2);
+  });
+
+  test('validateJsComputeTransferValue skips TypedData and rejects Future', () {
+    expect(
+      () => validateJsComputeTransferValue([
+        Uint8List.fromList([1, 2, 3]),
+        {'bytes': Uint8List(16)},
+      ], Set<Object>.identity()),
+      returnsNormally,
+    );
+    expect(
+      () => validateJsComputeTransferValue([
+        Future<int>.value(1),
+      ], Set<Object>.identity()),
+      throwsStateError,
+    );
+  });
 }
 
 class _FakeJsPoolEngine implements JsPoolEngine {
@@ -218,6 +278,8 @@ class _FakeJsPoolEngine implements JsPoolEngine {
 
   int executeCount = 0;
   int closeCount = 0;
+  @override
+  bool isClosed = false;
 
   @override
   Future<dynamic> execute(String jsFunction, List<dynamic> args) async {
@@ -227,6 +289,7 @@ class _FakeJsPoolEngine implements JsPoolEngine {
 
   @override
   Future<void> close() {
+    isClosed = true;
     closeCount++;
     final result = onClose?.call();
     return result is Future<void> ? result : Future.value();
