@@ -1,6 +1,9 @@
 import 'dart:async';
+
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
+
 import 'dart:math' as math;
+
 import 'package:venera_unified/foundation/application_preferences.dart';
 
 import 'package:flutter/material.dart';
@@ -360,12 +363,24 @@ class _ChangelogVersionsState extends State<_ChangelogVersions> {
                             sliver: SliverList.builder(
                               itemCount: section.lines.length + 1,
                               addAutomaticKeepAlives: false,
-                              itemBuilder: (context, index) =>
-                                  _ChangelogMarkdownBlock(
-                                    index == 0
-                                        ? '## ${_title(section)}'
-                                        : section.lines[index - 1],
-                                  ),
+                              itemBuilder: (context, index) {
+                                if (index > 0) {
+                                  return _ChangelogMarkdownBlock(
+                                    section.lines[index - 1],
+                                  );
+                                }
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    _ChangelogMarkdownBlock(
+                                      '## ${_title(section)}',
+                                    ),
+                                    if (section.greeting.isNotEmpty)
+                                      ChangelogGreeting(section.greeting),
+                                  ],
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -375,6 +390,34 @@ class _ChangelogVersionsState extends State<_ChangelogVersions> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// A short message from the release, independent of the expandable notes.
+class ChangelogGreeting extends StatelessWidget {
+  const ChangelogGreeting(this.lines, {super.key});
+
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(lines.first, style: theme.textTheme.titleMedium),
+        if (lines.length > 1) ...[
+          const SizedBox(height: 4),
+          Text(
+            lines[1],
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontStyle: FontStyle.italic,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

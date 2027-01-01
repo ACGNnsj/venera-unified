@@ -110,4 +110,19 @@ extension LocalStorageMigrationHelpers on LocalManager {
       path = await findDefaultPath();
     }
   }
+
+  /// Updates the stored title for a downloaded source comic after a live fetch.
+  bool updateDownloadedTitle(String id, ComicType type, String title) {
+    if (_database == null ||
+        _storageAccess.pending != null ||
+        type == ComicType.local ||
+        title.trim().isEmpty) {
+      return false;
+    }
+    final changed = LocalComicStorageGuard.instance.write(
+      () => _repository.updateDownloadedTitle(id, type, title),
+    );
+    if (changed) notifyListeners();
+    return changed;
+  }
 }
