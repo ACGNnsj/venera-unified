@@ -65,6 +65,7 @@ extension ComicImportOperationSources on ComicImportOperation {
         }
       }
     } catch (error, stack) {
+      scanFailed = true;
       issues.add(
         ComicImportIssue(ComicImportIssueKind.scanFailed, error, stack),
       );
@@ -101,6 +102,7 @@ extension ComicImportOperationSources on ComicImportOperation {
     _checkActive();
     final imported = <String?, List<LocalComic>>{};
     final issues = <ComicImportIssue>[];
+    var scanFailed = false;
     try {
       final db = sql.sqlite3.open(database.path, mode: sql.OpenMode.readOnly);
       try {
@@ -163,7 +165,7 @@ extension ComicImportOperationSources on ComicImportOperation {
     } finally {
       onScanComplete?.call();
     }
-    if (isCancelled() || issues.isNotEmpty) {
+    if (isCancelled() || scanFailed) {
       return ComicImportResult(succeeded: false, issues: issues);
     }
     final favorites = _favoritesManager();

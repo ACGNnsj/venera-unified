@@ -212,6 +212,29 @@ void main() {
       expect(tapped, 1);
 
       await tester.pump(const Duration(seconds: 6));
+
+      final longMessage = List.generate(
+        30,
+        (index) => 'Failure line $index',
+      ).join('\n');
+      showToast(message: longMessage, context: toastContext, seconds: 5);
+      await tester.pump();
+      final scrollView = tester.widget<SingleChildScrollView>(
+        find.byType(SingleChildScrollView),
+      );
+      expect(scrollView, isNotNull);
+      final toastScrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final longCenter = tester.getCenter(find.byType(SingleChildScrollView));
+      await tester.dragFrom(longCenter, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(toastScrollable.position.pixels, greaterThan(0));
+
+      await tester.pump(const Duration(seconds: 6));
     },
   );
 }

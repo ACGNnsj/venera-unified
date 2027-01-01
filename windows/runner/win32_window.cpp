@@ -243,7 +243,7 @@ Win32Window::MessageHandler(HWND hwnd,
     }
     case WM_SIZE: {
       // Preserve the last valid Flutter layout while minimized.
-      if (wparam == SIZE_MINIMIZED || IsIconic(hwnd)) {
+      if (wparam == SIZE_MINIMIZED || IsIconic(hwnd) != FALSE) {
         return 0;
       }
       RECT rect = GetClientArea();
