@@ -187,27 +187,35 @@ extension _ContinuousScroll on ContinuousModeState {
               images: owner,
               index: position.imageNumber - 1,
             );
-      _centerContent = navigation.content;
+      _centerContent = _center == null ? null : navigation.content;
     }
 
+    final previousCenter = centeredImage;
+    if (page == null) {
+      if (!(crossChapter &&
+          (_isRestoringPrependedSegmentPosition ||
+              _isNavigatingWaterfallLocation))) {
+        updateCenter(null);
+        if (previousCenter != centeredImage) widget.onUpdate();
+      }
+      return;
+    }
+    var imageRef = _imageRefAt(page);
+    if (imageRef == null) {
+      if (!(crossChapter &&
+          (_isRestoringPrependedSegmentPosition ||
+              _isNavigatingWaterfallLocation))) {
+        updateCenter(null);
+        if (previousCenter != centeredImage) widget.onUpdate();
+      }
+      return;
+    }
     if (crossChapter &&
         (_isRestoringPrependedSegmentPosition ||
             _isNavigatingWaterfallLocation)) {
       // The update dropped here would be lost once the flag clears and
       // no further layout change fires it; retry on the next frame.
       _schedulePositionUpdate();
-      return;
-    }
-    final previousCenter = centeredImage;
-    if (page == null) {
-      updateCenter(null);
-      if (previousCenter != centeredImage) widget.onUpdate();
-      return;
-    }
-    var imageRef = _imageRefAt(page);
-    if (imageRef == null) {
-      updateCenter(null);
-      if (previousCenter != centeredImage) widget.onUpdate();
       return;
     }
     final progressChanged =

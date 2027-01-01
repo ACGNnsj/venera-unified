@@ -43,7 +43,6 @@ import 'download_task_codec.dart';
 
 import 'package:venera_unified/foundation/file_interaction.dart';
 
-part 'local_subtitle_lookup.dart';
 
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -61,6 +60,7 @@ part 'local_deletion.dart';
 part 'local_storage.dart';
 part 'local_migration.dart';
 part 'local_history_ids.dart';
+part 'local_subtitle_lookup.dart';
 
 extension LocalComicFiles on LocalComic {
   File get coverFile => File(FilePath.join(baseDir, cover));
