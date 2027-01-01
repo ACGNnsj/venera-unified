@@ -513,11 +513,12 @@
       "id": "native-image-codecs",
       "include": [
         "native/anime4k/src/**/*.rs",
+        "native/inpaint/src/**/*.rs",
         "native/jpg_encode/src/**/*.rs",
         "native/zip_stream/src/**/*.rs"
       ],
       "kind": "native",
-      "entry": "cargo test --locked --manifest-path native/Cargo.toml -p venera_anime4k; cargo test --locked --manifest-path native/Cargo.toml -p venera_jpg_encode; cargo test --locked --manifest-path native/Cargo.toml -p venera_zip_stream",
+      "entry": "cargo test --locked --manifest-path native/Cargo.toml -p venera_anime4k; cargo test --locked --manifest-path native/Cargo.toml -p venera_inpaint; cargo test --locked --manifest-path native/Cargo.toml -p venera_jpg_encode; cargo test --locked --manifest-path native/Cargo.toml -p venera_zip_stream",
       "ci": ".github/workflows/build.yml / Build"
     },
     {

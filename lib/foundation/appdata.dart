@@ -1,5 +1,6 @@
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
+
 import 'dart:async';
 import 'dart:convert';
 
@@ -38,6 +39,24 @@ class Appdata with Init {
   /// still emit the sync request the failed attempt skipped.
   bool _syncRequestPending = false;
 
+  /// Set when `appdata.json` failed to load with no recoverable backup and
+  /// could not be quarantined by rename. While set, saves must not overwrite
+  /// the untouched corrupt file.
+  bool _preserveCorruptAppdata = false;
+
+  /// Same protection for a corrupt `implicitData.json` that could not be
+  /// quarantined by rename.
+  bool _preserveCorruptImplicitData = false;
+
+  @visibleForTesting
+  bool get isPreservingCorruptAppdata => _preserveCorruptAppdata;
+
+  @visibleForTesting
+  bool get isPreservingCorruptImplicitData => _preserveCorruptImplicitData;
+
+  @visibleForTesting
+  Future<bool> Function(File file)? debugPreserveCorruptFileHook;
+
   FutureOr<void> Function()? _syncDataRequestHandler;
 
   void registerSyncDataRequestHandler(FutureOr<void> Function()? handler) {
@@ -51,8 +70,13 @@ class Appdata with Init {
       AppDataOperations.instance.access(() {
         final path = App.dataPath;
         return _enqueueWrite(() async {
-          await _writeAppData(path, _appDataContents(jsonEncode(toJson())));
-          _requestSync(sync);
+          final persisted = await _writeAppData(
+            path,
+            _appDataContents(jsonEncode(toJson())),
+          );
+          if (persisted) {
+            _requestSync(sync);
+          }
         });
       });
 
@@ -119,6 +143,7 @@ class Appdata with Init {
     required bool sync,
     bool persist = true,
     bool persistIfUnchanged = true,
+    bool requirePersistence = false,
     Object? Function(Map<String, String> contents)? beforePersist,
   }) => AppDataOperations.instance.access(() {
     final path = App.dataPath;
@@ -156,12 +181,15 @@ class Appdata with Init {
       }
       // Persistence can partially commit. Keep the applied memory state and
       // report the real failure rather than restoring an unrelated snapshot.
-      var attemptedWrite = false;
+      var persistedWrite = false;
       try {
         if (persist &&
             (persistIfUnchanged || settingsChanged || historyChanged)) {
-          attemptedWrite = true;
-          await _writeAppData(path, contents);
+          persistedWrite = await _writeAppData(
+            path,
+            contents,
+            throwIfPreserved: requirePersistence,
+          );
         }
       } catch (_) {
         if (sync && (settingsChanged || historyChanged)) {
@@ -175,9 +203,10 @@ class Appdata with Init {
       }
       final requestSync =
           sync &&
+          (!persist || persistedWrite) &&
           (settingsChanged ||
               historyChanged ||
-              (attemptedWrite && _syncRequestPending));
+              (persistedWrite && _syncRequestPending));
       if (requestSync) _syncRequestPending = false;
       _requestSync(requestSync);
       return result;
@@ -263,42 +292,47 @@ class Appdata with Init {
   /// remote snapshot must not announce the same data as a new local edit.
   Future<void> syncData(Map<String, dynamic> data) {
     final snapshot = jsonEncode(data);
-    return _edit((draft, history) {
-      final data = jsonDecode(snapshot) as Map<String, dynamic>;
-      if (data['settings'] is Map) {
-        var settings = data['settings'] as Map<String, dynamic>;
+    return _edit(
+      (draft, history) {
+        final data = jsonDecode(snapshot) as Map<String, dynamic>;
+        if (data['settings'] is Map) {
+          var settings = data['settings'] as Map<String, dynamic>;
 
-        List<String> customDisableSync = splitField(
-          SyncConfiguration.readExcludedFields(draft['disableSyncFields']),
-        );
+          List<String> customDisableSync = splitField(
+            SyncConfiguration.readExcludedFields(draft['disableSyncFields']),
+          );
 
-        final archiveSyncEnabled = draft["backupWebdavSyncEnabled"] == true;
+          final archiveSyncEnabled = draft["backupWebdavSyncEnabled"] == true;
 
-        for (var key in settings.keys) {
-          if (_archiveSyncFields.contains(key)) {
-            if (archiveSyncEnabled) {
+          for (var key in settings.keys) {
+            if (_archiveSyncFields.contains(key)) {
+              if (archiveSyncEnabled) {
+                draft[key] = settings[key];
+              }
+              continue;
+            }
+            if (!_disableSync.contains(key) &&
+                !customDisableSync.contains(key)) {
               draft[key] = settings[key];
             }
-            continue;
           }
-          if (!_disableSync.contains(key) && !customDisableSync.contains(key)) {
-            draft[key] = settings[key];
-          }
-        }
-        // Older backups contain only the words. Their original policy must not
-        // accidentally inherit a newer local rule with the same spelling.
-        for (final entry in appDataKeywordOptionFields.entries) {
-          if (settings.containsKey(entry.key) &&
-              !settings.containsKey(entry.value) &&
-              !customDisableSync.contains(entry.key)) {
-            draft[entry.value] = <String, String>{};
+          // Older backups contain only the words. Their original policy must not
+          // accidentally inherit a newer local rule with the same spelling.
+          for (final entry in appDataKeywordOptionFields.entries) {
+            if (settings.containsKey(entry.key) &&
+                !settings.containsKey(entry.value) &&
+                !customDisableSync.contains(entry.key)) {
+              draft[entry.value] = <String, String>{};
+            }
           }
         }
-      }
-      history
-        ..clear()
-        ..addAll(List<String>.from(data['searchHistory'] ?? []));
-    }, sync: false);
+        history
+          ..clear()
+          ..addAll(List<String>.from(data['searchHistory'] ?? []));
+      },
+      sync: false,
+      requirePersistence: true,
+    );
   }
 
   AppdataImportCheckpoint captureImportCheckpoint() =>
@@ -319,6 +353,7 @@ class Appdata with Init {
     },
     sync: false,
     persist: persist,
+    requirePersistence: persist,
   );
 
   var implicitData = <String, dynamic>{};
@@ -367,7 +402,24 @@ class Appdata with Init {
     return contents;
   }
 
-  Future<void> _writeAppData(String path, Map<String, String> contents) async {
+  Future<bool> _writeAppData(
+    String path,
+    Map<String, String> contents, {
+    bool throwIfPreserved = false,
+  }) async {
+    if (_preserveCorruptAppdata) {
+      if (throwIfPreserved) {
+        throw StateError(
+          'Corrupt appdata.json is preserved untouched this session',
+        );
+      }
+      Log.warning(
+        'Appdata',
+        'Save skipped: corrupt appdata.json could not be quarantined and is '
+            'preserved untouched',
+      );
+      return false;
+    }
     final futures = <Future<void>>[];
     final failures = <AppdataWriteDiagnostic>[];
     Future<void> write(File file, String content) async {
@@ -387,13 +439,22 @@ class Appdata with Init {
       Error.throwWithStackTrace(failures.single.error, failures.single.stack);
     }
     if (failures.isNotEmpty) throw AppdataWriteFailure(failures);
+    return true;
   }
 
   Future<void> writeImplicitData() => AppDataOperations.instance.access(() {
     final file = File(FilePath.join(App.dataPath, 'implicitData.json'));
-    return _enqueueWrite(
-      () => _writeTextAtomically(file, jsonEncode(implicitData)),
-    );
+    return _enqueueWrite(() async {
+      if (_preserveCorruptImplicitData) {
+        Log.warning(
+          'Appdata',
+          'Implicit data save skipped: corrupt implicitData.json could not '
+              'be quarantined and is preserved untouched',
+        );
+        return;
+      }
+      await _writeTextAtomically(file, jsonEncode(implicitData));
+    });
   });
 
   Future<T> updateImplicit<T>(
@@ -414,7 +475,20 @@ class Appdata with Init {
         jsonDecode(snapshot) as Map<String, dynamic>,
       );
       if (!publishAfterPersist) publish();
-      await _writeTextAtomically(file, snapshot);
+      if (_preserveCorruptImplicitData) {
+        if (publishAfterPersist) {
+          throw StateError(
+            'Corrupt implicitData.json is preserved untouched this session',
+          );
+        }
+        Log.warning(
+          'Appdata',
+          'Implicit data save skipped: corrupt implicitData.json could not '
+              'be quarantined and is preserved untouched',
+        );
+      } else {
+        await _writeTextAtomically(file, snapshot);
+      }
       if (publishAfterPersist) publish();
       return result;
     });
@@ -442,7 +516,12 @@ class Appdata with Init {
         final deviceId = settings['deviceId'];
         if (deviceId is! String || deviceId.isEmpty) {
           settings._data["deviceId"] = const Uuid().v4();
-          await _writeAppData(dataPath, _appDataContents(jsonEncode(toJson())));
+          if (!_preserveCorruptAppdata) {
+            await _writeAppData(
+              dataPath,
+              _appDataContents(jsonEncode(toJson())),
+            );
+          }
         }
       } catch (error, stack) {
         appDataError = error;
@@ -470,7 +549,13 @@ class Appdata with Init {
         }),
       );
 
+  @visibleForTesting
+  Future<void> loadImplicitDataForTesting(String dataPath) => AppDataOperations
+      .instance
+      .access(() => _enqueueWrite(() => _loadImplicitData(dataPath)));
+
   Future<bool> _loadAppData(String dataPath) async {
+    _preserveCorruptAppdata = false;
     final primary = File(FilePath.join(dataPath, 'appdata.json'));
     final candidates = [
       primary,
@@ -508,7 +593,15 @@ class Appdata with Init {
 
     if (loadedFrom == null) {
       if (primaryInvalid) {
-        await _preserveCorruptFile(primary);
+        final preserved = await _preserveCorruptFile(primary);
+        if (!preserved) {
+          _preserveCorruptAppdata = true;
+          Log.warning(
+            'Appdata',
+            'Corrupt appdata.json preserved in place; saves are blocked '
+                'from overwriting it this session',
+          );
+        }
       }
       return false;
     }
@@ -559,8 +652,10 @@ class Appdata with Init {
   }
 
   Future<void> _loadImplicitData(String dataPath) async {
+    _preserveCorruptImplicitData = false;
     final primary = File(FilePath.join(dataPath, 'implicitData.json'));
     final candidates = [primary, File('${primary.path}.bak')];
+    var primaryInvalid = false;
     for (final candidate in candidates) {
       if (!await candidate.exists()) {
         continue;
@@ -587,10 +682,21 @@ class Appdata with Init {
           "Failed to load ${candidate.path}",
           '$error\n$stackTrace',
         );
+        if (candidate.path == primary.path) {
+          primaryInvalid = true;
+        }
       }
     }
-    if (await primary.exists()) {
-      await _preserveCorruptFile(primary);
+    if (primaryInvalid && await primary.exists()) {
+      final preserved = await _preserveCorruptFile(primary);
+      if (!preserved) {
+        _preserveCorruptImplicitData = true;
+        Log.warning(
+          'Appdata',
+          'Corrupt implicitData.json preserved in place; saves are blocked '
+              'from overwriting it this session',
+        );
+      }
     }
   }
 
@@ -618,17 +724,23 @@ class Appdata with Init {
     }
   }
 
-  Future<void> _preserveCorruptFile(File file) async {
+  Future<bool> _preserveCorruptFile(File file) async {
     if (!await file.exists()) {
-      return;
+      return true;
+    }
+    final hook = debugPreserveCorruptFileHook;
+    if (hook != null) {
+      return hook(file);
     }
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final destination = '${file.path}.corrupt-$timestamp';
     try {
       await file.rename(destination);
       Log.warning("Appdata", "Preserved invalid data as $destination");
+      return true;
     } catch (error, stackTrace) {
       Log.error("Appdata", "Failed to preserve ${file.path}", stackTrace);
+      return false;
     }
   }
 }

@@ -3,15 +3,25 @@ import 'dart:typed_data';
 
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
 
+part 'inpaint_analysis.dart';
+
 /// Working window + per-pixel 0/1 stroke mask for one text region.
 class TextMask {
-  TextMask(this.left, this.top, this.rw, this.rh, this.mask);
+  TextMask(
+    this.left,
+    this.top,
+    this.rw,
+    this.rh,
+    this.mask, {
+    this.backgroundColor,
+  });
 
   final int left;
   final int top;
   final int rw;
   final int rh;
   final Uint8List mask;
+  final int? backgroundColor;
 }
 
 /// Pure-Dart text removal: erases the original lettering inside each text region
@@ -25,26 +35,42 @@ class TextMask {
 abstract final class TextInpainter {
   static RgbaImage erase(RgbaImage image, List<IntRect> regions) {
     for (var rect in regions) {
-      var m = computeMask(image, rect);
+      var m = computeMask(image, rect, textRegions: regions);
       if (m == null) continue;
       eraseWithMask(image, m);
     }
     return image;
   }
 
-  /// Erases a single already-computed mask. Used by the AI path as a fallback
-  /// when the model rejects a tile, so both paths share the fill.
+  /// Fills a previously selected set of lettering pixels.
   static void eraseWithMask(RgbaImage image, TextMask m) {
-    _fillNearest(image.pixels, image.width, m.left, m.top, m.rw, m.rh, m.mask);
-    _relax(image.pixels, image.width, m.left, m.top, m.rw, m.rh, m.mask, 2);
+    if (m.backgroundColor != null) {
+      fillWithBackground(image, m);
+      return;
+    }
+    final remaining = _fillPattern(image, m);
+    _fillNearest(
+      image.pixels,
+      image.width,
+      m.left,
+      m.top,
+      m.rw,
+      m.rh,
+      remaining,
+    );
+    _relax(image.pixels, image.width, m.left, m.top, m.rw, m.rh, remaining, 2);
   }
 
   /// Splits the region's luminance (Otsu) into background and text strokes,
   /// then dilates to swallow anti-aliased edges. Returns null when nothing
   /// plausible should be erased (too small, or the "text" class swallows the
   /// window — a near-uniform crop or heavy screentone the threshold misread).
-  /// Shared by the Dart fill and the AI model path so both agree on what is text.
-  static TextMask? computeMask(RgbaImage image, IntRect region) {
+  static TextMask? computeMask(
+    RgbaImage image,
+    IntRect region, {
+    bool flatFill = false,
+    List<IntRect> textRegions = const [],
+  }) {
     var w = image.width;
     var h = image.height;
     // Region plus a border: the fill needs known pixels to borrow, and the ring
@@ -77,7 +103,91 @@ abstract final class TextInpainter {
       }
     }
 
-    var bgLum = _ringMeanLuminance(lum, rw, rh);
+    final neighbors = textRegions
+        .where(
+          (r) =>
+              r.right + 2 >= left &&
+              r.left - 2 < right &&
+              r.bottom + 2 >= top &&
+              r.top - 2 < bottom,
+        )
+        .toList();
+    var (bgLum, unstableRing) = _backgroundRing(
+      lum,
+      rw,
+      rh,
+      left,
+      top,
+      neighbors,
+      flatFill,
+    );
+    int? backgroundColor;
+    int? colorCandidate;
+    {
+      // A bubble outline may cross the sampling border while the actual text
+      // still sits on uniform paper. Require a dominant colour inside the
+      // detector rectangle before trusting that paper instead of the border.
+      final histogram = Int32List(32);
+      final colors = <int, int>{};
+      var dominant = 0, occurrences = 0;
+      var samples = 0;
+      for (
+        var y = math.max(top, region.top);
+        y < math.min(bottom, region.bottom);
+        y++
+      ) {
+        for (
+          var x = math.max(left, region.left);
+          x < math.min(right, region.right);
+          x++
+        ) {
+          histogram[lum[(y - top) * rw + x - left] ~/ 8]++;
+          final p = (y * image.width + x) * 4;
+          final color =
+              (pixels[p] << 16) | (pixels[p + 1] << 8) | pixels[p + 2];
+          final bucket = color & 0xf0f0f0;
+          final count = (colors[bucket] ?? 0) + 1;
+          colors[bucket] = count;
+          if (count > occurrences) {
+            dominant = color;
+            occurrences = count;
+          }
+          samples++;
+        }
+      }
+      var peak = 0;
+      for (var i = 1; i < histogram.length; i++) {
+        if (histogram[i] > histogram[peak]) peak = i;
+      }
+      var matching = 0, sum = 0;
+      for (var i = math.max(0, peak - 2); i <= math.min(31, peak + 2); i++) {
+        matching += histogram[i];
+        sum += histogram[i] * (i * 8 + 4);
+      }
+      // Dense neighbouring columns can leave only grey ink on the ring.
+      // Trust the clearly dominant light paper inside that narrow column.
+      final lightPaper = peak >= 28 && bgLum >= 96 && bgLum < 224;
+      if ((unstableRing || lightPaper) &&
+          samples > 0 &&
+          matching * 3 >= samples * 2) {
+        bgLum = (sum / matching).round().clamp(0, 255);
+        unstableRing = false;
+      }
+      final dominantLum =
+          .299 * ((dominant >> 16) & 255) +
+          .587 * ((dominant >> 8) & 255) +
+          .114 * (dominant & 255);
+      if (samples > 0 &&
+          occurrences * 2 > samples &&
+          (dominantLum - bgLum).abs() <= 16) {
+        colorCandidate = dominant;
+      }
+      if (samples > 0 &&
+          occurrences * 3 >= samples * 2 &&
+          (dominantLum - bgLum).abs() <= 16) {
+        backgroundColor = dominant;
+      }
+    }
     var threshold = _otsu(lum);
 
     // Class means around the split, so the text class is chosen by which mean
@@ -103,8 +213,8 @@ abstract final class TextInpainter {
     var allowedTop = (region.top - guard - top).clamp(0, rh);
     var allowedRight = (region.right + guard - left).clamp(0, rw);
     var allowedBottom = (region.bottom + guard - top).clamp(0, rh);
-    for (var y = allowedTop; y < allowedBottom; y++) {
-      for (var x = allowedLeft; x < allowedRight; x++) {
+    for (var y = 0; y < rh; y++) {
+      for (var x = 0; x < rw; x++) {
         var i = y * rw + x;
         var l = lum[i];
         var isText = textIsDark
@@ -112,8 +222,16 @@ abstract final class TextInpainter {
             : l > threshold && (l - bgLum) >= minMargin;
         if (isText) {
           mask[i] = 1;
-          maskCount++;
         }
+        // Include context when following connected artwork, but only count
+        // candidates inside the detector rectangle as possible text.
+        if (x < allowedLeft ||
+            x >= allowedRight ||
+            y < allowedTop ||
+            y >= allowedBottom) {
+          continue;
+        }
+        if (isText) maskCount++;
       }
     }
     // Judge density against the detector rectangle, not the padded sampling
@@ -126,14 +244,63 @@ abstract final class TextInpainter {
       1,
       (allowedRight - allowedLeft) * (allowedBottom - allowedTop),
     );
+    if (maskCount == 0 && backgroundColor == null && colorCandidate != null) {
+      // Dense coloured letters may occupy more than one third of the box.
+      // Confirm the interior's majority colour against its sampling border.
+      var matching = 0, samples = 0;
+      for (var y = 0; y < rh; y++) {
+        for (var x = 0; x < rw; x += y == 0 || y == rh - 1 ? 1 : rw - 1) {
+          final p = ((top + y) * w + left + x) * 4;
+          final color = pixels[p] << 16 | pixels[p + 1] << 8 | pixels[p + 2];
+          if ((color & 0xf0f0f0) == (colorCandidate & 0xf0f0f0)) matching++;
+          samples++;
+        }
+      }
+      if (matching * 3 >= samples * 2) backgroundColor = colorCandidate;
+    }
+    if (maskCount == 0 && backgroundColor != null) {
+      final red = backgroundColor >> 16;
+      final green = (backgroundColor >> 8) & 255;
+      final blue = backgroundColor & 255;
+      // Equal-luminance coloured ink can disappear in the grayscale split.
+      // Use colour contrast only when a dominant paper colour is established.
+      for (var y = 0; y < rh; y++) {
+        for (var x = 0; x < rw; x++) {
+          final p = ((top + y) * image.width + left + x) * 4;
+          if ((pixels[p] - red).abs() < 48 &&
+              (pixels[p + 1] - green).abs() < 48 &&
+              (pixels[p + 2] - blue).abs() < 48) {
+            continue;
+          }
+          mask[y * rw + x] = 1;
+          if (x >= allowedLeft &&
+              x < allowedRight &&
+              y >= allowedTop &&
+              y < allowedBottom) {
+            maskCount++;
+          }
+        }
+      }
+    }
     if (maskCount == 0 || maskCount > allowedArea * 0.85) return null;
 
-    // Drop isolated speck components (threshold noise) before erasing: an
-    // erased+filled speck becomes a faint smudge on otherwise clean art. Only
-    // size is used — see [_filterComponents] for why a solid/large component is
-    // never rejected (it would erase bold lettering).
-    maskCount = _filterComponents(mask, rw, rh);
-    if (maskCount == 0) return null;
+    final (separateInk, excluded) = _isolateLetteringColor(
+      image,
+      mask,
+      left,
+      top,
+      rw,
+      rh,
+      IntRect(allowedLeft, allowedTop, allowedRight, allowedBottom),
+    );
+    if (unstableRing && !separateInk) return null;
+    final (kept, protected) = _filterComponents(
+      mask,
+      rw,
+      math.min(allowedRight - allowedLeft, allowedBottom - allowedTop),
+      uniformPaper: backgroundColor != null,
+    );
+    if (kept == 0) return null;
 
     // Dilate to swallow the anti-aliased halo around each stroke — leftover
     // grey fringe reads as "text not fully erased". The radius scales with the
@@ -141,8 +308,6 @@ abstract final class TextInpainter {
     // gets a tight grow and bold/large text a wider one, instead of a fixed 2px
     // that under-covers big glyphs.
     var radius = math.max(2, (math.min(rw, rh) * 0.03).round()).clamp(2, 5);
-    mask = _dilate(mask, rw, rh, radius);
-    // Dilation covers anti-aliased glyph edges but must not grow into artwork.
     for (var y = 0; y < rh; y++) {
       for (var x = 0; x < rw; x++) {
         if (x < allowedLeft ||
@@ -153,22 +318,167 @@ abstract final class TextInpainter {
         }
       }
     }
-    return TextMask(left, top, rw, rh, mask);
+    mask = _dilate(mask, rw, rh, radius);
+    // Dilation covers anti-aliased glyph edges but must not grow into artwork.
+    for (var y = 0; y < rh; y++) {
+      for (var x = 0; x < rw; x++) {
+        if (x < allowedLeft ||
+            x >= allowedRight ||
+            y < allowedTop ||
+            y >= allowedBottom ||
+            protected?[y * rw + x] == 1 ||
+            excluded?[y * rw + x] == 1) {
+          mask[y * rw + x] = 0;
+        }
+      }
+    }
+    {
+      final colors = <int, int>{};
+      var most = 0, samples = 0;
+      int? paper;
+      for (var y = allowedTop; y < allowedBottom; y++) {
+        for (var x = allowedLeft; x < allowedRight; x++) {
+          if (mask[y * rw + x] != 0) continue;
+          final i = ((top + y) * image.width + left + x) * 4;
+          final color = pixels[i] << 16 | pixels[i + 1] << 8 | pixels[i + 2];
+          final key = color & 0xf0f0f0;
+          final count = (colors[key] ?? 0) + 1;
+          colors[key] = count;
+          samples++;
+          if (count > most) {
+            paper = color;
+            most = count;
+          }
+        }
+      }
+      if (samples >= 8 && most * 3 >= samples * 2) backgroundColor = paper;
+    }
+    if (backgroundColor != null) {
+      final red = backgroundColor >> 16;
+      final green = (backgroundColor >> 8) & 255;
+      final blue = backgroundColor & 255;
+      var known = 0, different = 0;
+      for (var y = allowedTop; y < allowedBottom; y++) {
+        for (var x = allowedLeft; x < allowedRight; x++) {
+          if (mask[y * rw + x] != 0) continue;
+          final i = ((top + y) * image.width + left + x) * 4;
+          known++;
+          if ((pixels[i] - red).abs() > 24 ||
+              (pixels[i + 1] - green).abs() > 24 ||
+              (pixels[i + 2] - blue).abs() > 24 ||
+              pixels[i + 3] < 255) {
+            different++;
+          }
+        }
+      }
+      if (different > known * .08) backgroundColor = null;
+    }
+    return TextMask(left, top, rw, rh, mask, backgroundColor: backgroundColor);
   }
 
-  static int _ringMeanLuminance(Uint8List lum, int rw, int rh) {
-    var sum = 0, count = 0;
-    for (var x = 0; x < rw; x++) {
-      sum += lum[x];
-      sum += lum[(rh - 1) * rw + x];
-      count += 2;
+  static void fillWithBackground(RgbaImage image, TextMask mask) {
+    var best = mask.backgroundColor;
+    if (best == null) {
+      var colors = <int, int>{};
+      var bestColor = 0, occurrences = 0;
+      void sample(int x, int y) {
+        var i = ((mask.top + y) * image.width + mask.left + x) * 4;
+        var color =
+            (image.pixels[i] << 16) |
+            (image.pixels[i + 1] << 8) |
+            image.pixels[i + 2];
+        var bucket = color & 0xf8f8f8;
+        var count = (colors[bucket] ?? 0) + 1;
+        colors[bucket] = count;
+        if (count > occurrences) {
+          bestColor = color;
+          occurrences = count;
+        }
+      }
+
+      for (var x = 0; x < mask.rw; x++) {
+        sample(x, 0);
+        sample(x, mask.rh - 1);
+      }
+      for (var y = 1; y < mask.rh - 1; y++) {
+        sample(0, y);
+        sample(mask.rw - 1, y);
+      }
+      best = bestColor;
     }
-    for (var y = 1; y < rh - 1; y++) {
-      sum += lum[y * rw];
-      sum += lum[y * rw + rw - 1];
-      count += 2;
+    var red = (best >> 16) & 255, green = (best >> 8) & 255, blue = best & 255;
+    for (var y = 0; y < mask.rh; y++) {
+      var offset = ((y + mask.top) * image.width + mask.left) * 4;
+      for (var x = 0; x < mask.rw; x++) {
+        if (mask.mask[y * mask.rw + x] == 0) continue;
+        var i = offset + x * 4;
+        image.pixels[i] = red;
+        image.pixels[i + 1] = green;
+        image.pixels[i + 2] = blue;
+      }
     }
-    return count == 0 ? 255 : (sum / count).round();
+  }
+
+  static (int, bool) _backgroundRing(
+    Uint8List values,
+    int w,
+    int h,
+    int left,
+    int top,
+    List<IntRect> textRegions,
+    bool flatFill,
+  ) {
+    // Neighboring OCR lines are foreground, even when they touch this line's
+    // sampling border. Including them misclassifies dense dialogue as texture.
+    final ring = <int>[];
+    void sample(int x, int y) {
+      final px = left + x, py = top + y;
+      final isText = textRegions.any(
+        (r) =>
+            px >= r.left - 2 &&
+            px < r.right + 2 &&
+            py >= r.top - 2 &&
+            py < r.bottom + 2,
+      );
+      ring.add(isText ? -1 : values[y * w + x]);
+    }
+
+    for (var x = 0; x < w; x++) {
+      sample(x, 0);
+    }
+    for (var y = 1; y < h; y++) {
+      sample(w - 1, y);
+    }
+    for (var x = w - 2; x >= 0; x--) {
+      sample(x, h - 1);
+    }
+    for (var y = h - 2; y > 0; y--) {
+      sample(0, y);
+    }
+    var count = 0;
+    final histogram = Int32List(256);
+    for (final value in ring) {
+      if (value < 0) continue;
+      count++;
+      histogram[value]++;
+    }
+    if (count < 8) return (255, true);
+    var median = 0, cumulative = 0;
+    for (; median < 255; median++) {
+      cumulative += histogram[median];
+      if (cumulative * 2 >= count) break;
+    }
+    var tolerance = flatFill ? 24 : 35;
+    var varied = 0;
+    var abrupt = 0;
+    for (var i = 0; i < ring.length; i++) {
+      final value = ring[i],
+          previous = ring[(i + ring.length - 1) % ring.length];
+      if (value < 0) continue;
+      if ((value - median).abs() > tolerance) varied++;
+      if (previous >= 0 && (value - previous).abs() > tolerance) abrupt++;
+    }
+    return (median, varied > count * .33 && (flatFill || abrupt > count * .10));
   }
 
   /// Otsu's method: luminance threshold maximising between-class variance.
@@ -219,64 +529,6 @@ abstract final class TextInpainter {
     var lo = loN == 0 ? threshold.toDouble() : loSum / loN;
     var hi = hiN == 0 ? threshold.toDouble() : hiSum / hiN;
     return (lo, hi);
-  }
-
-  /// Removes mask components that are not text strokes, in place, and returns
-  /// the surviving on-pixel count. Two rejects: a speck too small to be a glyph
-  /// (threshold noise), and a component that fills a large fraction of its own
-  /// bounding box (a solid blob — bubble edge or artwork the contrast test
-  /// caught — rather than thin lettering). 4-connected flood fill per component.
-  static int _filterComponents(Uint8List mask, int rw, int rh) {
-    var n = rw * rh;
-    var seen = Uint8List(n);
-    var stack = <int>[];
-    // Specks below this many pixels are threshold noise (isolated dust that
-    // would otherwise be erased+filled into a faint smudge), scaled to the
-    // region so a large crop tolerates larger dust without dropping real
-    // punctuation. Deliberately does NOT reject large/solid components: a bold
-    // stroke or a bar is solid within its own bounding box and is
-    // indistinguishable from artwork by fill-ratio, so a fill test would erase
-    // real lettering. The "text class swallowed the window" case is already
-    // guarded by the maskCount ceiling in computeMask.
-    var minPixels = math.max(6, (n * 0.0008).round());
-    var kept = 0;
-    for (var start = 0; start < n; start++) {
-      if (mask[start] == 0 || seen[start] != 0) continue;
-      var count = 0;
-      var members = <int>[];
-      stack.add(start);
-      seen[start] = 1;
-      while (stack.isNotEmpty) {
-        var i = stack.removeLast();
-        members.add(i);
-        var x = i % rw;
-        count++;
-        if (x > 0 && mask[i - 1] == 1 && seen[i - 1] == 0) {
-          seen[i - 1] = 1;
-          stack.add(i - 1);
-        }
-        if (x < rw - 1 && mask[i + 1] == 1 && seen[i + 1] == 0) {
-          seen[i + 1] = 1;
-          stack.add(i + 1);
-        }
-        if (i - rw >= 0 && mask[i - rw] == 1 && seen[i - rw] == 0) {
-          seen[i - rw] = 1;
-          stack.add(i - rw);
-        }
-        if (i + rw < n && mask[i + rw] == 1 && seen[i + rw] == 0) {
-          seen[i + rw] = 1;
-          stack.add(i + rw);
-        }
-      }
-      if (count < minPixels) {
-        for (var i in members) {
-          mask[i] = 0;
-        }
-      } else {
-        kept += count;
-      }
-    }
-    return kept;
   }
 
   /// Separable box dilation (two 1-D passes).
