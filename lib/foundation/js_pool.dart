@@ -8,6 +8,8 @@ import 'package:venera_unified/foundation/log.dart';
 abstract class JsPoolEngine {
   int get pendingTasks;
 
+  bool get isClosed;
+
   Future<dynamic> execute(String jsFunction, List<dynamic> args);
 
   Future<void> close();
@@ -40,7 +42,8 @@ class JSPool {
         StateError('JS pool requires failed resource cleanup'),
       );
     }
-    if (_instances.isNotEmpty) {
+    _instances.removeWhere((worker) => worker.isClosed);
+    if (_instances.length >= _maxInstances) {
       return Future.value();
     }
     return _initFuture ??= _init();
@@ -49,11 +52,13 @@ class JSPool {
   Future<void> _init() async {
     final created = <JsPoolEngine>[];
     try {
-      if (_instances.isNotEmpty) {
+      _instances.removeWhere((worker) => worker.isClosed);
+      final missing = _maxInstances - _instances.length;
+      if (missing <= 0) {
         return;
       }
       var jsInit = await _loadJsInit();
-      for (int i = 0; i < _maxInstances; i++) {
+      for (int i = 0; i < missing; i++) {
         created.add(_createEngine(jsInit));
       }
       _instances.addAll(created);
@@ -199,6 +204,9 @@ class IsolateJsEngine implements JsPoolEngine {
 
   @override
   int get pendingTasks => _tasks.length;
+
+  @override
+  bool get isClosed => _isClosed;
 
   IsolateJsEngine(
     Uint8List jsInit, {
@@ -407,12 +415,15 @@ void validateJsComputeTransferValue(dynamic value, Set<Object> seen) {
   if (value is JSRef) {
     throw StateError('JS compute cannot transfer native JavaScript references');
   }
+  if (value is Future) {
+    throw StateError('JS compute cannot transfer Future values');
+  }
   if (value is Map && seen.add(value)) {
     for (final entry in value.entries) {
       validateJsComputeTransferValue(entry.key, seen);
       validateJsComputeTransferValue(entry.value, seen);
     }
-  } else if (value is List && seen.add(value)) {
+  } else if (value is List && value is! TypedData && seen.add(value)) {
     for (final item in value) {
       validateJsComputeTransferValue(item, seen);
     }

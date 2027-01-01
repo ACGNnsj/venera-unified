@@ -154,10 +154,10 @@ class SideBarRoute<T> extends PopupRoute<T> {
                 0,
                 0,
                 MediaQuery.of(context).padding.right,
-                addBottomPadding
-                    ? MediaQuery.of(context).padding.bottom +
-                          MediaQuery.of(context).viewInsets.bottom
-                    : 0,
+                MediaQuery.of(context).viewInsets.bottom +
+                    (addBottomPadding
+                        ? MediaQuery.of(context).padding.bottom
+                        : 0),
               ),
               color: useSurfaceTintColor
                   ? Theme.of(context).colorScheme.surfaceTint.withAlpha(20)
@@ -213,6 +213,7 @@ Future<T?> showSideBar<T>(
   bool dismissible = true,
   double width = 500,
   bool addTopPadding = false,
+  bool addBottomPadding = true,
 }) {
   if (!context.mounted) return Future<T?>.value(null);
   final task = WindowSelectionTask(context);
@@ -241,7 +242,7 @@ Future<T?> showSideBar<T>(
           dismissible: dismissible,
           width: width,
           addTopPadding: addTopPadding,
-          addBottomPadding: true,
+          addBottomPadding: addBottomPadding,
           onDispose: finish,
           isOwnerActive: isOwnerActive,
         );

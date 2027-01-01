@@ -10,6 +10,7 @@ import 'package:flutter_qjs/flutter_qjs.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
 import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/cover_cache_record.dart';
+import 'package:venera_unified/foundation/file_type.dart';
 import 'package:venera_unified/foundation/image_processing.dart';
 
 import 'app_dio.dart';
@@ -93,4 +94,14 @@ Future<Map<String, dynamic>> _resolveImageConfig(
     }
     rethrow;
   }
+}
+
+/// Validates cached reader image bytes, including BMP and WBMP formats whose
+/// signatures [detectFileType] does not recognize.
+bool isCachedReaderImage(Uint8List data) {
+  if (data.length >= 26 && data[0] == 0x42 && data[1] == 0x4d) return true;
+  if (data.length >= 5 && data[0] == 0 && data[1] == 0 && data[2] != 0) {
+    return true;
+  }
+  return data.isNotEmpty && detectFileType(data).mime.startsWith('image/');
 }

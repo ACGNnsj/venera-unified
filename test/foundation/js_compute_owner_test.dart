@@ -410,6 +410,8 @@ class _Worker implements JsPoolEngine {
   @override
   int get pendingTasks => _pending.length;
   @override
+  bool get isClosed => closes > 0;
+  @override
   Future<dynamic> execute(String function, List<dynamic> args) {
     final result = Future<dynamic>.sync(() => _execute?.call() ?? 42);
     _pending.add(result);
