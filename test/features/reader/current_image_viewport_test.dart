@@ -36,7 +36,9 @@ void main() {
           expect(target?.imageNumber, 2);
           expect(target?.imageKey, fixture.imageKeys[1]);
           expect(fixture.state.centeredImage?.chapterId, 'chapter-1');
-          fixture.state.itemScrollController.jumpTo(index: 2, alignment: .1);
+          fixture.state.scrollController.jumpTo(
+            fixture.state.scrollController.offset + fixture.size.height * 0.38,
+          );
           await fixture.settle(tester);
           expect((await picker.pick())?.index, 2);
         } finally {
