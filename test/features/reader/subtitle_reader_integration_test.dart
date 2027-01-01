@@ -21,24 +21,21 @@ import 'package:xml/xml.dart';
 
 import 'support/reader_integration_fixture.dart';
 
-final _acbf = File(
-  'spec/comic-subtitles/fixtures/three-pages.acbf',
-).readAsStringSync();
+final _acbf = File('spec/comic-subtitles/fixtures/three-pages.acbf')
+    .readAsStringSync();
 
 void _saveChapter(
   ReaderIntegrationFixture fixture,
   String chapter,
   String source,
 ) {
-  final resources = XmlDocument.parse(
-    source,
-  ).findAllElements('binary', namespace: subtitleNamespace);
+  final resources = XmlDocument.parse(source)
+      .findAllElements('binary', namespace: subtitleNamespace);
   final folder = Directory('${fixture.directory.path}/comics/book/$chapter')
     ..createSync();
   for (final (index, binary) in resources.indexed) {
-    File(
-      '${folder.path}/${index + 1}.png',
-    ).writeAsBytesSync(base64Decode(binary.innerText));
+    File('${folder.path}/${index + 1}.png')
+        .writeAsBytesSync(base64Decode(binary.innerText));
   }
   SubtitleStore('${fixture.directory.path}/local.db').replace(
     LocalManager().subtitleOwner('book')!.key,
@@ -423,16 +420,13 @@ void main() {
     (tester) async {
       final fixture = await ReaderIntegrationFixture.create(tester);
       try {
-        final data = File(
-          'spec/comic-subtitles/fixtures/three-pages.acbf',
-        ).readAsBytesSync();
-        final nodes = XmlDocument.parse(
-          utf8.decode(data),
-        ).findAllElements('binary', namespace: subtitleNamespace);
+        final data = File('spec/comic-subtitles/fixtures/three-pages.acbf')
+            .readAsBytesSync();
+        final nodes = XmlDocument.parse(utf8.decode(data))
+            .findAllElements('binary', namespace: subtitleNamespace);
         for (final (index, node) in nodes.indexed) {
-          File(
-            '${fixture.directory.path}/comics/book/one/${index + 1}.png',
-          ).writeAsBytesSync(base64Decode(node.innerText));
+          File('${fixture.directory.path}/comics/book/one/${index + 1}.png')
+              .writeAsBytesSync(base64Decode(node.innerText));
         }
         final path = '${fixture.directory.path}/local.db';
         final db = sqlite3.open(path);

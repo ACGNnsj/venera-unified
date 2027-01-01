@@ -7,7 +7,7 @@ typedef ReaderVisibleImage = ({int index, Rect bounds});
 int? resolveCenteredReaderImage({
   required Iterable<ReaderVisibleImage> images,
   required Rect viewport,
-  required int currentIndex,
+  int? currentIndex,
 }) {
   if (!viewport.isFinite || viewport.isEmpty) return null;
   final center = viewport.center;

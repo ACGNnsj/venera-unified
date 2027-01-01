@@ -9,6 +9,7 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/reader_menu_lock.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
+
 import 'reader_page.dart';
 import 'scaffold.dart';
 import 'shell_data.dart';

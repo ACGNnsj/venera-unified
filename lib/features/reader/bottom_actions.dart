@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
+import 'auto_reading.dart';
 import 'platform_effects_controller.dart';
 import 'image_favorite_controller.dart';
 
@@ -19,8 +21,17 @@ class ReaderAutomaticReadingAction {
   final VoidCallback onPressed;
 }
 
-String readerBottomBarLabelSample(bool hasChapters, int maxChapter, int maxPage) =>
-    hasChapters ? 'E$maxChapter : P$maxPage' : 'P$maxPage';
+String readerBottomBarLabelSample(
+  bool hasChapters,
+  int maxChapter,
+  int maxPage,
+) => hasChapters ? 'E$maxChapter : P$maxPage' : 'P$maxPage';
+
+String readerAutoReadingTooltip(AutoReadingStatus status) => switch (status) {
+  AutoReadingStatus.waiting => 'Automatic reading is waiting for content'.tl,
+  AutoReadingStatus.paused => 'Automatic reading is paused'.tl,
+  _ => 'Start or stop automatic reading'.tl,
+};
 
 /// Presentation only. Optional callbacks express host/platform capabilities.
 List<Widget> buildReaderBottomActions(

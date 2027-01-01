@@ -43,7 +43,6 @@ import 'download_task_codec.dart';
 
 import 'package:venera_unified/foundation/file_interaction.dart';
 
-
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/history_model.dart';
@@ -390,7 +389,6 @@ class LocalManager with ChangeNotifier implements DownloadTaskStorage {
 
   ({String key, bool legacy})? subtitleOwner(String book) =>
       _repository.subtitleOwner(book);
-
 
   Future<void> add(LocalComic comic, [String? id]) async {
     LocalComicStorageGuard.instance.write(() => _repository.add(comic, id));

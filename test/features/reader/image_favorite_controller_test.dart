@@ -119,24 +119,21 @@ void main() {
     },
   );
 
-  test(
-    'ambiguous spread allows selection without claiming an image is uncollected',
-    () async {
-      controller.bind(
-        ReaderImageFavoriteQuery(
-          key: 'spread',
-          read: () async => null,
-          isCurrent: () => true,
-        ),
-      );
-      await settle();
-      expect(controller.status, ReaderImageFavoriteStatus.selectImage);
-      expect(controller.canCollect, isTrue);
-      await controller.collect(request(), () async => 1);
-      expect(writes, 1);
-      expect(results, [ImageFavoriteResult.collected]);
-    },
-  );
+  test('ambiguous spread allows selection without claiming an image is uncollected', () async {
+    controller.bind(
+      ReaderImageFavoriteQuery(
+        key: 'spread',
+        read: () async => null,
+        isCurrent: () => true,
+      ),
+    );
+    await settle();
+    expect(controller.status, ReaderImageFavoriteStatus.selectImage);
+    expect(controller.canCollect, isTrue);
+    await controller.collect(request(), () async => 1);
+    expect(writes, 1);
+    expect(results, [ImageFavoriteResult.collected]);
+  });
 
   test(
     'failure retains diagnostics and repeated retry only rereads status',

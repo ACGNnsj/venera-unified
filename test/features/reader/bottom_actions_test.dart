@@ -21,7 +21,7 @@ void main() {
         MaterialApp(
           home: Scaffold(
             body: SizedBox(
-              width: 400,
+              width: 430,
               child: ReaderBottomBar(
                 label: 'E1 : P$page',
                 labelSample: 'E10 : P9999',
@@ -563,9 +563,9 @@ void main() {
         );
         expect(
           autoButton.color,
-          Theme.of(
-            tester.element(find.byIcon(Icons.play_circle_outline)),
-          ).colorScheme.primary,
+          Theme.of(tester.element(find.byIcon(Icons.play_circle_outline)))
+              .colorScheme
+              .primary,
         );
         expect(find.byTooltip('Automatic reading action'), findsOneWidget);
       }

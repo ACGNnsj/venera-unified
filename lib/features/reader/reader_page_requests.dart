@@ -27,6 +27,7 @@ import 'package:venera_unified/features/reader/chapter_navigation.dart';
 import 'package:venera_unified/foundation/app_profile.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
+
 import 'reader_page_types.dart';
 import 'reader_page_state.dart';
 import 'reader_page_state_helpers.dart';
@@ -239,7 +240,6 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
           identical(controller.content, content) &&
           cid == comic &&
           type == comicType &&
-          readerActionImage == target &&
           (target != null || (chapter == ep && eid == chapterId)) &&
           identical(widget.chapters, chapters) &&
           listEquals(chapters?.ids.toList(growable: false), ids) &&
@@ -312,6 +312,7 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
 
   @override
   ReaderImageFavoriteRequest? createImageFavoriteRequest() {
+    final content = controller.content;
     final target = readerActionImage;
     final originalImages = target?.images ?? images;
     if (readerSessionFrozen ||
@@ -342,9 +343,9 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
         !readerSessionFrozen &&
         access.isCurrent &&
         identical(HistoryScope.readImages(context), imageFavorites) &&
+        identical(controller.content, content) &&
         cid == comic &&
         type == comicType &&
-        readerActionImage == target &&
         (target != null || (eid == chapterId && chapter == ep)) &&
         identical(target?.images ?? images, originalImages) &&
         listEquals(target?.images ?? images, snapshot) &&
