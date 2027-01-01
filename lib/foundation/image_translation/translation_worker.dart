@@ -12,6 +12,7 @@ import 'package:venera_unified/foundation/image_translation/hf_tokenizer.dart';
 import 'package:venera_unified/foundation/image_translation/ort_backend_check.dart';
 import 'package:venera_unified/foundation/image_translation/ocr_preprocess_native.dart';
 import 'package:venera_unified/foundation/image_translation/ort_ffi.dart';
+import 'package:venera_unified/foundation/image_translation/text_detector_geometry.dart';
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
 import 'package:venera_unified/foundation/image_translation/translation_acceleration.dart';
 import 'package:venera_unified/foundation/image_translation/translation_performance_config.dart';
