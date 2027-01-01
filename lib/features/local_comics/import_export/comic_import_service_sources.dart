@@ -65,7 +65,6 @@ extension ComicImportOperationSources on ComicImportOperation {
         }
       }
     } catch (error, stack) {
-      scanFailed = true;
       issues.add(
         ComicImportIssue(ComicImportIssueKind.scanFailed, error, stack),
       );
@@ -159,6 +158,7 @@ extension ComicImportOperationSources on ComicImportOperation {
         db.close();
       }
     } catch (error, stack) {
+      scanFailed = true;
       issues.add(
         ComicImportIssue(ComicImportIssueKind.scanFailed, error, stack),
       );
