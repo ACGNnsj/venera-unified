@@ -23,24 +23,27 @@ void main() {
     final previousHistory = List<String>.from(appdata.searchHistory);
     addTearDown(() async {
       appdata.debugPreserveCorruptFileHook = null;
-      if (dataDir.existsSync()) {
-        dataDir.deleteSync(recursive: true);
-      }
-      // Reset preserve flag by loading a clean directory if needed.
-      final cleanDir = Directory.systemTemp.createTempSync(
-        'venera-appdata-reset-',
-      );
       try {
-        await appdata.loadDataForTesting(cleanDir.path);
-        await appdata.loadImplicitDataForTesting(cleanDir.path);
+        if (dataDir.existsSync()) {
+          dataDir.deleteSync(recursive: true);
+        }
+        // Reset preserve flag by loading a clean directory if needed.
+        final cleanDir = Directory.systemTemp.createTempSync(
+          'venera-appdata-reset-',
+        );
+        try {
+          await appdata.loadDataForTesting(cleanDir.path);
+          await appdata.loadImplicitDataForTesting(cleanDir.path);
+        } finally {
+          cleanDir.deleteSync(recursive: true);
+        }
       } finally {
-        cleanDir.deleteSync(recursive: true);
+        if (previousDataPath != null) {
+          App.dataPath = previousDataPath;
+        }
+        appdata.settings['proxy'] = previousProxy;
+        appdata.searchHistory = previousHistory;
       }
-      if (previousDataPath != null) {
-        App.dataPath = previousDataPath;
-      }
-      appdata.settings['proxy'] = previousProxy;
-      appdata.searchHistory = previousHistory;
     });
 
     App.dataPath = dataDir.path;
@@ -81,21 +84,24 @@ void main() {
     final previousImplicit = Map<String, dynamic>.from(appdata.implicitData);
     addTearDown(() async {
       appdata.debugPreserveCorruptFileHook = null;
-      if (dataDir.existsSync()) {
-        dataDir.deleteSync(recursive: true);
-      }
-      final cleanDir = Directory.systemTemp.createTempSync(
-        'venera-implicit-reset-',
-      );
       try {
-        await appdata.loadImplicitDataForTesting(cleanDir.path);
+        if (dataDir.existsSync()) {
+          dataDir.deleteSync(recursive: true);
+        }
+        final cleanDir = Directory.systemTemp.createTempSync(
+          'venera-implicit-reset-',
+        );
+        try {
+          await appdata.loadImplicitDataForTesting(cleanDir.path);
+        } finally {
+          cleanDir.deleteSync(recursive: true);
+        }
       } finally {
-        cleanDir.deleteSync(recursive: true);
+        if (previousDataPath != null) {
+          App.dataPath = previousDataPath;
+        }
+        appdata.implicitData = previousImplicit;
       }
-      if (previousDataPath != null) {
-        App.dataPath = previousDataPath;
-      }
-      appdata.implicitData = previousImplicit;
     });
 
     App.dataPath = dataDir.path;
