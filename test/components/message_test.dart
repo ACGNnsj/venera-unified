@@ -163,6 +163,80 @@ void main() {
     expect(find.text('First toast'), findsNothing);
     expect(find.text('Second toast'), findsNothing);
   });
+
+  testWidgets(
+    'plain toast lets pointer gestures pass through while trailing button stays tappable',
+    (tester) async {
+      late BuildContext toastContext;
+      final scrollController = ScrollController();
+      addTearDown(scrollController.dispose);
+      var tapped = 0;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OverlayWidget(
+            Builder(
+              builder: (context) {
+                toastContext = context;
+                return ListView.builder(
+                  controller: scrollController,
+                  itemCount: 40,
+                  itemBuilder: (_, index) =>
+                      SizedBox(height: 60, child: Text('Item $index')),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      showToast(message: 'Plain toast', context: toastContext, seconds: 5);
+      await tester.pump();
+      final plainCenter = tester.getCenter(find.text('Plain toast'));
+      await tester.dragFrom(plainCenter, const Offset(0, -180));
+      await tester.pumpAndSettle();
+      expect(scrollController.offset, greaterThan(0));
+
+      showToast(
+        message: 'Action toast',
+        context: toastContext,
+        seconds: 5,
+        trailing: TextButton(
+          onPressed: () => tapped++,
+          child: const Text('Undo'),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('Undo'));
+      await tester.pump();
+      expect(tapped, 1);
+
+      await tester.pump(const Duration(seconds: 6));
+
+      final longMessage = List.generate(
+        30,
+        (index) => 'Failure line $index',
+      ).join('\n');
+      showToast(message: longMessage, context: toastContext, seconds: 5);
+      await tester.pump();
+      final scrollView = tester.widget<SingleChildScrollView>(
+        find.byType(SingleChildScrollView),
+      );
+      expect(scrollView, isNotNull);
+      final toastScrollable = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byType(SingleChildScrollView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      final longCenter = tester.getCenter(find.byType(SingleChildScrollView));
+      await tester.dragFrom(longCenter, const Offset(0, -120));
+      await tester.pumpAndSettle();
+      expect(toastScrollable.position.pixels, greaterThan(0));
+
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
 }
 
 class _FailingNavigator extends Navigator {

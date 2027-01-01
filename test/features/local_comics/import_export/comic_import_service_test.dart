@@ -1,7 +1,10 @@
 import 'legacy_copy_fixture.dart';
+
 import 'package:venera_unified/foundation/persistence_failure.dart';
+
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:archive/archive_io.dart' as archive;
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/features/local_comics/import_export/comic_copy_metadata.dart';
@@ -98,9 +101,8 @@ void main() {
       () async {
         final source = Directory('${root.path}/progress-source')..createSync();
         for (var index = 0; index < 8; index++) {
-          File(
-            '${source.path}/$index.jpg',
-          ).writeAsStringSync(failRead && index == 0 ? '' : 'page $index');
+          File('${source.path}/$index.jpg')
+              .writeAsStringSync(failRead && index == 0 ? '' : 'page $index');
         }
         final progress = <ComicDirectoryCopyProgress>[];
         var registering = false;
@@ -208,41 +210,38 @@ void main() {
     },
   );
 
-  test(
-    'recovery resumes a version 2 copy before registering its original metadata',
-    () async {
-      final source = comicIn('${root.path}/source', 'Interrupted title');
-      File('${source.directory}/2.jpg').writeAsStringSync('second');
-      final partial = Directory('${manager.path}/partial')..createSync();
-      await ComicCopyRecord.prepare(
-        partial,
-        source: Directory(source.directory),
-        metadata: encodeComicCopyMetadata(source, null),
-      );
-      File('${partial.path}/1.jpg').writeAsStringSync('page');
-      final scanned = await service.runRecovery(
-        (operation) => operation.localDownloads(isCancelled: () => false),
-      );
-      expect(scanned.importedCount, 0);
-      expect(scanned.issues, isEmpty);
-      final pending = scanned.pendingCopies.single;
-      expect(pending.kind, ComicCopyRecoveryKind.resumable);
-      final recovered = await service.runRecovery(
+  test('recovery resumes a version 2 copy before registering its original metadata', () async {
+    final source = comicIn('${root.path}/source', 'Interrupted title');
+    File('${source.directory}/2.jpg').writeAsStringSync('second');
+    final partial = Directory('${manager.path}/partial')..createSync();
+    await ComicCopyRecord.prepare(
+      partial,
+      source: Directory(source.directory),
+      metadata: encodeComicCopyMetadata(source, null),
+    );
+    File('${partial.path}/1.jpg').writeAsStringSync('page');
+    final scanned = await service.runRecovery(
+      (operation) => operation.localDownloads(isCancelled: () => false),
+    );
+    expect(scanned.importedCount, 0);
+    expect(scanned.issues, isEmpty);
+    final pending = scanned.pendingCopies.single;
+    expect(pending.kind, ComicCopyRecoveryKind.resumable);
+    final recovered = await service.runRecovery(
+      (operation) => operation.recoverCopy(pending, folder: null),
+    );
+    expect(recovered.importedCount, 1);
+    expect(manager.findByName('Interrupted title')!.subtitle, 'Author');
+    expect(File('${partial.path}/2.jpg').readAsStringSync(), 'second');
+    expect(ComicCopyRecord.exists(partial), isFalse);
+    expect(
+      (await service.runRecovery(
         (operation) => operation.recoverCopy(pending, folder: null),
-      );
-      expect(recovered.importedCount, 1);
-      expect(manager.findByName('Interrupted title')!.subtitle, 'Author');
-      expect(File('${partial.path}/2.jpg').readAsStringSync(), 'second');
-      expect(ComicCopyRecord.exists(partial), isFalse);
-      expect(
-        (await service.runRecovery(
-          (operation) => operation.recoverCopy(pending, folder: null),
-        )).importedCount,
-        0,
-      );
-      expect(manager.count, 1);
-    },
-  );
+      )).importedCount,
+      0,
+    );
+    expect(manager.count, 1);
+  });
 
   test(
     'legacy confirmation cannot accept files changed after the scan',
@@ -547,98 +546,85 @@ void main() {
     );
   }
 
-  test(
-    'copy failures cross the isolate boundary without losing successful members',
-    () async {
-      final good = comicIn('${root.path}/source/Good', 'Good');
-      final bad = comicIn('${root.path}/source/Bad', 'Bad');
-      File('${bad.directory}/1.jpg').writeAsBytesSync([]);
-      final result = await service.runImport(
-        (operation) => operation.registerComics({
-          null: [good, bad],
-        }, copy: true),
-      );
-      expect(result.succeeded, isTrue);
-      expect(result.importedCount, 1);
-      expect(manager.findByName('Good'), isNotNull);
-      expect(manager.findByName('Bad'), isNull);
-      final issue = result.issues.single;
-      expect(issue.kind, ComicImportIssueKind.copyFailed);
-      expect(issue.error, isA<ComicDirectoryCopyFailure>());
-      final failure = issue.error! as ComicDirectoryCopyFailure;
-      expect(failure.cause, isA<FileSystemException>());
-      expect(failure.sourcePath, bad.directory);
-      expect(failure.cleanupError, isNull);
-      expect(failure.outputPath, isNotNull);
-      expect(Directory(failure.outputPath!).existsSync(), isFalse);
-      expect(failure.toString(), contains('Incomplete file read'));
-      expect(issue.stackTrace, isNotNull);
-      expect(File('${bad.directory}/1.jpg').existsSync(), isTrue);
-    },
-  );
+  test('copy failures cross the isolate boundary without losing successful members', () async {
+    final good = comicIn('${root.path}/source/Good', 'Good');
+    final bad = comicIn('${root.path}/source/Bad', 'Bad');
+    File('${bad.directory}/1.jpg').writeAsBytesSync([]);
+    final result = await service.runImport(
+      (operation) => operation.registerComics({
+        null: [good, bad],
+      }, copy: true),
+    );
+    expect(result.succeeded, isTrue);
+    expect(result.importedCount, 1);
+    expect(manager.findByName('Good'), isNotNull);
+    expect(manager.findByName('Bad'), isNull);
+    final issue = result.issues.single;
+    expect(issue.kind, ComicImportIssueKind.copyFailed);
+    expect(issue.error, isA<ComicDirectoryCopyFailure>());
+    final failure = issue.error! as ComicDirectoryCopyFailure;
+    expect(failure.cause, isA<FileSystemException>());
+    expect(failure.sourcePath, bad.directory);
+    expect(failure.cleanupError, isNull);
+    expect(failure.outputPath, isNotNull);
+    expect(Directory(failure.outputPath!).existsSync(), isFalse);
+    expect(failure.toString(), contains('Incomplete file read'));
+    expect(issue.stackTrace, isNotNull);
+    expect(File('${bad.directory}/1.jpg').existsSync(), isTrue);
+  });
 
-  test(
-    'directory scan preserves chapter order, skips invalid layouts and duplicates',
-    () async {
-      final source = Directory(path.join(root.path, 'selection'))..createSync();
-      final book = Directory(path.join(source.path, 'Book'))..createSync();
-      for (final chapter in ['10', '2']) {
-        comicIn(path.join(book.path, chapter), 'unused');
-      }
-      comicIn(path.join(source.path, 'Invalid', 'chapter', 'nested'), 'unused');
-      File(path.join(source.path, 'ignored.txt')).writeAsStringSync('ignored');
-      final result = await service.runImport(
-        (operation) => operation.directory(source, single: false, copy: true),
-      );
-      expect(result.succeeded, isTrue);
-      expect(result.importedCount, 1);
-      final saved = manager.findByName('Book')!;
-      expect(saved.chapters!.ids, ['2', '10']);
-      expect(
-        await manager.getImages(saved.id, ComicType.local, 1),
-        hasLength(1),
-      );
-      final repeated = await service.runImport(
-        (operation) => operation.directory(book, single: true, copy: false),
-      );
-      expect(repeated.succeeded, isFalse);
-      expect(repeated.issues.single.kind, ComicImportIssueKind.invalidComic);
-      expect(manager.count, 1);
-    },
-  );
+  test('directory scan preserves chapter order, skips invalid layouts and duplicates', () async {
+    final source = Directory(path.join(root.path, 'selection'))..createSync();
+    final book = Directory(path.join(source.path, 'Book'))..createSync();
+    for (final chapter in ['10', '2']) {
+      comicIn(path.join(book.path, chapter), 'unused');
+    }
+    comicIn(path.join(source.path, 'Invalid', 'chapter', 'nested'), 'unused');
+    File(path.join(source.path, 'ignored.txt')).writeAsStringSync('ignored');
+    final result = await service.runImport(
+      (operation) => operation.directory(source, single: false, copy: true),
+    );
+    expect(result.succeeded, isTrue);
+    expect(result.importedCount, 1);
+    final saved = manager.findByName('Book')!;
+    expect(saved.chapters!.ids, ['2', '10']);
+    expect(await manager.getImages(saved.id, ComicType.local, 1), hasLength(1));
+    final repeated = await service.runImport(
+      (operation) => operation.directory(book, single: true, copy: false),
+    );
+    expect(repeated.succeeded, isFalse);
+    expect(repeated.issues.single.kind, ComicImportIssueKind.invalidComic);
+    expect(manager.count, 1);
+  });
 
-  test(
-    'resolves the library after admission and keeps it throughout the operation',
-    () async {
-      final source = comicIn(path.join(root.path, 'Book'), 'Book');
-      final gate = Completer<void>();
-      final exclusive = manager.runWithExclusiveStorage(() => gate.future);
-      var resolutions = 0;
-      final injected = ComicImportService(
-        localManager: () {
-          resolutions++;
-          if (resolutions > 1) throw StateError('Library resolver reused');
-          return manager;
-        },
-        favoritesManager: () =>
-            throw StateError('No favorite folder requested'),
+  test('resolves the library after admission and keeps it throughout the operation', () async {
+    final source = comicIn(path.join(root.path, 'Book'), 'Book');
+    final gate = Completer<void>();
+    final exclusive = manager.runWithExclusiveStorage(() => gate.future);
+    var resolutions = 0;
+    final injected = ComicImportService(
+      localManager: () {
+        resolutions++;
+        if (resolutions > 1) throw StateError('Library resolver reused');
+        return manager;
+      },
+      favoritesManager: () => throw StateError('No favorite folder requested'),
+    );
+    final importing = injected.runImport((operation) async {
+      await Future<void>.delayed(Duration.zero);
+      return operation.directory(
+        Directory(source.directory),
+        single: true,
+        copy: false,
       );
-      final importing = injected.runImport((operation) async {
-        await Future<void>.delayed(Duration.zero);
-        return operation.directory(
-          Directory(source.directory),
-          single: true,
-          copy: false,
-        );
-      });
-      await pumpEventQueue();
-      expect(resolutions, 0);
-      gate.complete();
-      await exclusive;
-      expect((await importing).importedCount, 1);
-      expect(resolutions, 1);
-    },
-  );
+    });
+    await pumpEventQueue();
+    expect(resolutions, 0);
+    gate.complete();
+    await exclusive;
+    expect((await importing).importedCount, 1);
+    expect(resolutions, 1);
+  });
 
   test(
     'accepted import finishes while exit and data replacement wait',
@@ -777,74 +763,118 @@ void main() {
     },
   );
 
-  test(
-    'EhViewer preserves quoted labels, default folder, metadata and borrowed files',
-    () async {
-      await withFavorites((favorites) async {
-        final source = Directory(path.join(root.path, 'source'))..createSync();
-        comicIn(path.join(source.path, 'first'), 'unused');
-        comicIn(path.join(source.path, 'second'), 'unused');
-        final dbFile = File(path.join(source.path, 'downloads.db'));
-        final unrelatedCacheFile = File(path.join(App.cachePath, dbFile.name))
-          ..writeAsStringSync('keep');
-        final db = sqlite3.open(dbFile.path);
-        try {
-          db.execute('CREATE TABLE DOWNLOAD_LABELS (LABEL TEXT, TIME INT)');
-          db.execute('CREATE TABLE DOWNLOAD_DIRNAME (GID INT, DIRNAME TEXT)');
-          db.execute(
-            'CREATE TABLE DOWNLOADS (GID INT, TITLE TEXT, TITLE_JPN TEXT, TIME INT, CATEGORY INT, LABEL TEXT, STATE INT)',
-          );
-          db.execute('INSERT INTO DOWNLOAD_LABELS VALUES (?, ?)', [
-            "Reader's",
-            1000,
-          ]);
-          db.execute('INSERT INTO DOWNLOAD_DIRNAME VALUES (1, ?), (2, ?)', [
-            'first',
-            'second',
-          ]);
-          db.execute(
-            'INSERT INTO DOWNLOADS VALUES (1, ?, ?, 1000, 4, NULL, 3)',
-            ['English', '日本語'],
-          );
-          db.execute(
-            'INSERT INTO DOWNLOADS VALUES (2, ?, NULL, 2000, 2, ?, 3)',
-            ['Second', "Reader's"],
-          );
-        } finally {
-          db.close();
-        }
-        final result = await service.runImport(
-          (operation) => operation.ehViewer(
-            dbFile,
-            source,
-            defaultFolder: 'Localized default',
-            copy: false,
-            isCancelled: () => false,
-          ),
+  test('EhViewer preserves quoted labels, default folder, metadata and borrowed files', () async {
+    await withFavorites((favorites) async {
+      final source = Directory(path.join(root.path, 'source'))..createSync();
+      comicIn(path.join(source.path, 'first'), 'unused');
+      comicIn(path.join(source.path, 'second'), 'unused');
+      final dbFile = File(path.join(source.path, 'downloads.db'));
+      final unrelatedCacheFile = File(path.join(App.cachePath, dbFile.name))
+        ..writeAsStringSync('keep');
+      final db = sqlite3.open(dbFile.path);
+      try {
+        db.execute('CREATE TABLE DOWNLOAD_LABELS (LABEL TEXT, TIME INT)');
+        db.execute('CREATE TABLE DOWNLOAD_DIRNAME (GID INT, DIRNAME TEXT)');
+        db.execute(
+          'CREATE TABLE DOWNLOADS (GID INT, TITLE TEXT, TITLE_JPN TEXT, TIME INT, CATEGORY INT, LABEL TEXT, STATE INT)',
         );
-        expect(result.succeeded, isTrue);
-        expect(result.issues, isEmpty);
-        expect(result.importedCount, 2);
-        final first = manager.findByName('日本語')!;
-        expect(first.tags, ['MANGA']);
-        expect(first.createdAt.millisecondsSinceEpoch, 1000);
-        expect(favorites.find(first.id, ComicType.local), [
-          'Localized default',
+        db.execute('INSERT INTO DOWNLOAD_LABELS VALUES (?, ?)', [
+          "Reader's",
+          1000,
         ]);
-        final second = manager.findByName('Second')!;
-        expect(favorites.find(second.id, ComicType.local), [
-          "(EhViewer)Reader's",
+        db.execute('INSERT INTO DOWNLOAD_DIRNAME VALUES (1, ?), (2, ?)', [
+          'first',
+          'second',
         ]);
-        expect(unrelatedCacheFile.readAsStringSync(), 'keep');
-        final reopened = sqlite3.open(dbFile.path);
-        try {
-          expect(reopened.select('SELECT * FROM DOWNLOADS'), hasLength(2));
-        } finally {
-          reopened.close();
-        }
-      });
-    },
-  );
+        db.execute('INSERT INTO DOWNLOADS VALUES (1, ?, ?, 1000, 4, NULL, 3)', [
+          'English',
+          '日本語',
+        ]);
+        db.execute('INSERT INTO DOWNLOADS VALUES (2, ?, NULL, 2000, 2, ?, 3)', [
+          'Second',
+          "Reader's",
+        ]);
+      } finally {
+        db.close();
+      }
+      final result = await service.runImport(
+        (operation) => operation.ehViewer(
+          dbFile,
+          source,
+          defaultFolder: 'Localized default',
+          copy: false,
+          isCancelled: () => false,
+        ),
+      );
+      expect(result.succeeded, isTrue);
+      expect(result.issues, isEmpty);
+      expect(result.importedCount, 2);
+      final first = manager.findByName('日本語')!;
+      expect(first.tags, ['MANGA']);
+      expect(first.createdAt.millisecondsSinceEpoch, 1000);
+      expect(favorites.find(first.id, ComicType.local), ['Localized default']);
+      final second = manager.findByName('Second')!;
+      expect(favorites.find(second.id, ComicType.local), [
+        "(EhViewer)Reader's",
+      ]);
+      expect(unrelatedCacheFile.readAsStringSync(), 'keep');
+      final reopened = sqlite3.open(dbFile.path);
+      try {
+        expect(reopened.select('SELECT * FROM DOWNLOADS'), hasLength(2));
+      } finally {
+        reopened.close();
+      }
+    });
+  });
+
+  test('EhViewer cancellation mid-scan does not leave empty favorite folders behind', () async {
+    await withFavorites((favorites) async {
+      final source = Directory(path.join(root.path, 'source_cancel'))
+        ..createSync();
+      comicIn(path.join(source.path, 'first'), 'unused');
+      comicIn(path.join(source.path, 'second'), 'unused');
+      final dbFile = File(path.join(source.path, 'downloads.db'));
+      final db = sqlite3.open(dbFile.path);
+      try {
+        db.execute('CREATE TABLE DOWNLOAD_LABELS (LABEL TEXT, TIME INT)');
+        db.execute('CREATE TABLE DOWNLOAD_DIRNAME (GID INT, DIRNAME TEXT)');
+        db.execute(
+          'CREATE TABLE DOWNLOADS (GID INT, TITLE TEXT, TITLE_JPN TEXT, TIME INT, CATEGORY INT, LABEL TEXT, STATE INT)',
+        );
+        db.execute('INSERT INTO DOWNLOAD_LABELS VALUES (?, ?)', [
+          'Later',
+          1000,
+        ]);
+        db.execute('INSERT INTO DOWNLOAD_DIRNAME VALUES (1, ?), (2, ?)', [
+          'first',
+          'second',
+        ]);
+        db.execute(
+          'INSERT INTO DOWNLOADS VALUES (1, ?, NULL, 1000, 4, NULL, 3)',
+          ['First'],
+        );
+        db.execute('INSERT INTO DOWNLOADS VALUES (2, ?, NULL, 2000, 2, ?, 3)', [
+          'Second',
+          'Later',
+        ]);
+      } finally {
+        db.close();
+      }
+      var checks = 0;
+      final result = await service.runImport(
+        (operation) => operation.ehViewer(
+          dbFile,
+          source,
+          defaultFolder: 'DefaultCancel',
+          copy: false,
+          isCancelled: () => ++checks > 2,
+        ),
+      );
+      expect(result.succeeded, isFalse);
+      expect(favorites.existsFolder('DefaultCancel'), isFalse);
+      expect(favorites.existsFolder('(EhViewer)Later'), isFalse);
+    });
+  });
 
   test(
     'archive batch keeps successful imports and reports failed members',
@@ -853,12 +883,10 @@ void main() {
       final contents = archive.Archive();
       final bytes = utf8.encode('page');
       contents.addFile(archive.ArchiveFile('1.jpg', bytes.length, bytes));
-      File(
-        path.join(source.path, 'Good.cbz'),
-      ).writeAsBytesSync(archive.ZipEncoder().encodeBytes(contents));
-      File(
-        path.join(source.path, 'Broken.cbz'),
-      ).writeAsStringSync('invalid archive');
+      File(path.join(source.path, 'Good.cbz'))
+          .writeAsBytesSync(archive.ZipEncoder().encodeBytes(contents));
+      File(path.join(source.path, 'Broken.cbz'))
+          .writeAsStringSync('invalid archive');
       File(path.join(source.path, 'ignored.txt')).writeAsStringSync('ignored');
       final result = await service.archives(source);
       expect(result.succeeded, isTrue);
@@ -879,9 +907,8 @@ void main() {
         final source = Directory(path.join(root.path, 'archives'))
           ..createSync();
         if (hasBrokenArchive) {
-          File(
-            path.join(source.path, 'Broken.zip'),
-          ).writeAsStringSync('invalid archive');
+          File(path.join(source.path, 'Broken.zip'))
+              .writeAsStringSync('invalid archive');
         }
         final result = await service.archives(source);
         expect(result.succeeded, isFalse);

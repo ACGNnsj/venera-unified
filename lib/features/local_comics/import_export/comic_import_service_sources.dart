@@ -101,8 +101,9 @@ extension ComicImportOperationSources on ComicImportOperation {
     _checkActive();
     final imported = <String?, List<LocalComic>>{};
     final issues = <ComicImportIssue>[];
+    var scanFailed = false;
     try {
-      final db = sql.sqlite3.open(database.path);
+      final db = sql.sqlite3.open(database.path, mode: sql.OpenMode.readOnly);
       try {
         final labels = [
           '',
@@ -149,26 +150,32 @@ extension ComicImportOperationSources on ComicImportOperation {
             );
             if (comic != null) comics.add(comic);
           }
-          imported[folder] = comics;
           if (comics.isNotEmpty) {
-            final favorites = _favoritesManager();
-            if (!favorites.existsFolder(folder)) {
-              await favorites.createFolder(folder);
-            }
+            (imported[folder] ??= []).addAll(comics);
           }
         }
       } finally {
         db.close();
       }
     } catch (error, stack) {
+      scanFailed = true;
       issues.add(
         ComicImportIssue(ComicImportIssueKind.scanFailed, error, stack),
       );
     } finally {
       onScanComplete?.call();
     }
-    if (isCancelled()) {
+    if (isCancelled() || scanFailed) {
       return ComicImportResult(succeeded: false, issues: issues);
+    }
+    final favorites = _favoritesManager();
+    for (final entry in imported.entries) {
+      final folder = entry.key;
+      if (folder != null &&
+          entry.value.isNotEmpty &&
+          !favorites.existsFolder(folder)) {
+        await favorites.createFolder(folder);
+      }
     }
     return _registerComics(imported, copy, issues);
   }

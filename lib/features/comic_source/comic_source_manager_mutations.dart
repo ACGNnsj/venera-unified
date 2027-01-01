@@ -403,7 +403,7 @@ mixin ComicSourceManagerMutations on ChangeNotifier {
     final file = File(source.filePath);
     final script = await file.exists() ? await file.readAsBytes() : null;
     final configuration = SourceConfigurationChange.remove(
-      source.key,
+      source,
       remainingSources: () =>
           mutationSources.where((item) => !identical(item, source)),
       dataPath: path,
@@ -414,16 +414,14 @@ mixin ComicSourceManagerMutations on ChangeNotifier {
     try {
       freeze = source.freezeDataWrites();
       await freeze.waitForWrites();
-      restoreRuntime =
-          JsEngine().runCode('''(() => {
+      restoreRuntime = JsEngine().runCode('''(() => {
         const previous = ComicSource.sources[${jsonEncode(source.key)}];
         return () => {
           if (ComicSource.sources[${jsonEncode(source.key)}] !== previous) {
             ComicSource.sources[${jsonEncode(source.key)}] = previous;
           }
         };
-      })()''')
-              as JSInvokable;
+      })()''') as JSInvokable;
       checkpoint = await SourceScriptCheckpoint.prepare(
         dataPath: path,
         target: file,

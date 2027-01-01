@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/navigation_admission.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -73,13 +74,36 @@ class _ToastStack extends StatelessWidget {
                 padding: EdgeInsets.only(
                   bottom: i == toasts.length - 1 ? 0 : 8,
                 ),
-                child: _ToastOverlay(toast: toasts[i]),
+                child: IgnorePointer(
+                  ignoring:
+                      toasts[i].trailing == null &&
+                      !_toastMessageOverflows(context, toasts[i]),
+                  child: _ToastOverlay(toast: toasts[i]),
+                ),
               ),
           ],
         ),
       ),
     );
   }
+}
+
+bool _toastMessageOverflows(BuildContext context, _ToastRecord toast) {
+  final maxWidth = math.max(
+    1.0,
+    context.width - 64 - (toast.icon != null ? 32 : 0),
+  );
+  final style = ts
+      .withColor(Theme.of(context).colorScheme.onInverseSurface)
+      .copyWith(fontSize: 14, fontWeight: FontWeight.w500);
+  final painter = TextPainter(
+    text: TextSpan(text: toast.message, style: style),
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  )..layout(maxWidth: maxWidth);
+  final overflows = painter.height > 220;
+  painter.dispose();
+  return overflows;
 }
 
 class _ToastOverlay extends StatelessWidget {

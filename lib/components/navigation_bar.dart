@@ -1,3 +1,4 @@
+// ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
@@ -5,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
+import 'package:window_manager/legacy.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
 import 'package:venera_unified/foundation/app_page_route.dart';
@@ -180,8 +182,10 @@ SpringDescription get dockedPillLabelOutSpring => SpringDescription(
 }
 
 class NaviPaneState extends State<NaviPane>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WindowListener {
   bool _canPop = true;
+  bool _windowMinimized = false;
+  bool _snapOnRestore = false;
 
   late int _currentPage = widget.initialPage;
 
@@ -247,6 +251,7 @@ class NaviPaneState extends State<NaviPane>
       vsync: this,
     );
     widget.observer.addListener(onNavigatorStateChange);
+    if (App.isWindows) windowManager.addListener(this);
     super.initState();
   }
 
@@ -267,6 +272,7 @@ class NaviPaneState extends State<NaviPane>
 
   @override
   void dispose() {
+    if (App.isWindows) windowManager.removeListener(this);
     controller.dispose();
     _tvTraversal.dispose();
     widget.observer.removeListener(onNavigatorStateChange);
@@ -291,11 +297,29 @@ class NaviPaneState extends State<NaviPane>
 
   double? animationTarget;
 
+  @override
+  void onWindowMinimize() {
+    _windowMinimized = true;
+    controller.stop();
+  }
+
+  @override
+  void onWindowRestore() {
+    if (!_windowMinimized) return;
+    setState(() {
+      _windowMinimized = false;
+      _snapOnRestore = true;
+    });
+  }
+
+  @override
+  void onWindowMaximize() => onWindowRestore();
+
   void onRebuild(BuildContext context) {
+    if (_windowMinimized) return;
     double target = targetFormContext(context);
-    if (animationTarget == null) {
-      // Snap to the initial breakpoint on cold start instead of animating from
-      // the mobile bottom-bar layout (0.0) into the tablet/desktop rail.
+    if (animationTarget == null || _snapOnRestore) {
+      _snapOnRestore = false;
       controller.value = target;
       animationTarget = target;
       return;
