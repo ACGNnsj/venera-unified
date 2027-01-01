@@ -20,6 +20,9 @@ class ReaderAutomaticReadingAction {
 }
 
 /// Presentation only. Optional callbacks express host/platform capabilities.
+String readerBottomBarLabelSample(bool hasChapters, int maxChapter, int maxPage) =>
+    hasChapters ? 'E$maxChapter : P$maxPage' : 'P$maxPage';
+
 List<Widget> buildReaderBottomActions(
   BuildContext context, {
   required ReaderImageFavoriteStatus imageFavoriteStatus,

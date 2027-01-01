@@ -649,9 +649,8 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
       blur: blur,
       compact: useCompactLayout(MediaQuery.sizeOf(context)),
       label: text,
-      labelSample: widget.data.hasChapters
-          ? 'E${progress.maxChapter} : P${progress.maxPage}'
-          : 'P${progress.maxPage}',
+      labelSample: readerBottomBarLabelSample(
+        widget.data.hasChapters, progress.maxChapter, progress.maxPage),
       actions: _bottomActions!,
       page: progress.page,
       maxPage: progress.maxPage,
@@ -686,21 +685,18 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   }
 
   ReaderImageExportBinding? _exporter;
-
-  ReaderImageExportBinding get _imageExporter =>
-      _exporter ??= ReaderImageExportBinding(
+  ReaderImageExportBinding get _imageExporter => _exporter ??=
+      ReaderImageExportBinding(
         context: context,
         work: widget.imageWork,
         cancelSelection: _selectionOverlay.cancel,
-        createRequest: () => widget.createImageExport(),
+        createRequest: widget.createImageExport,
         pick: _pickImage,
       );
-
   void saveCurrentImage() => unawaited(_imageExporter.export(sharing: false));
-
-  void saveCurrentImageAs() =>
-      unawaited(_imageExporter.export(sharing: false, chooseLocation: true));
-
+  void saveCurrentImageAs() => unawaited(
+    _imageExporter.export(sharing: false, chooseLocation: true),
+  );
   void share() => unawaited(_imageExporter.export(sharing: true));
 
   void openSetting() {
@@ -775,15 +771,11 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   void _openSideBar(Widget widget, {double width = 400}) =>
       _sidebarBinding.show(context, widget, width: width);
 
-  bool shouldShowChapterComments() {
-    return widget.createChapterComments() != null;
-  }
-
+  bool shouldShowChapterComments() => widget.createChapterComments() != null;
   late final _imagePicker = ReaderImagePicker(
     current: () => mounted ? widget.readImagePickContext() : null,
     selectPosition: _showSelectImageOverlay,
   );
-
   final _selectionOverlay = ReaderImageSelectionOverlay();
 
   void openChapterComments() {
