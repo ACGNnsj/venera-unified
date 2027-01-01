@@ -707,10 +707,22 @@ List<int> chapterRangeIndices({
 void syncStoredSourceTitle(BuildContext context, ComicDetails comic) {
   final title = comic.title;
   if (comic.comicType == ComicType.local || title.trim().isEmpty) return;
-  LocalManager().updateDownloadedTitle(comic.id, comic.comicType, title);
+  try {
+    LocalManager().updateDownloadedTitle(comic.id, comic.comicType, title);
+  } catch (error, stack) {
+    Log.error('Refresh downloaded title', error, stack);
+  }
   final historyManager = HistoryScope.read(context);
   final existing = historyManager.find(comic.id, comic.comicType);
   if (existing != null && existing.title != title) {
-    unawaited(historyManager.metadataUpdaterFor(existing)(title: title));
+    unawaited(
+      historyManager.metadataUpdaterFor(existing)(title: title).catchError((
+        Object error,
+        StackTrace stack,
+      ) {
+        Log.error('Refresh history title', error, stack);
+        return false;
+      }),
+    );
   }
 }
