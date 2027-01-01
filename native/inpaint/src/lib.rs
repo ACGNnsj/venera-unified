@@ -291,7 +291,19 @@ fn isolate_lettering_color(
                 let c = rgb_u32(img, p);
                 if !inks.iter().any(|&(ink, tol)| color_dist(ink, c) <= tol) {
                     mask[i] = 0;
-                    excluded.get_or_insert_with(|| vec![0u8; n])[i] = 1;
+                    let min_ink = inks
+                        .iter()
+                        .map(|&(ink, _)| color_dist(ink, c))
+                        .min()
+                        .unwrap_or(255);
+                    let min_out = outside
+                        .iter()
+                        .map(|&out_color| color_dist(out_color, c))
+                        .min()
+                        .unwrap_or(255);
+                    if min_out <= min_ink {
+                        excluded.get_or_insert_with(|| vec![0u8; n])[i] = 1;
+                    }
                 }
             }
         }
@@ -489,11 +501,8 @@ fn filter_components(
         } else {
             bbox.b - bbox.t + 1
         };
-        let edges = (bbox.l == 0) as i32
-            + (bbox.r == width - 1) as i32
-            + (bbox.t == 0) as i32
-            + (bbox.b == height - 1) as i32;
-        let crosses_window = edges >= 2;
+        let crosses_window =
+            (bbox.l == 0 && bbox.r == width - 1) || (bbox.t == 0 && bbox.b == height - 1);
         if span >= minimum_span || crosses_window {
             let thin = measure_thin_profile(
                 &members,
@@ -746,6 +755,7 @@ fn apply_pattern_offset(
             pixels[a] = pixels[b];
             pixels[a + 1] = pixels[b + 1];
             pixels[a + 2] = pixels[b + 2];
+            pixels[a + 3] = pixels[b + 3];
             remaining[idx] = 0;
         }
     }
@@ -1171,6 +1181,7 @@ fn refine_background_color(
             if (img[p] as i32 - red).abs() > 24
                 || (img[p + 1] as i32 - green).abs() > 24
                 || (img[p + 2] as i32 - blue).abs() > 24
+                || img[p + 3] < 255
             {
                 different += 1;
             }
@@ -1684,5 +1695,91 @@ mod tests {
             &mut mask,
         );
         assert!(res.is_some());
+    }
+
+    #[test]
+    fn pigment_separation_allows_dilation_over_aa_edges() {
+        let (w, h) = (140, 80);
+        let mut pixels = make_solid_image(w, h, 250, 250, 250);
+        fill_rect(&mut pixels, w, 55, 26, 75, 54, (200, 20, 20));
+        fill_rect(&mut pixels, w, 54, 26, 55, 54, (210, 66, 66));
+        fill_rect(&mut pixels, w, 0, 40, 140, 42, (15, 15, 15));
+        let mut mask = vec![0u8; (w * h) as usize];
+        let (left, top, rw, _rh, _, _) = compute_mask_impl(
+            &pixels,
+            w,
+            h,
+            Rect {
+                l: 25,
+                t: 20,
+                r: 115,
+                b: 60,
+            },
+            &[],
+            false,
+            &mut mask,
+        )
+        .expect("mask");
+        assert_eq!(mask[((40 - top) * rw + (64 - left)) as usize], 0);
+        assert_eq!(mask[((30 - top) * rw + (54 - left)) as usize], 1);
+        assert_eq!(mask[((50 - top) * rw + (54 - left)) as usize], 1);
+    }
+
+    #[test]
+    fn corner_glyph_touching_adjacent_edges_is_masked() {
+        let (w, h) = (120, 80);
+        let mut pixels = make_solid_image(w, h, 255, 255, 255);
+        fill_rect(&mut pixels, w, 0, 0, 14, 20, (15, 15, 15));
+        fill_rect(&mut pixels, w, 28, 10, 40, 30, (15, 15, 15));
+        let mut mask = vec![0u8; (w * h) as usize];
+        let (left, top, rw, _rh, _, _) = compute_mask_impl(
+            &pixels,
+            w,
+            h,
+            Rect {
+                l: 0,
+                t: 0,
+                r: 50,
+                b: 40,
+            },
+            &[],
+            false,
+            &mut mask,
+        )
+        .expect("mask");
+        assert_eq!(mask[((10 - top) * rw + (7 - left)) as usize], 1);
+    }
+
+    #[test]
+    fn transparent_paper_preserves_alpha() {
+        let (w, h) = (120, 80);
+        let mut pixels = vec![0u8; (w * h * 4) as usize];
+        fill_rect(&mut pixels, w, 30, 30, 44, 46, (255, 255, 255));
+        fill_rect(&mut pixels, w, 54, 30, 68, 46, (255, 255, 255));
+        let mut mask = vec![0u8; (w * h) as usize];
+        let (left, top, rw, rh, bg, _) = compute_mask_impl(
+            &pixels,
+            w,
+            h,
+            Rect {
+                l: 24,
+                t: 24,
+                r: 76,
+                b: 52,
+            },
+            &[],
+            false,
+            &mut mask,
+        )
+        .expect("mask");
+        assert!(bg.is_none());
+        let win = Window { left, top, rw, rh };
+        let used_mask = &mask[..(rw * rh) as usize];
+        let remaining = fill_pattern(&mut pixels, w, win, used_mask);
+        let fill_mask = remaining.as_deref().unwrap_or(used_mask);
+        fill_nearest(&mut pixels, w, left, top, rw, rh, fill_mask);
+        relax(&mut pixels, w, left, top, rw, rh, fill_mask, 2);
+        let p = ((36 * w + 36) * 4) as usize;
+        assert_eq!(pixels[p + 3], 0);
     }
 }

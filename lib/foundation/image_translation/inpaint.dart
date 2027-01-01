@@ -365,7 +365,8 @@ abstract final class TextInpainter {
           known++;
           if ((pixels[i] - red).abs() > 24 ||
               (pixels[i + 1] - green).abs() > 24 ||
-              (pixels[i + 2] - blue).abs() > 24) {
+              (pixels[i + 2] - blue).abs() > 24 ||
+              pixels[i + 3] < 255) {
             different++;
           }
         }

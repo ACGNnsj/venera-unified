@@ -76,7 +76,7 @@ Uint8List _fillPattern(RgbaImage image, TextMask m) {
         }
         final a = ((m.top + y) * image.width + m.left + x) * 4;
         final b = ((m.top + sy) * image.width + m.left + sx) * 4;
-        source.setRange(a, a + 3, source, b);
+        source.setRange(a, a + 4, source, b);
         remaining[y * w + x] = 0;
       }
     }
@@ -144,9 +144,19 @@ Uint8List _fillPattern(RgbaImage image, TextMask m) {
   for (var y = 0; y < h; y++) {
     for (var x = 0; x < w; x++) {
       final i = y * w + x;
-      if (mask[i] != 0 &&
-          !inks.any((ink) => distance(ink.$1, rgb(x, y)) <= ink.$2)) {
-        mask[i] = 0;
+      if (mask[i] == 0) continue;
+      final c = rgb(x, y);
+      if (inks.any((ink) => distance(ink.$1, c) <= ink.$2)) continue;
+      mask[i] = 0;
+      var minInk = 255;
+      for (final ink in inks) {
+        minInk = math.min(minInk, distance(ink.$1, c));
+      }
+      var minOut = 255;
+      for (final color in outside) {
+        minOut = math.min(minOut, distance(color, c));
+      }
+      if (minOut <= minInk) {
         (excluded ??= Uint8List(w * h))[i] = 1;
       }
     }
@@ -211,13 +221,9 @@ Uint8List _fillPattern(RgbaImage image, TextMask m) {
     }
     final horizontal = maxX - minX >= maxY - minY;
     final span = horizontal ? maxX - minX + 1 : maxY - minY + 1;
-    final edges = [
-      minX == 0,
-      maxX == width - 1,
-      minY == 0,
-      maxY == n ~/ width - 1,
-    ].where((touches) => touches).length;
-    final crossesWindow = edges >= 2;
+    final crossesWindow =
+        (minX == 0 && maxX == width - 1) ||
+        (minY == 0 && maxY == n ~/ width - 1);
     if (span >= minimumSpan || crossesWindow) {
       profile.fillRange(0, span, 0);
       for (final i in members) {

@@ -87,6 +87,49 @@ void main() {
     expect(m.mask[(50 - m.top) * m.rw + (64 - m.left)], 1);
   });
 
+  test('pigment separation allows dilation over antialiased glyph edges', () {
+    final image = _solidImage(140, 80, 250, 250, 250);
+    _fillRect(image, 55, 26, 75, 54, 200, 20, 20);
+    // 1px antialiased red-tinted edge adjacent to the glyph.
+    _fillRect(image, 54, 26, 55, 54, 210, 66, 66);
+    _fillRect(image, 0, 40, 140, 42, 15, 15, 15);
+
+    final mask = TextInpainter.computeMask(image, IntRect(25, 20, 115, 60));
+    expect(mask, isNotNull);
+    final m = mask!;
+    // Crossing black line stays protected.
+    expect(m.mask[(40 - m.top) * m.rw + (64 - m.left)], 0);
+    // Antialiased glyph edge above/below the line is still erased by dilation.
+    expect(m.mask[(30 - m.top) * m.rw + (54 - m.left)], 1);
+    expect(m.mask[(50 - m.top) * m.rw + (54 - m.left)], 1);
+  });
+
+  test('corner glyph touching adjacent edges is still masked', () {
+    final image = _solidImage(120, 80, 255, 255, 255);
+    _fillRect(image, 0, 0, 14, 20, 15, 15, 15);
+    _fillRect(image, 28, 10, 40, 30, 15, 15, 15);
+
+    final mask = TextInpainter.computeMask(image, IntRect(0, 0, 50, 40));
+    expect(mask, isNotNull);
+    final m = mask!;
+    expect(m.mask[(10 - m.top) * m.rw + (7 - m.left)], 1);
+  });
+
+  test('transparent paper preserves alpha during erase', () {
+    final pixels = Uint8List(120 * 80 * 4); // transparent black (0,0,0,0)
+    final image = RgbaImage(pixels, 120, 80);
+    _fillRect(image, 30, 30, 44, 46, 255, 255, 255);
+    _fillRect(image, 54, 30, 68, 46, 255, 255, 255);
+
+    final rect = IntRect(24, 24, 76, 52);
+    final mask = TextInpainter.computeMask(image, rect);
+    expect(mask, isNotNull);
+    expect(mask!.backgroundColor, isNull);
+    TextInpainter.eraseWithMask(image, mask);
+    final p = (36 * 120 + 36) * 4;
+    expect(image.pixels[p + 3], 0);
+  });
+
   test('dense adjacent columns exclude neighbor ink from sampling ring', () {
     // Textured interior paper so interior-dominant-paper rescue does not hide
     // the ring check; alternating stripes on neighbors sit directly on col1's
@@ -96,9 +139,9 @@ void main() {
       for (var x = 0; x < 120; x++) {
         if ((x + y) % 2 == 0) {
           final i = (y * 120 + x) * 4;
-          image.pixels[i] = 205;
-          image.pixels[i + 1] = 205;
-          image.pixels[i + 2] = 205;
+          image.pixels[i] = 212;
+          image.pixels[i + 1] = 212;
+          image.pixels[i + 2] = 212;
         }
       }
     }
