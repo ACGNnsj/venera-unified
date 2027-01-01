@@ -1705,7 +1705,7 @@ mod tests {
         fill_rect(&mut pixels, w, 54, 26, 55, 54, (210, 66, 66));
         fill_rect(&mut pixels, w, 0, 40, 140, 42, (15, 15, 15));
         let mut mask = vec![0u8; (w * h) as usize];
-        let (left, top, rw, _rh, _, _) = compute_mask_impl(
+        let (left, top, rw, ..) = compute_mask_impl(
             &pixels,
             w,
             h,
@@ -1732,7 +1732,7 @@ mod tests {
         fill_rect(&mut pixels, w, 0, 0, 14, 20, (15, 15, 15));
         fill_rect(&mut pixels, w, 28, 10, 40, 30, (15, 15, 15));
         let mut mask = vec![0u8; (w * h) as usize];
-        let (left, top, rw, _rh, _, _) = compute_mask_impl(
+        let (left, top, rw, ..) = compute_mask_impl(
             &pixels,
             w,
             h,

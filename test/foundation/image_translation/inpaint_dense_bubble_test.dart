@@ -117,7 +117,7 @@ void main() {
 
   test('transparent paper preserves alpha during erase', () {
     final pixels = Uint8List(120 * 80 * 4); // transparent black (0,0,0,0)
-    final image = RgbaImage(pixels, 120, 80);
+    final image = RgbaImage(120, 80, pixels);
     _fillRect(image, 30, 30, 44, 46, 255, 255, 255);
     _fillRect(image, 54, 30, 68, 46, 255, 255, 255);
 
