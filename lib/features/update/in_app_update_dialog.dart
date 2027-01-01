@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:venera_unified/components/changelog_greeting.dart';
 import 'package:venera_unified/foundation/app.dart';
+import 'package:venera_unified/foundation/application_release.dart';
 import 'package:venera_unified/foundation/application_update_service.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -11,7 +13,7 @@ import 'android_app_installer.dart';
 import 'in_app_update.dart';
 import 'in_app_update_service.dart';
 
-const _releasePageUrl = 'https://github.com/CyrilPeng/venera-next/releases';
+const _releasePageUrl = 'https://github.com/ACGNnsj/venera-unified/releases';
 
 /// Opens the in-app update flow for an available release.
 ///
@@ -165,13 +167,27 @@ class _InAppUpdateDialogState extends State<_InAppUpdateDialog> {
                   'A new version @v is available. Do you want to update now?'
                       .tlParams({'v': release.version}),
                 ),
-                if (release.body.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    constraints: const BoxConstraints(maxHeight: 200),
-                    child: SingleChildScrollView(child: Text(release.body)),
-                  ),
-                ],
+                ...() {
+                  final content = applicationReleaseContent(
+                    release.body,
+                    release.version,
+                  );
+                  return [
+                    if (content.greeting.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ChangelogGreeting(content.greeting),
+                    ],
+                    if (content.notes.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        constraints: const BoxConstraints(maxHeight: 200),
+                        child: SingleChildScrollView(
+                          child: Text(content.notes),
+                        ),
+                      ),
+                    ],
+                  ];
+                }(),
                 ..._statusBody(update),
               ],
             ),

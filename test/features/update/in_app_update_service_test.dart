@@ -10,7 +10,7 @@ import 'package:venera_unified/network/app_dio.dart' show CancelToken;
 
 const _apkName = 'VeneraUnified-1.19.0-android-arm64-v8a.apk';
 const _apkUrl =
-    'https://github.com/CyrilPeng/venera-next/releases/download/v1.19.0/$_apkName';
+    'https://github.com/ACGNnsj/venera-unified/releases/download/v1.19.0/$_apkName';
 
 UpdateAsset testAsset({required int size, String? digest}) =>
     UpdateAsset(name: _apkName, url: _apkUrl, size: size, digest: digest);

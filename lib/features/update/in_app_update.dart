@@ -23,7 +23,7 @@ class UpdateAsset {
   /// (expected shape: `sha256:<64 hex chars>`).
   final String? digest;
 
-  static const _downloadPrefix = '/CyrilPeng/venera-next/releases/download/';
+  static const _downloadPrefix = '/ACGNnsj/venera-unified/releases/download/';
 
   static UpdateAsset? fromJson(Map data) {
     final name = data['name'];

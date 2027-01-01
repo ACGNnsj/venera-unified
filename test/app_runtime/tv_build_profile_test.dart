@@ -33,7 +33,7 @@ void main() {
         // the flavor wiring under test already passed above.
         expect(
           ApplicationUpdateService.releasesApiBase,
-          'https://api.github.com/repos/CyrilPeng/venera-next/releases',
+          'https://api.github.com/repos/ACGNnsj/venera-unified/releases',
         );
         String? available;
         try {

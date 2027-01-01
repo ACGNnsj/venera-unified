@@ -32,7 +32,7 @@ class ApplicationUpdateService {
   /// [checkInstallableRelease]. A named constant so flavor tests can pin
   /// the URL deterministically without hitting the live network.
   static const releasesApiBase =
-      'https://api.github.com/repos/CyrilPeng/venera-next/releases';
+      'https://api.github.com/repos/ACGNnsj/venera-unified/releases';
 
   ApplicationUpdateService({
     required Dio Function() createClient,
@@ -280,7 +280,7 @@ class ApplicationUpdateService {
           body: release['body']?.toString().trim() ?? '',
           url:
               release['html_url']?.toString() ??
-              'https://github.com/CyrilPeng/venera-next/releases',
+              'https://github.com/ACGNnsj/venera-unified/releases',
           assets: verifiedReleaseAssets(
             (release['assets'] as List? ?? const []).whereType<Map>(),
             tag,

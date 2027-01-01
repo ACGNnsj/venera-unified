@@ -9,6 +9,7 @@ import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:venera_unified/components/appbar.dart';
+import 'package:venera_unified/components/changelog_greeting.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/sponsors.dart';
@@ -390,34 +391,6 @@ class _ChangelogVersionsState extends State<_ChangelogVersions> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// A short message from the release, independent of the expandable notes.
-class ChangelogGreeting extends StatelessWidget {
-  const ChangelogGreeting(this.lines, {super.key});
-
-  final List<String> lines;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(lines.first, style: theme.textTheme.titleMedium),
-        if (lines.length > 1) ...[
-          const SizedBox(height: 4),
-          Text(
-            lines[1],
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontStyle: FontStyle.italic,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ],
     );
   }
 }
