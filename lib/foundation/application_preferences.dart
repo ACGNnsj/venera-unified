@@ -75,6 +75,15 @@ abstract final class AppPreferences {
     'volumeUpLongPressBack',
     false,
   );
+  // Per-entry navigation visibility overrides (entry name -> 'hidden').
+  static const navigationVisibility = StringMapPreference(
+    'navigationVisibility',
+  );
+  // Show a dedicated History tab in the primary navigation bar.
+  static const showHistoryNavigationEntry = BoolPreference(
+    'showHistoryNavigationEntry',
+    false,
+  );
   static const all = <Preference<Object>>[
     language,
     checkUpdateOnStart,
@@ -92,6 +101,8 @@ abstract final class AppPreferences {
     directOpenComic,
     interfaceVolumeKeys,
     volumeUpLongPressBack,
+    navigationVisibility,
+    showHistoryNavigationEntry,
   ];
 }
 

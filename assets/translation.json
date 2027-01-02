@@ -1907,7 +1907,13 @@
     "Scroll interface with volume keys": "音量键滚动界面",
     "Hold Volume Up to go back": "长按音量上键返回",
     "E-Ink display": "墨水屏显示",
-    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "界面使用灰阶并减少动画。翻页闪屏仅适用于画廊模式。"
+    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "界面使用灰阶并减少动画。翻页闪屏仅适用于画廊模式。",
+    "Navigation entry management": "导航入口管理",
+    "Primary navigation": "主导航",
+    "Navigation actions": "导航操作",
+    "Always visible": "始终显示",
+    "Show history entry": "显示历史记录入口",
+    "Show a dedicated History tab in the navigation bar": "在主导航栏中显示独立的历史记录标签页"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3817,7 +3823,13 @@
     "Scroll interface with volume keys": "音量鍵捲動介面",
     "Hold Volume Up to go back": "長按音量上鍵返回",
     "E-Ink display": "電子紙顯示",
-    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "介面使用灰階並減少動畫。翻頁閃爍僅適用於畫廊模式。"
+    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "介面使用灰階並減少動畫。翻頁閃爍僅適用於畫廊模式。",
+    "Navigation entry management": "導覽入口管理",
+    "Primary navigation": "主導覽",
+    "Navigation actions": "導覽操作",
+    "Always visible": "始終顯示",
+    "Show history entry": "顯示歷史記錄入口",
+    "Show a dedicated History tab in the navigation bar": "在主導覽列中顯示獨立的歷史記錄分頁"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5727,6 +5739,12 @@
     "Scroll interface with volume keys": "음량 버튼으로 화면 스크롤",
     "Hold Volume Up to go back": "음량 높이기 길게 눌러 뒤로가기",
     "E-Ink display": "전자잉크 표시",
-    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "인터페이스에 그레이스케일을 적용하고 애니메이션을 줄입니다. 페이지 깜빡임은 갤러리 모드에서만 적용됩니다."
+    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "인터페이스에 그레이스케일을 적용하고 애니메이션을 줄입니다. 페이지 깜빡임은 갤러리 모드에서만 적용됩니다.",
+    "Navigation entry management": "탐색 항목 관리",
+    "Primary navigation": "기본 탐색",
+    "Navigation actions": "탐색 작업",
+    "Always visible": "항상 표시",
+    "Show history entry": "기록 항목 표시",
+    "Show a dedicated History tab in the navigation bar": "기본 탐색 모음에 전용 기록 탭을 표시합니다"
   }
 }

@@ -6,6 +6,7 @@ import 'package:venera_unified/components/window_frame.dart';
 import 'package:venera_unified/features/discovery/discovery.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
+import 'package:venera_unified/features/history/history.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/features/search/search.dart';
 import 'package:venera_unified/features/settings/settings.dart';
@@ -14,13 +15,16 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/launcher_icon.dart';
+import 'package:venera_unified/foundation/navigation_visibility.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/tray.dart';
 import 'package:window_manager/legacy.dart';
 
 import '../components/navigation_bar.dart';
 import '../components/toolbox.dart';
+
 import 'package:venera_unified/routing/app_navigation.dart';
+
 import '../foundation/context.dart';
 import 'home_page.dart';
 import 'tasks/tasks_page.dart';
@@ -70,21 +74,56 @@ class _MainPageState extends State<MainPage> {
     _navigatorKey!.currentContext!.to(widget);
   }
 
+  List<int> get _visiblePageIds => [
+    if (isNavigationEntryVisible(NavigationEntry.home)) 0,
+    if (isNavigationEntryVisible(NavigationEntry.favorites)) 1,
+    if (isNavigationEntryVisible(NavigationEntry.explore)) 2,
+    if (isNavigationEntryVisible(NavigationEntry.categories)) 3,
+    if (showHistoryNavigationEntry) 4,
+  ];
+
+  Object get _navigationOptions => (
+    home: isNavigationEntryVisible(NavigationEntry.home),
+    favorites: isNavigationEntryVisible(NavigationEntry.favorites),
+    explore: isNavigationEntryVisible(NavigationEntry.explore),
+    categories: isNavigationEntryVisible(NavigationEntry.categories),
+    history: showHistoryNavigationEntry,
+    search: isNavigationEntryVisible(NavigationEntry.search),
+    tasks: isNavigationEntryVisible(NavigationEntry.tasks),
+    toolbox: isNavigationEntryVisible(NavigationEntry.toolbox),
+  );
+  late Object _lastNavigationOptions;
+
+  void _onSettingsChanged() {
+    if (!mounted) return;
+    final options = _navigationOptions;
+    if (options == _lastNavigationOptions) return;
+    _lastNavigationOptions = options;
+    setState(() {
+      final visible = _visiblePageIds;
+      if (!visible.contains(index)) index = visible.first;
+    });
+  }
+
   @override
   void initState() {
     _observer = NaviObserver();
     _navigatorKey = GlobalKey();
     appNavigation.mainNavigatorKey = _navigatorKey;
     index = int.parse(
-      GlobalPreferenceStore(
-        appdata.settings,
-      ).read(DiscoveryPreferences.initialPage),
+      GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.initialPage),
     );
+    final visible = _visiblePageIds;
+    if (!visible.contains(index)) index = visible.first;
+    _lastNavigationOptions = _navigationOptions;
+    appdata.settings.addListener(_onSettingsChanged);
     super.initState();
   }
 
   @override
   void dispose() {
+    appdata.settings.removeListener(_onSettingsChanged);
     if (identical(appNavigation.mainNavigatorKey, _navigatorKey)) {
       appNavigation.mainNavigatorKey = null;
     }
@@ -99,39 +138,52 @@ class _MainPageState extends State<MainPage> {
     ),
     const ExplorePage(key: PageStorageKey('explore')),
     const CategoriesPage(key: PageStorageKey('categories')),
+    const HistoryPage(key: PageStorageKey('history')),
   ];
 
   var index = 0;
 
   @override
   Widget build(BuildContext context) {
+    final visiblePages = _visiblePageIds;
     return _TrayBinding(
       child: NaviPane(
         initialPage: index,
+        pageIds: visiblePages,
         observer: _observer,
         additionalObservers: widget.additionalObservers,
         navigatorKey: _navigatorKey!,
         paneItems: [
-          PaneItemEntry(
-            label: 'Home'.tl,
-            icon: Icons.home_outlined,
-            activeIcon: Icons.home,
-          ),
-          PaneItemEntry(
-            label: 'Favorites'.tl,
-            icon: Icons.local_activity_outlined,
-            activeIcon: Icons.local_activity,
-          ),
-          PaneItemEntry(
-            label: 'Explore'.tl,
-            icon: Icons.explore_outlined,
-            activeIcon: Icons.explore,
-          ),
-          PaneItemEntry(
-            label: 'Categories'.tl,
-            icon: Icons.category_outlined,
-            activeIcon: Icons.category,
-          ),
+          if (visiblePages.contains(0))
+            PaneItemEntry(
+              label: 'Home'.tl,
+              icon: Icons.home_outlined,
+              activeIcon: Icons.home,
+            ),
+          if (visiblePages.contains(1))
+            PaneItemEntry(
+              label: 'Favorites'.tl,
+              icon: Icons.local_activity_outlined,
+              activeIcon: Icons.local_activity,
+            ),
+          if (visiblePages.contains(2))
+            PaneItemEntry(
+              label: 'Explore'.tl,
+              icon: Icons.explore_outlined,
+              activeIcon: Icons.explore,
+            ),
+          if (visiblePages.contains(3))
+            PaneItemEntry(
+              label: 'Categories'.tl,
+              icon: Icons.category_outlined,
+              activeIcon: Icons.category,
+            ),
+          if (visiblePages.contains(4))
+            PaneItemEntry(
+              label: 'History'.tl,
+              icon: Icons.history_outlined,
+              activeIcon: Icons.history,
+            ),
         ],
         onPageChanged: (i) {
           setState(() {
@@ -139,7 +191,7 @@ class _MainPageState extends State<MainPage> {
           });
         },
         paneActions: [
-          if (index != 0)
+          if (index != 0 && isNavigationEntryVisible(NavigationEntry.search))
             PaneActionEntry(
               icon: Icons.search,
               label: "Search".tl,
@@ -147,20 +199,22 @@ class _MainPageState extends State<MainPage> {
                 to(() => const SearchPage(), preventDuplicate: true);
               },
             ),
-          PaneActionEntry(
-            icon: Icons.task_alt_outlined,
-            label: "Tasks".tl,
-            onTap: () {
-              to(() => const TasksPage(), preventDuplicate: true);
-            },
-          ),
-          PaneActionEntry(
-            icon: Icons.handyman_outlined,
-            label: "Toolbox".tl,
-            onTap: () {
-              showToolbox(context);
-            },
-          ),
+          if (isNavigationEntryVisible(NavigationEntry.tasks))
+            PaneActionEntry(
+              icon: Icons.task_alt_outlined,
+              label: "Tasks".tl,
+              onTap: () {
+                to(() => const TasksPage(), preventDuplicate: true);
+              },
+            ),
+          if (isNavigationEntryVisible(NavigationEntry.toolbox))
+            PaneActionEntry(
+              icon: Icons.handyman_outlined,
+              label: "Toolbox".tl,
+              onTap: () {
+                showToolbox(context);
+              },
+            ),
           PaneActionEntry(
             icon: Icons.settings,
             label: "Settings".tl,
@@ -202,9 +256,8 @@ class _TrayBindingState extends State<_TrayBinding> {
 
   bool _wantsTray() =>
       App.isWindows &&
-      GlobalPreferenceStore(
-        appdata.settings,
-      ).read(AppPreferences.minimizeToTray);
+      GlobalPreferenceStore(appdata.settings)
+          .read(AppPreferences.minimizeToTray);
 
   @override
   void initState() {

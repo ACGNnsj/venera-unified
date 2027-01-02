@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/scroll.dart';
 import 'package:venera_unified/features/settings/home_layout.dart';
+import 'package:venera_unified/features/settings/navigation_visibility_settings.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/features/settings/theme_color_dialog.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -46,9 +47,9 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
   Widget build(BuildContext context) {
     final customColor = resolveThemeColor(
       'custom',
-      GlobalPreferenceStore(
-        appdata.settings,
-      ).read(AppearancePreferences.customThemeColor).toInt(),
+      GlobalPreferenceStore(appdata.settings)
+          .read(AppearancePreferences.customThemeColor)
+          .toInt(),
     );
     return SmoothCustomScrollView(
       cacheExtent: SettingsSearchScope.cacheExtentOf(context),
@@ -143,6 +144,25 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
           trailing: const Icon(Icons.arrow_right),
           onTap: () {
             context.to(() => const HomeLayoutSettings());
+          },
+        ).toSliver(),
+        ListTile(
+          key: const Key('navigation-visibility-settings'),
+          title: SettingsHighlightedText(
+            text: "Navigation entry management".tl,
+          ),
+          leading: const Icon(Icons.navigation_outlined),
+          trailing: const Icon(Icons.arrow_right),
+          onTap: () {
+            context.to(() => const NavigationVisibilitySettings());
+          },
+        ).toSliver(),
+        SwitchSetting.preference(
+          title: "Show history entry".tl,
+          preference: AppPreferences.showHistoryNavigationEntry,
+          subtitle: "Show a dedicated History tab in the navigation bar".tl,
+          onChanged: () {
+            setState(() {});
           },
         ).toSliver(),
       ],

@@ -401,6 +401,8 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   ),
   const SettingsSearchEntry(
     'Home Page Layout',
+    'Navigation entry management',
+    'Show history entry',
     3,
     keywords: ['home', 'layout', 'reorder', 'sections'],
   ),
