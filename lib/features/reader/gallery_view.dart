@@ -12,6 +12,7 @@ import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 
 import 'gallery_data.dart';
 import 'display_image_provider.dart';
@@ -176,10 +177,17 @@ class GalleryModeState extends State<ReaderGalleryView>
     _bindPrecacheResume();
     _lastTurnIndex = page;
     widget.onViewportChanged(this, true);
+    ImageTranslationService.instance.addListener(_onTranslationChanged);
     Future.microtask(() {
       if (mounted) widget.onReady();
     });
     super.initState();
+  }
+
+  void _onTranslationChanged() {
+    if (!mounted) return;
+    _lastPrecache = null;
+    setState(() {});
   }
 
   @override
@@ -236,6 +244,7 @@ class GalleryModeState extends State<ReaderGalleryView>
   @override
   void dispose() {
     _disposed = true;
+    ImageTranslationService.instance.removeListener(_onTranslationChanged);
     _removePrecacheResumeListener?.call();
     _longPressController = null;
     widget.onViewportChanged(this, false);
@@ -407,7 +416,7 @@ class GalleryModeState extends State<ReaderGalleryView>
       }
       final (start, end) = getPageImagesRange(target);
       for (var i = start; i < end; i++) {
-        providers.add(_imageProvider(data.images[i]));
+        providers.add(_imageProvider(data.images[i], imageNumber: i + 1));
       }
     }
 
