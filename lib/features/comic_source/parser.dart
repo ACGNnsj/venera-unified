@@ -342,6 +342,7 @@ class ComicSourceParser {
       runtimeContext: context,
       dataStorage: dataStorage,
       commentCapabilities: comments.parseCapabilities(),
+      loadRecommendations: comic.parseLoadRecommendationsFunc(),
     );
 
     await source.loadData();

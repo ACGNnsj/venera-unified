@@ -142,6 +142,9 @@ class ComicSource {
   /// Load comic info.
   final LoadComicFunc? loadComicInfo;
 
+  /// Optional on-demand related comics loader when `loadInfo` omits `recommend`.
+  final LoadRecommendationsFunc? loadRecommendations;
+
   final ComicThumbnailLoader? loadComicThumbnail;
 
   /// Load comic pages.
@@ -596,6 +599,7 @@ class ComicSource {
     Map<String, dynamic> initialData = const {},
     SourceDataStorage dataStorage = const SourceDataStorage(),
     this.commentCapabilities,
+    this.loadRecommendations,
   }) : _runtimeCallbacks = runtimeCallbacks,
        _runtimeContext = runtimeContext,
        _dataStorage = dataStorage,

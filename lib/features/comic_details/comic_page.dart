@@ -22,6 +22,7 @@ import 'package:venera_unified/features/comic_collection/collection_source.dart'
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
 import 'package:venera_unified/features/comic_details/actions.dart';
 import 'package:venera_unified/features/comic_details/chapters.dart';
+import 'package:venera_unified/features/comic_details/comic_recommendations.dart';
 import 'package:venera_unified/features/comic_details/comments_preview.dart';
 import 'package:venera_unified/features/comic_details/cover_viewer.dart';
 import 'package:venera_unified/features/comic_details/thumbnails.dart';
@@ -188,7 +189,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
     if (oldWidget.id != widget.id || oldWidget.sourceKey != widget.sourceKey) {
       isFirst = true;
       _pageForwarded = false;
-      _recommendVisible = _recommendWindow;
       _armComments();
       retry();
     }
@@ -268,11 +268,6 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   var isFirst = true;
-
-  /// Related grid shows [_recommendWindow] at a time; the edge sentinel
-  /// ([SliverGridComics.onLastItemBuild]) grows it instead of a size key.
-  static const _recommendWindow = 6;
-  var _recommendVisible = _recommendWindow;
 
   /// Comments render ~1s after the page so the first batch stays
   /// details + related only.
@@ -670,32 +665,11 @@ class _ComicPageState extends LoadingState<ComicPage, ComicDetails>
   }
 
   Widget buildRecommend() {
-    if (comic.recommend == null || comic.recommend!.isEmpty) {
-      return const SliverPadding(padding: EdgeInsets.zero);
-    }
-    final total = comic.recommend!;
-    final visible = total.take(_recommendVisible).toList();
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(child: ListTile(title: Text("Related".tl))),
-        SliverGridComics(
-          comics: visible,
-          onLastItemBuild: _recommendVisible < total.length
-              ? _growRecommendWindow
-              : null,
-        ),
-      ],
+    return ComicRecommendations(
+      source: ComicSource.find(widget.sourceKey),
+      comicId: comic.id,
+      initialComics: comic.recommend,
     );
-  }
-
-  void _growRecommendWindow() {
-    if (_recommendVisible >= (comic.recommend?.length ?? 0)) return;
-    // onLastItemBuild fires mid-build; expand on the next frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_recommendVisible >= (comic.recommend?.length ?? 0)) return;
-      setState(() => _recommendVisible += _recommendWindow);
-    });
   }
 
   Widget buildComments() {

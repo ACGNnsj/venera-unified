@@ -44,6 +44,32 @@ class SourceComicParser {
     };
   }
 
+  LoadRecommendationsFunc? parseLoadRecommendationsFunc() {
+    if (!context.checkExists("comic.loadRecommendations")) {
+      return null;
+    }
+    return (id) async {
+      try {
+        final comics = await context.runReadCodeToCompletion<List<Comic>>(
+          """
+          ${context.sourceExpression}.comic.loadRecommendations(${jsonEncode(id)})
+        """,
+          consume: (raw) {
+            final normalized = normalizeComicSourceComicList(raw, context.key);
+            if (normalized == null) {
+              throw OperationFailure.message('Invalid data');
+            }
+            return normalized;
+          },
+        );
+        return Res(comics);
+      } catch (e, s) {
+        Log.error("Network", "$e\n$s");
+        return context.failureResult(e, s);
+      }
+    };
+  }
+
   LikeOrUnlikeComicFunc? parseLikeFunc() {
     if (!context.checkExists("comic.likeComic")) {
       return null;
