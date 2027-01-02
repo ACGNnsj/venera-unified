@@ -12,6 +12,7 @@ import 'package:venera_unified/foundation/image_translation/translation_store.da
 import 'package:venera_unified/foundation/image_translation/translation_types.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/file_system.dart';
+import 'package:venera_unified/network/app_dio.dart';
 
 part 'translation_service_pipeline.dart';
 part 'translation_service_glossary.dart';
@@ -126,6 +127,14 @@ class ImageTranslationService with ChangeNotifier {
   PageTranslationPipeline? _pipeline;
 
   Timer? _releaseTimer;
+
+  bool _exiting = false;
+
+  int _inFlightOperations = 0;
+
+  CancelToken _exitCancelToken = CancelToken();
+
+  Completer<void>? _idleCompleter;
 
   /// Whether a translated page is known to exist for [cacheKey] under [mode].
   /// Feeds the provider identity so a finished background translation produces

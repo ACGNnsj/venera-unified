@@ -1924,7 +1924,15 @@
     "Saving window state": "正在保存窗口状态",
     "Preparing sync exit": "正在准备同步退出",
     "Stopping background tasks": "正在停止后台任务",
-    "Saving data and closing stores": "正在保存数据并关闭存储"
+    "Saving data and closing stores": "正在保存数据并关闭存储",
+    "Stopping startup updates": "正在停止启动更新检查",
+    "Releasing window bindings": "正在释放窗口绑定",
+    "Stopping follow updates": "正在停止追更任务",
+    "Closing WebDAV library": "正在关闭 WebDAV 书库",
+    "Stopping local imports": "正在停止本地导入",
+    "Pausing downloads": "正在暂停下载任务",
+    "Stopping image loading": "正在停止图片加载",
+    "Saving reading history": "正在保存阅读历史"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3851,7 +3859,15 @@
     "Saving window state": "正在儲存視窗狀態",
     "Preparing sync exit": "正在準備同步退出",
     "Stopping background tasks": "正在停止背景任務",
-    "Saving data and closing stores": "正在儲存資料並關閉儲存空間"
+    "Saving data and closing stores": "正在儲存資料並關閉儲存空間",
+    "Stopping startup updates": "正在停止啟動更新檢查",
+    "Releasing window bindings": "正在釋放視窗綁定",
+    "Stopping follow updates": "正在停止追更任務",
+    "Closing WebDAV library": "正在關閉 WebDAV 書庫",
+    "Stopping local imports": "正在停止本地匯入",
+    "Pausing downloads": "正在暫停下載任務",
+    "Stopping image loading": "正在停止圖片載入",
+    "Saving reading history": "正在儲存閱讀歷史"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5778,6 +5794,14 @@
     "Saving window state": "창 상태 저장 중",
     "Preparing sync exit": "동기화 종료 준비 중",
     "Stopping background tasks": "백그라운드 작업 중지 중",
-    "Saving data and closing stores": "데이터 저장 및 저장소 닫는 중"
+    "Saving data and closing stores": "데이터 저장 및 저장소 닫는 중",
+    "Stopping startup updates": "시작 업데이트 확인 중지 중",
+    "Releasing window bindings": "창 바인딩 해제 중",
+    "Stopping follow updates": "팔로우 업데이트 중지 중",
+    "Closing WebDAV library": "WebDAV 라이브러리 닫는 중",
+    "Stopping local imports": "로컬 가져오기 중지 중",
+    "Pausing downloads": "다운로드 일시 중지 중",
+    "Stopping image loading": "이미지 로딩 중지 중",
+    "Saving reading history": "읽기 기록 저장 중"
   }
 }

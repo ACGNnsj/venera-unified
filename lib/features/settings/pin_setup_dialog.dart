@@ -20,6 +20,9 @@ class PinSetupDialog extends StatefulWidget {
   }) {
     return showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => PinSetupDialog(requiresCurrent: requiresCurrent),
     );
   }

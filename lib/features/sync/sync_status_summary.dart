@@ -17,6 +17,9 @@ Future<bool> confirmSyncDirection(
 }) async {
   return await showDialog<bool>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         builder: (context) => AlertDialog(
           scrollable: true,
           title: Text(
@@ -131,8 +134,10 @@ class SyncStatusSummary extends StatelessWidget {
             leading: const Icon(Icons.sync),
             title: Text(syncStatus.title.tl),
             subtitle: buildSyncStatusSubtitle(syncStatus),
-            trailing: const CircularProgressIndicator(
+            trailing: CircularProgressIndicator(
               strokeWidth: 2,
+
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
             ).fixWidth(18).fixHeight(18),
           ),
         ),

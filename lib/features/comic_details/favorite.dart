@@ -2,6 +2,7 @@ import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/features/favorites/favorite_folder_browser.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -117,9 +118,8 @@ class _FavoriteList extends StatefulWidget {
 class _FavoriteListState extends State<_FavoriteList> {
   @override
   Widget build(BuildContext context) {
-    final localFavoritesFirst = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.localFavoritesFirst);
+    final localFavoritesFirst = GlobalPreferenceStore(appdata.settings)
+        .read(FavoritePreferences.localFavoritesFirst);
 
     final networkSection = widget.hasNetwork
         ? NetworkFavoriteSection(
@@ -273,9 +273,8 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
     context.showMessage(
       message: multi ? "Success".tl : (wasAdded ? "Removed".tl : "Added".tl),
     );
-    if (GlobalPreferenceStore(
-      appdata.settings,
-    ).read(FavoritePreferences.autoCloseFavoritePanel)) {
+    if (GlobalPreferenceStore(appdata.settings)
+        .read(FavoritePreferences.autoCloseFavoritePanel)) {
       context.pop();
     }
   }
@@ -401,10 +400,13 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
             ],
           ),
           trailing: isLoading
-              ? const SizedBox(
+              ? SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
                 )
               : _HoverButton(
                   isFavorite: isFavorite,
@@ -459,10 +461,15 @@ class _NetworkSectionState extends State<NetworkFavoriteSection> {
               ],
             ),
             trailing: (_itemLoading[id] ?? false)
-                ? const SizedBox(
+                ? SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    ),
                   )
                 : _HoverButton(
                     isFavorite: isAdded,
@@ -554,9 +561,8 @@ class _LocalSectionState extends State<_LocalSection> {
       target.onFavorite(localAdded.isNotEmpty);
       if (owner.mounted &&
           route?.isCurrent != false &&
-          (GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.autoCloseFavoritePanel))) {
+          (GlobalPreferenceStore(appdata.settings)
+              .read(FavoritePreferences.autoCloseFavoritePanel))) {
         owner.pop();
       }
     } catch (error, stack) {

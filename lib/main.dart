@@ -655,6 +655,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                         prepareImages: prepareImageLoadingForExit,
                         cancelStartupUpdates: _cancelStartupUpdates,
                         closeStartupUpdates: _closeStartupUpdates,
+                        onClosingStageChanged:
+                            this.widget.host.reportClosingStage,
                         child: widget,
                       ),
                     ),

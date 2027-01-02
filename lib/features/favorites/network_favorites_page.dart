@@ -330,7 +330,13 @@ class _MultiFolderFavoritesPageState extends State<_MultiFolderFavoritesPage> {
       return Column(
         children: [
           appBar,
-          const Expanded(child: Center(child: CircularProgressIndicator())),
+          Expanded(
+            child: Center(
+              child: CircularProgressIndicator(
+                value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+              ),
+            ),
+          ),
         ],
       );
     } else if (_errorMessage != null) {

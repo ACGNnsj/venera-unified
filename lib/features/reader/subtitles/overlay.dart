@@ -105,6 +105,9 @@ class SubtitleScope extends InheritedNotifier<SubtitleDisplay> {
 Future<void> showSubtitleDialogue(BuildContext context, String text) =>
     showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => AlertDialog(
         scrollable: true,
         content: TvNavigation.enabledOf(context)
@@ -375,9 +378,8 @@ class _BubbleText extends StatelessWidget {
       builder: (context, constraints) {
         final size = constraints.biggest;
         if (size.width < 16 || size.height < 14) return marker;
-        final style = DefaultTextStyle.of(
-          context,
-        ).style.copyWith(color: Colors.black, height: 1.15, letterSpacing: 0);
+        final style = DefaultTextStyle.of(context).style
+            .copyWith(color: Colors.black, height: 1.15, letterSpacing: 0);
         final painter = TextPainter(
           textDirection: Directionality.of(context),
           locale: Localizations.maybeLocaleOf(context),
@@ -385,9 +387,10 @@ class _BubbleText extends StatelessWidget {
         );
         const minimum = 8;
         var low = minimum;
-        var high = MediaQuery.textScalerOf(
-          context,
-        ).scale(16).round().clamp(minimum, 24);
+        var high = MediaQuery.textScalerOf(context)
+            .scale(16)
+            .round()
+            .clamp(minimum, 24);
         var best = 0;
         bool fits(int fontSize) {
           painter.text = TextSpan(

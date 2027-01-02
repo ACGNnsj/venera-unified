@@ -11,6 +11,7 @@ import 'package:venera_unified/foundation/image_translation/translation_types.da
 import 'package:venera_unified/foundation/image_translation/translation_worker.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/opencc.dart';
+import 'package:venera_unified/network/app_dio.dart';
 
 /// Result of the analysis stage: render-ready regions plus the language
 /// distribution of ALL translatable blocks (including ones skipped for
@@ -61,12 +62,22 @@ class PageTranslationPipeline {
     required String sourceLang,
     required String targetLang,
     Map<String, String> glossary = const {},
+    bool Function()? shouldCancel,
+    CancelToken? cancelToken,
   }) async {
+    if ((shouldCancel?.call() ?? false) ||
+        (cancelToken?.isCancelled ?? false)) {
+      throw const PipelineCanceled();
+    }
     var ocr = await ocrPage(
       imageBytes,
       sourceLang: sourceLang,
       targetLang: targetLang,
     );
+    if ((shouldCancel?.call() ?? false) ||
+        (cancelToken?.isCancelled ?? false)) {
+      throw const PipelineCanceled();
+    }
     if (ocr.pending.isEmpty) {
       return PageAnalysis(ocr.ready, ocr.languageVotes, const {});
     }
@@ -75,6 +86,7 @@ class PageTranslationPipeline {
       targetLang,
       glossary: glossary,
       sourceLang: sourceLang,
+      cancelToken: cancelToken,
     );
     var regions = [
       ...ocr.ready,

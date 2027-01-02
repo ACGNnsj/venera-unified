@@ -1,6 +1,7 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -41,9 +42,8 @@ class _ExplorePageState extends State<ExplorePage>
   late List<String> pages;
 
   void onSettingsChanged() {
-    var explorePages = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(DiscoveryPreferences.explorePages);
+    var explorePages = GlobalPreferenceStore(appdata.settings)
+        .read(DiscoveryPreferences.explorePages);
     var all = discoverySources().sources
         .map((e) => e.explorePages)
         .expand((e) => e.map((e) => e.title))
@@ -73,9 +73,8 @@ class _ExplorePageState extends State<ExplorePage>
 
   @override
   void initState() {
-    pages = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(DiscoveryPreferences.explorePages);
+    pages = GlobalPreferenceStore(appdata.settings)
+        .read(DiscoveryPreferences.explorePages);
     var all = discoverySources().sources
         .map((e) => e.explorePages)
         .expand((e) => e.map((e) => e.title))
@@ -271,9 +270,8 @@ class SingleExplorePageState extends AutomaticGlobalState<SingleExplorePage>
   }
 
   void onSettingsChanged() {
-    var explorePages = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(DiscoveryPreferences.explorePages);
+    var explorePages = GlobalPreferenceStore(appdata.settings)
+        .read(DiscoveryPreferences.explorePages);
     if (!explorePages.contains(widget.title)) {
       _wantKeepAlive = false;
       updateKeepAlive();
@@ -588,7 +586,11 @@ class _MultiPartExplorePageState extends State<_MultiPartExplorePage> {
   Widget build(BuildContext context) {
     if (loading) {
       load();
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: CircularProgressIndicator(
+          value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+        ),
+      );
     } else if (message != null) {
       return NetworkError(
         message: message!,

@@ -205,10 +205,7 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
   /// landscape windows.
   static const kCompactTopBarHeight = 48.0;
 
-  /// Whether the reader chrome should collapse into compact mode.
-  ///
-  /// Thresholds mirror upstream Venera Prime: wide enough, landscape and
-  /// short enough that the bars would eat the page.
+  /// Collapses chrome into compact mode on wide, short landscape windows.
   static bool useCompactLayout(Size size) =>
       size.width >= 520 && size.width > size.height && size.height <= 600;
 
@@ -552,6 +549,9 @@ class ReaderScaffoldState extends State<ReaderScaffold> {
     try {
       await showDialog<void>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         builder: (_) => const ReaderShortcutsDialog(),
       );
     } finally {

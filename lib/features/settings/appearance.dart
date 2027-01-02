@@ -32,6 +32,9 @@ class _AppearanceSettingsState extends State<AppearanceSettings> {
     );
     final color = await showDialog<Color>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => ThemeColorDialog(initialColor: initial),
     );
     if (color == null || !mounted) return;

@@ -130,50 +130,49 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
   void sort() {
     showDialog(
       context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return ContentDialog(
-              title: "Sort".tl,
-              content: RadioGroup<LocalSortType>(
-                groupValue: sortType,
-                onChanged: (v) {
-                  setState(() {
-                    sortType = v ?? sortType;
-                  });
-                },
-                child: Column(
-                  children: [
-                    RadioListTile<LocalSortType>(
-                      title: Text("Date Desc".tl),
-                      value: LocalSortType.timeDesc,
-                    ),
-                    RadioListTile<LocalSortType>(
-                      title: Text("Date".tl),
-                      value: LocalSortType.timeAsc,
-                    ),
-                    RadioListTile<LocalSortType>(
-                      title: Text("Name".tl),
-                      value: LocalSortType.name,
-                    ),
-                  ],
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => ContentDialog(
+          title: "Sort".tl,
+          content: RadioGroup<LocalSortType>(
+            groupValue: sortType,
+            onChanged: (v) {
+              setState(() {
+                sortType = v ?? sortType;
+              });
+            },
+            child: Column(
+              children: [
+                RadioListTile<LocalSortType>(
+                  title: Text("Date Desc".tl),
+                  value: LocalSortType.timeDesc,
                 ),
-              ),
-              actions: [
-                FilledButton(
-                  onPressed: () {
-                    appdata.implicitData["local_sort"] = sortType.value;
-                    appdata.writeImplicitData();
-                    Navigator.pop(context);
-                    update();
-                  },
-                  child: Text("Confirm".tl),
+                RadioListTile<LocalSortType>(
+                  title: Text("Date".tl),
+                  value: LocalSortType.timeAsc,
+                ),
+                RadioListTile<LocalSortType>(
+                  title: Text("Name".tl),
+                  value: LocalSortType.name,
                 ),
               ],
-            );
-          },
-        );
-      },
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () {
+                appdata.implicitData["local_sort"] = sortType.value;
+                appdata.writeImplicitData();
+                Navigator.pop(context);
+                update();
+              },
+              child: Text("Confirm".tl),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -611,6 +610,9 @@ class _LocalComicsPageState extends State<LocalComicsPage> {
     bool isDeleted = false;
     await showDialog(
       context: appNavigation.rootContext,
+      animationStyle: MediaQuery.disableAnimationsOf(appNavigation.rootContext)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) {
         bool removeComicFile = true;
         bool removeFavoriteAndHistory = true;

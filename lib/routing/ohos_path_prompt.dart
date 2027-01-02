@@ -13,6 +13,9 @@ Future<String?> showOhosPathPrompt({
 }) async {
   return showDialog<String>(
     context: appNavigation.rootContext,
+    animationStyle: MediaQuery.disableAnimationsOf(appNavigation.rootContext)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (_) => _OhosPathPromptDialog(
       title: title,
       hint: hint,

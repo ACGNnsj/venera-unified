@@ -159,7 +159,9 @@ class _PageTranslationPageState extends State<PageTranslationPage> {
             if (_stage == _Stage.downloading && _progress > 0)
               LinearProgressIndicator(value: _progress)
             else
-              const CircularProgressIndicator(),
+              CircularProgressIndicator(
+                value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+              ),
             const SizedBox(height: 16),
             Text(label, textAlign: TextAlign.center),
           ],

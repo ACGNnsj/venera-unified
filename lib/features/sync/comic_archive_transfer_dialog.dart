@@ -14,6 +14,9 @@ Future<BackupResult> showComicArchiveTransferDialog(
   try {
     await showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       barrierDismissible: false,
       // The dialog reserves the raw window padding in its own insets.
       useSafeArea: false,
@@ -121,7 +124,11 @@ class _TransferDialogState extends State<ComicArchiveTransferDialog> {
                             ),
                             const SizedBox(height: 12),
                             if (batch.running) ...[
-                              const LinearProgressIndicator(),
+                              LinearProgressIndicator(
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.5
+                                    : null,
+                              ),
                               const SizedBox(height: 12),
                             ],
                             if (batch.cancelRequested)

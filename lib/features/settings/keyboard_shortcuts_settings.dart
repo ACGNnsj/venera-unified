@@ -25,6 +25,9 @@ class _KeyboardShortcutsSettingsState
   Future<void> _edit(ShortcutAction action) async {
     final changed = await showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => _ShortcutRecorderDialog(action: action),
     );
     if (changed != true || !mounted) return;
@@ -77,9 +80,8 @@ class _KeyboardShortcutsSettingsState
             Text(
               "Arrow keys turn pages in the reading direction; Esc leaves the reader."
                   .tl,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.outline,
-              ),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: Theme.of(context).colorScheme.outline),
             ).paddingHorizontal(16).paddingTop(8),
             if (savingSettings || hasSettingsSaveError) settingsSaveStatus,
           ],

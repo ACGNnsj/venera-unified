@@ -41,6 +41,9 @@ class TranslationAccelerationSetting extends StatelessWidget {
   Future<void> _choose(BuildContext context) async {
     final choice = await showDialog<TranslationBackend>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => _AccelerationDialog(this),
     );
     if (choice == null || choice == selected || !context.mounted) return;

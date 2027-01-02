@@ -23,6 +23,9 @@ Future<ReaderBorderCrop?> showReaderBorderCropDialog(
   }
   return showDialog<ReaderBorderCrop>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     useRootNavigator: false,
     builder: (_) => _ReaderBorderCropDialog(crop: crop, preview: preview),
   );

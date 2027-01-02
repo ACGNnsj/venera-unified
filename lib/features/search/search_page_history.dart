@@ -79,10 +79,17 @@ class _SearchHistoryState extends State<_SearchHistory> {
                                       }
                                     },
                               child: saving
-                                  ? const SizedBox.square(
+                                  ? SizedBox.square(
                                       dimension: 18,
                                       child: CircularProgressIndicator(
                                         strokeWidth: 2,
+
+                                        value:
+                                            MediaQuery.disableAnimationsOf(
+                                              context,
+                                            )
+                                            ? 0.5
+                                            : null,
                                       ),
                                     )
                                   : Text("Clear".tl),
@@ -119,13 +126,13 @@ class _SearchHistoryState extends State<_SearchHistory> {
     ).sliverPaddingHorizontal(16);
   }
 
-  bool get _detailed => GlobalPreferenceStore(
-    appdata.settings,
-  ).read(DiscoveryPreferences.searchHistoryDetailedMode);
+  bool get _detailed =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.searchHistoryDetailedMode);
 
-  bool get _showClear => GlobalPreferenceStore(
-    appdata.settings,
-  ).read(DiscoveryPreferences.showClearSearchHistoryButton);
+  bool get _showClear =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.showClearSearchHistoryButton);
 
   int get _itemCount => _detailed
       ? readSearchHistoryEntries().length

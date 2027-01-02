@@ -89,6 +89,9 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
       final request = ++_filterRequest;
       showDialog(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         builder: (context) {
           return _LocalFavoritesFilterDialog(
             initReadFilterSelect: readFilterSelect,
@@ -574,7 +577,11 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
           SliverToBoxAdapter(
             child: SizedBox(
               height: 200,
-              child: const Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: CircularProgressIndicator(
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                ),
+              ),
             ),
           )
         else if (!_hasListError || displayedComics.isNotEmpty) ...[
@@ -614,11 +621,13 @@ extension _LocalFavoritesBuild on _LocalFavoritesPageState {
       children: [
         body,
         if ((isLoading || _isFiltering) && displayedComics.isNotEmpty)
-          const Positioned(
+          Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: LinearProgressIndicator(),
+            child: LinearProgressIndicator(
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
           ),
       ],
     );

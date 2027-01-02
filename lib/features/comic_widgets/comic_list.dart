@@ -735,7 +735,13 @@ class ComicListState extends State<ComicList> {
       return Column(
         children: [
           if (widget.errorLeading != null) widget.errorLeading!,
-          const Expanded(child: Center(child: CircularProgressIndicator())),
+          Expanded(
+            child: Center(
+              child: CircularProgressIndicator(
+                value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+              ),
+            ),
+          ),
         ],
       );
     }

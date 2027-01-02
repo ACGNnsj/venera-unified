@@ -366,7 +366,11 @@ abstract class LlmTranslator {
     String targetLang, {
     Map<String, String> glossary = const {},
     String sourceLang = 'auto',
+    CancelToken? cancelToken,
   }) async {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const PipelineCanceled();
+    }
     if (texts.isEmpty) {
       return const LlmTranslationResult([], {});
     }
@@ -432,12 +436,16 @@ abstract class LlmTranslator {
       // the transport allowance.
       var contentAttempts = 0;
       for (var attempt = 0; attempt < maxAttempts; attempt++) {
+        if (cancelToken?.isCancelled ?? false) {
+          throw const PipelineCanceled();
+        }
         HttpErrorClass? cls;
         Duration? retryAfter;
         var contentFailure = false;
         try {
           var response = await dio.post(
             _endpoint,
+            cancelToken: cancelToken,
             data: {
               'model': _model,
               // No sampling params: some endpoints only accept their model's
@@ -468,6 +476,10 @@ abstract class LlmTranslator {
           cls = classifyStatus(status);
           retryAfter = parseRetryAfter(response.headers.value('retry-after'));
         } on DioException catch (e) {
+          if (e.type == DioExceptionType.cancel ||
+              (cancelToken?.isCancelled ?? false)) {
+            throw const PipelineCanceled();
+          }
           lastError = e;
           var status = e.response?.statusCode;
           cls = status != null
@@ -501,7 +513,17 @@ abstract class LlmTranslator {
         if (DateTime.now().add(wait).isAfter(giveUpAt)) {
           break;
         }
-        await Future.delayed(wait);
+        if (cancelToken != null) {
+          await Future.any<void>([
+            Future.delayed(wait),
+            cancelToken.whenCancel.then<void>((_) {}),
+          ]);
+          if (cancelToken.isCancelled) {
+            throw const PipelineCanceled();
+          }
+        } else {
+          await Future.delayed(wait);
+        }
       }
       throw Exception('LLM translation failed: $lastError');
     } finally {

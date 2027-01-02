@@ -257,9 +257,8 @@ class ReaderExitGuardState extends State<ReaderExitGuard> {
                       autofocus: true,
                       onKeyEvent: (_, _) => KeyEventResult.handled,
                       child: ColoredBox(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.scrim.withValues(alpha: 0.45),
+                        color: Theme.of(context).colorScheme.scrim
+                            .withValues(alpha: 0.45),
                         child: Center(
                           child: AlertDialog(
                             scrollable: true,
@@ -269,7 +268,11 @@ class ReaderExitGuardState extends State<ReaderExitGuard> {
                             ),
                             content: TickerMode(
                               enabled: !MediaQuery.disableAnimationsOf(context),
-                              child: const LinearProgressIndicator(),
+                              child: LinearProgressIndicator(
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.5
+                                    : null,
+                              ),
                             ),
                           ),
                         ),

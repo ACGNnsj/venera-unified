@@ -35,6 +35,9 @@ class _PortableModeSettingState extends State<PortableModeSetting> {
     };
     final next = await showDialog<PortableMode>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => ContentDialog(
         title: 'Portable mode'.tl,
         content: SingleChildScrollView(

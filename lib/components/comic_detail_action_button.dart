@@ -68,10 +68,15 @@ class ComicDetailActionButton extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (!enabled)
-                      const SizedBox(
+                      SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 1.8),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          value: MediaQuery.disableAnimationsOf(context)
+                              ? 0.5
+                              : null,
+                        ),
                       )
                     else
                       (isActive ?? false) ? (activeIcon ?? icon) : icon,

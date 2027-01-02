@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:venera_unified/network/request_scope.dart';
 import 'package:venera_unified/foundation/image_work.dart';
+
 import 'reader_controller.dart';
 
 /// Owns the view lifetime of a content attempt, independent of ReaderState.
@@ -140,5 +142,9 @@ class _ReaderImagesState extends State<ReaderImages> {
 
   Widget _buildLoading(BuildContext context) =>
       widget.loadingBuilder?.call(context) ??
-      const Center(child: CircularProgressIndicator());
+      Center(
+        child: CircularProgressIndicator(
+          value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+        ),
+      );
 }

@@ -23,6 +23,7 @@ class SyncWindowBinding extends StatefulWidget {
     this.cancelStartupUpdates,
     this.closeStartupUpdates,
     this.holdWindowHotkey,
+    this.onClosingStageChanged,
     super.key,
   });
   final Future<VoidCallback> Function()? prepareInteractive;
@@ -34,6 +35,7 @@ class SyncWindowBinding extends StatefulWidget {
   final VoidCallback? cancelStartupUpdates;
   final Future<void> Function()? closeStartupUpdates;
   final Future<VoidCallback> Function()? holdWindowHotkey;
+  final void Function(String? stage)? onClosingStageChanged;
   final Widget child;
   final DataSyncController controller;
   final Future<void> Function() waitForHistoryWrites;
@@ -83,45 +85,61 @@ class _SyncWindowBindingState extends State<SyncWindowBinding> {
   Future<void> _waitThenClose() async {
     final controller = widget.controller;
     final waitForHistoryWrites = widget.waitForHistoryWrites;
+    final reportStage = widget.onClosingStageChanged;
     _preparing = true;
     try {
-      await widget.closeStartupUpdates?.call();
-      if (!mounted) return;
+      if (widget.closeStartupUpdates != null) {
+        reportStage?.call('startup updates');
+        await widget.closeStartupUpdates!.call();
+        if (!mounted) return;
+      }
       final prepareInteractive = widget.prepareInteractive;
       if (prepareInteractive != null) {
+        reportStage?.call('interactive bindings');
         _releaseInteractive = await prepareInteractive();
         if (!mounted) return;
       }
+      reportStage?.call('follow updates');
       _releaseFollowUpdates =
           await (widget.prepareFollowUpdates ??
               FollowUpdateJob.prepareForExit)();
       if (!mounted) return;
       final prepareWebDavLibrary = widget.prepareWebDavLibrary;
       if (prepareWebDavLibrary != null) {
+        reportStage?.call('webdav library');
         _releaseWebDavLibrary = await prepareWebDavLibrary();
         if (!mounted) return;
       }
+      reportStage?.call('local imports');
       _releaseImports =
           await (widget.prepareImports ?? prepareLocalImportsForExit)();
       if (!mounted) return;
+      reportStage?.call('downloads');
       _releaseDownloads =
           await (widget.prepareDownloads ??
               LocalManager.prepareDownloadsForExit)();
       if (!mounted) return;
       final prepareImages = widget.prepareImages;
       if (prepareImages != null) {
+        reportStage?.call('image loading');
         _releaseImages = await prepareImages();
         if (!mounted) return;
       }
+      reportStage?.call('history writes');
       await waitForHistoryWrites();
       if (!mounted) return;
+      reportStage?.call('sync preparation');
       _releaseSync = await controller.prepareForExit();
     } catch (_) {
+      reportStage?.call(null);
       _releasePreparedWork();
       rethrow;
     } finally {
       _preparing = false;
-      if (!mounted) _releasePreparedWork();
+      if (!mounted) {
+        reportStage?.call(null);
+        _releasePreparedWork();
+      }
     }
   }
 

@@ -139,9 +139,14 @@ class _ComicArchivePageState extends State<ComicArchivePage> {
               tooltip: isLoading ? 'Updating archive list'.tl : 'Refresh'.tl,
               onPressed: isLoading || isWorking ? null : refresh,
               icon: isLoading && _listing != null
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: MediaQuery.disableAnimationsOf(context)
+                            ? 0.5
+                            : null,
+                      ),
                     )
                   : const Icon(Icons.refresh),
             ),
@@ -152,7 +157,12 @@ class _ComicArchivePageState extends State<ComicArchivePage> {
             SizedBox(
               height: 2,
               child: isLoading && _listing != null
-                  ? const LinearProgressIndicator(minHeight: 2)
+                  ? LinearProgressIndicator(
+                      minHeight: 2,
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    )
                   : null,
             ),
             Expanded(child: SafeArea(top: false, child: buildBody())),
@@ -276,9 +286,8 @@ class _ComicArchivePageState extends State<ComicArchivePage> {
       child: MaterialBanner(
         backgroundColor: scheme.errorContainer,
         leading: Icon(Icons.sync_problem, color: scheme.onErrorContainer),
-        contentTextStyle: Theme.of(
-          context,
-        ).textTheme.bodyMedium?.copyWith(color: scheme.onErrorContainer),
+        contentTextStyle: Theme.of(context).textTheme.bodyMedium
+            ?.copyWith(color: scheme.onErrorContainer),
         forceActionsBelow: true,
         content: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,11 +383,13 @@ class _ComicArchivePageState extends State<ComicArchivePage> {
     if (targets.isEmpty || isWorking || listing == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => ContentDialog(
         title: "Delete".tl,
-        content: Text(
-          "Delete selected archive files?".tl,
-        ).paddingHorizontal(16),
+        content: Text("Delete selected archive files?".tl)
+            .paddingHorizontal(16),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -462,6 +473,9 @@ class _ComicArchivePageState extends State<ComicArchivePage> {
     });
     await showDialog(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       barrierDismissible: false,
       builder: (dialogContext) {
         return StatefulBuilder(

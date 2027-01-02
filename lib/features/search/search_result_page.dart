@@ -311,6 +311,9 @@ class _SearchResultPageState extends State<SearchResultPage> {
           final query = _queryFromField(controller.text);
           final result = await showDialog<_SearchSelection>(
             context: context,
+            animationStyle: MediaQuery.disableAnimationsOf(context)
+                ? AnimationStyle.noAnimation
+                : null,
             useRootNavigator: true,
             builder: (_) => _SearchSettingsDialog(
               initial: (sourceKey: sourceKey, options: options),

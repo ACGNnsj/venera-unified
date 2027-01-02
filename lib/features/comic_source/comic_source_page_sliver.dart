@@ -313,6 +313,9 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
                 if (!acceptsSettingsChanges || !_current(target)) return;
                 await showDialog<void>(
                   context: context,
+                  animationStyle: MediaQuery.disableAnimationsOf(context)
+                      ? AnimationStyle.noAnimation
+                      : null,
                   barrierDismissible: false,
                   builder: (_) => _SourceSettingInput(
                     source: target,
@@ -414,9 +417,12 @@ class _SliverComicSourceState extends SettingsSaveState<_SliverComicSource> {
             }, isCurrent: () => _current(target));
           },
           trailing: loading
-              ? const SizedBox.square(
+              ? SizedBox.square(
                   dimension: 24,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
                 )
               : const Icon(Icons.refresh),
         );

@@ -107,6 +107,9 @@ class _VerifyPinDialog extends StatefulWidget {
   static Future<bool?> show(BuildContext context) {
     return showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => const _VerifyPinDialog(),
     );
   }
@@ -151,6 +154,9 @@ class _VerifyPasswordDialog extends StatefulWidget {
   static Future<bool?> show(BuildContext context) {
     return showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => const _VerifyPasswordDialog(),
     );
   }
@@ -212,6 +218,9 @@ class _VerifyPatternDialog extends StatefulWidget {
   static Future<bool?> show(BuildContext context) {
     return showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => const _VerifyPatternDialog(),
     );
   }
@@ -273,6 +282,9 @@ class PasswordSetupDialog extends StatefulWidget {
   static Future<bool?> show(BuildContext context) {
     return showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => const PasswordSetupDialog(),
     );
   }
@@ -360,6 +372,9 @@ class PatternSetupDialog extends StatefulWidget {
   static Future<bool?> show(BuildContext context) {
     return showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => const PatternSetupDialog(),
     );
   }

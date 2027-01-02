@@ -63,9 +63,13 @@ class _SponsorsPageState extends State<SponsorsPage> {
           future: _sponsors,
           builder: (context, snapshot) {
             if (snapshot.connectionState != ConnectionState.done) {
-              return const SliverFillRemaining(
+              return SliverFillRemaining(
                 hasScrollBody: false,
-                child: Center(child: CircularProgressIndicator()),
+                child: Center(
+                  child: CircularProgressIndicator(
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
+                ),
               );
             }
             if (snapshot.hasError) {

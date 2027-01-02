@@ -94,6 +94,9 @@ class _ComicCollectionEditPageState extends State<ComicCollectionEditPage> {
     if (c == null) return;
     showDialog(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (dialogContext) {
         final width = (context.width - 64).clamp(280.0, 420.0).toDouble();
         final height = (context.height * 0.5).clamp(240.0, 460.0).toDouble();

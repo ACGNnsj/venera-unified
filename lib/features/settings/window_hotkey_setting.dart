@@ -77,6 +77,9 @@ class _WindowHotkeySettingState extends _HotkeySaveState<WindowHotkeySetting> {
       if (!mounted || !acceptsSettingsChanges || controller.isClosed) return;
       await showDialog<void>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         builder: (_) => _HotkeyDialog(
           controller: controller,
           enabled: enabled ?? controller.configuration.enabled,

@@ -517,6 +517,8 @@ class _JSCallbackButtonState extends State<_JSCallbackButton> {
             child: ExcludeSemantics(
               child: CircularProgressIndicator(
                 strokeWidth: 1.4,
+
+                value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
               ).fixWidth(18).fixHeight(18),
             ),
           )

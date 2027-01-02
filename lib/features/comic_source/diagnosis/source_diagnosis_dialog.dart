@@ -23,6 +23,9 @@ Future<void> showSourceDiagnosisDialog(
 }) {
   return showDialog<void>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (_) => SourceDiagnosisDialog(source: source, manager: manager),
   );
 }
@@ -176,9 +179,8 @@ class _SourceDiagnosisDialogState extends State<SourceDiagnosisDialog> {
               enabled: idle,
               decoration: InputDecoration(
                 labelText: 'Comic ID (optional)'.tl,
-                helperText:
-                    'Leave empty to sample the source explore pages automatically.'
-                        .tl,
+                helperText: 'Leave empty to sample the source explore pages automatically.'
+                    .tl,
                 border: const OutlineInputBorder(),
               ),
               onSubmitted: (_) => _start(),
@@ -196,9 +198,8 @@ class _SourceDiagnosisDialogState extends State<SourceDiagnosisDialog> {
             if (_staleNotice)
               _Notice(
                 icon: Icons.change_circle_outlined,
-                message:
-                    'The source changed during diagnosis. The result was discarded; start a new check.'
-                        .tl,
+                message: 'The source changed during diagnosis. The result was discarded; start a new check.'
+                    .tl,
               ),
             if (_runFailed)
               _Notice(
@@ -288,9 +289,12 @@ class _SourceDiagnosisDialogState extends State<SourceDiagnosisDialog> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
               children: [
-                const SizedBox.square(
+                SizedBox.square(
                   dimension: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(child: Text(_stageLabel(progress.stage))),
@@ -313,9 +317,12 @@ class _SourceDiagnosisDialogState extends State<SourceDiagnosisDialog> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SizedBox.square(
+          SizedBox.square(
             dimension: 16,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(

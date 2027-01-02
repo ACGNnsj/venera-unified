@@ -128,13 +128,22 @@ class _ImageTranslationSettingsState
   }
 
   Future<void> _addProvider() async {
-    await showDialog(context: context, builder: (_) => const _ProviderDialog());
+    await showDialog(
+      context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (_) => const _ProviderDialog(),
+    );
     if (mounted) setState(() {});
   }
 
   Future<void> _editProvider(LlmProvider provider) async {
     await showDialog(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => _ProviderDialog(existing: provider),
     );
     if (mounted) setState(() {});
@@ -143,6 +152,9 @@ class _ImageTranslationSettingsState
   Future<void> _deleteProvider(LlmProvider provider) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => ContentDialog(
         title: 'Delete provider'.tl,
         content: Text('Delete this provider?'.tl)
@@ -546,9 +558,14 @@ class _ProviderDialogState extends State<_ProviderDialog> {
                   ),
                   const SizedBox(width: 8),
                   if (_fetching)
-                    const SizedBox.square(
+                    SizedBox.square(
                       dimension: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: MediaQuery.disableAnimationsOf(context)
+                            ? 0.5
+                            : null,
+                      ),
                     )
                   else
                     IconButton(

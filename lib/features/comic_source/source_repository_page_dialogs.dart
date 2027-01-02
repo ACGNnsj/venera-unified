@@ -83,6 +83,9 @@ Future<void> showSourceOriginPicker(
 }) async {
   final repository = await showDialog<SourceRepository>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (_) => _SourceOriginPicker(source: source),
   );
   if (repository == null || !context.mounted) return;

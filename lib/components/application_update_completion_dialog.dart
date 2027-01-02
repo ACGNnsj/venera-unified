@@ -226,10 +226,17 @@ class _ApplicationUpdateCompletionDialogState
                                 ? null
                                 : () => unawaited(_dismiss()),
                             icon: _dismissing
-                                ? const SizedBox.square(
+                                ? SizedBox.square(
                                     dimension: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
+
+                                      value:
+                                          MediaQuery.disableAnimationsOf(
+                                            context,
+                                          )
+                                          ? 0.5
+                                          : null,
                                     ),
                                   )
                                 : const Icon(Icons.close, size: 22),
@@ -363,9 +370,14 @@ class _ApplicationUpdateCompletionDialogState
                 ),
                 const SizedBox(width: 12),
                 if (_opening == id)
-                  const SizedBox.square(
+                  SizedBox.square(
                     dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    ),
                   )
                 else
                   Icon(

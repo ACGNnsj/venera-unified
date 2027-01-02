@@ -1,4 +1,5 @@
 import 'package:venera_unified/components/file_save_task.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -68,7 +69,9 @@ class _ComicCoverViewerState extends State<ComicCoverViewer> {
                       height: 24.0,
                       child: CircularProgressIndicator(
                         value: event == null || event.expectedTotalBytes == null
-                            ? null
+                            ? (MediaQuery.disableAnimationsOf(context)
+                                  ? 0.5
+                                  : null)
                             : event.cumulativeBytesLoaded /
                                   event.expectedTotalBytes!,
                       ),

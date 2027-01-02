@@ -29,6 +29,9 @@ Future<ReaderMenuLockPosition?> showReaderMenuLockPositionDialog(
   required bool isLandscape,
 }) => showDialog<ReaderMenuLockPosition>(
   context: context,
+  animationStyle: MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : null,
   builder: (context) => LayoutBuilder(
     builder: (context, constraints) {
       // Dialog margins and content padding occupy 112 dp horizontally.
@@ -56,9 +59,9 @@ Future<ReaderMenuLockPosition?> showReaderMenuLockPositionDialog(
         actions: [
           TextButton(
             key: const ValueKey('reader-menu-lock-reset'),
-            onPressed: () => Navigator.of(
-              context,
-            ).pop(ReaderMenuLockPosition.defaultPosition),
+            onPressed: () =>
+                Navigator.of(context)
+                    .pop(ReaderMenuLockPosition.defaultPosition),
             child: Text('Reset lock position'.tl),
           ),
           TextButton(

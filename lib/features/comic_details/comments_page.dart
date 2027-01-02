@@ -278,7 +278,13 @@ class _CommentsPageState extends State<CommentsPage> {
         child: Text('The source or account changed. Reopen comments.'.tl),
       );
     }
-    if (owner.loading) return const Center(child: CircularProgressIndicator());
+    if (owner.loading) {
+      return Center(
+        child: CircularProgressIndicator(
+          value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+        ),
+      );
+    }
     if (owner.error case final error?) {
       return NetworkError(
         message: error.toString(),
