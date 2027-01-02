@@ -18,20 +18,28 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
     String? legacyCacheKey,
     bool Function()? shouldCancel,
   }) async {
-    var outcome = await _translateToCache(
-      cacheKey,
-      comicKey,
-      imageBytes,
-      config,
-      chapter: chapter,
-      legacyCacheKey: legacyCacheKey,
-      shouldCancel: shouldCancel,
-    );
-    if (outcome == _TranslateOutcome.noContent) {
-      return false;
+    if (_exiting) throw const PipelineCanceled();
+    _inFlightOperations++;
+    try {
+      var outcome = await _translateToCache(
+        cacheKey,
+        comicKey,
+        imageBytes,
+        config,
+        chapter: chapter,
+        legacyCacheKey: legacyCacheKey,
+        shouldCancel: () => _exiting || (shouldCancel?.call() ?? false),
+      );
+      if (outcome == _TranslateOutcome.noContent) {
+        return false;
+      }
+      _completed.add(
+        ImageTranslationService.renderedKey(cacheKey, config.mode),
+      );
+      return true;
+    } finally {
+      _finishOperation();
     }
-    _completed.add(ImageTranslationService.renderedKey(cacheKey, config.mode));
-    return true;
   }
 
   /// The shared translation core used by both the awaitable [translateOne]
@@ -67,6 +75,8 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
         sourceLang: _effectiveSourceFor(comicKey, config),
         targetLang: config.targetLang,
         glossary: _glossaryFor(comicKey),
+        shouldCancel: () => _exiting || (shouldCancel?.call() ?? false),
+        cancelToken: _exitCancelToken,
       );
       _updateLanguageLock(comicKey, analysis.languageVotes, config);
       _mergeGlossary(comicKey, analysis.newGlossary);
@@ -121,190 +131,212 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
   }) async {
     var success = List.filled(pages.length, false);
     if (pages.isEmpty) return success;
-    TranslationStore().recordExistingChapter(chapter);
-    var pipeline = _pipeline ??= PageTranslationPipeline();
-    var sourceLang = _effectiveSourceFor(comicKey, config);
+    if (_exiting) throw const PipelineCanceled();
+    bool isCanceled() => _exiting || (shouldCancel?.call() ?? false);
+    _inFlightOperations++;
+    try {
+      TranslationStore().recordExistingChapter(chapter);
+      var pipeline = _pipeline ??= PageTranslationPipeline();
+      var sourceLang = _effectiveSourceFor(comicKey, config);
 
-    // Final regions per page once known; null = a fresh-OCR page still awaiting
-    // the LLM (composed in stage 2) or a page that failed and is skipped.
-    var regionsOf = List<List<TranslatedRegion>?>.filled(pages.length, null);
-    // Freshly OCR'd pages awaiting translation; null = resolved from cache,
-    // already rendered, or failed during OCR.
-    var pendingOcr = List<PageOcr?>.filled(pages.length, null);
-    // Text cache is (re)written only for freshly OCR'd pages, matching
-    // [_translateToCache]; cache-sourced regions are never rewritten.
-    var freshOcr = List<bool>.filled(pages.length, false);
-    // Pages needing no further work (rendered-cache hit or OCR failure).
-    var settled = List<bool>.filled(pages.length, false);
+      // Final regions per page once known; null = a fresh-OCR page still awaiting
+      // the LLM (composed in stage 2) or a page that failed and is skipped.
+      var regionsOf = List<List<TranslatedRegion>?>.filled(pages.length, null);
+      // Freshly OCR'd pages awaiting translation; null = resolved from cache,
+      // already rendered, or failed during OCR.
+      var pendingOcr = List<PageOcr?>.filled(pages.length, null);
+      // Text cache is (re)written only for freshly OCR'd pages, matching
+      // [_translateToCache]; cache-sourced regions are never rewritten.
+      var freshOcr = List<bool>.filled(pages.length, false);
+      // Pages needing no further work (rendered-cache hit or OCR failure).
+      var settled = List<bool>.filled(pages.length, false);
 
-    // How much of this group is done, in page units, weighted by the phase each
-    // page has reached. Derived from the state above rather than counted up
-    // separately so it cannot drift out of step with it. The caller's progress
-    // bar needs this because a group's real counters commit all at once — with
-    // 4-8 pages a group that is minutes from committing would otherwise read as
-    // no progress at all.
-    double completedPages() {
-      var total = 0.0;
+      // How much of this group is done, in page units, weighted by the phase each
+      // page has reached. Derived from the state above rather than counted up
+      // separately so it cannot drift out of step with it. The caller's progress
+      // bar needs this because a group's real counters commit all at once — with
+      // 4-8 pages a group that is minutes from committing would otherwise read as
+      // no progress at all.
+      double completedPages() {
+        var total = 0.0;
+        for (var i = 0; i < pages.length; i++) {
+          if (settled[i] || success[i]) {
+            total += 1;
+          } else if (regionsOf[i] != null) {
+            total += 0.8; // translated, waiting to be drawn
+          } else if (pendingOcr[i] != null) {
+            total += 0.55; // recognized, waiting on the request
+          } else {
+            total += fetchedPageWeight; // downloaded, not recognized yet
+          }
+        }
+        return total;
+      }
+
+      // Stage 1 — resolve each page as far as possible without the LLM.
       for (var i = 0; i < pages.length; i++) {
-        if (settled[i] || success[i]) {
-          total += 1;
-        } else if (regionsOf[i] != null) {
-          total += 0.8; // translated, waiting to be drawn
-        } else if (pendingOcr[i] != null) {
-          total += 0.55; // recognized, waiting on the request
-        } else {
-          total += fetchedPageWeight; // downloaded, not recognized yet
+        if (isCanceled()) throw const PipelineCanceled();
+        var p = pages[i];
+        try {
+          var renderKey = ImageTranslationService.renderedKey(
+            p.cacheKey,
+            config.mode,
+          );
+          if (await CacheManager().findCache(renderKey) != null) {
+            _completed.add(renderKey);
+            success[i] = true;
+            settled[i] = true;
+            continue;
+          }
+          var stored = ImageTranslationService._storedRegions(
+            p.cacheKey,
+            p.legacyCacheKey,
+          );
+          if (stored != null) {
+            regionsOf[i] = stored;
+            continue;
+          }
+          onStage?.call(
+            pipeline.ocrIsWarm
+                ? TranslationStage.recognizing
+                : TranslationStage.loadingModel,
+            completedPages(),
+          );
+          pendingOcr[i] = await pipeline.ocrPage(
+            p.imageBytes,
+            sourceLang: sourceLang,
+            targetLang: config.targetLang,
+          );
+          freshOcr[i] = true;
+        } catch (e, s) {
+          Log.warning('Image Translation', 'Batch OCR failed: $e\n$s');
+          settled[i] = true; // failed; success[i] stays false
         }
       }
-      return total;
-    }
 
-    // Stage 1 — resolve each page as far as possible without the LLM.
-    for (var i = 0; i < pages.length; i++) {
-      if (shouldCancel?.call() ?? false) throw const PipelineCanceled();
-      var p = pages[i];
-      try {
-        var renderKey = ImageTranslationService.renderedKey(
-          p.cacheKey,
-          config.mode,
-        );
-        if (await CacheManager().findCache(renderKey) != null) {
+      // Stage 2 — one request for the whole group's pending bubbles. Language
+      // votes and glossary updates fold across the group, then results are
+      // sliced back to each page.
+      var votes = <String, int>{};
+      for (var po in pendingOcr) {
+        po?.languageVotes.forEach((k, v) => votes[k] = (votes[k] ?? 0) + v);
+      }
+      _updateLanguageLock(comicKey, votes, config);
+
+      var texts = <String>[];
+      var sliceAt = List<int>.filled(pages.length, 0);
+      for (var i = 0; i < pages.length; i++) {
+        var po = pendingOcr[i];
+        if (po == null) continue;
+        sliceAt[i] = texts.length;
+        texts.addAll(po.pending.map((b) => b.text));
+      }
+
+      var batchOk = true;
+      var translated = const <String>[];
+      if (texts.isNotEmpty) {
+        if (isCanceled()) throw const PipelineCanceled();
+        onStage?.call(TranslationStage.translating, completedPages());
+        try {
+          var result = await LlmTranslator.translateBatch(
+            texts,
+            config.targetLang,
+            glossary: _glossaryFor(comicKey),
+            sourceLang: _effectiveSourceFor(comicKey, config),
+            cancelToken: _exitCancelToken,
+          );
+          _mergeGlossary(comicKey, result.glossary);
+          translated = result.texts;
+        } on PipelineCanceled {
+          rethrow;
+        } catch (e, s) {
+          Log.warning('Image Translation', 'Batch translate failed: $e\n$s');
+          batchOk = false;
+        }
+      }
+
+      for (var i = 0; i < pages.length; i++) {
+        var po = pendingOcr[i];
+        if (po == null) continue;
+        if (!batchOk && po.pending.isNotEmpty) {
+          settled[i] = true; // request failed; retry this page on a later run
+          continue;
+        }
+        var slice = po.pending.isEmpty || !batchOk
+            ? const <String>[]
+            : translated.sublist(
+                sliceAt[i].clamp(0, translated.length),
+                (sliceAt[i] + po.pending.length).clamp(0, translated.length),
+              );
+        regionsOf[i] = [
+          ...po.ready,
+          ...pipeline.regionsFromTranslation(po.pending, slice),
+        ];
+      }
+
+      // Stage 3 — render + cache each resolved page.
+      for (var i = 0; i < pages.length; i++) {
+        if (settled[i]) continue;
+        var regions = regionsOf[i];
+        if (regions == null) continue;
+        if (isCanceled()) throw const PipelineCanceled();
+        var p = pages[i];
+        onStage?.call(TranslationStage.rendering, completedPages());
+        try {
+          if (freshOcr[i]) {
+            TranslationStore().put(p.cacheKey, regions, chapter: chapter);
+          }
+          if (regions.isEmpty) {
+            _noContent.add(p.cacheKey);
+            success[i] = true; // no translatable text still counts as handled
+            continue;
+          }
+          var rendered = await pipeline.renderPage(
+            p.imageBytes,
+            regions,
+            mode: config.mode,
+          );
+          var renderKey = ImageTranslationService.renderedKey(
+            p.cacheKey,
+            config.mode,
+          );
+          await CacheManager().writeCache(
+            renderKey,
+            rendered,
+            ImageTranslationService._imageCacheDuration,
+          );
           _completed.add(renderKey);
           success[i] = true;
+        } catch (e, s) {
+          Log.warning('Image Translation', 'Batch render failed: $e\n$s');
+          // success[i] stays false; mark it resolved so the group's reported
+          // completion does not stall at this page's partial weight.
           settled[i] = true;
-          continue;
         }
-        var stored = ImageTranslationService._storedRegions(
-          p.cacheKey,
-          p.legacyCacheKey,
-        );
-        if (stored != null) {
-          regionsOf[i] = stored;
-          continue;
-        }
-        onStage?.call(
-          pipeline.ocrIsWarm
-              ? TranslationStage.recognizing
-              : TranslationStage.loadingModel,
-          completedPages(),
-        );
-        pendingOcr[i] = await pipeline.ocrPage(
-          p.imageBytes,
-          sourceLang: sourceLang,
-          targetLang: config.targetLang,
-        );
-        freshOcr[i] = true;
-      } catch (e, s) {
-        Log.warning('Image Translation', 'Batch OCR failed: $e\n$s');
-        settled[i] = true; // failed; success[i] stays false
       }
-    }
-
-    // Stage 2 — one request for the whole group's pending bubbles. Language
-    // votes and glossary updates fold across the group, then results are
-    // sliced back to each page.
-    var votes = <String, int>{};
-    for (var po in pendingOcr) {
-      po?.languageVotes.forEach((k, v) => votes[k] = (votes[k] ?? 0) + v);
-    }
-    _updateLanguageLock(comicKey, votes, config);
-
-    var texts = <String>[];
-    var sliceAt = List<int>.filled(pages.length, 0);
-    for (var i = 0; i < pages.length; i++) {
-      var po = pendingOcr[i];
-      if (po == null) continue;
-      sliceAt[i] = texts.length;
-      texts.addAll(po.pending.map((b) => b.text));
-    }
-
-    var batchOk = true;
-    var translated = const <String>[];
-    if (texts.isNotEmpty) {
-      if (shouldCancel?.call() ?? false) throw const PipelineCanceled();
-      onStage?.call(TranslationStage.translating, completedPages());
-      try {
-        var result = await LlmTranslator.translateBatch(
-          texts,
-          config.targetLang,
-          glossary: _glossaryFor(comicKey),
-          sourceLang: _effectiveSourceFor(comicKey, config),
-        );
-        _mergeGlossary(comicKey, result.glossary);
-        translated = result.texts;
-      } catch (e, s) {
-        Log.warning('Image Translation', 'Batch translate failed: $e\n$s');
-        batchOk = false;
-      }
-    }
-
-    for (var i = 0; i < pages.length; i++) {
-      var po = pendingOcr[i];
-      if (po == null) continue;
-      if (!batchOk && po.pending.isNotEmpty) {
-        settled[i] = true; // request failed; retry this page on a later run
-        continue;
-      }
-      var slice = po.pending.isEmpty || !batchOk
-          ? const <String>[]
-          : translated.sublist(
-              sliceAt[i].clamp(0, translated.length),
-              (sliceAt[i] + po.pending.length).clamp(0, translated.length),
-            );
-      regionsOf[i] = [
-        ...po.ready,
-        ...pipeline.regionsFromTranslation(po.pending, slice),
-      ];
-    }
-
-    // Stage 3 — render + cache each resolved page.
-    for (var i = 0; i < pages.length; i++) {
-      if (settled[i]) continue;
-      var regions = regionsOf[i];
-      if (regions == null) continue;
-      if (shouldCancel?.call() ?? false) throw const PipelineCanceled();
-      var p = pages[i];
       onStage?.call(TranslationStage.rendering, completedPages());
-      try {
-        if (freshOcr[i]) {
-          TranslationStore().put(p.cacheKey, regions, chapter: chapter);
-        }
-        if (regions.isEmpty) {
-          _noContent.add(p.cacheKey);
-          success[i] = true; // no translatable text still counts as handled
-          continue;
-        }
-        var rendered = await pipeline.renderPage(
-          p.imageBytes,
-          regions,
-          mode: config.mode,
-        );
-        var renderKey = ImageTranslationService.renderedKey(
-          p.cacheKey,
-          config.mode,
-        );
-        await CacheManager().writeCache(
-          renderKey,
-          rendered,
-          ImageTranslationService._imageCacheDuration,
-        );
-        _completed.add(renderKey);
-        success[i] = true;
-      } catch (e, s) {
-        Log.warning('Image Translation', 'Batch render failed: $e\n$s');
-        // success[i] stays false; mark it resolved so the group's reported
-        // completion does not stall at this page's partial weight.
-        settled[i] = true;
-      }
+      return success;
+    } finally {
+      _finishOperation();
     }
-    onStage?.call(TranslationStage.rendering, completedPages());
-    return success;
+  }
+
+  void _finishOperation() {
+    _inFlightOperations--;
+    if (_inFlightOperations == 0 && _active.isEmpty) {
+      final idle = _idleCompleter;
+      _idleCompleter = null;
+      idle?.complete();
+    }
   }
 
   /// Releases pipeline/model memory when no reader is scheduling and the
   /// pre-translation manager has finished a batch. Safe to call any time.
   void releaseIfIdle() {
-    if (_active.isEmpty && _queue.isEmpty) {
+    if (!_exiting &&
+        _active.isEmpty &&
+        _queue.isEmpty &&
+        _inFlightOperations == 0) {
       _scheduleRelease();
     }
   }
@@ -417,7 +449,7 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
     } finally {
       _queue.remove(task);
       _active.remove(task);
-      if (_active.isEmpty) {
+      if (_active.isEmpty && _inFlightOperations == 0) {
         final idle = _idleCompleter;
         _idleCompleter = null;
         idle?.complete();
@@ -512,10 +544,13 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
   /// Returns a callback that reopens scheduling if shutdown is aborted.
   Future<void Function()> prepareForExit() async {
     _exiting = true;
+    if (!_exitCancelToken.isCancelled) {
+      _exitCancelToken.cancel('Application shutting down');
+    }
     _releaseTimer?.cancel();
     _releaseTimer = null;
     _queue.removeWhere((task) => !_active.contains(task));
-    if (_active.isNotEmpty) {
+    if (_active.isNotEmpty || _inFlightOperations > 0) {
       final idle = _idleCompleter ??= Completer<void>();
       await idle.future;
     }
@@ -528,6 +563,7 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
     return () {
       if (released) return;
       released = true;
+      _exitCancelToken = CancelToken();
       _exiting = false;
     };
   }

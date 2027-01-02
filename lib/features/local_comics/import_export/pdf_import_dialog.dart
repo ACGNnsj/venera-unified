@@ -232,10 +232,11 @@ class PdfImportDialog extends StatelessWidget {
 
   Widget _buildProgress(BuildContext context) {
     final progress = task.progress;
-    if (progress == null)
+    if (progress == null) {
       return LinearProgressIndicator(
         value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
       );
+    }
     final pageCount = progress.pageCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,7 +271,7 @@ class PdfImportDialog extends StatelessWidget {
         const SizedBox(height: 8),
         LinearProgressIndicator(
           value: pageCount == null || pageCount == 0
-              ? null
+              ? (MediaQuery.disableAnimationsOf(context) ? 0.5 : null)
               : progress.currentPage / pageCount,
         ),
       ],

@@ -1,6 +1,7 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -229,7 +230,11 @@ class _FollowUpdatesFolderDialogState
               if (_preparation != null && !savingSettings) ...[
                 const SizedBox(height: 16),
                 Text('Updating comics...'.tl),
-                LinearProgressIndicator(value: _progress),
+                LinearProgressIndicator(
+                  value:
+                      _progress ??
+                      (MediaQuery.disableAnimationsOf(context) ? 0.5 : null),
+                ),
               ],
               if (_preparationError != null) Text(_preparationError.toString()),
             ],
@@ -245,9 +250,8 @@ class _FollowUpdatesFolderDialogState
                   settingsSaveStatus,
                   if (_preparation != null && !savingSettings)
                     TextButton(onPressed: _leave, child: Text('Cancel'.tl)),
-                  if (GlobalPreferenceStore(
-                        appdata.settings,
-                      ).read(FavoritePreferences.followUpdatesFolder) !=
+                  if (GlobalPreferenceStore(appdata.settings)
+                          .read(FavoritePreferences.followUpdatesFolder) !=
                       null)
                     TextButton(
                       onPressed: busy ? null : () => _confirm(null),
