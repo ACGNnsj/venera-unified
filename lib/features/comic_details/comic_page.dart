@@ -16,7 +16,6 @@ import 'package:venera_unified/components/layout.dart';
 import 'package:venera_unified/components/loading.dart';
 import 'package:venera_unified/components/menu.dart';
 import 'package:venera_unified/components/scroll.dart';
-import 'package:venera_unified/features/comic_widgets/comic_widgets.dart';
 import 'package:venera_unified/features/comic_collection/collection_tab_menu.dart';
 import 'package:venera_unified/features/comic_collection/collection_source.dart';
 import 'package:venera_unified/features/comic_collection/comic_collection_store.dart';
