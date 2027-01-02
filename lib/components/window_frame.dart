@@ -83,6 +83,8 @@ class WindowFrame extends StatefulWidget {
     this.onExit,
     this.finalize,
     this.isFinalizing,
+    this.readClosingStage,
+    this.subscribeClosingStage,
     super.key,
   });
 
@@ -97,6 +99,13 @@ class WindowFrame extends StatefulWidget {
 
   /// A remounted window must preserve its host's irreversible close state.
   final bool Function()? isFinalizing;
+
+  /// Optional live shutdown stage label shown in the closing dialog.
+  final String? Function()? readClosingStage;
+
+  /// Subscribes to shutdown stage updates; returns an unsubscribe callback.
+  final VoidCallback Function(void Function(String?) listener)?
+  subscribeClosingStage;
 
   @override
   State<WindowFrame> createState() => _WindowFrameState();
@@ -189,6 +198,8 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   bool _finalizationRunning = false;
 
   bool _finalizationFailed = false;
+  String? _closingStage;
+  VoidCallback? _unsubscribeClosingStage;
 
   WindowFinalizer? _finalize;
 
@@ -196,6 +207,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   void initState() {
     super.initState();
     if (App.isDesktop) windowManager.addListener(this);
+    _bindClosingStage();
     WindowFullscreen.installFrameHook(setVisible: setWindowFrame);
     if (widget.isFinalizing?.call() == true) {
       _finalizing = true;
@@ -211,9 +223,29 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
   @override
   void onWindowClose() => _onClose();
 
+  void _bindClosingStage() {
+    _unsubscribeClosingStage?.call();
+    _closingStage = widget.readClosingStage?.call();
+    _unsubscribeClosingStage = widget.subscribeClosingStage?.call((stage) {
+      if (!mounted || _closingStage == stage) return;
+      setState(() => _closingStage = stage);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant WindowFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.subscribeClosingStage != widget.subscribeClosingStage ||
+        oldWidget.readClosingStage != widget.readClosingStage) {
+      _bindClosingStage();
+    }
+  }
+
   @override
   void dispose() {
     WindowFullscreen.installFrameHook();
+    _unsubscribeClosingStage?.call();
+    _unsubscribeClosingStage = null;
     if (App.isDesktop) windowManager.removeListener(this);
     _contentFocus.dispose();
     _shutdownFocus.dispose();
@@ -560,9 +592,8 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                               DoNothingAndStopPropagationIntent(),
                         },
                         child: ColoredBox(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.scrim.withValues(alpha: 0.45),
+                          color: Theme.of(context).colorScheme.scrim
+                              .withValues(alpha: 0.45),
                           child: Center(
                             child: AlertDialog(
                               title: Semantics(
@@ -579,11 +610,28 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                                       'The app is shutting down. Retry or force quit.'
                                           .tl,
                                     )
-                                  : TickerMode(
-                                      enabled: !MediaQuery.disableAnimationsOf(
-                                        context,
-                                      ),
-                                      child: const LinearProgressIndicator(),
+                                  : Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        TickerMode(
+                                          enabled:
+                                              !MediaQuery.disableAnimationsOf(
+                                                context,
+                                              ),
+                                          child:
+                                              const LinearProgressIndicator(),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Text(
+                                          _closingStage ??
+                                              'Preparing to close'.tl,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ],
                                     ),
                               actions: [
                                 if (_finalizationFailed)

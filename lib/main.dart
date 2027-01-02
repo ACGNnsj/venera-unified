@@ -496,6 +496,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           child!,
           isFinalizing: () => widget.host.isClosing,
           finalize: (drain) => widget.host.close(drain: drain),
+          readClosingStage: () => widget.host.closingStage,
+          subscribeClosingStage: widget.host.subscribeClosingStage,
         ),
         home: const SizedBox.expand(),
       );
@@ -660,6 +662,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   debugAction: reloadComicSourcesForDebug,
                   finalize: (drain) => this.widget.host.close(drain: drain),
                   isFinalizing: () => this.widget.host.isClosing,
+                  readClosingStage: () => this.widget.host.closingStage,
+                  subscribeClosingStage: this.widget.host.subscribeClosingStage,
                 );
               }
               widget = FollowUpdatesScope(

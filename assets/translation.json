@@ -1913,7 +1913,8 @@
     "Navigation actions": "导航操作",
     "Always visible": "始终显示",
     "Show history entry": "显示历史记录入口",
-    "Show a dedicated History tab in the navigation bar": "在主导航栏中显示独立的历史记录标签页"
+    "Show a dedicated History tab in the navigation bar": "在主导航栏中显示独立的历史记录标签页",
+    "Preparing to close": "正在准备关闭…"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3829,7 +3830,8 @@
     "Navigation actions": "導覽操作",
     "Always visible": "始終顯示",
     "Show history entry": "顯示歷史記錄入口",
-    "Show a dedicated History tab in the navigation bar": "在主導覽列中顯示獨立的歷史記錄分頁"
+    "Show a dedicated History tab in the navigation bar": "在主導覽列中顯示獨立的歷史記錄分頁",
+    "Preparing to close": "正在準備關閉…"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5745,6 +5747,7 @@
     "Navigation actions": "탐색 작업",
     "Always visible": "항상 표시",
     "Show history entry": "기록 항목 표시",
-    "Show a dedicated History tab in the navigation bar": "기본 탐색 모음에 전용 기록 탭을 표시합니다"
+    "Show a dedicated History tab in the navigation bar": "기본 탐색 모음에 전용 기록 탭을 표시합니다",
+    "Preparing to close": "종료 준비 중…"
   }
 }

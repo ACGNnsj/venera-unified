@@ -16,40 +16,49 @@ class _TranslationToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final enabled = ImageTranslationService.isEnabledForComic(
-      data.comicId,
-      data.sourceKey,
-    );
-    var ready = true;
-    if (enabled) {
-      final config = TranslationConfig.of(data.comicId, data.sourceKey);
-      ready = ImageTranslationService.isReadyForLang(config.sourceLang);
-    }
-    final scheme = context.colorScheme;
-    return Tooltip(
-      message: !enabled
-          ? "Image translation off".tl
-          : ready
-          ? "Image translation on".tl
-          : "Translation models missing".tl,
-      child: IconButton(
-        icon: Icon(
-          Icons.translate,
-          color: !enabled
-              ? null
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ImageTranslationService.instance,
+        TranslationModelStore.instance,
+        appdata.settings,
+      ]),
+      builder: (context, _) {
+        final enabled = ImageTranslationService.isEnabledForComic(
+          data.comicId,
+          data.sourceKey,
+        );
+        var ready = true;
+        if (enabled) {
+          final config = TranslationConfig.of(data.comicId, data.sourceKey);
+          ready = ImageTranslationService.isReadyForLang(config.sourceLang);
+        }
+        final scheme = context.colorScheme;
+        return Tooltip(
+          message: !enabled
+              ? "Image translation off".tl
               : ready
-              ? scheme.primary
-              : scheme.error,
-        ),
-        onPressed: () {
-          ImageTranslationService.setEnabledForComic(
-            data.comicId,
-            data.sourceKey,
-            !enabled,
-          );
-          update();
-        },
-      ),
+              ? "Image translation on".tl
+              : "Translation models missing".tl,
+          child: IconButton(
+            icon: Icon(
+              Icons.translate,
+              color: !enabled
+                  ? null
+                  : ready
+                  ? scheme.primary
+                  : scheme.error,
+            ),
+            onPressed: () {
+              ImageTranslationService.setEnabledForComic(
+                data.comicId,
+                data.sourceKey,
+                !enabled,
+              );
+              update();
+            },
+          ),
+        );
+      },
     );
   }
 }
