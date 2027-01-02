@@ -4,41 +4,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/app_runtime/image_loading.dart';
 
 void main() {
-  test(
-    'both preparations start synchronously and release requests before providers',
-    () async {
-      final providers = Completer<void Function()>();
-      final requests = Completer<void Function()>();
-      final events = <String>[];
-      var prepared = false;
-      final preparing = prepareImageLoadingForExit(
-        prepareProviders: () {
-          events.add('prepare providers');
-          return providers.future;
-        },
-        prepareRequests: () {
-          events.add('prepare requests');
-          return requests.future;
-        },
-      );
-      expect(events, ['prepare providers', 'prepare requests']);
-      preparing.then((_) => prepared = true);
-      requests.complete(() => events.add('release requests'));
-      await pumpEventQueue();
-      expect(prepared, isFalse);
-      providers.complete(() => events.add('release providers'));
-      final release = await preparing;
-      expect(events, ['prepare providers', 'prepare requests']);
-      release();
-      release();
-      expect(events, [
-        'prepare providers',
-        'prepare requests',
-        'release requests',
-        'release providers',
-      ]);
-    },
-  );
+  test('both preparations start synchronously and release requests before providers', () async {
+    final providers = Completer<void Function()>();
+    final requests = Completer<void Function()>();
+    final events = <String>[];
+    var prepared = false;
+    final preparing = prepareImageLoadingForExit(
+      prepareProviders: () {
+        events.add('prepare providers');
+        return providers.future;
+      },
+      prepareRequests: () {
+        events.add('prepare requests');
+        return requests.future;
+      },
+    );
+    expect(events, ['prepare providers', 'prepare requests']);
+    preparing.then((_) => prepared = true);
+    requests.complete(() => events.add('release requests'));
+    await pumpEventQueue();
+    expect(prepared, isFalse);
+    providers.complete(() => events.add('release providers'));
+    final release = await preparing;
+    expect(events, ['prepare providers', 'prepare requests']);
+    release();
+    release();
+    expect(events, [
+      'prepare providers',
+      'prepare requests',
+      'release requests',
+      'release providers',
+    ]);
+  });
 
   for (final failingStage in ['providers', 'requests']) {
     test(
@@ -223,6 +220,81 @@ void main() {
       expect(events, ['requests', 'providers']);
       expect(release, returnsNormally);
       expect(events, ['requests', 'providers']);
+    },
+  );
+
+  test('prepares translations alongside providers and requests and releases in order', () async {
+    final events = <String>[];
+    final providersReady = Completer<void>();
+    final requestsReady = Completer<void>();
+    final translationsReady = Completer<void>();
+    final preparing = prepareImageLoadingForExit(
+      prepareProviders: () async {
+        events.add('providers start');
+        await providersReady.future;
+        return () => events.add('providers release');
+      },
+      prepareRequests: () async {
+        events.add('requests start');
+        await requestsReady.future;
+        return () => events.add('requests release');
+      },
+      prepareTranslations: () async {
+        events.add('translations start');
+        await translationsReady.future;
+        return () => events.add('translations release');
+      },
+    );
+    await pumpEventQueue();
+    expect(events, ['providers start', 'requests start', 'translations start']);
+    providersReady.complete();
+    requestsReady.complete();
+    translationsReady.complete();
+    final release = await preparing;
+    release();
+    release();
+    expect(events, [
+      'providers start',
+      'requests start',
+      'translations start',
+      'requests release',
+      'providers release',
+      'translations release',
+    ]);
+  });
+
+  test(
+    'translations preparation failure rolls back providers and requests',
+    () async {
+      final events = <String>[];
+      final failure = StateError('translation shutdown failed');
+      await expectLater(
+        prepareImageLoadingForExit(
+          prepareProviders: () async =>
+              () => events.add('release providers'),
+          prepareRequests: () async =>
+              () => events.add('release requests'),
+          prepareTranslations: () async => Error.throwWithStackTrace(
+            failure,
+            StackTrace.fromString('translation stack'),
+          ),
+        ),
+        throwsA(
+          isA<ImageLoadingPreparationFailure>()
+              .having(
+                (error) => error.failures.map((entry) => entry.error),
+                'failure causes',
+                [same(failure)],
+              )
+              .having(
+                (error) =>
+                    error.failures.map((entry) => entry.stack.toString()),
+                'failure stacks',
+                ['translation stack'],
+              ),
+        ),
+      );
+      expect(events, ['release requests', 'release providers']);
     },
   );
 }

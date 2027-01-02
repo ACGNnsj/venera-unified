@@ -304,80 +304,74 @@ void main() {
     },
   );
 
-  test(
-    'stable and preview requests preserve channel selection and wait for cleanup',
-    () async {
-      for (final current in ['1.10.0', '1.11.0-rc.1']) {
-        final adapter = ApplicationUpdateAdapter();
-        final service = ApplicationUpdateService(
-          createClient: () => Dio()..httpClientAdapter = adapter,
-          currentVersion: () => current,
-        );
-        var finished = false;
-        final result = service.check().whenComplete(() => finished = true);
-        await adapter.entered.future;
-        expect(
-          adapter.paths.single.endsWith('releases/latest'),
-          current == '1.10.0',
-        );
-        adapter.complete([
-          {'tag_name': 'v1.12.0', 'draft': true},
-          {'tag_name': 'v1.11.0-rc.2', 'prerelease': true},
-          {'tag_name': 'v1.10.1'},
-        ]);
-        await adapter.draining.future;
-        expect(finished, isFalse);
-        adapter.released.complete();
-        expect(await result, current == '1.10.0' ? '1.10.1' : '1.11.0-rc.2');
-        await service.closeAndWait();
-        expect(adapter.closes, 1);
-      }
-    },
-  );
-
-  test(
-    'one consumer cancels without cancelling siblings or losing retired cleanup',
-    () async {
-      final adapters = <ApplicationUpdateAdapter>[];
+  test('stable and preview requests preserve channel selection and wait for cleanup', () async {
+    for (final current in ['1.10.0', '1.11.0-rc.1']) {
+      final adapter = ApplicationUpdateAdapter();
       final service = ApplicationUpdateService(
-        createClient: () {
-          final adapter = ApplicationUpdateAdapter();
-          adapters.add(adapter);
-          return Dio()..httpClientAdapter = adapter;
-        },
-        currentVersion: () => '1.0.0',
+        createClient: () => Dio()..httpClientAdapter = adapter,
+        currentVersion: () => current,
       );
-      final parent = RequestScope();
-      final firstScope = RequestScope(parent: parent);
-      final first = expectLater(
-        service.check(scope: firstScope),
-        throwsA(isA<RequestCancelled>()),
-      );
-      final second = expectLater(
-        service.check(scope: parent),
-        throwsA(isA<RequestCancelled>()),
-      );
-      await pumpEventQueue();
-      firstScope.cancel();
-      await adapters.first.draining.future;
-      expect(parent.isCancelled, isFalse);
-      expect(adapters.last.draining.isCompleted, isFalse);
       var finished = false;
-      final close = service.closeAndWait();
-      expect(identical(close, service.closeAndWait()), isTrue);
-      final closing = close.then((_) => finished = true);
-      await adapters.last.draining.future;
-      adapters.last.released.complete();
-      await pumpEventQueue();
+      final result = service.check().whenComplete(() => finished = true);
+      await adapter.entered.future;
+      expect(
+        adapter.paths.single.endsWith('releases/latest'),
+        current == '1.10.0',
+      );
+      adapter.complete([
+        {'tag_name': 'v1.12.0', 'draft': true},
+        {'tag_name': 'v1.11.0-rc.2', 'prerelease': true},
+        {'tag_name': 'v1.10.1'},
+      ]);
+      await adapter.draining.future;
       expect(finished, isFalse);
-      adapters.first.released.complete();
-      await Future.wait([first, second, closing]);
-      await expectLater(service.check(), throwsStateError);
-      expect(parent.isCancelled, isFalse);
-      firstScope.dispose();
-      parent.dispose();
-    },
-  );
+      adapter.released.complete();
+      expect(await result, current == '1.10.0' ? '1.10.1' : '1.11.0-rc.2');
+      await service.closeAndWait();
+      expect(adapter.closes, 1);
+    }
+  });
+
+  test('one consumer cancels without cancelling siblings or losing retired cleanup', () async {
+    final adapters = <ApplicationUpdateAdapter>[];
+    final service = ApplicationUpdateService(
+      createClient: () {
+        final adapter = ApplicationUpdateAdapter();
+        adapters.add(adapter);
+        return Dio()..httpClientAdapter = adapter;
+      },
+      currentVersion: () => '1.0.0',
+    );
+    final parent = RequestScope();
+    final firstScope = RequestScope(parent: parent);
+    final first = expectLater(
+      service.check(scope: firstScope),
+      throwsA(isA<RequestCancelled>()),
+    );
+    final second = expectLater(
+      service.check(scope: parent),
+      throwsA(isA<RequestCancelled>()),
+    );
+    await pumpEventQueue();
+    firstScope.cancel();
+    await adapters.first.draining.future;
+    expect(parent.isCancelled, isFalse);
+    expect(adapters.last.draining.isCompleted, isFalse);
+    var finished = false;
+    final close = service.closeAndWait();
+    expect(identical(close, service.closeAndWait()), isTrue);
+    final closing = close.then((_) => finished = true);
+    await adapters.last.draining.future;
+    adapters.last.released.complete();
+    await pumpEventQueue();
+    expect(finished, isFalse);
+    adapters.first.released.complete();
+    await Future.wait([first, second, closing]);
+    await expectLater(service.check(), throwsStateError);
+    expect(parent.isCancelled, isFalse);
+    firstScope.dispose();
+    parent.dispose();
+  });
 
   test(
     'cancellation during successful response cleanup cannot publish an update',
@@ -500,4 +494,30 @@ void main() {
       await Future.wait([checked, closing]);
     },
   );
+
+  test('installable release check timeout cancels HTTP, waits for native cleanup, and throws', () async {
+    final adapter = ApplicationUpdateAdapter();
+    final service = ApplicationUpdateService(
+      createClient: () => Dio()..httpClientAdapter = adapter,
+      currentVersion: () => '1.0.0',
+      requestTimeout: const Duration(milliseconds: 30),
+    );
+    final checked = expectLater(
+      service.checkInstallableRelease(),
+      throwsA(
+        isA<OperationFailure>().having(
+          (failure) => failure.cause,
+          'cause',
+          isA<TimeoutException>(),
+        ),
+      ),
+    );
+    await adapter.entered.future;
+    await adapter.draining.future;
+    expect(adapter.closes, 1);
+    adapter.released.complete();
+    await checked;
+    await service.closeAndWait();
+    expect(adapter.closes, 1);
+  });
 }
