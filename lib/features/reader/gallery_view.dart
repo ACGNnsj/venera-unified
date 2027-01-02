@@ -182,6 +182,7 @@ class GalleryModeState extends State<ReaderGalleryView>
     widget.onViewportChanged(this, true);
     ImageTranslationService.instance.addListener(_onTranslationChanged);
     TranslationModelStore.instance.addListener(_onTranslationChanged);
+    _upscaleEnabled = ReaderImageProvider.currentUpscaleEnabled;
     appdata.settings.addListener(_onSettingsChanged);
     Future.microtask(() {
       if (mounted) widget.onReady();
@@ -189,7 +190,7 @@ class GalleryModeState extends State<ReaderGalleryView>
     super.initState();
   }
 
-  late bool _upscaleEnabled = ReaderImageProvider.currentUpscaleEnabled;
+  late bool _upscaleEnabled;
 
   void _onSettingsChanged() {
     final enabled = ReaderImageProvider.currentUpscaleEnabled;

@@ -20,7 +20,7 @@
 
 std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& mouseEvents = nullptr;
 
-std::string wideCharToMultiByte(wchar_t* pWCStrKey)
+std::string wideCharToMultiByte(const wchar_t* pWCStrKey)
 {
     int pSize = WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, -1, NULL, 0, NULL, NULL);
     std::string result;
@@ -28,7 +28,6 @@ std::string wideCharToMultiByte(wchar_t* pWCStrKey)
         result.resize(static_cast<size_t>(pSize - 1));
         WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, -1, result.data(), pSize, NULL, NULL);
     }
-    GlobalFree(pWCStrKey);
     return result;
 }
 
@@ -46,7 +45,9 @@ std::optional<std::string> getProxy() {
     if (net.lpszProxy == nullptr) {
         return std::nullopt;
     }
-    return wideCharToMultiByte(net.lpszProxy);
+    std::string proxy = wideCharToMultiByte(net.lpszProxy);
+    GlobalFree(net.lpszProxy);
+    return proxy;
 }
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -93,11 +94,7 @@ bool FlutterWindow::OnCreate() {
     [this](const flutter::MethodCall<>& call,const std::unique_ptr<flutter::MethodResult<>>& result) {
       if(call.method_name() == "getProxy"){
         const auto res = getProxy();
-        if (res.has_value()){
-          result->Success(*res);
-        } else {
-          result->Success(flutter::EncodableValue("No Proxy"));
-        }
+        result->Success(flutter::EncodableValue(res.value_or("No Proxy")));
         return;
       }
       else if (call.method_name() == "startHeartbeat") {
