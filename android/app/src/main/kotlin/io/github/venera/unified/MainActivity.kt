@@ -38,13 +38,9 @@ import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 
 class MainActivity : FlutterFragmentActivity() {
-    private val volumeSubscriptions = VolumeKeySubscriptions()
-
-    private companion object {
-        const val VOLUME_LISTEN = "listen"
-        const val VOLUME_CANCEL = "cancel"
+    private val volumeBridge = VolumeKeyBridge {
+        hasWindowFocus() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     }
-    private var volumeChannel: MethodChannel? = null
     private var downloadBridge: DownloadBridge? = null
     private var keepAliveBridge: KeepAliveBridge? = null
     private var upscaleBridge: UpscalePlugin? = null
@@ -237,23 +233,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun installVolumeChannel(flutterEngine: FlutterEngine) {
-        clearVolumeChannel()
-        volumeChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "venera/volume").also { channel ->
-            channel.setMethodCallHandler { call, result ->
-                if (call.method != VOLUME_LISTEN && call.method != VOLUME_CANCEL) {
-                    result.notImplemented()
-                } else {
-                    val token = call.argument<String>("token")
-                    if (token.isNullOrBlank()) {
-                        result.error("invalid_token", "A volume subscription token is required", null)
-                    } else {
-                        if (call.method == VOLUME_LISTEN) volumeSubscriptions.listen(token)
-                        else volumeSubscriptions.cancel(token)
-                        result.success(null)
-                    }
-                }
-            }
-        }
+        volumeBridge.install(flutterEngine.dartExecutor.binaryMessenger)
     }
 
     private fun installStorageChannel(flutterEngine: FlutterEngine) {
@@ -474,9 +454,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     private fun clearVolumeChannel() {
-        volumeSubscriptions.clear()
-        volumeChannel?.setMethodCallHandler(null)
-        volumeChannel = null
+        volumeBridge.clear()
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
@@ -540,18 +518,23 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        val value = when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_UP -> 1
-            KeyEvent.KEYCODE_VOLUME_DOWN -> 2
-            else -> null
-        }
-        val channel = volumeChannel
-        if (value != null && channel != null && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            if (volumeSubscriptions.dispatch(value) { token, key ->
-                channel.invokeMethod("event", mapOf("token" to token, "value" to key))
-            }) return true
-        }
+        if (volumeBridge.onKeyDown(keyCode, event)) return true
         return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
+        if (volumeBridge.onKeyUp(keyCode, event)) return true
+        return super.onKeyUp(keyCode, event)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        if (!hasFocus) volumeBridge.cancelPresses()
+        super.onWindowFocusChanged(hasFocus)
+    }
+
+    override fun onPause() {
+        volumeBridge.cancelPresses()
+        super.onPause()
     }
 
     /// Ensure that the directory is accessible by dart:io

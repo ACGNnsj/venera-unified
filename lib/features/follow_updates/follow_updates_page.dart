@@ -3,7 +3,9 @@ import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/history/history_manager.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
+
 import 'dart:async';
+
 import 'follow_updates_folder_dialog.dart';
 import 'follow_updates_runtime.dart';
 import 'follow_updates_scope.dart';
@@ -23,7 +25,6 @@ import 'package:venera_unified/foundation/content_guard.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/features/favorites/favorites.dart';
-import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/follow_updates/follow_updates_manager.dart';
@@ -77,9 +78,9 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
 
   List<FavoriteItemWithUpdateInfo> previewComics = [];
 
-  String? get folder => GlobalPreferenceStore(
-    appdata.settings,
-  ).read(FavoritePreferences.followUpdatesFolder);
+  String? get folder =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(FavoritePreferences.followUpdatesFolder);
 
   void updatePreviewData() {
     if (folder == null) {
@@ -199,17 +200,6 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
                       return SimpleComicTile(
                         comic: comic,
                         heroID: heroID,
-                        onTap: () {
-                          context.to(
-                            () => ComicPage(
-                              id: comic.id,
-                              sourceKey: comic.type.sourceKey,
-                              cover: comic.cover,
-                              title: comic.title,
-                              heroID: heroID,
-                            ),
-                          );
-                        },
                       ).paddingHorizontal(8).paddingVertical(2);
                     },
                   ),
@@ -259,9 +249,9 @@ class _FollowUpdatesPageState extends State<FollowUpdatesPage> {
     updateComics();
   }
 
-  String? get folder => GlobalPreferenceStore(
-    appdata.settings,
-  ).read(FavoritePreferences.followUpdatesFolder);
+  String? get folder =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(FavoritePreferences.followUpdatesFolder);
 
   var updatedComics = <FavoriteItemWithUpdateInfo>[];
   var allComics = <FavoriteItemWithUpdateInfo>[];

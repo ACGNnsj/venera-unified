@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:display_mode/display_mode.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/features/reader/eink_ripple.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -25,6 +25,7 @@ import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/keyword_settings_store.dart';
 import 'package:venera_unified/foundation/secure_window.dart';
+import 'package:venera_unified/routing/comic_navigation.dart';
 
 import 'core_bootstrap.dart';
 import 'local_comic_image_reader.dart';
@@ -55,6 +56,29 @@ Future<void> init(CoreBootstrap core) async {
           heroID: heroID,
           useListCover: useListCover,
         ),
+    openEntry:
+        ({
+          BuildContext? context,
+          required String id,
+          required String sourceKey,
+          String? cover,
+          String? title,
+          int? heroID,
+          required bool useListCover,
+        }) {
+          final targetContext =
+              context ?? appNavigation.mainNavigatorKey?.currentContext;
+          if (targetContext == null) return;
+          openComicFromEntry(
+            targetContext,
+            id: id,
+            sourceKey: sourceKey,
+            cover: cover,
+            title: title,
+            heroID: heroID,
+            useListCover: useListCover,
+          );
+        },
     addFavorite: addFavorite,
     keywordRuleEditor: (context, rule) => showKeywordRuleEditor(
       context,
@@ -85,13 +109,11 @@ Future<void> init(CoreBootstrap core) async {
     },
     favoriteDisplayStateResolver: () => ComicFavoriteDisplayState(
       isGallery:
-          (GlobalPreferenceStore(
-            appdata.settings,
-          ).read(FavoritePreferences.displayMode) ==
+          (GlobalPreferenceStore(appdata.settings)
+              .read(FavoritePreferences.displayMode) ==
           'gallery'),
-      galleryColumns: GlobalPreferenceStore(
-        appdata.settings,
-      ).read(FavoritePreferences.galleryColumns),
+      galleryColumns: GlobalPreferenceStore(appdata.settings)
+          .read(FavoritePreferences.galleryColumns),
     ),
   );
   if (App.isAndroid) {

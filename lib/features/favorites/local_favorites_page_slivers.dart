@@ -331,9 +331,8 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
               showAddToCollectionDialog(context, [c]);
             },
           ),
-          if (GlobalPreferenceStore(
-                appdata.settings,
-              ).read(FavoritePreferences.onClickFavorite) ==
+          if (GlobalPreferenceStore(appdata.settings)
+                  .read(FavoritePreferences.onClickFavorite) ==
               "viewDetail")
             MenuEntry(
               icon: Icons.menu_book_outlined,
@@ -356,26 +355,22 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
         if (!_canUseGrid) return;
         if (multiSelectMode) {
           _selectComic(c as FavoriteItem);
-        } else if (GlobalPreferenceStore(
-              appdata.settings,
-            ).read(FavoritePreferences.onClickFavorite) ==
-            "viewDetail") {
-          final openContext = appNavigation.mainNavigatorKey?.currentContext;
-          if (openContext != null) {
-            openComicPage(
-              openContext,
-              id: c.id,
-              sourceKey: c.sourceKey,
-              cover: c.cover,
-              title: c.title,
-              heroID: heroID,
-            );
-          }
         } else {
           final openContext = appNavigation.mainNavigatorKey?.currentContext;
-          if (openContext != null) {
-            openComicReader(openContext, id: c.id, sourceKey: c.sourceKey);
-          }
+          if (openContext == null) return;
+          final store = GlobalPreferenceStore(appdata.settings);
+          final directRead =
+              store.read(AppPreferences.directOpenComic) ||
+              store.read(FavoritePreferences.onClickFavorite) != 'viewDetail';
+          openComicFromEntry(
+            openContext,
+            id: c.id,
+            sourceKey: c.sourceKey,
+            cover: c.cover,
+            title: c.title,
+            heroID: heroID,
+            directRead: directRead,
+          );
         }
       },
       onLongPressed: (c, heroID) {

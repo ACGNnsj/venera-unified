@@ -29,6 +29,7 @@ import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/translations.dart';
+import 'package:venera_unified/foundation/volume_navigation.dart';
 
 export 'reader_page_types.dart';
 import 'reader_page_types.dart';
@@ -310,50 +311,52 @@ class ReaderState extends State<Reader>
   @override
   Widget build(BuildContext context) {
     checkImagesPerPageChange();
-    return ReaderExitGuard(
-      key: readerExitGuardKey,
-      onBackRequested: () {
-        final shell = scaffoldKey.currentState;
-        if (!AppProfile.current.isTv || shell?.isOpen != true) return false;
-        shell!.openOrClose();
-        return true;
-      },
-      prepare: readerPrepareReaderExit,
-      holdForLeave: readerSession.holdForExit,
-      onError: (error, stack) {
-        Log.error('Reader', 'Failed to save before leaving: $error', stack);
-        if (mounted) {
-          showToast(
-            message: 'Unable to close. Please try again.'.tl,
-            context: context,
-            seconds: 10,
-            trailing: TextButton(
-              onPressed: () =>
-                  readerExitGuardKey.currentState?.leaveWithoutSaving(),
-              child: Text('Leave without saving'.tl),
-            ),
-          );
-        }
-      },
-      child: ExcludeFocus(
-        excluding: readerSessionFrozen,
-        child: AbsorbPointer(
-          absorbing: readerSessionFrozen,
-          child: KeyboardListener(
-            focusNode: focusNode,
-            autofocus: true,
-            onKeyEvent: onKeyEvent,
-            child: Overlay.wrap(
-              child: Material(
-                color: Theme.of(context).colorScheme.surface,
-                child: ReaderShellHost(
-                  reader: this,
-                  child: ReaderGestureHost(
+    return VolumePageScope.suppress(
+      child: ReaderExitGuard(
+        key: readerExitGuardKey,
+        onBackRequested: () {
+          final shell = scaffoldKey.currentState;
+          if (!AppProfile.current.isTv || shell?.isOpen != true) return false;
+          shell!.openOrClose();
+          return true;
+        },
+        prepare: readerPrepareReaderExit,
+        holdForLeave: readerSession.holdForExit,
+        onError: (error, stack) {
+          Log.error('Reader', 'Failed to save before leaving: $error', stack);
+          if (mounted) {
+            showToast(
+              message: 'Unable to close. Please try again.'.tl,
+              context: context,
+              seconds: 10,
+              trailing: TextButton(
+                onPressed: () =>
+                    readerExitGuardKey.currentState?.leaveWithoutSaving(),
+                child: Text('Leave without saving'.tl),
+              ),
+            );
+          }
+        },
+        child: ExcludeFocus(
+          excluding: readerSessionFrozen,
+          child: AbsorbPointer(
+            absorbing: readerSessionFrozen,
+            child: KeyboardListener(
+              focusNode: focusNode,
+              autofocus: true,
+              onKeyEvent: onKeyEvent,
+              child: Overlay.wrap(
+                child: Material(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: ReaderShellHost(
                     reader: this,
-                    child: ReaderImagesHost(
+                    child: ReaderGestureHost(
                       reader: this,
-                      key: Key(
-                        mode.isWaterfall ? mode.key : chapter.toString(),
+                      child: ReaderImagesHost(
+                        reader: this,
+                        key: Key(
+                          mode.isWaterfall ? mode.key : chapter.toString(),
+                        ),
                       ),
                     ),
                   ),

@@ -13,6 +13,7 @@ import 'package:venera_unified/foundation/app_page_route.dart';
 import 'package:venera_unified/foundation/consts.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/edge_back_gesture.dart';
+import 'package:venera_unified/foundation/volume_navigation.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
 import 'consts.dart';
@@ -183,6 +184,7 @@ SpringDescription get dockedPillLabelOutSpring => SpringDescription(
 
 class NaviPaneState extends State<NaviPane>
     with SingleTickerProviderStateMixin, WindowListener {
+  final _volumeNavigationObserver = VolumeNavigationObserver();
   bool _canPop = true;
   bool _windowMinimized = false;
   bool _snapOnRestore = false;
@@ -420,7 +422,11 @@ class NaviPaneState extends State<NaviPane>
             return false;
           },
           child: Navigator(
-            observers: [widget.observer, ...widget.additionalObservers],
+            observers: [
+              widget.observer,
+              _volumeNavigationObserver,
+              ...widget.additionalObservers,
+            ],
             key: widget.navigatorKey,
             onGenerateRoute: (settings) => AppPageRoute(
               preventRebuild: false,
