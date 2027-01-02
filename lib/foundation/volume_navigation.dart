@@ -62,7 +62,8 @@ class VolumePageScope extends StatefulWidget {
   @visibleForTesting
   static bool get debugSynchronizationPending =>
       _VolumeNavigation.instance._scheduled ||
-      _VolumeNavigation.instance._syncing;
+      _VolumeNavigation.instance._syncing ||
+      _VolumeNavigation.instance._resync;
 
   @override
   State<VolumePageScope> createState() => _VolumePageScopeState();
@@ -267,6 +268,7 @@ class _VolumeNavigation with WidgetsBindingObserver {
   _ActiveVolumeSubscription? _subscription;
   bool _syncing = false;
   bool _scheduled = false;
+  bool _resync = false;
   bool _backInProgress = false;
   bool _cancelHeldKey = false;
 
@@ -405,10 +407,14 @@ class _VolumeNavigation with WidgetsBindingObserver {
   }
 
   Future<void> _syncListener() async {
-    if (_syncing) return;
+    if (_syncing) {
+      _resync = true;
+      return;
+    }
     _syncing = true;
     try {
       while (true) {
+        _resync = false;
         final needed = _owner != null || _capture != null;
         final longPressUpBack =
             _owner == null && _capture?.widget.longPressUpBack == true;
@@ -416,13 +422,17 @@ class _VolumeNavigation with WidgetsBindingObserver {
             (_cancelHeldKey ||
                 !needed ||
                 _subscription!.longPressUpBack != longPressUpBack)) {
-          _cancelHeldKey = false;
           final previous = _subscription!;
-          _subscription = null;
           try {
             await previous.connection.closeAndWait();
+            if (identical(_subscription, previous)) {
+              _subscription = null;
+            }
+            _cancelHeldKey = false;
           } catch (error) {
+            // Retain the lease so the next sync retries cancelling it.
             debugPrint('Volume key cancel failed: $error');
+            return;
           }
           continue;
         }
@@ -431,20 +441,36 @@ class _VolumeNavigation with WidgetsBindingObserver {
             (event) => _onEvent(event, longPressUpBack: longPressUpBack),
             longPressUpBack: longPressUpBack,
           );
-          _subscription = _ActiveVolumeSubscription(
+          final active = _ActiveVolumeSubscription(
             connection,
             longPressUpBack: longPressUpBack,
           );
+          _subscription = active;
           try {
             await connection.ready;
           } catch (error) {
             debugPrint('Volume key listen failed: $error');
+            try {
+              await connection.closeAndWait();
+              if (identical(_subscription, active)) {
+                _subscription = null;
+              }
+            } catch (cancelError) {
+              debugPrint('Volume key cleanup failed: $cancelError');
+              return;
+            }
+            return;
           }
+          if (_resync) continue;
         }
-        return;
+        if (!_resync) return;
       }
     } finally {
       _syncing = false;
+      if (_resync) {
+        _resync = false;
+        refresh();
+      }
     }
   }
 }

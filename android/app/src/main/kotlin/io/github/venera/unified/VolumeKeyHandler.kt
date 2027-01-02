@@ -37,31 +37,48 @@ internal class VolumeKeyHandler(
         // A repeat is actionable only if this listener saw the original down.
         // Held keys crossing focus or subscription changes stay inert.
         if (key in pressed) {
-            if (repeatCount > 0 && enabled && key in repeatable) {
-                emit(if (key == VolumeKey.UP) EVENT_UP else EVENT_DOWN)
-            }
+            handleRepeat(key, repeatCount)
             return true
         }
         if (!enabled) return false
         pressed.add(key)
-        if (repeatCount != 0) return true
-        if (key == VolumeKey.DOWN || !longPressUpBack) {
-            repeatable.add(key)
-            emit(if (key == VolumeKey.UP) EVENT_UP else EVENT_DOWN)
-        } else {
-            pendingUp = true
-            upDownTimeMillis = eventTimeMillis
-            val generation = ++upGeneration
-            scheduleLongPress(longPressTimeoutMillis) {
-                if (enabled && longPressUpBack && pendingUp && key in pressed &&
-                    generation == upGeneration) {
-                    pendingUp = false
-                    emit(EVENT_BACK)
-                }
-            }
-        }
+        if (repeatCount == 0) handleInitialPress(key, eventTimeMillis)
         return true
     }
+
+    private fun handleRepeat(key: VolumeKey, repeatCount: Int) {
+        if (repeatCount > 0 && enabled && key in repeatable) {
+            emit(eventFor(key))
+        }
+    }
+
+    private fun handleInitialPress(key: VolumeKey, eventTimeMillis: Long) {
+        if (key == VolumeKey.DOWN || !longPressUpBack) {
+            repeatable.add(key)
+            emit(eventFor(key))
+        } else {
+            armLongPressUp(eventTimeMillis)
+        }
+    }
+
+    private fun armLongPressUp(eventTimeMillis: Long) {
+        pendingUp = true
+        upDownTimeMillis = eventTimeMillis
+        val generation = ++upGeneration
+        scheduleLongPress(longPressTimeoutMillis) {
+            if (isPendingUpValid(generation)) {
+                pendingUp = false
+                emit(EVENT_BACK)
+            }
+        }
+    }
+
+    private fun isPendingUpValid(generation: Long): Boolean =
+        enabled && longPressUpBack && pendingUp && VolumeKey.UP in pressed &&
+            generation == upGeneration
+
+    private fun eventFor(key: VolumeKey): Int =
+        if (key == VolumeKey.UP) EVENT_UP else EVENT_DOWN
 
     fun onKeyUp(key: VolumeKey, eventTimeMillis: Long, canceled: Boolean): Boolean {
         if (!pressed.remove(key)) return false

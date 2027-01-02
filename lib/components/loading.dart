@@ -1,4 +1,5 @@
 import 'package:venera_unified/components/file_save_task.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -78,12 +79,18 @@ class NetworkError extends StatelessWidget {
           const SizedBox(height: 8),
           if (retry != null)
             if (cfe != null)
-              FilledButton(
-                onPressed: () => passCloudflare(
-                  CloudflareException.fromString(message)!,
-                  retry!,
-                ),
-                child: Text('Verify'.tl),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (action != null) action!.paddingRight(8),
+                  FilledButton(
+                    onPressed: () => passCloudflare(
+                      CloudflareException.fromString(message)!,
+                      retry!,
+                    ),
+                    child: Text('Verify'.tl),
+                  ),
+                ],
               )
             else
               Row(
@@ -168,9 +175,9 @@ abstract class LoadingState<T extends StatefulWidget, S extends Object>
 
   Widget buildLoading() {
     return Center(
-      child: const CircularProgressIndicator(
-        strokeWidth: 2,
-      ).fixWidth(32).fixHeight(32),
+      child: const CircularProgressIndicator(strokeWidth: 2)
+          .fixWidth(32)
+          .fixHeight(32),
     );
   }
 

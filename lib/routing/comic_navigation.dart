@@ -12,7 +12,6 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
-import 'package:venera_unified/routing/comic_collection_actions.dart';
 import 'package:venera_unified/routing/local_reading.dart';
 
 /// Cross-feature navigation entries for comic details, reader, and source

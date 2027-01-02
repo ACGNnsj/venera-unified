@@ -20,7 +20,7 @@ fun main() {
         val f = Fixture()
         f.handler.configure(true, true)
         check(f.handler.onKeyDown(VolumeKey.UP, 0, 1000))
-        val callback = f.scheduled!!
+        val callback = requireNotNull(f.scheduled)
         check(f.events.isEmpty())
         check(f.handler.onKeyUp(VolumeKey.UP, 1100, false))
         callback()
@@ -33,7 +33,7 @@ fun main() {
         val f = Fixture()
         f.handler.configure(true, true)
         f.handler.onKeyDown(VolumeKey.UP, 0, 1000)
-        val callback = f.scheduled!!
+        val callback = requireNotNull(f.scheduled)
         callback()
         repeat(20) { check(f.handler.onKeyDown(VolumeKey.UP, it + 1, 1600L + it)) }
         callback()
@@ -49,7 +49,7 @@ fun main() {
         val f = Fixture()
         f.handler.configure(true, true)
         f.handler.onKeyDown(VolumeKey.UP, 0, 1000)
-        val callback = f.scheduled!!
+        val callback = requireNotNull(f.scheduled)
         f.handler.onKeyUp(VolumeKey.UP, 1600, false)
         callback()
         check(f.events == listOf(3))
@@ -85,7 +85,7 @@ fun main() {
         val f = Fixture()
         f.handler.configure(true, true)
         f.handler.onKeyDown(VolumeKey.UP, 0, 1000)
-        val callback = f.scheduled!!
+        val callback = requireNotNull(f.scheduled)
         f.handler.configure(false)
         f.handler.configure(true, true)
         check(f.handler.onKeyDown(VolumeKey.UP, 5, 1800))
@@ -99,7 +99,7 @@ fun main() {
         val f = Fixture()
         f.handler.configure(true, true)
         f.handler.onKeyDown(VolumeKey.UP, 0, 1000)
-        val previous = f.scheduled!!
+        val previous = requireNotNull(f.scheduled)
         f.handler.cancelPresses()
         check(!f.handler.onKeyUp(VolumeKey.UP, 1700, false))
         f.handler.onKeyDown(VolumeKey.UP, 0, 2000)

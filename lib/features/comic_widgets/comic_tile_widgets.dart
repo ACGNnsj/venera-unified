@@ -291,12 +291,13 @@ class SimpleComicTile extends StatelessWidget {
       child = Hero(tag: "cover$heroID", child: child);
     }
 
-    child = AnimatedTapRegion(
-      borderRadius: 8,
-      onTap:
-          onTap ??
-          () {
-            _openComicEntry(
+    void showDetailsMenu(Offset location) {
+      ContextMenuRegion.of(context).show(context, location, [
+        MenuEntry(
+          icon: Icons.chrome_reader_mode_outlined,
+          text: 'Details'.tl,
+          onClick: () {
+            _openComicPage(
               context: context,
               id: comic.id,
               sourceKey: comic.sourceKey,
@@ -306,7 +307,31 @@ class SimpleComicTile extends StatelessWidget {
               useListCover: _comicCoverReuse(comic),
             );
           },
-      child: child,
+        ),
+      ]);
+    }
+
+    child = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onSecondaryTapDown: (details) => showDetailsMenu(details.globalPosition),
+      onLongPressStart: (details) => showDetailsMenu(details.globalPosition),
+      child: AnimatedTapRegion(
+        borderRadius: 8,
+        onTap:
+            onTap ??
+            () {
+              _openComicEntry(
+                context: context,
+                id: comic.id,
+                sourceKey: comic.sourceKey,
+                cover: comic.cover,
+                title: comic.title,
+                heroID: heroID,
+                useListCover: _comicCoverReuse(comic),
+              );
+            },
+        child: child,
+      ),
     );
 
     if (withTitle) {
