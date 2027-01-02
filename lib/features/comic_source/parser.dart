@@ -272,16 +272,14 @@ class ComicSourceParser {
     _key = key;
     _checkKeyValidation();
 
-    _restore =
-        JsEngine().runCode('''(() => {
+    _restore = JsEngine().runCode('''(() => {
       const previous = ComicSource.sources[${jsonEncode(key)}];
       return () => {
         if (ComicSource.sources[${jsonEncode(key)}] === previous) return;
         if (previous === undefined) delete ComicSource.sources[${jsonEncode(key)}];
         else ComicSource.sources[${jsonEncode(key)}] = previous;
       };
-    })()''')
-            as JSInvokable;
+    })()''') as JSInvokable;
 
     JsEngine().runCode("""
       void (ComicSource.sources.$_key = this['temp']);
@@ -342,6 +340,7 @@ class ComicSourceParser {
       runtimeContext: context,
       dataStorage: dataStorage,
       commentCapabilities: comments.parseCapabilities(),
+      loadRecommendations: comic.parseLoadRecommendationsFunc(),
     );
 
     await source.loadData();

@@ -10,79 +10,83 @@ typedef LoginFunction = Future<Res<bool>> Function(String, String);
 
 typedef LoadComicFunc = Future<Res<ComicDetails>> Function(String id);
 
-typedef LoadComicPagesFunc =
-    Future<Res<List<String>>> Function(String id, String? ep);
+typedef LoadRecommendationsFunc = Future<Res<List<Comic>>> Function(String id);
 
-typedef CommentsLoader =
-    Future<Res<List<Comment>>> Function(
-      String id,
-      String? subId,
-      int page,
-      String? replyTo,
-    );
+typedef LoadComicPagesFunc = Future<Res<List<String>>> Function(
+  String id,
+  String? ep,
+);
 
-typedef ChapterCommentsLoader =
-    Future<Res<List<Comment>>> Function(
-      String comicId,
-      String epId,
-      int page,
-      String? replyTo,
-    );
+typedef CommentsLoader = Future<Res<List<Comment>>> Function(
+  String id,
+  String? subId,
+  int page,
+  String? replyTo,
+);
 
-typedef SendCommentFunc =
-    Future<Res<bool>> Function(
-      String id,
-      String? subId,
-      String content,
-      String? replyTo,
-    );
+typedef ChapterCommentsLoader = Future<Res<List<Comment>>> Function(
+  String comicId,
+  String epId,
+  int page,
+  String? replyTo,
+);
 
-typedef SendChapterCommentFunc =
-    Future<Res<bool>> Function(
-      String comicId,
-      String epId,
-      String content,
-      String? replyTo,
-    );
+typedef SendCommentFunc = Future<Res<bool>> Function(
+  String id,
+  String? subId,
+  String content,
+  String? replyTo,
+);
 
-typedef GetImageLoadingConfigFunc =
-    Future<Map<String, dynamic>> Function(
-      String imageKey,
-      String comicId,
-      String epId,
-    )?;
-typedef GetThumbnailLoadingConfigFunc =
-    FutureOr<Map<String, dynamic>> Function(String imageKey)?;
+typedef SendChapterCommentFunc = Future<Res<bool>> Function(
+  String comicId,
+  String epId,
+  String content,
+  String? replyTo,
+);
 
-typedef ComicThumbnailLoader =
-    Future<Res<List<String>>> Function(String comicId, String? next);
+typedef GetImageLoadingConfigFunc = Future<Map<String, dynamic>> Function(
+  String imageKey,
+  String comicId,
+  String epId,
+)?;
+typedef GetThumbnailLoadingConfigFunc = FutureOr<Map<String, dynamic>> Function(
+  String imageKey,
+)?;
 
-typedef LikeOrUnlikeComicFunc =
-    Future<Res<bool>> Function(String comicId, bool isLiking);
+typedef ComicThumbnailLoader = Future<Res<List<String>>> Function(
+  String comicId,
+  String? next,
+);
+
+typedef LikeOrUnlikeComicFunc = Future<Res<bool>> Function(
+  String comicId,
+  bool isLiking,
+);
 
 /// [isLiking] is true if the user is liking the comment, false if unliking.
 /// return the new likes count or null.
-typedef LikeCommentFunc =
-    Future<Res<int?>> Function(
-      String comicId,
-      String? subId,
-      String commentId,
-      bool isLiking,
-    );
+typedef LikeCommentFunc = Future<Res<int?>> Function(
+  String comicId,
+  String? subId,
+  String commentId,
+  bool isLiking,
+);
 
 /// [isUp] is true if the user is upvoting the comment, false if downvoting.
 /// return the new vote count or null.
-typedef VoteCommentFunc =
-    Future<Res<int?>> Function(
-      String comicId,
-      String? subId,
-      String commentId,
-      bool isUp,
-      bool isCancel,
-    );
+typedef VoteCommentFunc = Future<Res<int?>> Function(
+  String comicId,
+  String? subId,
+  String commentId,
+  bool isUp,
+  bool isCancel,
+);
 
-typedef HandleClickTagEvent =
-    PageJumpTarget? Function(String namespace, String tag);
+typedef HandleClickTagEvent = PageJumpTarget? Function(
+  String namespace,
+  String tag,
+);
 
 /// Handle tag suggestion selection event. Should return the text to insert
 /// into the search field.

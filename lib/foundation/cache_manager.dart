@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'cache_scan.dart';
 import 'cover_cache_record.dart';
 import 'log.dart';
@@ -333,36 +335,44 @@ class CacheManager {
   }
 
   /// Delete cache by key.
-  Future<void> delete(String key) => _enqueue(() => _delete(key));
+  Future<void> delete(String key) => deleteAll([key]);
 
-  Future<void> _delete(String key) async {
-    var res = _db.select(
-      '''
-      SELECT * FROM cache
-      WHERE key = ?
-    ''',
-      [key],
-    );
-    if (res.isEmpty) {
-      return;
+  /// Deletes multiple cache keys in one queued database pass, chunked to stay
+  /// well under SQLite's bind-parameter limit.
+  Future<void> deleteAll(Iterable<String> keys) {
+    final batch = keys.toSet().toList(growable: false);
+    if (batch.isEmpty) return Future<void>.value();
+    return _enqueue(() => _deleteAll(batch));
+  }
+
+  Future<void> _delete(String key) => _deleteAll([key]);
+
+  Future<void> _deleteAll(List<String> keys) async {
+    const chunkSize = 500;
+    var totalFreed = 0;
+    for (var offset = 0; offset < keys.length; offset += chunkSize) {
+      final end = math.min(offset + chunkSize, keys.length);
+      final chunk = keys.sublist(offset, end);
+      final placeholders = List.filled(chunk.length, '?').join(', ');
+      final rows = _db.select(
+        'SELECT dir, name FROM cache WHERE key IN ($placeholders)',
+        chunk,
+      );
+      if (rows.isEmpty) continue;
+      for (final row in rows) {
+        final dir = row['dir'] as String;
+        final name = row['name'] as String;
+        final file = File('$_cachePath/$dir/$name');
+        if (await file.exists()) {
+          totalFreed += await file.length();
+          await file.delete();
+        }
+      }
+      _db.execute('DELETE FROM cache WHERE key IN ($placeholders)', chunk);
     }
-    var row = res.first;
-    var dir = row['dir'] as String;
-    var name = row['name'] as String;
-    var file = File('$_cachePath/$dir/$name');
-    var fileSize = 0;
-    if (await file.exists()) {
-      fileSize = await file.length();
-      await file.delete();
+    if (totalFreed > 0) {
+      _subtractSize(totalFreed);
     }
-    _db.execute(
-      '''
-      DELETE FROM cache
-      WHERE key = ?
-    ''',
-      [key],
-    );
-    _subtractSize(fileSize);
   }
 
   /// Deletes every cache entry whose key starts with [prefix], returning the

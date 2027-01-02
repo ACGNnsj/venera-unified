@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:venera_unified/foundation/cache_manager.dart';
@@ -247,6 +248,34 @@ void main() {
         4,
         5,
         6,
+      ]);
+    },
+  );
+
+  test(
+    'deleteAll removes keys across 500-item SQLite chunks and updates size',
+    () async {
+      final f = fixture();
+      const total = 505;
+      for (var i = 0; i < total; i++) {
+        await f.manager.writeCache('batch-$i', [i & 0xff, (i + 1) & 0xff]);
+      }
+      await f.manager.writeCache('keep-me', [9, 9, 9]);
+      expect(f.manager.currentSize, total * 2 + 3);
+
+      await f.manager.deleteAll([
+        for (var i = 0; i < total; i++) 'batch-$i',
+        'batch-0',
+        'missing-key',
+      ]);
+
+      expect(f.manager.currentSize, 3);
+      expect(await f.manager.findCache('batch-0'), isNull);
+      expect(await f.manager.findCache('batch-504'), isNull);
+      expect(await (await f.manager.findCache('keep-me'))!.readAsBytes(), [
+        9,
+        9,
+        9,
       ]);
     },
   );

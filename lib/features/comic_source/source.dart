@@ -1,4 +1,5 @@
 import 'package:flutter_qjs/flutter_qjs.dart';
+
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -141,6 +142,9 @@ class ComicSource {
 
   /// Load comic info.
   final LoadComicFunc? loadComicInfo;
+
+  /// Optional on-demand related comics loader when `loadInfo` omits `recommend`.
+  final LoadRecommendationsFunc? loadRecommendations;
 
   final ComicThumbnailLoader? loadComicThumbnail;
 
@@ -596,6 +600,7 @@ class ComicSource {
     Map<String, dynamic> initialData = const {},
     SourceDataStorage dataStorage = const SourceDataStorage(),
     this.commentCapabilities,
+    this.loadRecommendations,
   }) : _runtimeCallbacks = runtimeCallbacks,
        _runtimeContext = runtimeContext,
        _dataStorage = dataStorage,

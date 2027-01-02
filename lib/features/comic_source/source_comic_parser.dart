@@ -1,4 +1,5 @@
 import 'package:venera_unified/foundation/operation_failure.dart';
+
 import 'dart:convert';
 
 import 'package:venera_unified/foundation/log.dart';
@@ -37,6 +38,32 @@ class SourceComicParser {
           },
         );
         return Res(details);
+      } catch (e, s) {
+        Log.error("Network", "$e\n$s");
+        return context.failureResult(e, s);
+      }
+    };
+  }
+
+  LoadRecommendationsFunc? parseLoadRecommendationsFunc() {
+    if (!context.checkExists("comic.loadRecommendations")) {
+      return null;
+    }
+    return (id) async {
+      try {
+        final comics = await context.runReadCodeToCompletion<List<Comic>>(
+          """
+          ${context.sourceExpression}.comic.loadRecommendations(${jsonEncode(id)})
+        """,
+          consume: (raw) {
+            final normalized = normalizeComicSourceComicList(raw, context.key);
+            if (normalized == null) {
+              throw OperationFailure.message('Invalid data');
+            }
+            return normalized;
+          },
+        );
+        return Res(comics);
       } catch (e, s) {
         Log.error("Network", "$e\n$s");
         return context.failureResult(e, s);

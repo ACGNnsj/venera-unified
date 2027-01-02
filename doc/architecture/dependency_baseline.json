@@ -611,6 +611,7 @@
     "features/comic_details/comic_info_section.dart",
     "features/comic_details/comic_page.dart",
     "features/comic_details/comic_page_widgets.dart",
+    "features/comic_details/comic_recommendations.dart",
     "features/comic_details/comments_page.dart",
     "features/comic_details/comments_preview.dart",
     "features/comic_details/cover_viewer.dart",
