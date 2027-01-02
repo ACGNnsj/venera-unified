@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import 'json_response.dart';
@@ -88,7 +89,11 @@ class NetworkCacheInterceptor extends Interceptor {
     final toRemove = <String>[];
     for (final entry in headers.entries) {
       if (entry.key.toLowerCase() == 'cache-time') {
-        value = entry.value;
+        final isNo = entry.value?.toString().toLowerCase() == 'no';
+        final keepNo = value?.toString().toLowerCase() == 'no';
+        if (!keepNo || isNo) {
+          value = entry.value;
+        }
         toRemove.add(entry.key);
       }
     }

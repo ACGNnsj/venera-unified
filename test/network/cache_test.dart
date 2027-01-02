@@ -99,14 +99,14 @@ void main() {
       final response = await dio.get<String>(
         uri.toString(),
         options: Options(
-          headers: {
-            'Cache-Time': 'no',
-            'authorization': 'Bearer current',
-          },
+          headers: {'Cache-Time': 'no', 'authorization': 'Bearer current'},
         ),
       );
       expect(response.data, 'fresh-response');
-      expect(response.requestOptions.headers.containsKey('Cache-Time'), isFalse);
+      expect(
+        response.requestOptions.headers.containsKey('Cache-Time'),
+        isFalse,
+      );
       // Other credential's entry stays intact and no-cache response is not stored.
       expect(
         manager.getCache(uri)?.requestHeaders['authorization'],
@@ -117,8 +117,18 @@ void main() {
       await dio.get<String>(
         uri.toString(),
         options: Options(
+          headers: {'cache-time': 'no', 'authorization': 'Bearer other'},
+        ),
+      );
+      expect(manager.getCache(uri), isNull);
+
+      // Colliding cache-time headers keep 'no' sticky (fail closed).
+      await dio.get<String>(
+        uri.toString(),
+        options: Options(
           headers: {
-            'cache-time': 'no',
+            'Cache-Time': 'no',
+            'cache-time': 'long',
             'authorization': 'Bearer other',
           },
         ),
