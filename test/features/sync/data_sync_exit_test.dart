@@ -111,4 +111,121 @@ void main() {
     current();
     expect((await f.controller.uploadData()).success, isTrue);
   });
+
+  test(
+    'exit grace timeout cancels stalled transfer and skips queued work',
+    () async {
+      final upload = Completer<Res<bool>>();
+      var downloads = 0;
+      Duration? timerDuration;
+      void Function()? fireTimer;
+      var timerCancelled = false;
+      final f = SyncTestFixture(
+        createTimer: (duration, callback) {
+          timerDuration = duration;
+          fireTimer = callback;
+          return _ManualTimer(() => timerCancelled = true);
+        },
+      );
+      addTearDown(f.disposeController);
+      f.transfer.onUpload = () {
+        f.transfer.lastUploadScope!.whenCancelled.then((_) {
+          if (!upload.isCompleted) {
+            upload.complete(const Res.error('cancelled'));
+          }
+        });
+        return upload.future;
+      };
+      f.transfer.onDownload = () async {
+        downloads++;
+        return const Res(false);
+      };
+
+      final first = f.controller.uploadData();
+      final second = f.controller.downloadData();
+      final preparing = f.controller.prepareForExit();
+      await pumpEventQueue();
+      expect(timerDuration, const Duration(seconds: 15));
+      expect(fireTimer, isNotNull);
+
+      fireTimer!();
+      expect(f.transfer.lastUploadScope!.isCancelled, isTrue);
+      expect((await first).error, isTrue);
+      expect((await second).error, isTrue);
+      final release = await preparing;
+      expect(downloads, 0);
+      expect(timerCancelled, isTrue);
+
+      release();
+      expect((await f.controller.downloadData()).success, isTrue);
+      expect(downloads, 1);
+    },
+  );
+
+  test(
+    'exit grace timeout cancels stalled transfer behind accepted configuration',
+    () async {
+      final upload = Completer<Res<bool>>();
+      var uploads = 0;
+      void Function()? fireTimer;
+      final f = SyncTestFixture(
+        createTimer: (duration, callback) {
+          fireTimer = callback;
+          return _ManualTimer(() {});
+        },
+      );
+      addTearDown(f.disposeController);
+      f.transfer.onUpload = () {
+        uploads++;
+        if (uploads == 1) {
+          f.transfer.lastUploadScope!.whenCancelled.then((_) {
+            if (!upload.isCompleted) {
+              upload.complete(const Res.error('cancelled'));
+            }
+          });
+          return upload.future;
+        }
+        return Future.value(const Res(true));
+      };
+
+      final first = f.controller.uploadData();
+      final configuration = f.controller.configure(
+        config: ['https://new.example/dav', 'u', 'p'],
+        excludedFields: '',
+        syncMode: DataSyncMode.scheduled,
+        minutes: 30,
+        initialUpload: true,
+      );
+      final preparing = f.controller.prepareForExit();
+      await pumpEventQueue();
+      expect(fireTimer, isNotNull);
+
+      fireTimer!();
+      expect(f.transfer.lastUploadScope!.isCancelled, isTrue);
+      expect((await first).error, isTrue);
+      expect((await configuration).error, isTrue);
+      final release = await preparing;
+      expect(uploads, 1);
+      release();
+    },
+  );
+}
+
+class _ManualTimer implements Timer {
+  _ManualTimer(this._onCancel);
+
+  final void Function() _onCancel;
+  bool _active = true;
+
+  @override
+  void cancel() {
+    _active = false;
+    _onCancel();
+  }
+
+  @override
+  bool get isActive => _active;
+
+  @override
+  int get tick => 0;
 }

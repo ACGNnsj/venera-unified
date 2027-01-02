@@ -244,10 +244,12 @@ class RHttpAdapter implements HttpClientAdapter {
   RHttpAdapter({
     RHttpStreamCallFactory? startStreamCall,
     this.allowImageHttp3Fallback = false,
+    this.requestTimeout,
   }) : _startStreamCall = startStreamCall;
 
   final RHttpStreamCallFactory? _startStreamCall;
   final bool allowImageHttp3Fallback;
+  final Duration? requestTimeout;
   final _streamRequests = <RHttpStreamRequest>{};
   final _streamPending = <Future<void>>{};
   final _streamCleanupFailures = <RHttpCleanupError>[];
@@ -263,10 +265,11 @@ class RHttpAdapter implements HttpClientAdapter {
           ? const rhttp.ProxySettings.noProxy()
           : rhttp.ProxySettings.proxy(proxy),
       redirectSettings: const rhttp.RedirectSettings.limited(5),
-      timeoutSettings: const rhttp.TimeoutSettings(
-        connectTimeout: Duration(seconds: 15),
-        keepAliveTimeout: Duration(seconds: 60),
-        keepAlivePing: Duration(seconds: 30),
+      timeoutSettings: rhttp.TimeoutSettings(
+        timeout: requestTimeout,
+        connectTimeout: const Duration(seconds: 15),
+        keepAliveTimeout: const Duration(seconds: 60),
+        keepAlivePing: const Duration(seconds: 30),
       ),
       throwOnStatusCode: false,
       dnsSettings: rhttp.DnsSettings.static(

@@ -57,6 +57,8 @@ class ControlledSyncTransfer implements DataSyncTransfer {
   void Function()? onImported;
   String? uploadOperationId;
   String? downloadOperationId;
+  RequestScope? lastUploadScope;
+  RequestScope? lastDownloadScope;
 
   @override
   Future<void> upload(
@@ -66,6 +68,7 @@ class ControlledSyncTransfer implements DataSyncTransfer {
     String? syncOperationId,
   }) async {
     uploadOperationId = syncOperationId;
+    lastUploadScope = scope;
     final result = await onUpload();
     if (result.error) throw _TransferFailure(result.errorMessage!);
   }
@@ -79,6 +82,7 @@ class ControlledSyncTransfer implements DataSyncTransfer {
     String? syncOperationId,
   }) async {
     downloadOperationId = syncOperationId;
+    lastDownloadScope = scope;
     final result = await onDownload();
     if (result.error) throw _TransferFailure(result.errorMessage!);
     final notify = onImported;

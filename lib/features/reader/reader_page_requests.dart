@@ -153,6 +153,7 @@ mixin ReaderPageRequests<S extends ReaderStateHost>
             number,
             enableResize: true,
             diagnostics: work.diagnostics,
+            upscaleEnabled: ReaderImageProvider.currentUpscaleEnabled,
           ),
           work,
         ),

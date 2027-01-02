@@ -732,6 +732,7 @@ class DataSyncController with ChangeNotifier {
   Future<VoidCallback>? _exitPreparation;
 
   bool _exitHeld = false;
+  bool _exitTransfersCancelled = false;
 
   int _exitGeneration = 0;
 
@@ -742,12 +743,14 @@ class DataSyncController with ChangeNotifier {
     final existing = _exitPreparation;
     if (existing != null) return existing;
     _exitHeld = true;
+    _exitTransfersCancelled = false;
     _scheduleTimer?.cancel();
     _scheduleTimer = null;
     final generation = ++_exitGeneration;
     void release() {
       if (!_exitHeld || generation != _exitGeneration) return;
       _exitHeld = false;
+      _exitTransfersCancelled = false;
       _exitPreparation = null;
       if (!_disposed) checkForAutomaticSync();
     }
@@ -758,14 +761,15 @@ class DataSyncController with ChangeNotifier {
   static const _exitTransferGraceTimeout = Duration(seconds: 15);
 
   Future<VoidCallback> _prepareForExit(VoidCallback release) async {
+    final cancelTimer = _createTimer(_exitTransferGraceTimeout, () {
+      _exitTransfersCancelled = true;
+      _transferScope?.cancel();
+    });
     try {
-      await _drainRecoveryPreparation();
-      final configuring = _configurationDone;
-      if (configuring != null) await configuring.future;
-      final cancelTimer = Timer(_exitTransferGraceTimeout, () {
-        _transferScope?.cancel();
-      });
       try {
+        await _drainRecoveryPreparation();
+        final configuring = _configurationDone;
+        if (configuring != null) await configuring.future;
         while (_activeTask != null || _pendingTask != null) {
           await (_pendingTask ?? _activeTask!);
         }

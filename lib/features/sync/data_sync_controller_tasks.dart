@@ -45,6 +45,9 @@ extension _DataSyncControllerTasks on DataSyncController {
     if (_disposed) {
       return Future.value(const Res.error('Sync service is disposed'));
     }
+    if (_exitTransfersCancelled) {
+      return Future.value(const Res.error('Sync service is preparing to exit'));
+    }
     if (_recoveryGuard() case final failure?) {
       return Future.value(Res.failure(failure));
     }

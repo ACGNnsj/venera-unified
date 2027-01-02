@@ -36,7 +36,7 @@ class WebDavEndpoint {
       url,
       user: user,
       password: password,
-      adapter: adapter ?? RHttpAdapter(),
+      adapter: adapter ?? RHttpAdapter(requestTimeout: _transferTimeout),
     );
     client.c.options
       ..connectTimeout = _connectTimeout

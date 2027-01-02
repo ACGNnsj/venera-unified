@@ -19,7 +19,9 @@ ApplicationUpdateService createApplicationUpdates() => ApplicationUpdateService(
       receiveTimeout: const Duration(seconds: 30),
       sendTimeout: const Duration(seconds: 30),
     ),
-  )..httpClientAdapter = RHttpAdapter(),
+  )..httpClientAdapter = RHttpAdapter(
+    requestTimeout: const Duration(seconds: 30),
+  ),
   currentVersion: () => App.version,
   enabled: AppProfile.current.applicationUpdatesEnabled,
   forHarmonyOS: App.isHarmonyOS,
