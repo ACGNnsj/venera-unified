@@ -1,13 +1,14 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/network/cache.dart';
 
 void main() {
-  NetworkCache cache(Uri uri, int size) {
+  NetworkCache cache(Uri uri, int size, {Map<String, dynamic>? headers}) {
     return NetworkCache(
       uri: uri,
-      requestHeaders: const {},
+      requestHeaders: headers ?? const {},
       responseHeaders: const {},
-      data: '',
+      data: 'cached-body',
       time: DateTime.now(),
       size: size,
     );
@@ -57,4 +58,90 @@ void main() {
     expect(manager.getCache(uri), isNull);
     expect(manager.size, 0);
   });
+
+  test('compareHeaders handles casing, collisions, and null values', () {
+    expect(
+      NetworkCacheInterceptor.compareHeaders(
+        {'Authorization': 'Bearer a', 'Cache-Time': 'long'},
+        {'authorization': 'Bearer a'},
+      ),
+      isTrue,
+    );
+    expect(
+      NetworkCacheInterceptor.compareHeaders(
+        {'Authorization': 'Bearer a', 'authorization': 'Bearer b'},
+        {'authorization': 'Bearer b'},
+      ),
+      isFalse,
+    );
+    expect(
+      NetworkCacheInterceptor.compareHeaders({'x-a': null}, {'x-b': null}),
+      isFalse,
+    );
+  });
+
+  test(
+    'cache-time no skips storing response and keeps other credentials cached',
+    () async {
+      final manager = NetworkCacheManager()..clear();
+      addTearDown(manager.clear);
+      final dio = Dio();
+      addTearDown(() => dio.close(force: true));
+      final interceptor = NetworkCacheInterceptor(dio);
+      dio.interceptors.add(interceptor);
+      dio.httpClientAdapter = _StaticAdapter('fresh-response');
+
+      final uri = Uri.parse('https://example.com/account-data');
+      manager.setCache(
+        cache(uri, 64, headers: const {'authorization': 'Bearer other'}),
+      );
+
+      final response = await dio.get<String>(
+        uri.toString(),
+        options: Options(
+          headers: {
+            'Cache-Time': 'no',
+            'authorization': 'Bearer current',
+          },
+        ),
+      );
+      expect(response.data, 'fresh-response');
+      expect(response.requestOptions.headers.containsKey('Cache-Time'), isFalse);
+      // Other credential's entry stays intact and no-cache response is not stored.
+      expect(
+        manager.getCache(uri)?.requestHeaders['authorization'],
+        'Bearer other',
+      );
+
+      // Same credential with cache-time: no evicts the stale entry and does not cache.
+      await dio.get<String>(
+        uri.toString(),
+        options: Options(
+          headers: {
+            'cache-time': 'no',
+            'authorization': 'Bearer other',
+          },
+        ),
+      );
+      expect(manager.getCache(uri), isNull);
+    },
+  );
+}
+
+class _StaticAdapter implements HttpClientAdapter {
+  _StaticAdapter(this.body);
+
+  final String body;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<List<int>>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    return ResponseBody.fromString(body, 200);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

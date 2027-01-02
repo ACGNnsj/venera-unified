@@ -386,7 +386,10 @@ extension _ContinuousBuild on ContinuousModeState {
       behavior: HitTestBehavior.translucent,
       onPointerSignal: onPointerSignal,
       onPointerPanZoomUpdate: (event) {
-        if (event.scale == 1.0) {
+        if (event.scale == 1.0 &&
+            !isZoomedIn &&
+            !isCTRLPressed &&
+            !HardwareKeyboard.instance.isControlPressed) {
           smoothTo(0 - event.panDelta.dy);
         }
       },

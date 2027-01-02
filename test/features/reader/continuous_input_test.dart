@@ -213,6 +213,31 @@ void main() {
           await tester.pump(const Duration(milliseconds: 200));
           expect(state.scrollController.offset, beforeZoom);
           expect(state.photoViewController.scale, greaterThan(1));
+          // While zoomed in, trackpad pan-zoom must not scroll the list underneath.
+          final zoomedTrackpad = await tester.createGesture(
+            kind: PointerDeviceKind.trackpad,
+          );
+          await zoomedTrackpad.panZoomStart(const Offset(400, 300));
+          await zoomedTrackpad.panZoomUpdate(
+            const Offset(400, 300),
+            pan: const Offset(0, -60),
+          );
+          await zoomedTrackpad.panZoomEnd();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(state.scrollController.offset, beforeZoom);
+          // Scroll start sets delayedIsScrolling immediately; scroll end waits 300ms.
+          state.delayedSetIsScrolling(true);
+          expect(state.delayedIsScrolling, isTrue);
+          state.delayedSetIsScrolling(false);
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(state.delayedIsScrolling, isTrue);
+          state.delayedSetIsScrolling(true);
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(state.delayedIsScrolling, isTrue);
+          state.delayedSetIsScrolling(false);
+          await tester.pump(const Duration(milliseconds: 350));
+          expect(state.delayedIsScrolling, isFalse);
           state.smoothTo(200);
           await tester.pump(const Duration(milliseconds: 20));
           await tester.pumpWidget(const SizedBox());
