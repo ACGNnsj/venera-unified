@@ -502,8 +502,12 @@ void main() {
       currentVersion: () => '1.0.0',
       requestTimeout: const Duration(milliseconds: 30),
     );
+    var finished = false;
+    final operation = service.checkInstallableRelease().whenComplete(
+      () => finished = true,
+    );
     final checked = expectLater(
-      service.checkInstallableRelease(),
+      operation,
       throwsA(
         isA<OperationFailure>().having(
           (failure) => failure.cause,
@@ -514,9 +518,12 @@ void main() {
     );
     await adapter.entered.future;
     await adapter.draining.future;
+    await pumpEventQueue();
+    expect(finished, isFalse);
     expect(adapter.closes, 1);
     adapter.released.complete();
     await checked;
+    expect(finished, isTrue);
     await service.closeAndWait();
     expect(adapter.closes, 1);
   });
