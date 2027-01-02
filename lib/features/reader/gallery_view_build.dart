@@ -1,8 +1,9 @@
 part of 'gallery_view.dart';
 
 extension _GalleryViewBuild on GalleryModeState {
-  // Preserve the legacy gallery contract: image processing receives the current
-  // display page, including for prefetch, rather than the source image index.
+  // Preserve the legacy gallery contract: image processing retains the current
+  // display page, including for prefetch, while translation lookup uses the
+  // source image ordinal (imageNumber ?? page).
   ReaderImageProvider _imageProvider(String key, {int? imageNumber}) {
     final translation = ReaderImageProvider.translationFor(
       sourceKey: data.sourceKey,
@@ -183,7 +184,7 @@ extension _GalleryViewBuild on GalleryModeState {
       child: CircularProgressIndicator(
         backgroundColor: context.colorScheme.surfaceContainerHigh,
         value: event == null || event.expectedTotalBytes == null
-            ? null
+            ? (AnimationPolicy.disabledOf(context) ? .5 : null)
             : event.cumulativeBytesLoaded / event.expectedTotalBytes!,
       ),
     );

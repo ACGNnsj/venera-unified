@@ -97,4 +97,4 @@ Future<bool> setNavigationEntryVisible(NavigationEntry entry, bool visible) =>
       }
       store.write(AppPreferences.navigationVisibility, next);
       return true;
-    }, persistIfUnchanged: false);
+    });

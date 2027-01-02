@@ -37,29 +37,32 @@ class _NavigationVisibilitySettingsState
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: ListenableBuilder(
-      listenable: appdata.settings,
-      builder: (context, _) => SmoothCustomScrollView(
-        slivers: [
-          SliverAppbar(title: Text('Navigation entry management'.tl)),
-          SettingPartTitle(
-            title: 'Primary navigation'.tl,
-            icon: Icons.navigation_outlined,
-          ),
-          _entry(NavigationEntry.home, 'Home'),
-          _entry(NavigationEntry.favorites, 'Favorites'),
-          _entry(NavigationEntry.explore, 'Explore'),
-          _entry(NavigationEntry.categories, 'Categories'),
-          SettingPartTitle(title: 'Navigation actions'.tl, icon: Icons.tune),
-          _entry(NavigationEntry.search, 'Search'),
-          _entry(NavigationEntry.tasks, 'Tasks'),
-          _entry(NavigationEntry.toolbox, 'Toolbox'),
-          ListTile(
-            title: Text('Settings'.tl),
-            subtitle: Text('Always visible'.tl),
-          ).toSliver(),
-        ],
+  Widget build(BuildContext context) => protectSettings(
+    Scaffold(
+      body: ListenableBuilder(
+        listenable: appdata.settings,
+        builder: (context, _) => SmoothCustomScrollView(
+          slivers: [
+            SliverAppbar(title: Text('Navigation entry management'.tl)),
+            settingsSaveStatus.toSliver(),
+            SettingPartTitle(
+              title: 'Primary navigation'.tl,
+              icon: Icons.navigation_outlined,
+            ),
+            _entry(NavigationEntry.home, 'Home'),
+            _entry(NavigationEntry.favorites, 'Favorites'),
+            _entry(NavigationEntry.explore, 'Explore'),
+            _entry(NavigationEntry.categories, 'Categories'),
+            SettingPartTitle(title: 'Navigation actions'.tl, icon: Icons.tune),
+            _entry(NavigationEntry.search, 'Search'),
+            _entry(NavigationEntry.tasks, 'Tasks'),
+            _entry(NavigationEntry.toolbox, 'Toolbox'),
+            ListTile(
+              title: Text('Settings'.tl),
+              subtitle: Text('Always visible'.tl),
+            ).toSliver(),
+          ],
+        ),
       ),
     ),
   );

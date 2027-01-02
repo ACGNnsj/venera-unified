@@ -625,8 +625,7 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                                         ),
                                         const SizedBox(height: 12),
                                         Text(
-                                          _closingStage ??
-                                              'Preparing to close'.tl,
+                                          _formatClosingStage(_closingStage),
                                           style: Theme.of(context)
                                               .textTheme
                                               .bodySmall,

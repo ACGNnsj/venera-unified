@@ -151,6 +151,9 @@ Future<void> _sortFolders(
                         ),
                         barrierColor:
                             DialogTheme.of(view).barrierColor ?? Colors.black54,
+                        animationStyle: AnimationPolicy.disabledOf(view)
+                            ? AnimationStyle.noAnimation
+                            : null,
                         onDispose: () {
                           if (!helpEnded.isCompleted) helpEnded.complete();
                         },

@@ -17,6 +17,7 @@ import 'package:venera_unified/features/reader/image_position.dart';
 import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/features/reader/waterfall_flow.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/reader_image.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
