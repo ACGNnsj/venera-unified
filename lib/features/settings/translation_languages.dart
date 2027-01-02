@@ -45,6 +45,9 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
   void _editTarget([CustomTargetLanguage? existing]) async {
     var saved = await showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => _TargetLanguageEditor(existing: existing),
     );
     if (saved == true && mounted) setState(() {});
@@ -54,9 +57,8 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
     showConfirmDialog(
       context: context,
       title: 'Delete'.tl,
-      content:
-          'Remove @name? Pages already translated into it are kept and show again if the same code is added back.'
-              .tlParams({'name': language.name}),
+      content: 'Remove @name? Pages already translated into it are kept and show again if the same code is added back.'
+          .tlParams({'name': language.name}),
       btnColor: context.colorScheme.error,
       onConfirm: () {
         TranslationTargets.remove(language.code);
@@ -68,6 +70,9 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
   void _editSource([CustomSourceLanguage? existing]) async {
     var saved = await showDialog<CustomSourceLanguage>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => _SourceLanguageEditor(existing: existing),
     );
     if (saved == null || !mounted) return;
@@ -79,9 +84,8 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
     showConfirmDialog(
       context: context,
       title: 'Delete'.tl,
-      content:
-          'Remove @name and its downloaded model? Pages already translated from it are kept.'
-              .tlParams({'name': language.name}),
+      content: 'Remove @name and its downloaded model? Pages already translated from it are kept.'
+          .tlParams({'name': language.name}),
       btnColor: context.colorScheme.error,
       onConfirm: () {
         TranslationSources.remove(language.code);
@@ -97,7 +101,8 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
         ? 'Download @size?'.tlParams({'size': _formatSize(size)})
         : 'The host did not report the size. Download anyway?'.tl;
     if (size > 100 << 20) {
-      content += '\n\n${'Large models load slower and use more memory; on phones they may be slow or run out of memory.'.tl}';
+      content +=
+          '\n\n${'Large models load slower and use more memory; on phones they may be slow or run out of memory.'.tl}';
     }
     showConfirmDialog(
       context: context,
@@ -135,6 +140,9 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
   void _editDetector() async {
     var saved = await showDialog<CustomDetectorModel>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) =>
           _DetectorEditor(existing: TranslationSources.detector),
     );
@@ -215,9 +223,8 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
           Expanded(
             child: Text(
               title,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: context.colorScheme.primary,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: context.colorScheme.primary),
             ),
           ),
           if (onAdd != null)
@@ -287,7 +294,9 @@ class _TranslationLanguagesPageState extends State<TranslationLanguagesPage> {
                 '${language.code} · ${_modelStatus(language.component, language.sizeBytes)}',
               ),
               isThreeLine:
-                  TranslationModelStore.instance.stateOf(language.component).error !=
+                  TranslationModelStore.instance
+                      .stateOf(language.component)
+                      .error !=
                   null,
               onTap: () => _editSource(language),
               trailing: Row(
@@ -688,9 +697,8 @@ class _DetectorEditorState extends State<_DetectorEditor> {
                   for (var p in _detectorPresets)
                     ActionChip(
                       label: Text('${p.$1} · ${p.$3} MB'),
-                      onPressed: () => setState(
-                        () => _url.text = '$_rapidOcrBase/${p.$2}',
-                      ),
+                      onPressed: () =>
+                          setState(() => _url.text = '$_rapidOcrBase/${p.$2}'),
                     ),
                 ],
               ),

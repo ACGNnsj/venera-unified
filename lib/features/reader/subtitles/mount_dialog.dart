@@ -216,6 +216,9 @@ class _SubtitleMountDialogState extends State<SubtitleMountDialog> {
   Future<void> _choose(SubtitleBinding binding) async {
     final file = await showDialog<SubtitleFile>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => SimpleDialog(
         title: Text('Choose original page'.tl),
         children: [
@@ -363,7 +366,10 @@ class _SubtitleMountDialogState extends State<SubtitleMountDialog> {
             ),
         ],
       ),
-      if (_busy) const LinearProgressIndicator(),
+      if (_busy)
+        LinearProgressIndicator(
+          value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+        ),
       if (_operationError ?? _error case final message?)
         Text(
           message,

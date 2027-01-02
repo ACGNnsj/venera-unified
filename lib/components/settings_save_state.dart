@@ -311,6 +311,8 @@ abstract class SettingsSaveState<W extends StatefulWidget> extends State<W> {
             child: CircularProgressIndicator(
               strokeWidth: 2,
               semanticsLabel: 'Save'.tl,
+
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
             ),
           ),
         ),

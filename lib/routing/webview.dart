@@ -299,7 +299,11 @@ class _AppWebviewState extends State<AppWebview> with ContextMenuOwner {
       future: future,
       builder: (context, e) {
         if (e.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(
+            child: CircularProgressIndicator(
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
+          );
         }
         if (e.hasError) {
           final error = e.error;
@@ -335,8 +339,12 @@ class _AppWebviewState extends State<AppWebview> with ContextMenuOwner {
           children: [
             Positioned.fill(child: createWebviewWithEnvironment(_environment)),
             if (_progress < 1.0)
-              const Positioned.fill(
-                child: Center(child: CircularProgressIndicator()),
+              Positioned.fill(
+                child: Center(
+                  child: CircularProgressIndicator(
+                    value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                  ),
+                ),
               ),
           ],
         );

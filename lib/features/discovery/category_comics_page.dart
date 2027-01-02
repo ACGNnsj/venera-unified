@@ -128,7 +128,11 @@ class _CategoryComicsPageState extends State<CategoryComicsPage> {
     Widget body;
 
     if (options == null) {
-      body = Center(child: CircularProgressIndicator());
+      body = Center(
+        child: CircularProgressIndicator(
+          value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+        ),
+      );
     } else if (error != null) {
       body = NetworkError(
         message: error!,

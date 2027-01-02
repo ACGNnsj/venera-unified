@@ -55,6 +55,9 @@ mixin ReaderPageDiagnostics<S extends ReaderStateHost>
     try {
       start = await showDialog<bool>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         builder: (_) => ReaderDiagnosticsDialog(diagnostics: readerDiagnostics),
       );
     } finally {

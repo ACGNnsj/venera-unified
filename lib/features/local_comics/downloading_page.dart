@@ -356,6 +356,9 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
     final message = widget.task.message;
     showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => AlertDialog(
         title: Text(
           widget.task.isAwaitingMissingPages
@@ -477,6 +480,12 @@ class _DownloadTaskTileState extends State<_DownloadTaskTile> {
                                     if (context.mounted) {
                                       showDialog<void>(
                                         context: context,
+                                        animationStyle:
+                                            MediaQuery.disableAnimationsOf(
+                                              context,
+                                            )
+                                            ? AnimationStyle.noAnimation
+                                            : null,
                                         builder: (_) => AlertDialog(
                                           content: Text(error.toString()),
                                         ),

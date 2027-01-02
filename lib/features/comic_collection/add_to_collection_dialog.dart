@@ -42,6 +42,9 @@ void showAddToCollectionDialog(BuildContext context, List<Comic> comics) {
 
   showDialog(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     useRootNavigator: true,
     // The dialog reserves the raw window padding in its own insets.
     useSafeArea: false,
@@ -311,6 +314,9 @@ class _AddToCollectionDialogState extends State<_AddToCollectionDialog> {
     FocusScope.of(context).unfocus();
     final id = await showDialog<String>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       // The dialog reserves the raw window padding in its own insets.
       useSafeArea: false,
       builder: (context) =>

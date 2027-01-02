@@ -37,6 +37,9 @@ class _CrashHistoryPageState extends State<CrashHistoryPage> {
   Future<void> _confirmDelete([CrashReport? report]) async {
     final confirmed = await showDialog<bool>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (dialogContext) => AlertDialog(
         title: Text(
           report == null ? 'Clear crash history'.tl : 'Delete this report'.tl,
@@ -90,6 +93,9 @@ class _CrashHistoryPageState extends State<CrashHistoryPage> {
     final formatted = SessionGuard.formatReport(report);
     await showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (dialogContext) => AlertDialog(
         title: Text(report.finding.label.tl),
         content: SizedBox(
@@ -126,9 +132,10 @@ class _CrashHistoryPageState extends State<CrashHistoryPage> {
 
   Widget _entry(CrashReport report) {
     final sample = report.samples.lastOrNull?.values;
-    final date = DateTime.fromMillisecondsSinceEpoch(
-      report.displayTime,
-    ).toString().split('.').first;
+    final date = DateTime.fromMillisecondsSinceEpoch(report.displayTime)
+        .toString()
+        .split('.')
+        .first;
     final time = report.endedAt == null
         ? 'Last recorded @time'.tlParams({'time': date})
         : 'Exited @time'.tlParams({'time': date});
@@ -203,13 +210,18 @@ class _CrashHistoryPageState extends State<CrashHistoryPage> {
                   child: Text(
                     'The last 5 reports stay on this device. Nothing is uploaded automatically or synced with WebDAV.'
                         .tl,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: colors.onSurfaceVariant),
                   ),
                 ),
                 if (reports == null)
-                  const Center(child: CircularProgressIndicator())
+                  Center(
+                    child: CircularProgressIndicator(
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    ),
+                  )
                 else if (reports.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 48),

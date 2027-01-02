@@ -678,6 +678,9 @@ abstract mixin class ComicPageActions {
     final id = comic.id;
     showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => ComicRatingDialog(
         submit: (rating) => source.starRatingFunc!(id, rating),
       ),

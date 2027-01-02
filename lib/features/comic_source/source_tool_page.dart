@@ -286,6 +286,10 @@ class _SourceToolPageState extends State<_SourceToolPage> {
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       child: LinearProgressIndicator(
                         semanticsLabel: 'Loading'.tl,
+
+                        value: MediaQuery.disableAnimationsOf(context)
+                            ? 0.5
+                            : null,
                       ),
                     ),
                   if (_error != null)

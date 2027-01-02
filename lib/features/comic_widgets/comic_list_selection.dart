@@ -363,6 +363,12 @@ extension _ComicListSelection on ComicListState {
                   String value = '';
                   showDialog(
                     context: appNavigation.rootContext,
+                    animationStyle:
+                        MediaQuery.disableAnimationsOf(
+                          appNavigation.rootContext,
+                        )
+                        ? AnimationStyle.noAnimation
+                        : null,
                     builder: (context) {
                       return ContentDialog(
                         title: "Jump to page".tl,
@@ -457,7 +463,13 @@ extension _ComicListSelection on ComicListState {
     }
     if (_data[_page] == null) {
       _loadPage(_page);
-      return _pagingStatus(const Center(child: CircularProgressIndicator()));
+      return _pagingStatus(
+        Center(
+          child: CircularProgressIndicator(
+            value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+          ),
+        ),
+      );
     }
     final comics = _data[_page]!;
     final visible = widget.buildFavoriteSelectionLeading == null

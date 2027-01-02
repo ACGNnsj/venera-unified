@@ -199,9 +199,14 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
             ),
             IconButton(
               icon: _deleting
-                  ? const SizedBox.square(
+                  ? SizedBox.square(
                       dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: MediaQuery.disableAnimationsOf(context)
+                            ? 0.5
+                            : null,
+                      ),
                     )
                   : const Icon(Icons.delete_outline),
               tooltip: "Delete".tl,
@@ -288,9 +293,8 @@ class _ImageFavoritesGalleryPageState extends State<ImageFavoritesGalleryPage> {
                   right: 4,
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.surface.toOpacity(0.7),
+                      color: Theme.of(context).colorScheme.surface
+                          .toOpacity(0.7),
                       shape: BoxShape.circle,
                     ),
                     child: Icon(

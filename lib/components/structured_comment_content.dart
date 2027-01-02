@@ -218,6 +218,9 @@ class _StructuredCommentContentState extends State<StructuredCommentContent> {
   void _showImage(ImageProvider<Object> provider, String label) {
     showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => Dialog.fullscreen(
         child: SafeArea(
           child: Column(

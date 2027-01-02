@@ -138,6 +138,9 @@ Future<bool?> showChapterIndexRebuildModeDialog(
   var overwrite = false;
   return showDialog<bool>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (dialogContext) => StatefulBuilder(
       builder: (dialogContext, setDialogState) => ContentDialog(
         title: 'Rebuild chapter index'.tl,

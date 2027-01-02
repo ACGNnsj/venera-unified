@@ -361,9 +361,10 @@ class ComicPageLoadingPlaceHolder extends StatelessWidget {
           const Divider(),
           const SizedBox(height: 8),
           Center(
-            child: CircularProgressIndicator(strokeWidth: 2.4)
-                .fixHeight(24)
-                .fixWidth(24),
+            child: CircularProgressIndicator(
+              strokeWidth: 2.4,
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ).fixHeight(24).fixWidth(24),
           ),
         ],
       ),

@@ -511,7 +511,12 @@ class _SourceImportDialogState extends SettingsSaveState<SourceImportDialog> {
                         ),
                       ),
                     ),
-                  if (_busy || savingSettings) const LinearProgressIndicator(),
+                  if (_busy || savingSettings)
+                    LinearProgressIndicator(
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    ),
                 ],
               ),
             ),

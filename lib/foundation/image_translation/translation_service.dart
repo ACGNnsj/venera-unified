@@ -127,6 +127,10 @@ class ImageTranslationService with ChangeNotifier {
 
   Timer? _releaseTimer;
 
+  bool _exiting = false;
+
+  Completer<void>? _idleCompleter;
+
   /// Whether a translated page is known to exist for [cacheKey] under [mode].
   /// Feeds the provider identity so a finished background translation produces
   /// a new provider and the visible image swaps in place.

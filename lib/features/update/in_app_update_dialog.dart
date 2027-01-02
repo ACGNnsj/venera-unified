@@ -32,6 +32,9 @@ Future<void> showInAppUpdate({
   }
   await showDialog<void>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     barrierDismissible: false,
     builder: (_) => _InAppUpdateDialog(service: service),
   );
@@ -150,9 +153,13 @@ class _InAppUpdateDialogState extends State<_InAppUpdateDialog> {
         if (_phase == _DialogPhase.preparing) {
           return AlertDialog(
             title: Text('App update'.tl),
-            content: const SizedBox(
+            content: SizedBox(
               height: 64,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: CircularProgressIndicator(
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                ),
+              ),
             ),
           );
         }
@@ -218,7 +225,9 @@ class _InAppUpdateDialogState extends State<_InAppUpdateDialog> {
       case InAppUpdateStatus.verifying:
         return [
           const SizedBox(height: 12),
-          const LinearProgressIndicator(),
+          LinearProgressIndicator(
+            value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+          ),
           const SizedBox(height: 4),
           Text('Verifying update'.tl, style: const TextStyle(fontSize: 12)),
         ];
@@ -230,7 +239,9 @@ class _InAppUpdateDialogState extends State<_InAppUpdateDialog> {
       case InAppUpdateStatus.installing:
         return [
           const SizedBox(height: 12),
-          const LinearProgressIndicator(),
+          LinearProgressIndicator(
+            value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+          ),
           const SizedBox(height: 4),
           Text('Opening installer…'.tl, style: const TextStyle(fontSize: 12)),
         ];

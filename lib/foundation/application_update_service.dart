@@ -225,11 +225,19 @@ class ApplicationUpdateService {
     final adapter = dio.httpClientAdapter;
     Object? cause;
     StackTrace? causeStack;
+    Timer? deadline;
+    var timedOut = false;
     var cancelled = false;
     final failures = <({Object error, StackTrace stack})>[];
     InstallableApplicationRelease? installable;
     try {
       scope.check();
+      deadline = Timer(requestTimeout, () {
+        if (!scope.isCancelled) {
+          timedOut = true;
+          scope.cancel();
+        }
+      });
       final includePrerelease = allowsPrereleaseUpdates(version);
       final response = await dio.get<Object?>(
         includePrerelease
@@ -292,10 +300,16 @@ class ApplicationUpdateService {
         releaseReminder();
       }
     } catch (error, stack) {
-      cause = error;
+      cause = timedOut
+          ? TimeoutException(
+              'Application update request timed out',
+              requestTimeout,
+            )
+          : error;
       causeStack = stack;
-      cancelled = scope.isCancelled;
+      cancelled = scope.isCancelled && !timedOut;
     } finally {
+      deadline?.cancel();
       Future<void> release(FutureOr<void> Function() action) async {
         try {
           await action();

@@ -121,6 +121,9 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
 
   showDialog(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     // The dialog reserves the raw window padding in its own insets.
     useSafeArea: false,
     builder: (context) {
@@ -234,9 +237,13 @@ void showSourceMigrationDialog(BuildContext context, FavoriteItem comic) {
                           ),
                           const SizedBox(height: 12),
                           if (isSearching)
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.only(bottom: 12),
-                              child: LinearProgressIndicator(),
+                              child: LinearProgressIndicator(
+                                value: MediaQuery.disableAnimationsOf(context)
+                                    ? 0.5
+                                    : null,
+                              ),
                             ),
                           if (resultGroups.isEmpty)
                             Text(
@@ -375,6 +382,9 @@ void showBatchSourceMigrationDialog(
 
   showDialog(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (context) {
       return StatefulBuilder(
         builder: (context, setState) {

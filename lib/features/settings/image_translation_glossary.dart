@@ -41,6 +41,9 @@ class _GlossaryCardState extends State<_GlossaryCard> {
     if (!mounted) return;
     final choice = await showDialog<({bool replace, bool preferImported})>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (_) => _GlossaryImportDialog(
         current: ImageTranslationService.instance.glossaryOf(cid, sourceKey),
         file: data,
@@ -292,9 +295,9 @@ class _GlossaryImportDialogState extends State<_GlossaryImportDialog> {
       actions: [
         Button.filled(onPressed: context.pop, child: Text('Cancel'.tl)),
         Button.filled(
-          onPressed: () => Navigator.of(
-            context,
-          ).pop((replace: _replace, preferImported: _preferImported)),
+          onPressed: () =>
+              Navigator.of(context)
+                  .pop((replace: _replace, preferImported: _preferImported)),
           child: Text('Import'.tl),
         ),
       ],

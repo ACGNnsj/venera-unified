@@ -282,10 +282,17 @@ Future<void> _showFavoriteTransferDialog({
                                         }
                                       },
                                 child: saving
-                                    ? const SizedBox.square(
+                                    ? SizedBox.square(
                                         dimension: 18,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
+
+                                          value:
+                                              MediaQuery.disableAnimationsOf(
+                                                context,
+                                              )
+                                              ? 0.5
+                                              : null,
                                         ),
                                       )
                                     : Text(

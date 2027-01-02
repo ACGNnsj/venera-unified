@@ -242,9 +242,9 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
         return writeImageFavorites(
           directory: directory,
           entries: entries,
-          read: (image, stop, signal) => ImageFavoritesProvider(
-            image,
-          ).readBytes(checkStop: stop, cancelSignal: signal),
+          read: (image, stop, signal) =>
+              ImageFavoritesProvider(image)
+                  .readBytes(checkStop: stop, cancelSignal: signal),
           checkStop: () {
             if (cancelled) throw const ImageFavoritesDownloadCancelled();
           },
@@ -437,7 +437,11 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
             ),
           ),
         if (_loading || _deleting)
-          const SliverToBoxAdapter(child: LinearProgressIndicator()),
+          SliverToBoxAdapter(
+            child: LinearProgressIndicator(
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
+          ),
         if (_loadError != null)
           SliverToBoxAdapter(
             child: TextButton.icon(
@@ -493,6 +497,9 @@ class _ImageFavoritesPageState extends State<ImageFavoritesPage> {
   void sort() {
     showDialog(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) {
         return _ImageFavoritesDialog(
           initSortType: sortType,

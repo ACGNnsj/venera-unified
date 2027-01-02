@@ -45,6 +45,9 @@ Future<void> showPdfImportTasksDialog({
   final manager = tasks ?? PdfImportTasks.instance;
   return showDialog<void>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (context) => ListenableBuilder(
       listenable: manager,
       builder: (context, _) => ContentDialog(
@@ -184,7 +187,7 @@ class PdfImportDialog extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           )
                         else
-                          _buildProgress(),
+                          _buildProgress(context),
                         const SizedBox(height: 16),
                         Text(
                           'You can keep reading during import. View progress from PDF import tasks in Local.'
@@ -227,9 +230,12 @@ class PdfImportDialog extends StatelessWidget {
     );
   }
 
-  Widget _buildProgress() {
+  Widget _buildProgress(BuildContext context) {
     final progress = task.progress;
-    if (progress == null) return const LinearProgressIndicator();
+    if (progress == null)
+      return LinearProgressIndicator(
+        value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+      );
     final pageCount = progress.pageCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -383,10 +383,13 @@ class _SourceUpdateCheckButtonState extends State<SourceUpdateCheckButton> {
   @override
   Widget build(BuildContext context) => FilledButton.tonalIcon(
     icon: isLoading
-        ? const SizedBox(
+        ? SizedBox(
             width: 18,
             height: 18,
-            child: CircularProgressIndicator(strokeWidth: 2),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
           )
         : const Icon(Icons.update),
     label: Text('Check updates'.tl),

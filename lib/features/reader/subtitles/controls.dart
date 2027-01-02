@@ -118,6 +118,9 @@ class ReaderSubtitleControls extends StatelessWidget {
     try {
       final hit = await showDialog<SubtitleHit>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         builder: (_) => _SubtitlePanel(
           display: display,
           currentChapter: chapter,
@@ -131,6 +134,9 @@ class ReaderSubtitleControls extends StatelessWidget {
             if (!sameChapter()) return false;
             final saved = await showDialog<bool>(
               context: panelContext,
+              animationStyle: MediaQuery.disableAnimationsOf(panelContext)
+                  ? AnimationStyle.noAnimation
+                  : null,
               builder: (_) => SubtitleMountDialog(
                 store: store,
                 book: owner.key,
@@ -367,7 +373,10 @@ class _SubtitlePanelState extends State<_SubtitlePanel> {
                   : null,
             ),
           ),
-          if (_loading) const LinearProgressIndicator(),
+          if (_loading)
+            LinearProgressIndicator(
+              value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+            ),
           if (!_loading && (_chapterListFailed || _scope.any(display.failed)))
             TextButton.icon(
               onPressed: () {

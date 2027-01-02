@@ -65,6 +65,11 @@ class ApplicationHost {
 
   String? get closingStage => _closingStage;
 
+  void reportClosingStage(String? stage) {
+    if (isClosing) return;
+    _setClosingStage(stage);
+  }
+
   void Function() subscribeClosingStage(void Function(String?) listener) {
     _closingStageListeners.add(listener);
     return () => _closingStageListeners.remove(listener);

@@ -150,6 +150,9 @@ class SourceRepositoriesPanel extends StatelessWidget {
     final store = SourceRepositories.instance;
     final source = await showDialog<ComicSource>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) => ListenableBuilder(
         listenable: Listenable.merge([store, ComicSourceManager()]),
         builder: (context, _) {
@@ -202,6 +205,9 @@ class SourceRepositoriesPanel extends StatelessWidget {
     SourceRepository? repository,
   ]) => showDialog<void>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     barrierDismissible: false,
     builder: (_) =>
         _RepositoryEditor(repository: repository, createClient: createClient),
@@ -213,6 +219,9 @@ class SourceRepositoriesPanel extends StatelessWidget {
   ) async {
     await showDialog<void>(
       context: context,
+      animationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       barrierDismissible: false,
       builder: (_) => _RepositoryActionDialog(
         title: 'Remove repository'.tl,
@@ -368,6 +377,8 @@ class _RepositoryEditorState extends SettingsSaveState<_RepositoryEditor> {
                 padding: const EdgeInsets.only(top: 16),
                 child: LinearProgressIndicator(
                   semanticsLabel: 'Validating repository'.tl,
+
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
                 ),
               ),
             if (error != null)
@@ -494,6 +505,9 @@ class _SourceRepositoryCatalogPageState
       final repository = widget.repository;
       await showDialog<void>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         barrierDismissible: false,
         builder: (_) => _RepositoryActionDialog(
           title: 'Link repository'.tl,
@@ -588,7 +602,12 @@ class _SourceRepositoryCatalogPageState
                       label: Text('Refresh list'.tl),
                     ),
                   ),
-                  if (loading) const LinearProgressIndicator(),
+                  if (loading)
+                    LinearProgressIndicator(
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    ),
                   if (error != null)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12),

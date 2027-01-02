@@ -23,10 +23,22 @@ import 'package:venera_unified/foundation/widget_utils.dart';
 
 part 'setting_components_controls.dart';
 
-const _savingIndicator = SizedBox.square(
-  dimension: 18,
-  child: CircularProgressIndicator(strokeWidth: 2),
-);
+const _savingIndicator = _SavingIndicator();
+
+class _SavingIndicator extends StatelessWidget {
+  const _SavingIndicator();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox.square(
+      dimension: 18,
+      child: CircularProgressIndicator(
+        strokeWidth: 2,
+        value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+      ),
+    );
+  }
+}
 
 /// Own the actual save until it finishes, including during forced unmount.
 /// Each edit joins appdata's queue immediately; a later successful snapshot
@@ -244,6 +256,9 @@ class _DoubleLineSelectSettingsState
                 onPressed: () {
                   showDialog(
                     context: context,
+                    animationStyle: MediaQuery.disableAnimationsOf(context)
+                        ? AnimationStyle.noAnimation
+                        : null,
                     builder: (context) {
                       return ContentDialog(
                         title: "Help".tl,
@@ -353,6 +368,9 @@ class _EndSelectorSelectSettingState
                 onPressed: () {
                   showDialog(
                     context: context,
+                    animationStyle: MediaQuery.disableAnimationsOf(context)
+                        ? AnimationStyle.noAnimation
+                        : null,
                     builder: (context) {
                       return ContentDialog(
                         title: "Help".tl,

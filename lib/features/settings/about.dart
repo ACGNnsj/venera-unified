@@ -123,6 +123,10 @@ class _AboutSettingsState extends State<AboutSettings> {
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
                         semanticsLabel: 'Check for updates'.tl,
+
+                        value: MediaQuery.disableAnimationsOf(context)
+                            ? 0.5
+                            : null,
                       ),
                     )
                   : Text('Check'.tl),
@@ -220,7 +224,13 @@ class _ChangelogPageState extends State<ChangelogPage> {
                   );
                 }
                 if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return Center(
+                    child: CircularProgressIndicator(
+                      value: MediaQuery.disableAnimationsOf(context)
+                          ? 0.5
+                          : null,
+                    ),
+                  );
                 }
                 final sections = snapshot.data!;
                 if (sections.isEmpty) {

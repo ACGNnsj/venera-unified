@@ -187,6 +187,9 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
     showDialog(
       barrierDismissible: false,
       context: appNavigation.rootContext,
+      animationStyle: MediaQuery.disableAnimationsOf(appNavigation.rootContext)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) {
         return const _ImportComicsWidget();
       },
@@ -274,7 +277,11 @@ class _ImportComicsWidgetState extends State<_ImportComicsWidget> {
           ? SizedBox(
               width: 600,
               height: height,
-              child: const Center(child: CircularProgressIndicator()),
+              child: Center(
+                child: CircularProgressIndicator(
+                  value: MediaQuery.disableAnimationsOf(context) ? 0.5 : null,
+                ),
+              ),
             )
           : RadioGroup<int>(
               groupValue: type,

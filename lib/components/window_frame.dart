@@ -620,8 +620,14 @@ class _WindowFrameState extends State<WindowFrame> with WindowListener {
                                               !MediaQuery.disableAnimationsOf(
                                                 context,
                                               ),
-                                          child:
-                                              const LinearProgressIndicator(),
+                                          child: LinearProgressIndicator(
+                                            value:
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                                ? 0.5
+                                                : null,
+                                          ),
                                         ),
                                         const SizedBox(height: 12),
                                         Text(

@@ -14,6 +14,9 @@ const _sauceNaoUrl = 'https://saucenao.com/';
 Future<void> showToolbox(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     useRootNavigator: true,
     useSafeArea: true,
     isScrollControlled: true,

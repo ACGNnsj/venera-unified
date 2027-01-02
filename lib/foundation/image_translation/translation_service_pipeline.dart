@@ -322,7 +322,7 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
     required TranslationChapterIdentity chapter,
     String? legacyCacheKey,
   }) {
-    if (_noContent.contains(cacheKey)) {
+    if (_exiting || _noContent.contains(cacheKey)) {
       return;
     }
     var renderKey = ImageTranslationService.renderedKey(cacheKey, config.mode);
@@ -399,6 +399,7 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
         task.config,
         chapter: task.chapter,
         legacyCacheKey: task.legacyCacheKey,
+        shouldCancel: () => _exiting,
       );
       _errors.remove(renderKey);
       if (outcome != _TranslateOutcome.noContent) {
@@ -416,7 +417,14 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
     } finally {
       _queue.remove(task);
       _active.remove(task);
-      if (_queue.isEmpty && _active.isEmpty) {
+      if (_active.isEmpty) {
+        final idle = _idleCompleter;
+        _idleCompleter = null;
+        idle?.complete();
+      }
+      if (_exiting) {
+        // Shutdown owns pipeline release once in-flight tasks drain.
+      } else if (_queue.isEmpty && _active.isEmpty) {
         _scheduleRelease();
       } else {
         _pump();
@@ -497,5 +505,30 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
     if (_queue.isEmpty && _active.isEmpty) {
       _scheduleRelease();
     }
+  }
+
+  /// Stops scheduling new page translations, waits for in-flight tasks to
+  /// unwind, and releases the native pipeline before application shutdown.
+  /// Returns a callback that reopens scheduling if shutdown is aborted.
+  Future<void Function()> prepareForExit() async {
+    _exiting = true;
+    _releaseTimer?.cancel();
+    _releaseTimer = null;
+    _queue.removeWhere((task) => !_active.contains(task));
+    if (_active.isNotEmpty) {
+      final idle = _idleCompleter ??= Completer<void>();
+      await idle.future;
+    }
+    final pipeline = _pipeline;
+    _pipeline = null;
+    if (pipeline != null) {
+      await pipeline.release();
+    }
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      _exiting = false;
+    };
   }
 }

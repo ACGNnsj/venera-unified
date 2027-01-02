@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:venera_unified/foundation/comic_cover.dart';
 import 'package:venera_unified/foundation/image_provider/base_image_provider.dart';
+import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 import 'package:venera_unified/network/images.dart';
 
 /// Stop producers and requests together, then join their actual cleanup. On
@@ -10,6 +11,7 @@ Future<void Function()> prepareImageLoadingForExit({
   Future<void Function()> Function()? prepareProviders,
   Future<void Function()> Function()? prepareRequests,
   Future<void Function()> Function()? prepareCovers,
+  Future<void Function()> Function()? prepareTranslations,
 }) async {
   final releases = <String, void Function()>{};
   final failures = <({String stage, Object error, StackTrace stack})>[];
@@ -27,6 +29,10 @@ Future<void Function()> prepareImageLoadingForExit({
   final preparations = [
     prepare('providers', prepareProviders ?? BaseImageProvider.prepareForExit),
     prepare('requests', prepareRequests ?? ImageDownloader.prepareForExit),
+    prepare(
+      'translations',
+      prepareTranslations ?? ImageTranslationService.instance.prepareForExit,
+    ),
   ];
   if (prepareCovers != null || ComicCoverManager.instance != null) {
     preparations.add(
@@ -43,7 +49,7 @@ Future<void Function()> prepareImageLoadingForExit({
     released = true;
     final recoveryFailures =
         <({String stage, Object error, StackTrace stack})>[];
-    for (final stage in ['requests', 'providers', 'covers']) {
+    for (final stage in ['requests', 'providers', 'covers', 'translations']) {
       try {
         releases[stage]?.call();
       } catch (error, stack) {
