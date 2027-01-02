@@ -269,8 +269,13 @@ class _VolumeNavigation with WidgetsBindingObserver {
   bool _syncing = false;
   bool _scheduled = false;
   bool _resync = false;
+  static const _maxSyncRetries = 2;
+  static const _syncRetryDelay = Duration(milliseconds: 250);
+
   bool _backInProgress = false;
   bool _cancelHeldKey = false;
+  Timer? _retryTimer;
+  int _retryAttempts = 0;
 
   void routeChanged() {
     // A press started on the old route must not dismiss the new one.
@@ -385,6 +390,7 @@ class _VolumeNavigation with WidgetsBindingObserver {
   void remove(_VolumePageScopeState scope) {
     _scopes.remove(scope);
     if (_scopes.isEmpty) {
+      _cancelRetry();
       WidgetsBinding.instance.removeObserver(this);
       FocusManager.instance.removeListener(refresh);
     }
@@ -397,7 +403,31 @@ class _VolumeNavigation with WidgetsBindingObserver {
     refresh();
   }
 
+  void _cancelRetry() {
+    _retryTimer?.cancel();
+    _retryTimer = null;
+    _retryAttempts = 0;
+  }
+
+  void _scheduleRetry() {
+    if (_scopes.isEmpty ||
+        _retryAttempts >= _maxSyncRetries ||
+        _retryTimer != null) {
+      return;
+    }
+    _retryAttempts += 1;
+    _retryTimer = Timer(_syncRetryDelay, () {
+      _retryTimer = null;
+      _enqueueSync();
+    });
+  }
+
   void refresh() {
+    _retryAttempts = 0;
+    _enqueueSync();
+  }
+
+  void _enqueueSync() {
     if (_scheduled) return;
     _scheduled = true;
     scheduleMicrotask(() {
@@ -429,9 +459,11 @@ class _VolumeNavigation with WidgetsBindingObserver {
               _subscription = null;
             }
             _cancelHeldKey = false;
+            _cancelRetry();
           } catch (error) {
-            // Retain the lease so the next sync retries cancelling it.
+            // Retain the lease and schedule a bounded retry to cancel it.
             debugPrint('Volume key cancel failed: $error');
+            _scheduleRetry();
             return;
           }
           continue;
@@ -448,17 +480,19 @@ class _VolumeNavigation with WidgetsBindingObserver {
           _subscription = active;
           try {
             await connection.ready;
+            _cancelRetry();
           } catch (error) {
             debugPrint('Volume key listen failed: $error');
             try {
               await connection.closeAndWait();
+            } catch (cancelError) {
+              debugPrint('Volume key cleanup failed: $cancelError');
+            } finally {
               if (identical(_subscription, active)) {
                 _subscription = null;
               }
-            } catch (cancelError) {
-              debugPrint('Volume key cleanup failed: $cancelError');
-              return;
             }
+            _scheduleRetry();
             return;
           }
           if (_resync) continue;
@@ -469,7 +503,7 @@ class _VolumeNavigation with WidgetsBindingObserver {
       _syncing = false;
       if (_resync) {
         _resync = false;
-        refresh();
+        _enqueueSync();
       }
     }
   }

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:venera_unified/features/comic_details/comic_details.dart';
 import 'package:venera_unified/features/comic_source/comic_source_api.dart';
 import 'package:venera_unified/features/favorites/favorites_api.dart';
+import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/reader/reader.dart';
 import 'package:venera_unified/features/source_migration/source_migration_dialogs.dart';
@@ -75,6 +76,14 @@ bool isCompleteLocalCopy(LocalComic comic) {
   return ids.every(downloaded.contains);
 }
 
+bool _hasUnresolvedLocalHistory(BuildContext context, LocalComic comic) {
+  final chapters = comic.chapters;
+  if (chapters == null) return false;
+  final history = HistoryScope.read(context).find(comic.id, comic.comicType);
+  if (history == null || !history.hasReadingProgress) return false;
+  return history.resolveChapter(chapters) == null;
+}
+
 /// Opens a comic from a list/card entry, honoring the global `directOpenComic`
 /// preference (or an explicit [directRead] override).
 ///
@@ -96,7 +105,7 @@ Future<T?> openComicFromEntry<T>(
 }) {
   if (sourceKey == 'local') {
     final local = LocalManager().find(id, ComicType.local);
-    if (local != null) {
+    if (local != null && !_hasUnresolvedLocalHistory(context, local)) {
       openLocalComic(local);
       return Future<T?>.value(null);
     }
@@ -113,10 +122,9 @@ Future<T?> openComicFromEntry<T>(
       useListCover: useListCover,
     );
   }
-  final shouldDirectRead =
-      directRead ||
-      GlobalPreferenceStore(appdata.settings)
-          .read(AppPreferences.directOpenComic);
+  final directOpenEnabled = GlobalPreferenceStore(appdata.settings)
+      .read(AppPreferences.directOpenComic);
+  final shouldDirectRead = directRead || directOpenEnabled;
   if (!shouldDirectRead) {
     return openComicPage<T>(
       context,
@@ -130,12 +138,18 @@ Future<T?> openComicFromEntry<T>(
     );
   }
   final local = LocalManager().find(id, ComicType.fromKey(sourceKey));
-  if (local != null && isCompleteLocalCopy(local)) {
+  if (directOpenEnabled &&
+      local != null &&
+      isCompleteLocalCopy(local) &&
+      !_hasUnresolvedLocalHistory(context, local)) {
     openLocalComic(local);
     return Future<T?>.value(null);
   }
   final source = ComicSource.find(sourceKey);
-  if (source == null || source.loadComicInfo == null) {
+  final canOpenReader = source != null
+      ? source.loadComicInfo != null
+      : local != null;
+  if (!canOpenReader) {
     return openComicPage<T>(
       context,
       id: id,
