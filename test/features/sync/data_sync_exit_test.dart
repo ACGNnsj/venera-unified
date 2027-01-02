@@ -207,6 +207,51 @@ void main() {
       release();
     },
   );
+
+  test(
+    'exit grace timeout during intent persistence skips starting remote work',
+    () async {
+      final persistGate = Completer<void>();
+      var persistCalls = 0;
+      var uploads = 0;
+      void Function()? fireTimer;
+      final f = SyncTestFixture(
+        persistImplicit: () {
+          persistCalls++;
+          if (persistCalls == 1) return persistGate.future;
+          return Future<void>.value();
+        },
+        createTimer: (duration, callback) {
+          fireTimer = callback;
+          return _ManualTimer(() {});
+        },
+      );
+      addTearDown(f.disposeController);
+      f.transfer.onUpload = () async {
+        uploads++;
+        return const Res(true);
+      };
+
+      final first = f.controller.uploadData();
+      await pumpEventQueue();
+      expect(persistCalls, 1);
+      expect(uploads, 0);
+
+      final preparing = f.controller.prepareForExit();
+      await pumpEventQueue();
+      expect(fireTimer, isNotNull);
+
+      fireTimer!();
+      persistGate.complete();
+      expect((await first).error, isTrue);
+      final release = await preparing;
+      expect(uploads, 0);
+
+      release();
+      expect((await f.controller.uploadData()).success, isTrue);
+      expect(uploads, 1);
+    },
+  );
 }
 
 class _ManualTimer implements Timer {

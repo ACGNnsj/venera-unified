@@ -163,6 +163,9 @@ extension _DataSyncControllerTasks on DataSyncController {
           () => _content.prepare(operation, automatic: automatic),
         );
       }
+      if (_exitTransfersCancelled) {
+        return const Res.error('Sync service is preparing to exit');
+      }
       _ownedOperation = operation;
       _syncPreferences.pendingOperation = operation.toJson();
       _syncPreferences.lastAttempt = _now.millisecondsSinceEpoch;
@@ -179,6 +182,8 @@ extension _DataSyncControllerTasks on DataSyncController {
       }
       final result = _disposed
           ? const Res<bool>.error('Sync service is disposed')
+          : _exitTransfersCancelled
+          ? const Res<bool>.error('Sync service is preparing to exit')
           : await run();
       final completion = _completion = _SyncCompletion(
         operation: operation.copyWith(

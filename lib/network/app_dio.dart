@@ -245,11 +245,13 @@ class RHttpAdapter implements HttpClientAdapter {
     RHttpStreamCallFactory? startStreamCall,
     this.allowImageHttp3Fallback = false,
     this.requestTimeout,
+    this.inactivityTimeout,
   }) : _startStreamCall = startStreamCall;
 
   final RHttpStreamCallFactory? _startStreamCall;
   final bool allowImageHttp3Fallback;
   final Duration? requestTimeout;
+  final Duration? inactivityTimeout;
   final _streamRequests = <RHttpStreamRequest>{};
   final _streamPending = <Future<void>>{};
   final _streamCleanupFailures = <RHttpCleanupError>[];
@@ -329,6 +331,7 @@ class RHttpAdapter implements HttpClientAdapter {
       statusMessage: _getStatusMessage,
       start: _startStreamCall,
       allowImageHttp3Fallback: allowImageHttp3Fallback,
+      inactivityTimeout: inactivityTimeout,
     );
     _streamRequests.add(request);
     late final Future<void> pending;
