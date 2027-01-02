@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 
 import 'json_response.dart';
@@ -81,6 +82,27 @@ class NetworkCacheManager {
 class NetworkCacheInterceptor extends Interceptor {
   NetworkCacheInterceptor(this._client) : _cache = NetworkCacheManager();
 
+  static const _noCacheExtra = '_veneraNoCache';
+
+  static Object? _removeCacheTimeHeader(Map<String, dynamic> headers) {
+    Object? value;
+    final toRemove = <String>[];
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == 'cache-time') {
+        final isNo = entry.value?.toString().toLowerCase() == 'no';
+        final keepNo = value?.toString().toLowerCase() == 'no';
+        if (!keepNo || isNo) {
+          value = entry.value;
+        }
+        toRemove.add(entry.key);
+      }
+    }
+    for (final key in toRemove) {
+      headers.remove(key);
+    }
+    return value;
+  }
+
   final Dio _client;
   final NetworkCacheManager _cache;
   final _originalHeaders = Expando<Map<String, dynamic>>();
@@ -122,8 +144,15 @@ class NetworkCacheInterceptor extends Interceptor {
     if (options.method != 'GET') {
       return handler.next(options);
     }
-    var cacheTime = options.headers.remove('cache-time');
+    var cacheTime = _removeCacheTimeHeader(options.headers);
     if (RequestScope.current?.bypassCache == true) cacheTime = 'no';
+    final normalizedCacheTime = cacheTime is String
+        ? cacheTime.toLowerCase()
+        : null;
+    final noCache = normalizedCacheTime == 'no';
+    if (noCache) {
+      options.extra[_noCacheExtra] = true;
+    }
     // URL/header caching cannot represent a GET payload, including a stream
     // that a speculative HEAD must never consume.
     if (options.data != null) return handler.next(options);
@@ -134,14 +163,14 @@ class NetworkCacheInterceptor extends Interceptor {
             cache.responseType != options.responseType)) {
       return handler.next(options);
     }
-    if (cacheTime == 'no') {
+    if (noCache) {
       _removeIfCurrent(cache);
       return handler.next(options);
     }
     final cancellation = options.cancelToken?.cancelError;
     if (cancellation != null) return handler.reject(cancellation);
     final age = DateTime.now().difference(cache.time);
-    if ((cacheTime == 'long' && age < const Duration(hours: 6)) ||
+    if ((normalizedCacheTime == 'long' && age < const Duration(hours: 6)) ||
         age < const Duration(seconds: 5)) {
       return _resolve(options, cache, handler);
     }
@@ -157,7 +186,7 @@ class NetworkCacheInterceptor extends Interceptor {
               ..data = null
               ..onReceiveProgress = null
               ..onSendProgress = null;
-        head.headers.remove('cache-time');
+        _removeCacheTimeHeader(head.headers);
         final response = await _client.fetch<dynamic>(head);
         final cancellation = options.cancelToken?.cancelError;
         if (cancellation != null) return handler.reject(cancellation);
@@ -193,43 +222,56 @@ class NetworkCacheInterceptor extends Interceptor {
     handler.next(options);
   }
 
-  static bool compareHeaders(Map<String, dynamic> a, Map<String, dynamic> b) {
-    a = {for (final entry in a.entries) entry.key.toLowerCase(): entry.value};
-    b = {for (final entry in b.entries) entry.key.toLowerCase(): entry.value};
-    const shouldIgnore = [
-      'cache-time',
-      'prevent-parallel',
-      'date',
-      'x-varnish',
-      'cf-ray',
-      'connection',
-      'vary',
-      'content-encoding',
-      'report-to',
-      'server-timing',
-      'set-cookie',
-      'cf-cache-status',
-      'cf-request-id',
-      'cf-ray',
-    ];
-    for (var key in shouldIgnore) {
-      a.remove(key);
-      b.remove(key);
+  static const _ignoredHeaders = <String>{
+    'cache-time',
+    'prevent-parallel',
+    'date',
+    'x-varnish',
+    'cf-ray',
+    'connection',
+    'vary',
+    'content-encoding',
+    'report-to',
+    'server-timing',
+    'set-cookie',
+    'cf-cache-status',
+    'cf-request-id',
+  };
+
+  static bool _headerValuesEqual(Object? a, Object? b) {
+    if (a is List && b is List) {
+      if (a.length != b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (a[i] != b[i]) return false;
+      }
+      return true;
     }
-    if (a.length != b.length) {
+    return a == b;
+  }
+
+  static Map<String, dynamic>? _normalizeHeaders(Map<String, dynamic> raw) {
+    final normalized = <String, dynamic>{};
+    for (final entry in raw.entries) {
+      final key = entry.key.toLowerCase();
+      if (_ignoredHeaders.contains(key)) continue;
+      if (normalized.containsKey(key) &&
+          !_headerValuesEqual(normalized[key], entry.value)) {
+        return null;
+      }
+      normalized[key] = entry.value;
+    }
+    return normalized;
+  }
+
+  static bool compareHeaders(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final left = _normalizeHeaders(a);
+    final right = _normalizeHeaders(b);
+    if (left == null || right == null || left.length != right.length) {
       return false;
     }
-    for (var key in a.keys) {
-      if (a[key] is List && b[key] is List) {
-        if (a[key].length != b[key].length) {
-          return false;
-        }
-        for (var i = 0; i < a[key].length; i++) {
-          if (a[key][i] != b[key][i]) {
-            return false;
-          }
-        }
-      } else if (a[key] != b[key]) {
+    for (final entry in left.entries) {
+      if (!right.containsKey(entry.key) ||
+          !_headerValuesEqual(entry.value, right[entry.key])) {
         return false;
       }
     }
@@ -242,7 +284,8 @@ class NetworkCacheInterceptor extends Interceptor {
     ResponseInterceptorHandler handler,
   ) {
     if (response.requestOptions.method != "GET" ||
-        response.requestOptions.data != null) {
+        response.requestOptions.data != null ||
+        response.requestOptions.extra[_noCacheExtra] == true) {
       return handler.next(response);
     }
     if (response.statusCode != null && response.statusCode! >= 400) {

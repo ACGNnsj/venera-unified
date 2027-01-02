@@ -195,8 +195,12 @@ class ContinuousModeState extends State<ReaderContinuousView>
 
   void delayedSetIsScrolling(bool value) {
     _scrollActivityTimer?.cancel();
+    if (value) {
+      delayedIsScrolling = true;
+      return;
+    }
     _scrollActivityTimer = Timer(const Duration(milliseconds: 300), () {
-      if (mounted && !_disposed) delayedIsScrolling = value;
+      if (mounted && !_disposed) delayedIsScrolling = false;
     });
   }
 
