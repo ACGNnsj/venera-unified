@@ -21,128 +21,131 @@ class _LoginPageState extends SettingsSaveState<_LoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: _sourceAppbar(context, 'Login'.tl),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.all(16),
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: AutofillGroup(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text("Login".tl, style: const TextStyle(fontSize: 24)),
-                    const SizedBox(height: 32),
-                    if (widget.config.cookieFields == null)
-                      TextField(
-                        decoration: InputDecoration(
-                          labelText: "Username".tl,
-                          border: const OutlineInputBorder(),
-                        ),
-                        enabled:
-                            widget.config.login != null &&
-                            !loading &&
-                            !hasSettingsSaveError &&
-                            acceptsSettingsChanges,
-                        onChanged: (s) {
-                          username = s;
-                        },
-                        autofillHints: const [AutofillHints.username],
-                      ).paddingBottom(16),
-                    if (widget.config.cookieFields == null)
-                      TextField(
-                        decoration: InputDecoration(
-                          labelText: "Password".tl,
-                          border: const OutlineInputBorder(),
-                        ),
-                        obscureText: true,
-                        enabled:
-                            widget.config.login != null &&
-                            !loading &&
-                            !hasSettingsSaveError &&
-                            acceptsSettingsChanges,
-                        onChanged: (s) {
-                          password = s;
-                        },
-                        onSubmitted: (s) => login(),
-                        autofillHints: const [AutofillHints.password],
-                      ).paddingBottom(16),
-                    for (var field in widget.config.cookieFields ?? <String>[])
-                      TextField(
-                        decoration: InputDecoration(
-                          labelText: field,
-                          border: const OutlineInputBorder(),
-                        ),
-                        obscureText: true,
-                        enabled:
-                            widget.config.validateCookies != null &&
-                            !loading &&
-                            !hasSettingsSaveError &&
-                            acceptsSettingsChanges,
-                        onChanged: (s) {
-                          _cookies[field] = s;
-                        },
-                      ).paddingBottom(16),
-                    if (widget.config.login == null &&
-                        widget.config.cookieFields == null)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.error_outline),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text("Login with password is disabled".tl),
+    return protectSettings(
+      Scaffold(
+        appBar: _sourceAppbar(context, 'Login'.tl),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: AutofillGroup(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text("Login".tl, style: const TextStyle(fontSize: 24)),
+                      const SizedBox(height: 32),
+                      if (widget.config.cookieFields == null)
+                        TextField(
+                          decoration: InputDecoration(
+                            labelText: "Username".tl,
+                            border: const OutlineInputBorder(),
                           ),
-                        ],
-                      )
-                    else
-                      FilledButton(
-                        onPressed:
-                            loading ||
-                                hasSettingsSaveError ||
-                                !acceptsSettingsChanges
-                            ? null
-                            : login,
-                        child: Text("Continue".tl),
-                      ),
-                    const SizedBox(height: 24),
-                    if (_loginError != null)
-                      Text(
-                        _loginError!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    settingsSaveStatus,
-                    if (widget.config.loginWebsite != null)
-                      TextButton(
-                        onPressed:
-                            loading ||
-                                hasSettingsSaveError ||
-                                !acceptsSettingsChanges
-                            ? null
-                            : () {
-                                unawaited(loginWithWebview());
-                              },
-                        child: Text("Login with webview".tl),
-                      ),
-                    const SizedBox(height: 8),
-                    if (widget.config.registerWebsite != null)
-                      TextButton(
-                        onPressed: () =>
-                            launchUrlString(widget.config.registerWebsite!),
-                        child: Row(
+                          enabled:
+                              widget.config.login != null &&
+                              !loading &&
+                              !hasSettingsSaveError &&
+                              acceptsSettingsChanges,
+                          onChanged: (s) {
+                            username = s;
+                          },
+                          autofillHints: const [AutofillHints.username],
+                        ).paddingBottom(16),
+                      if (widget.config.cookieFields == null)
+                        TextField(
+                          decoration: InputDecoration(
+                            labelText: "Password".tl,
+                            border: const OutlineInputBorder(),
+                          ),
+                          obscureText: true,
+                          enabled:
+                              widget.config.login != null &&
+                              !loading &&
+                              !hasSettingsSaveError &&
+                              acceptsSettingsChanges,
+                          onChanged: (s) {
+                            password = s;
+                          },
+                          onSubmitted: (s) => login(),
+                          autofillHints: const [AutofillHints.password],
+                        ).paddingBottom(16),
+                      for (var field
+                          in widget.config.cookieFields ?? <String>[])
+                        TextField(
+                          decoration: InputDecoration(
+                            labelText: field,
+                            border: const OutlineInputBorder(),
+                          ),
+                          obscureText: true,
+                          enabled:
+                              widget.config.validateCookies != null &&
+                              !loading &&
+                              !hasSettingsSaveError &&
+                              acceptsSettingsChanges,
+                          onChanged: (s) {
+                            _cookies[field] = s;
+                          },
+                        ).paddingBottom(16),
+                      if (widget.config.login == null &&
+                          widget.config.cookieFields == null)
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.link),
+                            const Icon(Icons.error_outline),
                             const SizedBox(width: 8),
-                            Flexible(child: Text("Create Account".tl)),
+                            Flexible(
+                              child: Text("Login with password is disabled".tl),
+                            ),
                           ],
+                        )
+                      else
+                        FilledButton(
+                          onPressed:
+                              loading ||
+                                  hasSettingsSaveError ||
+                                  !acceptsSettingsChanges
+                              ? null
+                              : login,
+                          child: Text("Continue".tl),
                         ),
-                      ),
-                  ],
+                      const SizedBox(height: 24),
+                      if (_loginError != null)
+                        Text(
+                          _loginError!,
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      settingsSaveStatus,
+                      if (widget.config.loginWebsite != null)
+                        TextButton(
+                          onPressed:
+                              loading ||
+                                  hasSettingsSaveError ||
+                                  !acceptsSettingsChanges
+                              ? null
+                              : () {
+                                  unawaited(loginWithWebview());
+                                },
+                          child: Text("Login with webview".tl),
+                        ),
+                      const SizedBox(height: 8),
+                      if (widget.config.registerWebsite != null)
+                        TextButton(
+                          onPressed: () =>
+                              launchUrlString(widget.config.registerWebsite!),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.link),
+                              const SizedBox(width: 8),
+                              Flexible(child: Text("Create Account".tl)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -384,48 +387,50 @@ class _SourceWebLoginPageState extends SettingsSaveState<_SourceWebLoginPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      if (savingSettings || hasSettingsSaveError || _error != null)
-        Material(
-          child: SafeArea(
-            bottom: false,
-            child: Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                settingsSaveStatus,
-                if (_error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(_error!),
-                  ),
-              ],
+  Widget build(BuildContext context) => protectSettings(
+    Column(
+      children: [
+        if (savingSettings || hasSettingsSaveError || _error != null)
+          Material(
+            child: SafeArea(
+              bottom: false,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  settingsSaveStatus,
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(_error!),
+                    ),
+                ],
+              ),
             ),
           ),
-        ),
-      Expanded(
-        child: App.isLinux
-            ? Scaffold(
-                appBar: Appbar(title: Text('Login with webview'.tl)),
-                body: Center(child: Text('Login with webview'.tl)),
-              )
-            : AbsorbPointer(
-                absorbing: savingSettings || hasSettingsSaveError,
-                child: AppWebview(
-                  initialUrl: widget.source.account!.loginWebsite!,
-                  onNavigation: (value, controller) {
-                    url = value;
-                    _validateEmbedded(controller);
-                    return false;
-                  },
-                  onTitleChange: (value, controller) {
-                    title = value;
-                    _validateEmbedded(controller);
-                  },
+        Expanded(
+          child: App.isLinux
+              ? Scaffold(
+                  appBar: Appbar(title: Text('Login with webview'.tl)),
+                  body: Center(child: Text('Login with webview'.tl)),
+                )
+              : AbsorbPointer(
+                  absorbing: savingSettings || hasSettingsSaveError,
+                  child: AppWebview(
+                    initialUrl: widget.source.account!.loginWebsite!,
+                    onNavigation: (value, controller) {
+                      url = value;
+                      _validateEmbedded(controller);
+                      return false;
+                    },
+                    onTitleChange: (value, controller) {
+                      title = value;
+                      _validateEmbedded(controller);
+                    },
+                  ),
                 ),
-              ),
-      ),
-    ],
+        ),
+      ],
+    ),
   );
 
   @override

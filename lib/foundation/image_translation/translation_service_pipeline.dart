@@ -334,7 +334,13 @@ extension ImageTranslationServicePipeline on ImageTranslationService {
       }
       _failures.remove(renderKey);
     }
-    var existing = _queue.where((t) => t.cacheKey == cacheKey).firstOrNull;
+    var existing = _queue
+        .where(
+          (t) =>
+              ImageTranslationService.renderedKey(t.cacheKey, t.config.mode) ==
+              renderKey,
+        )
+        .firstOrNull;
     if (existing != null) {
       existing.listeners.add(onTranslated);
       return;

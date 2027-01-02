@@ -15,16 +15,16 @@ var
 begin
   if CurStep = ssInstall then
   begin
-    OldVersionPath := 'C:\Program Files (x86)\Venera';
+    OldVersionPath := ExpandConstant('{commonpf32}\Venera');
     if DirExists(OldVersionPath) and not DirExists(OldVersionPath + '\UserData') then
     begin
       DelTree(OldVersionPath, True, True, True);
-      ShortcutPath := GetEnv('USERPROFILE') + '\Desktop\Venera.lnk';
+      ShortcutPath := ExpandConstant('{userdesktop}\Venera.lnk');
       if FileExists(ShortcutPath) then
       begin
         DeleteFile(ShortcutPath);
       end;
-      ShortcutPath := 'C:\Users\Public\Desktop\Venera.lnk';
+      ShortcutPath := ExpandConstant('{commondesktop}\Venera.lnk');
       if FileExists(ShortcutPath) then
       begin
         DeleteFile(ShortcutPath);
@@ -73,8 +73,8 @@ Source: "{#RootPath}\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flag
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"
-Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent shellexec runasoriginaluser

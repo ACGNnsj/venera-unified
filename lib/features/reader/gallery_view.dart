@@ -12,7 +12,9 @@ import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/context.dart';
+import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/foundation/image_translation/translation_models.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 
 import 'gallery_data.dart';
@@ -179,10 +181,21 @@ class GalleryModeState extends State<ReaderGalleryView>
     _lastTurnIndex = page;
     widget.onViewportChanged(this, true);
     ImageTranslationService.instance.addListener(_onTranslationChanged);
+    TranslationModelStore.instance.addListener(_onTranslationChanged);
+    appdata.settings.addListener(_onSettingsChanged);
     Future.microtask(() {
       if (mounted) widget.onReady();
     });
     super.initState();
+  }
+
+  late bool _upscaleEnabled = ReaderImageProvider.currentUpscaleEnabled;
+
+  void _onSettingsChanged() {
+    final enabled = ReaderImageProvider.currentUpscaleEnabled;
+    if (enabled == _upscaleEnabled) return;
+    _upscaleEnabled = enabled;
+    _onTranslationChanged();
   }
 
   void _onTranslationChanged() {
@@ -246,6 +259,8 @@ class GalleryModeState extends State<ReaderGalleryView>
   void dispose() {
     _disposed = true;
     ImageTranslationService.instance.removeListener(_onTranslationChanged);
+    TranslationModelStore.instance.removeListener(_onTranslationChanged);
+    appdata.settings.removeListener(_onSettingsChanged);
     _removePrecacheResumeListener?.call();
     _longPressController = null;
     widget.onViewportChanged(this, false);

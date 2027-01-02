@@ -20,29 +20,33 @@
 
 std::unique_ptr<flutter::EventSink<flutter::EncodableValue>>&& mouseEvents = nullptr;
 
-char* wideCharToMultiByte(wchar_t* pWCStrKey)
+std::string wideCharToMultiByte(wchar_t* pWCStrKey)
 {
-    size_t pSize = WideCharToMultiByte(CP_OEMCP, 0, pWCStrKey, wcslen(pWCStrKey), NULL, 0, NULL, NULL);
-    char* pCStrKey = new char[pSize + 1];
-    WideCharToMultiByte(CP_OEMCP, 0, pWCStrKey, wcslen(pWCStrKey), pCStrKey, pSize, NULL, NULL);
-    pCStrKey[pSize] = '\0';
+    int pSize = WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, -1, NULL, 0, NULL, NULL);
+    std::string result;
+    if (pSize > 1) {
+        result.resize(static_cast<size_t>(pSize - 1));
+        WideCharToMultiByte(CP_UTF8, 0, pWCStrKey, -1, result.data(), pSize, NULL, NULL);
+    }
     GlobalFree(pWCStrKey);
-    return pCStrKey;
+    return result;
 }
 
-char* getProxy() {
-    _WINHTTP_CURRENT_USER_IE_PROXY_CONFIG net;
-    WinHttpGetIEProxyConfigForCurrentUser(&net);
+std::optional<std::string> getProxy() {
+    _WINHTTP_CURRENT_USER_IE_PROXY_CONFIG net{};
+    if (!WinHttpGetIEProxyConfigForCurrentUser(&net)) {
+        return std::nullopt;
+    }
+    if (net.lpszAutoConfigUrl != nullptr) {
+        GlobalFree(net.lpszAutoConfigUrl);
+    }
+    if (net.lpszProxyBypass != nullptr) {
+        GlobalFree(net.lpszProxyBypass);
+    }
     if (net.lpszProxy == nullptr) {
-        GlobalFree(net.lpszAutoConfigUrl);
-        GlobalFree(net.lpszProxyBypass);
-        return nullptr;
+        return std::nullopt;
     }
-    else {
-        GlobalFree(net.lpszAutoConfigUrl);
-        GlobalFree(net.lpszProxyBypass);
-        return wideCharToMultiByte(net.lpszProxy);
-    }
+    return wideCharToMultiByte(net.lpszProxy);
 }
 
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
@@ -89,13 +93,11 @@ bool FlutterWindow::OnCreate() {
     [this](const flutter::MethodCall<>& call,const std::unique_ptr<flutter::MethodResult<>>& result) {
       if(call.method_name() == "getProxy"){
         const auto res = getProxy();
-        if (res != nullptr){
-          std::string s = res;
-          result->Success(s);
-          }
-        else
+        if (res.has_value()){
+          result->Success(*res);
+        } else {
           result->Success(flutter::EncodableValue("No Proxy"));
-        delete(res);
+        }
         return;
       }
       else if (call.method_name() == "startHeartbeat") {
@@ -181,15 +183,19 @@ bool FlutterWindow::OnCreate() {
           if (OpenClipboard(NULL))
           {
               EmptyClipboard();
-              SetClipboardData(CF_BITMAP, bitmap);
+              if (SetClipboardData(CF_BITMAP, bitmap) == NULL) {
+                  DeleteObject(bitmap);
+                  CloseClipboard();
+                  result->Error("clipboard_error", "Failed to set clipboard data");
+                  return;
+              }
               CloseClipboard();
               result->Success();
           }
           else {
-              result->Error("Failed to open clipboard");
+              DeleteObject(bitmap);
+              result->Error("clipboard_error", "Failed to open clipboard");
           }
-
-          DeleteObject(bitmap);
       }
   });
 
@@ -254,7 +260,9 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
 
     switch (message) {
       case WM_FONTCHANGE:
-          flutter_controller_->engine()->ReloadSystemFonts();
+          if (flutter_controller_ && flutter_controller_->engine()) {
+              flutter_controller_->engine()->ReloadSystemFonts();
+          }
           break;
     }
 
