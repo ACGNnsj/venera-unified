@@ -67,6 +67,7 @@ void main() {
             if (!headers.isCompleted) {
               headers.completeError(StateError('aborted'));
             }
+            if (!body.isClosed) unawaited(body.close());
             if (!finished.isCompleted) finished.complete();
           },
         ),
@@ -84,7 +85,6 @@ void main() {
       );
       await request.done;
       expect(cancels, 1);
-      await body.close();
     },
   );
 
@@ -109,6 +109,7 @@ void main() {
           finished: finished.future,
           cancel: () async {
             cancels++;
+            if (!body.isClosed) unawaited(body.close());
             if (!finished.isCompleted) finished.complete();
           },
         ),
@@ -128,7 +129,6 @@ void main() {
       );
       await request.done;
       expect(cancels, 1);
-      await body.close();
     },
   );
 }

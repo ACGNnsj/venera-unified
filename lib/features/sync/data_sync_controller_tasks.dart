@@ -157,14 +157,14 @@ extension _DataSyncControllerTasks on DataSyncController {
         configurationChange: saveConfiguration,
         previousConfiguration: previousConfiguration,
       );
+      if (_exitTransfersCancelled) {
+        return const Res.error('Sync service is preparing to exit');
+      }
       if (_content != null) {
         await _trackRecoveryIo(
           'prepare synchronized content',
           () => _content.prepare(operation, automatic: automatic),
         );
-      }
-      if (_exitTransfersCancelled) {
-        return const Res.error('Sync service is preparing to exit');
       }
       _ownedOperation = operation;
       _syncPreferences.pendingOperation = operation.toJson();
