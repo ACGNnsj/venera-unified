@@ -13,15 +13,17 @@ import 'package:venera_unified/network/request_scope.dart';
 ApplicationUpdateService createApplicationUpdates() => ApplicationUpdateService(
   // Public release metadata needs network preferences, not application cookies
   // or an interactive Cloudflare interceptor.
-  createClient: () => Dio(
-    BaseOptions(
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 30),
-      sendTimeout: const Duration(seconds: 30),
-    ),
-  )..httpClientAdapter = RHttpAdapter(
-    requestTimeout: const Duration(seconds: 30),
-  ),
+  createClient: () =>
+      Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 30),
+            sendTimeout: const Duration(seconds: 30),
+          ),
+        )
+        ..httpClientAdapter = RHttpAdapter(
+          requestTimeout: const Duration(seconds: 30),
+        ),
   currentVersion: () => App.version,
   enabled: AppProfile.current.applicationUpdatesEnabled,
   forHarmonyOS: App.isHarmonyOS,

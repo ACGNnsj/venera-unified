@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/foundation/sync_configuration.dart';
+
 import '../../support/data_sync_fixture.dart';
 
 void main() {
@@ -45,42 +46,39 @@ void main() {
     },
   );
 
-  test(
-    'accepted configuration can complete its required transfer behind exit barrier',
-    () async {
-      final upload = Completer<Res<bool>>();
-      var uploads = 0;
-      final f = SyncTestFixture();
-      addTearDown(f.disposeController);
-      f.transfer.onUpload = () {
-        uploads++;
-        return uploads == 1 ? upload.future : Future.value(const Res(true));
-      };
-      final first = f.controller.uploadData();
-      final configuration = f.controller.configure(
-        config: ['https://new.example/dav', 'u', 'p'],
-        excludedFields: '',
-        syncMode: DataSyncMode.scheduled,
-        minutes: 30,
-        initialUpload: true,
-      );
-      final preparing = f.controller.prepareForExit();
-      final rejected = await f.controller.configure(
-        config: [],
-        excludedFields: '',
-        syncMode: DataSyncMode.manual,
-        minutes: 30,
-        initialUpload: false,
-      );
-      expect(rejected.error, isTrue);
-      upload.complete(const Res(true));
-      await first;
-      expect((await configuration).success, isTrue);
-      final release = await preparing;
-      expect(uploads, 2);
-      release();
-    },
-  );
+  test('accepted configuration can complete its required transfer behind exit barrier', () async {
+    final upload = Completer<Res<bool>>();
+    var uploads = 0;
+    final f = SyncTestFixture();
+    addTearDown(f.disposeController);
+    f.transfer.onUpload = () {
+      uploads++;
+      return uploads == 1 ? upload.future : Future.value(const Res(true));
+    };
+    final first = f.controller.uploadData();
+    final configuration = f.controller.configure(
+      config: ['https://new.example/dav', 'u', 'p'],
+      excludedFields: '',
+      syncMode: DataSyncMode.scheduled,
+      minutes: 30,
+      initialUpload: true,
+    );
+    final preparing = f.controller.prepareForExit();
+    final rejected = await f.controller.configure(
+      config: [],
+      excludedFields: '',
+      syncMode: DataSyncMode.manual,
+      minutes: 30,
+      initialUpload: false,
+    );
+    expect(rejected.error, isTrue);
+    upload.complete(const Res(true));
+    await first;
+    expect((await configuration).success, isTrue);
+    final release = await preparing;
+    expect(uploads, 2);
+    release();
+  });
 
   test(
     'failed exit persistence releases admissions so preparation can retry',
