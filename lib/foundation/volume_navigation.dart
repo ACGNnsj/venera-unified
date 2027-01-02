@@ -418,12 +418,13 @@ class _VolumeNavigation with WidgetsBindingObserver {
     _retryAttempts += 1;
     _retryTimer = Timer(_syncRetryDelay, () {
       _retryTimer = null;
+      if (_scopes.isEmpty) return;
       _enqueueSync();
     });
   }
 
   void refresh() {
-    _retryAttempts = 0;
+    _cancelRetry();
     _enqueueSync();
   }
 
