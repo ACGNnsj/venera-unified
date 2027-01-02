@@ -165,6 +165,13 @@ extension _DataSyncControllerTasks on DataSyncController {
           'prepare synchronized content',
           () => _content.prepare(operation, automatic: automatic),
         );
+        if (_exitTransfersCancelled) {
+          await _trackRecoveryIo(
+            'acknowledge cancelled synchronized content',
+            () => _content.acknowledge(operation.id),
+          );
+          return const Res.error('Sync service is preparing to exit');
+        }
       }
       _ownedOperation = operation;
       _syncPreferences.pendingOperation = operation.toJson();

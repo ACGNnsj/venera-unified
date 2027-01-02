@@ -544,7 +544,7 @@ Future<RHttpStreamCall> _startNativeCall(
           final buffer = BytesBuilder(copy: false);
           while (await activeInput.moveNext()) {
             buffer.add(activeInput.current);
-            if (buffer.length >= 1024 * 1024) {
+            if (buffer.length >= 64 * 1024) {
               await activeSender.add(data: buffer.takeBytes());
             }
           }
