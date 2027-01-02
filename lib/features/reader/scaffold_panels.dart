@@ -105,11 +105,14 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
   Widget buildTop({double blur = 15}) {
     final showComments = shouldShowChapterComments();
     final inputs = (
+      widget.data.comicId,
+      widget.data.sourceKey,
       widget.data.title,
       widget.data.chapterTitle,
       showComments,
       widget.imageWork,
       widget.onDiagnostics != null,
+      widget.onTranslatePage != null,
       widget.subtitleControls?.key,
       appLocale,
       blur,
@@ -166,7 +169,7 @@ extension _ReaderScaffoldPanels on ReaderScaffoldState {
           Tooltip(
             message: "Translate page".tl,
             child: IconButton(
-              icon: const Icon(Icons.translate),
+              icon: const Icon(Icons.document_scanner_outlined),
               onPressed: () => unawaited(widget.onTranslatePage!(context)),
             ),
           ),

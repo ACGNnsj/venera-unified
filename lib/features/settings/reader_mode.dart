@@ -147,34 +147,41 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
     final cid = widget.comicId;
     final source = widget.sourceKey;
     if (cid == null || source == null) {
-      return Column(
-        children: [
-          settingsSaveStatus,
-          SwitchListTile(
-            title: Text('Choose reading mode automatically'.tl),
-            subtitle: Text(
-              'Recognize paged and long-strip comics from image proportions.'
-                  .tl,
+      return protectSettings(
+        Column(
+          children: [
+            settingsSaveStatus,
+            SwitchListTile(
+              title: Text('Choose reading mode automatically'.tl),
+              subtitle: Text(
+                'Recognize paged and long-strip comics from image proportions.'
+                    .tl,
+              ),
+              value: auto,
+              onChanged:
+                  savingSettings ||
+                      hasSettingsSaveError ||
+                      !acceptsSettingsChanges
+                  ? null
+                  : (value) =>
+                        _setPreference(ReaderPreferences.autoReaderMode, value),
             ),
-            value: auto,
-            onChanged: (value) =>
-                _setPreference(ReaderPreferences.autoReaderMode, value),
-          ),
-          if (auto) ...[
-            _preference('Paged comics', ReaderPreferences.pagedReaderMode),
+            if (auto) ...[
+              _preference('Paged comics', ReaderPreferences.pagedReaderMode),
+              _preference(
+                'Long-strip comics',
+                ReaderPreferences.longStripReaderMode,
+              ),
+            ],
             _preference(
-              'Long-strip comics',
-              ReaderPreferences.longStripReaderMode,
+              auto ? 'When layout is unknown' : 'Default reading mode',
+              ReaderPreferences.readerMode,
+              description: auto
+                  ? 'Used when there are too few images or their proportions are mixed.'
+                  : null,
             ),
           ],
-          _preference(
-            auto ? 'When layout is unknown' : 'Default reading mode',
-            ReaderPreferences.readerMode,
-            description: auto
-                ? 'Used when there are too few images or their proportions are mixed.'
-                : null,
-          ),
-        ],
+        ),
       );
     }
 
@@ -188,98 +195,100 @@ class _ReaderModeSettingsState extends SettingsSaveState<ReaderModeSettings> {
       ComicLayout.longStrip => 'Long-strip comic'.tl,
       ComicLayout.unknown => 'Not identified'.tl,
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        settingsSaveStatus,
-        ListTile(
-          title: Text('Reading mode for this comic'.tl),
-          subtitle: Text(
-            [
-              override == null
-                  ? 'Follow default'.tl
-                  : readerModeLabels[override] ?? override,
-              'Currently using: @mode'.tlParams({
-                'mode': readerModeLabels[current] ?? current,
-              }),
-            ].join('\n'),
-          ),
-          trailing: const Icon(Icons.expand_more),
-          onTap: () => _chooseMode(
-            title: 'Reading mode for this comic'.tl,
-            value: override ?? 'default',
-            allowDefault: true,
-            onSelected: (value) => saveSetting(
-              (cid, source, 'readerMode'),
-              () => appdata.updateSettings((draft) {
-                draft.setComicReaderModeOverride(
-                  cid,
-                  source,
-                  value == 'default' ? null : value,
-                );
-              }),
-              onSaved: () => widget.onChanged?.call(),
-              isCurrent: () =>
-                  cid == widget.comicId && source == widget.sourceKey,
-            ),
-          ),
-        ),
-        if (auto) ...[
+    return protectSettings(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          settingsSaveStatus,
           ListTile(
-            leading: Icon(switch (layout) {
-              ComicLayout.paged => Icons.auto_stories_outlined,
-              ComicLayout.longStrip => Icons.view_day_outlined,
-              ComicLayout.unknown => Icons.aspect_ratio,
-            }),
-            title: Text(
-              detecting ? 'Identifying comic layout…'.tl : layoutLabel,
-            ),
+            title: Text('Reading mode for this comic'.tl),
             subtitle: Text(
-              (override != null
-                      ? 'Your choice for this comic takes priority.'
-                      : layout == ComicLayout.unknown
-                      ? 'Not enough consistent image proportions to identify the layout.'
-                      : 'Recognized from image proportions. Your reading preference applies automatically.')
-                  .tl,
+              [
+                override == null
+                    ? 'Follow default'.tl
+                    : readerModeLabels[override] ?? override,
+                'Currently using: @mode'.tlParams({
+                  'mode': readerModeLabels[current] ?? current,
+                }),
+              ].join('\n'),
             ),
-          ),
-          if (widget.onDetect != null)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: TextButton(
-                  onPressed: detecting
-                      ? null
-                      : () async {
-                          setState(() => _detecting = true);
-                          try {
-                            await widget.onDetect!();
-                          } catch (error, stack) {
-                            Log.error('Layout detection', error, stack);
-                            if (context.mounted) {
-                              context.showMessage(message: error.toString());
-                            }
-                          } finally {
-                            if (mounted) setState(() => _detecting = false);
-                          }
-                        },
-                  child: Text('Identify again from this chapter'.tl),
-                ),
+            trailing: const Icon(Icons.expand_more),
+            onTap: () => _chooseMode(
+              title: 'Reading mode for this comic'.tl,
+              value: override ?? 'default',
+              allowDefault: true,
+              onSelected: (value) => saveSetting(
+                (cid, source, 'readerMode'),
+                () => appdata.updateSettings((draft) {
+                  draft.setComicReaderModeOverride(
+                    cid,
+                    source,
+                    value == 'default' ? null : value,
+                  );
+                }),
+                onSaved: () => widget.onChanged?.call(),
+                isCurrent: () =>
+                    cid == widget.comicId && source == widget.sourceKey,
               ),
             ),
-        ],
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Text(
-            'This selection only affects this comic. Change default preferences in Settings → Reader.'
-                .tl,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+          if (auto) ...[
+            ListTile(
+              leading: Icon(switch (layout) {
+                ComicLayout.paged => Icons.auto_stories_outlined,
+                ComicLayout.longStrip => Icons.view_day_outlined,
+                ComicLayout.unknown => Icons.aspect_ratio,
+              }),
+              title: Text(
+                detecting ? 'Identifying comic layout…'.tl : layoutLabel,
+              ),
+              subtitle: Text(
+                (override != null
+                        ? 'Your choice for this comic takes priority.'
+                        : layout == ComicLayout.unknown
+                        ? 'Not enough consistent image proportions to identify the layout.'
+                        : 'Recognized from image proportions. Your reading preference applies automatically.')
+                    .tl,
+              ),
+            ),
+            if (widget.onDetect != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: TextButton(
+                    onPressed: detecting
+                        ? null
+                        : () async {
+                            setState(() => _detecting = true);
+                            try {
+                              await widget.onDetect!();
+                            } catch (error, stack) {
+                              Log.error('Layout detection', error, stack);
+                              if (context.mounted) {
+                                context.showMessage(message: error.toString());
+                              }
+                            } finally {
+                              if (mounted) setState(() => _detecting = false);
+                            }
+                          },
+                    child: Text('Identify again from this chapter'.tl),
+                  ),
+                ),
+              ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Text(
+              'This selection only affects this comic. Change default preferences in Settings → Reader.'
+                  .tl,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

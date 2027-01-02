@@ -142,11 +142,15 @@ class ImageTranslationService with ChangeNotifier {
     var renderKey = renderedKey(cacheKey, mode);
     if (_completed.contains(renderKey)) return PageTranslationStatus.translated;
     if (_noContent.contains(cacheKey)) return PageTranslationStatus.noContent;
-    if (_active.any((t) => t.cacheKey == cacheKey)) {
+    if (_active.any(
+      (t) => renderedKey(t.cacheKey, t.config.mode) == renderKey,
+    )) {
       return PageTranslationStatus.translating;
     }
     if (_failures.containsKey(renderKey)) return PageTranslationStatus.failed;
-    if (_queue.any((t) => t.cacheKey == cacheKey)) {
+    if (_queue.any(
+      (t) => renderedKey(t.cacheKey, t.config.mode) == renderKey,
+    )) {
       return PageTranslationStatus.translating;
     }
     return PageTranslationStatus.idle;

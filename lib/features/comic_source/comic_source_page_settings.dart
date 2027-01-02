@@ -184,30 +184,34 @@ class _SourceSettingInputState extends SettingsSaveState<_SourceSettingInput> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    scrollable: true,
-    content: Semantics(
-      label: widget.title,
-      child: TextField(
-        controller: input,
-        autofocus: true,
-        enabled:
-            acceptsSettingsChanges && !savingSettings && !hasSettingsSaveError,
-        decoration: InputDecoration(errorText: error),
-        onSubmitted: (_) => save(),
+  Widget build(BuildContext context) => protectSettings(
+    AlertDialog(
+      title: Text(widget.title),
+      scrollable: true,
+      content: Semantics(
+        label: widget.title,
+        child: TextField(
+          controller: input,
+          autofocus: true,
+          enabled:
+              acceptsSettingsChanges &&
+              !savingSettings &&
+              !hasSettingsSaveError,
+          decoration: InputDecoration(errorText: error),
+          onSubmitted: (_) => save(),
+        ),
       ),
+      actions: [
+        settingsSaveStatus,
+        TextButton(onPressed: leaveSettings, child: Text('Cancel'.tl)),
+        FilledButton(
+          onPressed:
+              acceptsSettingsChanges && !savingSettings && !hasSettingsSaveError
+              ? save
+              : null,
+          child: Text('Save'.tl),
+        ),
+      ],
     ),
-    actions: [
-      settingsSaveStatus,
-      TextButton(onPressed: leaveSettings, child: Text('Cancel'.tl)),
-      FilledButton(
-        onPressed:
-            acceptsSettingsChanges && !savingSettings && !hasSettingsSaveError
-            ? save
-            : null,
-        child: Text('Save'.tl),
-      ),
-    ],
   );
 }

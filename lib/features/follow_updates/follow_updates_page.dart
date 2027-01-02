@@ -143,68 +143,72 @@ class _FollowUpdatesWidgetState extends SettingsSaveState<FollowUpdatesWidget> {
   @override
   Widget build(BuildContext context) {
     return SliverToBoxAdapter(
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant,
-            width: 0.6,
+      child: protectSettings(
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant,
+              width: 0.6,
+            ),
+            borderRadius: BorderRadius.circular(8),
           ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: ClickInkWell(
-          borderRadius: BorderRadius.circular(8),
-          onTap: () {
-            context.to(() => FollowUpdatesPage());
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                height: 56,
-                child: Row(
-                  children: [
-                    Center(child: Text('Follow Updates'.tl, style: ts.s18)),
-                    if (_count > 0)
-                      Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '@c updates'.tlParams({'c': _count}),
-                          style: ts.s12,
-                        ),
-                      ),
-                    const Spacer(),
-                    settingsSaveStatus,
-                    const Icon(Icons.arrow_right),
-                  ],
-                ),
-              ).paddingHorizontal(16),
-              if (widget.showThumbnails && previewComics.isNotEmpty)
+          child: ClickInkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              context.to(() => FollowUpdatesPage());
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 SizedBox(
-                  height: 136,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: previewComics.length,
-                    itemBuilder: (context, index) {
-                      final comic = previewComics[index];
-                      final heroID = _heroIds.forComic(comic);
-                      return SimpleComicTile(
-                        comic: comic,
-                        heroID: heroID,
-                      ).paddingHorizontal(8).paddingVertical(2);
-                    },
+                  height: 56,
+                  child: Row(
+                    children: [
+                      Center(child: Text('Follow Updates'.tl, style: ts.s18)),
+                      if (_count > 0)
+                        Container(
+                          margin: const EdgeInsets.symmetric(horizontal: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .primaryContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '@c updates'.tlParams({'c': _count}),
+                            style: ts.s12,
+                          ),
+                        ),
+                      const Spacer(),
+                      settingsSaveStatus,
+                      const Icon(Icons.arrow_right),
+                    ],
                   ),
-                ).paddingHorizontal(8).paddingBottom(16),
-            ],
+                ).paddingHorizontal(16),
+                if (widget.showThumbnails && previewComics.isNotEmpty)
+                  SizedBox(
+                    height: 136,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: previewComics.length,
+                      itemBuilder: (context, index) {
+                        final comic = previewComics[index];
+                        final heroID = _heroIds.forComic(comic);
+                        return SimpleComicTile(
+                          comic: comic,
+                          heroID: heroID,
+                        ).paddingHorizontal(8).paddingVertical(2);
+                      },
+                    ),
+                  ).paddingHorizontal(8).paddingBottom(16),
+              ],
+            ),
           ),
         ),
       ),
