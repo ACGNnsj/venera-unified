@@ -7,17 +7,8 @@ import 'package:venera_unified/features/comic_source/comic_source.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/res.dart';
 
-Comic _comic(String id) => Comic(
-  'Comic $id',
-  '',
-  id,
-  null,
-  const [],
-  '',
-  'test_source',
-  null,
-  null,
-);
+Comic _comic(String id) =>
+    Comic('Comic $id', '', id, null, const [], '', 'test_source', null, null);
 
 ComicSource _sourceWithLoader(LoadRecommendationsFunc? loader) => ComicSource(
   'Test Source',

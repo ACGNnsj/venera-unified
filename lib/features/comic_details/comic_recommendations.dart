@@ -85,10 +85,7 @@ class _ComicRecommendationsState extends State<ComicRecommendations> {
         return SliverToBoxAdapter(
           child: ListTile(
             title: Text('Related'.tl),
-            trailing: OutlinedButton(
-              onPressed: _load,
-              child: Text('Retry'.tl),
-            ),
+            trailing: OutlinedButton(onPressed: _load, child: Text('Retry'.tl)),
           ),
         );
       }
