@@ -14,6 +14,7 @@ void main() {
       'moveFavoriteAfterRead': 'none',
       'quickFavorite': null,
       'onClickFavorite': 'viewDetail',
+      'favoriteOpenDetails': false,
       'readLaterFolder': null,
       'followUpdatesFolder': null,
     };
