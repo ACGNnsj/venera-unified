@@ -58,7 +58,8 @@ void main() {
 
       (tester.state(find.byType(WindowFrame)) as WindowListener)
           .onWindowClose();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
 
       expect(exits, 1);
       expect(stages, [
@@ -81,6 +82,7 @@ void main() {
       var exits = 0;
       var releasedInteractive = 0;
       final stages = <String?>[];
+      final failure = StateError('follow update shutdown failed');
       Future<VoidCallback> prepare() async => () {};
 
       await tester.pumpWidget(
@@ -92,8 +94,7 @@ void main() {
               closeStartupUpdates: () async {},
               prepareInteractive: () async =>
                   () => releasedInteractive++,
-              prepareFollowUpdates: () async =>
-                  throw StateError('follow update shutdown failed'),
+              prepareFollowUpdates: () async => throw failure,
               prepareWebDavLibrary: prepare,
               prepareImports: prepare,
               prepareDownloads: prepare,
@@ -109,8 +110,10 @@ void main() {
 
       (tester.state(find.byType(WindowFrame)) as WindowListener)
           .onWindowClose();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump();
 
+      expect(tester.takeException(), same(failure));
       expect(exits, 0);
       expect(releasedInteractive, 1);
       expect(stages, [
