@@ -177,7 +177,7 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   ),
   const SettingsSearchEntry('Reader brightness', 1, keywords: ['brightness']),
   const SettingsSearchEntry(
-    'E-Ink display refresh',
+    'E-Ink display',
     1,
     keywords: ['e-ink', 'ghosting'],
   ),

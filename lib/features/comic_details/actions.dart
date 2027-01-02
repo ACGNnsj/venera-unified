@@ -1,3 +1,4 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
@@ -322,6 +323,10 @@ abstract mixin class ComicPageActions {
         history: history ?? History.fromModel(model: comic, ep: 0, page: 0),
         author: comic.findAuthor() ?? '',
         tags: comic.plainTags,
+      ),
+      animationsDisabled: readerMotionPreference(
+        comic.id,
+        comic.comicType.sourceKey,
       ),
     );
   }

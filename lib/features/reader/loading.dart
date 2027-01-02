@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 import 'dart:async';
 
 import 'reader_session_scope.dart';
@@ -89,7 +91,22 @@ class _ReaderWithLoadingState
   }
 
   @override
-  Widget buildLoading() => ReaderPreparationFrame(onBack: _requestBack);
+  Widget buildLoading() => ReaderPreparationFrame(
+    onBack: _requestBack,
+    child: Center(
+      child: SizedBox.square(
+        dimension: 32,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          value:
+              AnimationPolicy.disabledOf(context) ||
+                  readerReducesMotion(widget.id, widget.sourceKey)
+              ? .5
+              : null,
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget buildError() {

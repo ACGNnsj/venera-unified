@@ -7,6 +7,7 @@ import 'package:venera_unified/features/local_comics/local.dart';
 import 'package:venera_unified/features/reader/reader.dart';
 import 'package:venera_unified/features/source_migration/source_migration_dialogs.dart';
 import 'package:venera_unified/features/source_migration/source_migration_page.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -61,6 +62,7 @@ Future<T?> openComicReader<T>(
       initialPage: initialPage,
       detailsBuilder: detailsBuilder,
     ),
+    animationsDisabled: readerMotionPreference(id, sourceKey),
   );
 }
 

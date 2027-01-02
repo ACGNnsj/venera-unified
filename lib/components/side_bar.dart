@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -19,12 +21,15 @@ class SideBarRoute<T> extends PopupRoute<T> {
     required this.width,
     this.addBottomPadding = true,
     this.addTopPadding = true,
-    this.transitionDuration = const Duration(milliseconds: 300),
+    Duration transitionDuration = const Duration(milliseconds: 300),
     this.onDispose,
     this.isOwnerActive,
-  });
+    this.animationPolicy,
+  }) : _transitionDuration = transitionDuration;
 
   final Widget widget;
+  final Duration _transitionDuration;
+  final AnimationPolicy? animationPolicy;
 
   final bool showBarrier;
 
@@ -51,7 +56,23 @@ class SideBarRoute<T> extends PopupRoute<T> {
       (isOwnerActive?.call() ?? true);
 
   @override
-  Color? get barrierColor => showBarrier ? Colors.black54 : Colors.transparent;
+  @override
+  void install() {
+    super.install();
+    animationPolicy?.listenable.addListener(changedInternalState);
+  }
+
+  @override
+  void dispose() {
+    animationPolicy?.listenable.removeListener(changedInternalState);
+    super.dispose();
+  }
+
+  @override
+  Color? get barrierColor =>
+      showBarrier && animationPolicy?.animationsDisabled() != true
+      ? Colors.black54
+      : Colors.transparent;
 
   @override
   bool get barrierDismissible => dismissible;
@@ -183,7 +204,16 @@ class SideBarRoute<T> extends PopupRoute<T> {
   }
 
   @override
-  final Duration transitionDuration;
+  Duration get transitionDuration =>
+      animationPolicy?.animationsDisabled() == true
+      ? Duration.zero
+      : _transitionDuration;
+
+  @override
+  bool didPop(T? result) {
+    controller?.reverseDuration = transitionDuration;
+    return super.didPop(result);
+  }
 
   @override
   Widget buildTransitions(
@@ -192,6 +222,7 @@ class SideBarRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (animationPolicy?.animationsDisabled() == true) return child;
     var offset = Tween<Offset>(
       begin: const Offset(1, 0),
       end: const Offset(0, 0),
@@ -236,7 +267,8 @@ Future<T?> showSideBar<T>(
         operation.checkActive();
         if (!isOwnerActive()) throw const SelectionCancelled();
         final sidebar = route = SideBarRoute<T>(
-          widget,
+          InheritedTheme.captureAll(context, widget),
+          animationPolicy: AnimationPolicy.maybeOf(context),
           showBarrier: showBarrier,
           useSurfaceTintColor: useSurfaceTintColor,
           dismissible: dismissible,

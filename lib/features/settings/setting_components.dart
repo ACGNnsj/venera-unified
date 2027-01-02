@@ -1,7 +1,12 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 import 'dart:async';
+
 import 'package:venera_unified/foundation/preferences.dart';
+
 import 'setting_field.dart';
 import 'settings_search_scope.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_reorderable_grid_view/widgets/reorderable_builder.dart';
 import 'package:venera_unified/components/button.dart';
@@ -189,7 +194,11 @@ class _SwitchSettingState extends _SettingState<SwitchSetting, bool> {
       ListTile(
         title: SettingsHighlightedText(text: widget.title),
         subtitle: widget.subtitle == null ? null : Text(widget.subtitle!),
-        trailing: Switch(value: value!, onChanged: change),
+        trailing: Switch(
+          key: AnimationPolicy.disabledOf(context) ? ValueKey(value) : null,
+          value: value!,
+          onChanged: change,
+        ),
       ),
     );
   }
@@ -229,9 +238,9 @@ class _DoubleLineSelectSettingsState
                     builder: (context) {
                       return ContentDialog(
                         title: "Help".tl,
-                        content: Text(
-                          widget.help!,
-                        ).paddingHorizontal(16).fixWidth(double.infinity),
+                        content: Text(widget.help!)
+                            .paddingHorizontal(16)
+                            .fixWidth(double.infinity),
                         actions: [
                           Button.filled(
                             onPressed: context.pop,
@@ -338,9 +347,9 @@ class _EndSelectorSelectSettingState
                     builder: (context) {
                       return ContentDialog(
                         title: "Help".tl,
-                        content: Text(
-                          widget.help!,
-                        ).paddingHorizontal(16).fixWidth(double.infinity),
+                        content: Text(widget.help!)
+                            .paddingHorizontal(16)
+                            .fixWidth(double.infinity),
                         actions: [
                           Button.filled(
                             onPressed: context.pop,
@@ -507,6 +516,9 @@ class _MultiPagesFilterState
     var selected = <String>[];
     showDialog(
       context: context,
+      animationStyle: AnimationPolicy.disabledOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setState) {

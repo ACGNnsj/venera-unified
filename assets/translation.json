@@ -1905,7 +1905,9 @@
     "Could not open VS Code. Opening the built-in editor instead.": "无法打开 VS Code，已使用内置编辑器。",
     "Tap comics to read directly": "点击漫画直接阅读",
     "Scroll interface with volume keys": "音量键滚动界面",
-    "Hold Volume Up to go back": "长按音量上键返回"
+    "Hold Volume Up to go back": "长按音量上键返回",
+    "E-Ink display": "墨水屏显示",
+    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "界面使用灰阶并减少动画。翻页闪屏仅适用于画廊模式。"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3813,7 +3815,9 @@
     "Could not open VS Code. Opening the built-in editor instead.": "無法開啟 VS Code，已使用內建編輯器。",
     "Tap comics to read directly": "點擊漫畫直接閱讀",
     "Scroll interface with volume keys": "音量鍵捲動介面",
-    "Hold Volume Up to go back": "長按音量上鍵返回"
+    "Hold Volume Up to go back": "長按音量上鍵返回",
+    "E-Ink display": "電子紙顯示",
+    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "介面使用灰階並減少動畫。翻頁閃爍僅適用於畫廊模式。"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5721,6 +5725,8 @@
     "Could not open VS Code. Opening the built-in editor instead.": "VS Code를 열 수 없어 내장 편집기를 엽니다.",
     "Tap comics to read directly": "만화 탭하여 바로 읽기",
     "Scroll interface with volume keys": "음량 버튼으로 화면 스크롤",
-    "Hold Volume Up to go back": "음량 높이기 길게 눌러 뒤로가기"
+    "Hold Volume Up to go back": "음량 높이기 길게 눌러 뒤로가기",
+    "E-Ink display": "전자잉크 표시",
+    "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes.": "인터페이스에 그레이스케일을 적용하고 애니메이션을 줄입니다. 페이지 깜빡임은 갤러리 모드에서만 적용됩니다."
   }
 }

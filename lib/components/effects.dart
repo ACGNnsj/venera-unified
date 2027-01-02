@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -24,7 +26,7 @@ class BlurEffect extends StatelessWidget {
         // Keep the child subtree stable when the blur toggles; a disabled
         // filter skips the offscreen saveLayer pass instead of rebuilding
         // the whole ClipRRect -> BackdropFilter hierarchy.
-        enabled: blur > 0,
+        enabled: blur > 0 && !AnimationPolicy.disabledOf(context),
         filter: ui.ImageFilter.blur(
           sigmaX: blur,
           sigmaY: blur,

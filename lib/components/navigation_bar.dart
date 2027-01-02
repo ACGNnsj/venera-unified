@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:collection';
@@ -320,7 +322,9 @@ class NaviPaneState extends State<NaviPane>
   void onRebuild(BuildContext context) {
     if (_windowMinimized) return;
     double target = targetFormContext(context);
-    if (animationTarget == null || _snapOnRestore) {
+    if (animationTarget == null ||
+        _snapOnRestore ||
+        AnimationPolicy.disabledOf(context)) {
       _snapOnRestore = false;
       controller.value = target;
       animationTarget = target;
@@ -645,7 +649,7 @@ class _SideNaviWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: _navAnim(context, const Duration(milliseconds: 180)),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
@@ -688,7 +692,7 @@ class _PaneActionWidget extends StatelessWidget {
         onTap: entry.onTap,
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: _navAnim(context, const Duration(milliseconds: 180)),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           constraints: const BoxConstraints(minHeight: 48),
           child: showTitle
@@ -770,7 +774,7 @@ class _NaviMainViewState extends State<_NaviMainView> {
             context: context,
             removeTop: shouldShowAppBar,
             child: AnimatedSwitcher(
-              duration: fastAnimationDuration,
+              duration: _navAnim(context, fastAnimationDuration),
               layoutBuilder: tv
                   ? _tvPageLayout
                   : AnimatedSwitcher.defaultLayoutBuilder,
@@ -786,3 +790,6 @@ class _NaviMainViewState extends State<_NaviMainView> {
         : view;
   }
 }
+
+Duration _navAnim(BuildContext c, Duration d) =>
+    AnimationPolicy.durationOf(c, d);

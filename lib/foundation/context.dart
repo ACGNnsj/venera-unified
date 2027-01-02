@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'animation_policy.dart';
 import 'app_page_route.dart';
 import 'navigation_admission.dart';
 
@@ -41,18 +42,31 @@ extension Navigation on BuildContext {
     return Navigator.of(this).canPop();
   }
 
-  Future<T?> to<T>(Widget Function() builder) {
+  Future<T?> to<T>(
+    Widget Function() builder, {
+    bool Function()? animationsDisabled,
+  }) {
     if (!NavigationAdmission.allows(this)) return Future.value();
-    return Navigator.of(
-      this,
-    ).push<T>(AppPageRoute(builder: (context) => builder()));
+    final policy = AnimationPolicy.maybeOf(this);
+    return Navigator.of(this).push<T>(
+      AppPageRoute(
+        builder: (context) =>
+            policy?.wrapNavigation(context, builder()) ?? builder(),
+        animationsDisabled: animationsDisabled ?? policy?.animationsDisabled,
+      ),
+    );
   }
 
   Future<void> toReplacement<T>(Widget Function() builder) {
     if (!NavigationAdmission.allows(this)) return Future.value();
-    return Navigator.of(
-      this,
-    ).pushReplacement(AppPageRoute(builder: (context) => builder()));
+    final policy = AnimationPolicy.maybeOf(this);
+    return Navigator.of(this).pushReplacement(
+      AppPageRoute(
+        builder: (context) =>
+            policy?.wrapNavigation(context, builder()) ?? builder(),
+        animationsDisabled: policy?.animationsDisabled,
+      ),
+    );
   }
 
   double get width => MediaQuery.sizeOf(this).width;
