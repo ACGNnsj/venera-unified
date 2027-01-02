@@ -92,9 +92,10 @@ def validate_windows_installer_metadata() -> None:
                 "postinstall",
                 "skipifsilent",
                 "shellexec",
+                "runasoriginaluser",
             }.issubset(flags.group(1).lower().split()):
                 fail(
-                    f"{path} must launch post-install via shellexec and skip launching during silent installation"
+                    f"{path} must launch post-install via shellexec with runasoriginaluser and skip launching during silent installation"
                 )
         if launch_entries != 1:
             fail(f"{path} must contain exactly one post-install app launch entry")

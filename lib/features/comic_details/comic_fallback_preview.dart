@@ -175,6 +175,7 @@ class _ComicFallbackPreviewWidgetState
                     widget.comicId,
                     widget.chapterId,
                     index + 1,
+                    upscaleEnabled: ReaderImageProvider.currentUpscaleEnabled,
                   ),
                   fit: BoxFit.contain,
                   width: double.infinity,

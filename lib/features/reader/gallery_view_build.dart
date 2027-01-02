@@ -25,6 +25,7 @@ extension _GalleryViewBuild on GalleryModeState {
       translationKey: translation.key,
       translationConfig: translation.config,
       translated: translation.translated,
+      upscaleEnabled: ReaderImageProvider.currentUpscaleEnabled,
     );
   }
 

@@ -1,5 +1,8 @@
 import 'package:venera_unified/network/request_scope.dart';
+
 import 'dart:async';
+
+import 'package:venera_unified/features/sync/data_sync_content.dart';
 import 'package:venera_unified/features/sync/data_sync_controller.dart';
 import 'package:venera_unified/features/sync/data_sync_transfer.dart';
 import 'package:venera_unified/features/sync/data_sync_recovery.dart';
@@ -17,6 +20,7 @@ class SyncTestFixture {
     DateTime Function()? now,
     Timer Function(Duration, void Function())? createTimer,
     DataSyncImportRecovery? importRecovery,
+    DataSyncContent? content,
   }) {
     final settings = <String, dynamic>{
       'webdav': ['https://example.com/dav', 'user', 'password'],
@@ -37,6 +41,7 @@ class SyncTestFixture {
       now: now,
       createTimer: createTimer,
       importRecovery: importRecovery,
+      content: content,
     );
   }
 
@@ -57,6 +62,8 @@ class ControlledSyncTransfer implements DataSyncTransfer {
   void Function()? onImported;
   String? uploadOperationId;
   String? downloadOperationId;
+  RequestScope? lastUploadScope;
+  RequestScope? lastDownloadScope;
 
   @override
   Future<void> upload(
@@ -66,6 +73,7 @@ class ControlledSyncTransfer implements DataSyncTransfer {
     String? syncOperationId,
   }) async {
     uploadOperationId = syncOperationId;
+    lastUploadScope = scope;
     final result = await onUpload();
     if (result.error) throw _TransferFailure(result.errorMessage!);
   }
@@ -79,6 +87,7 @@ class ControlledSyncTransfer implements DataSyncTransfer {
     String? syncOperationId,
   }) async {
     downloadOperationId = syncOperationId;
+    lastDownloadScope = scope;
     final result = await onDownload();
     if (result.error) throw _TransferFailure(result.errorMessage!);
     final notify = onImported;

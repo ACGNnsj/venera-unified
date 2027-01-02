@@ -4,16 +4,22 @@ import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
+
 import 'dart:async' show Future;
 import 'dart:ui' show TargetImageSize;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/file_system.dart';
+
 import 'reader_image_processing.dart';
+
 import 'package:venera_unified/network/images.dart';
 import 'package:venera_unified/network/image_stream.dart';
+
 import 'base_image_provider.dart';
 import 'upscale/upscale_gate.dart';
+
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/image_translation/translation_config.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
@@ -37,6 +43,7 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
     this.legacyTranslationKey,
     this.translationConfig,
     this.translated = false,
+    this.upscaleEnabled,
     this.comicTitle = '',
     this.comicCover = '',
     this.chapterTitle = '',
@@ -80,6 +87,14 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
   /// change the provider identity so the reader can swap the image in place
   /// once a background translation completes.
   final bool translated;
+
+  /// Explicit upscale state captured at construction so [key] remains immutable
+  /// and invalidates [ImageCache] when the user toggles upscaling.
+  final bool? upscaleEnabled;
+
+  static bool get currentUpscaleEnabled =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(ReaderPreferences.upscaleEnabled);
 
   final String comicTitle;
   final String comicCover;
@@ -233,12 +248,10 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
         );
       }
     }
-    if (GlobalPreferenceStore(
-      appdata.settings,
-    ).read(ImageProcessingPreferences.enabled)) {
-      var script = GlobalPreferenceStore(
-        appdata.settings,
-      ).read(ImageProcessingPreferences.script);
+    if (GlobalPreferenceStore(appdata.settings)
+        .read(ImageProcessingPreferences.enabled)) {
+      var script = GlobalPreferenceStore(appdata.settings)
+          .read(ImageProcessingPreferences.script);
       if (!script.contains('function processImage')) {
         return imageBytes;
       }
@@ -267,9 +280,7 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
     imageBytes = await upscaleIfEnabled(
       imageBytes,
       cacheKey: 'reader:$cid:$eid:$page:${imageKey.hashCode}',
-      enabled: GlobalPreferenceStore(
-        appdata.settings,
-      ).read(ReaderPreferences.upscaleEnabled),
+      enabled: upscaleEnabled ?? currentUpscaleEnabled,
     );
     return imageBytes;
   }
@@ -281,5 +292,8 @@ class ReaderImageProvider extends BaseImageProvider<ReaderImageProvider> {
 
   @override
   String get key =>
-      "$imageKey@$sourceKey@$cid@$eid@$enableResize${decodePixelBudget == null ? '' : '@tv:$decodePixelBudget'}${translationKey == null ? '' : '@tr:$translated'}";
+      "$imageKey@$sourceKey@$cid@$eid@$enableResize"
+      "${decodePixelBudget == null ? '' : '@tv:$decodePixelBudget'}"
+      "${upscaleEnabled == true ? '@up' : ''}"
+      "${translationKey == null ? '' : '@tr:$translated:$translationKey:${translationConfig?.mode.name ?? ''}'}";
 }

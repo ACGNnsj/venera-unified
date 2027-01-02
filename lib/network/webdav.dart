@@ -28,13 +28,20 @@ class WebDavEndpoint {
     return {'authorization': 'Basic $token'};
   }
 
+  static const _connectTimeout = Duration(seconds: 15);
+  static const _transferTimeout = Duration(seconds: 30);
+
   Client createClient({bool logRequests = false, HttpClientAdapter? adapter}) {
     final client = newClient(
       url,
       user: user,
       password: password,
-      adapter: adapter ?? RHttpAdapter(),
+      adapter: adapter ?? RHttpAdapter(inactivityTimeout: _transferTimeout),
     );
+    client.c.options
+      ..connectTimeout = _connectTimeout
+      ..receiveTimeout = _transferTimeout
+      ..sendTimeout = _transferTimeout;
     if (logRequests) {
       client.c.interceptors.add(_WebDavDiagnostics());
     }

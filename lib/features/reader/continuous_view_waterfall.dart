@@ -309,6 +309,7 @@ extension _ContinuousWaterfall on ContinuousModeState {
       translationKey: translation.key,
       translationConfig: translation.config,
       translated: translation.translated,
+      upscaleEnabled: ReaderImageProvider.currentUpscaleEnabled,
     );
     final diagnostics = widget.imageWork.diagnostics;
     if (diagnostics != null) {

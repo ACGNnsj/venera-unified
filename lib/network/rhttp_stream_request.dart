@@ -52,12 +52,11 @@ class RHttpStreamCall {
   final Future<void> Function() cancel;
 }
 
-typedef RHttpStreamCallFactory =
-    Future<RHttpStreamCall> Function(
-      RequestOptions options,
-      rhttp.ClientSettings settings,
-      Stream<Uint8List>? upload,
-    );
+typedef RHttpStreamCallFactory = Future<RHttpStreamCall> Function(
+  RequestOptions options,
+  rhttp.ClientSettings settings,
+  Stream<Uint8List>? upload,
+);
 
 /// Owns a streaming request independently of Dio's early cancellation result.
 class RHttpStreamRequest {
@@ -68,6 +67,7 @@ class RHttpStreamRequest {
     required String Function(int) statusMessage,
     RHttpStreamCallFactory? start,
     bool allowImageHttp3Fallback = false,
+    Duration? inactivityTimeout,
   }) {
     done = _run(
       settings,
@@ -75,6 +75,7 @@ class RHttpStreamRequest {
       statusMessage,
       start,
       allowImageHttp3Fallback,
+      inactivityTimeout,
     );
   }
 
@@ -107,6 +108,7 @@ class RHttpStreamRequest {
     String Function(int) statusMessage,
     RHttpStreamCallFactory? start,
     bool allowImageHttp3Fallback,
+    Duration? inactivityTimeout,
   ) async {
     try {
       var configured = await settings;
@@ -120,6 +122,7 @@ class RHttpStreamRequest {
           upload: upload,
           statusMessage: statusMessage,
           start: start,
+          inactivityTimeout: inactivityTimeout,
         );
         // Observe cleanup immediately, even while headers are still pending.
         final finished = attempt.done.then<({Object error, StackTrace stack})?>(
@@ -233,6 +236,7 @@ class _RHttpStreamAttempt {
     required Stream<Uint8List>? upload,
     required String Function(int) statusMessage,
     RHttpStreamCallFactory? start,
+    this.inactivityTimeout,
   }) {
     _body.onCancel = () {
       cancel();
@@ -245,19 +249,46 @@ class _RHttpStreamAttempt {
   }
 
   final RequestOptions options;
+  final Duration? inactivityTimeout;
   final _response = Completer<ResponseBody>();
   final _body = StreamController<Uint8List>();
   final _failures = <RHttpCleanupError>[];
   RHttpStreamCall? _call;
   Future<void>? _cancelling;
+  Timer? _inactivityTimer;
   bool _cancelled = false;
   bool _finished = false;
   late final Future<void> done;
 
   Future<ResponseBody> get response => _response.future;
 
+  void _resetInactivityTimer() {
+    final timeout = inactivityTimeout;
+    if (timeout == null || _finished || _cancelled) return;
+    _inactivityTimer?.cancel();
+    _inactivityTimer = Timer(timeout, _onInactivityTimeout);
+  }
+
+  void _onInactivityTimeout() {
+    if (_finished || _cancelled) return;
+    final timeout = inactivityTimeout!;
+    final error = DioException.receiveTimeout(
+      timeout: timeout,
+      requestOptions: options,
+      error: 'HTTP transfer stalled with no activity for $timeout',
+    );
+    if (!_response.isCompleted) {
+      _response.completeError(error);
+    } else if (!_body.isClosed) {
+      _body.addError(error);
+    }
+    cancel();
+  }
+
   /// Stops delivery immediately, while [done] continues waiting for native exit.
   void cancel() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = null;
     if (_finished) return;
     _cancelled = true;
     final call = _call;
@@ -295,7 +326,14 @@ class _RHttpStreamAttempt {
     try {
       final configured = await settings;
       if (_cancelled) throw _cancelError();
-      final call = _call = await start(options, configured, upload);
+      final trackedUpload = upload != null && inactivityTimeout != null
+          ? upload.map((chunk) {
+              _resetInactivityTimer();
+              return chunk;
+            })
+          : upload;
+      _resetInactivityTimer();
+      final call = _call = await start(options, configured, trackedUpload);
       nativeDone = _cleanup('finish native request', () async {
         await call.finished;
         nativeSucceeded = true;
@@ -306,6 +344,7 @@ class _RHttpStreamAttempt {
       // Rust and must not prevent shutdown from observing completion.
       subscription = call.body.listen(
         (data) {
+          _resetInactivityTimer();
           if (!_cancelled) _body.add(data);
         },
         onError: (Object error, StackTrace stack) {
@@ -319,6 +358,7 @@ class _RHttpStreamAttempt {
       try {
         final headers = await call.response;
         if (_cancelled) throw _cancelError();
+        _resetInactivityTimer();
         _response.complete(
           ResponseBody(
             _body.stream,
@@ -329,7 +369,7 @@ class _RHttpStreamAttempt {
           ),
         );
       } catch (error, stack) {
-        _response.completeError(error, stack);
+        if (!_response.isCompleted) _response.completeError(error, stack);
         cancel();
       }
       await nativeDone;
@@ -343,6 +383,8 @@ class _RHttpStreamAttempt {
       if (!_response.isCompleted) _response.completeError(error, stack);
       cancel();
     } finally {
+      _inactivityTimer?.cancel();
+      _inactivityTimer = null;
       await nativeDone;
       await _cancelling;
       _finished = true;
@@ -502,7 +544,7 @@ Future<RHttpStreamCall> _startNativeCall(
           final buffer = BytesBuilder(copy: false);
           while (await activeInput.moveNext()) {
             buffer.add(activeInput.current);
-            if (buffer.length >= 1024 * 1024) {
+            if (buffer.length >= 64 * 1024) {
               await activeSender.add(data: buffer.takeBytes());
             }
           }

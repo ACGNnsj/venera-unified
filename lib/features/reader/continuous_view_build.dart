@@ -134,6 +134,7 @@ extension _ContinuousBuild on ContinuousModeState {
       translationKey: translation.key,
       translationConfig: translation.config,
       translated: translation.translated,
+      upscaleEnabled: ReaderImageProvider.currentUpscaleEnabled,
     );
 
     var comicImage = SizeChangedLayoutNotifier(
@@ -154,6 +155,7 @@ extension _ContinuousBuild on ContinuousModeState {
             ? _whiteBorderCrop
             : null,
         cropIdentity: image.key,
+        cropPageNumber: imageRef.position.imageNumber,
         onInit: (state) => imageStates.add(state),
         onDispose: (state) => imageStates.remove(state),
         onSizeKnown: _schedulePositionUpdate,
