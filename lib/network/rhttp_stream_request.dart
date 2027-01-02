@@ -256,16 +256,34 @@ class _RHttpStreamAttempt {
   final _failures = <RHttpCleanupError>[];
   RHttpStreamCall? _call;
   Future<void>? _cancelling;
+  Timer? _bodyTimeout;
   bool _cancelled = false;
   bool _finished = false;
   late final Future<void> done;
 
   Future<ResponseBody> get response => _response.future;
 
+  void _resetBodyTimeout(Duration timeout) {
+    _bodyTimeout?.cancel();
+    _bodyTimeout = Timer(timeout, () {
+      if (_cancelled || _finished) return;
+      _body.addError(
+        DioException.receiveTimeout(
+          timeout: timeout,
+          requestOptions: options,
+          error: 'Response body timed out',
+        ),
+      );
+      cancel();
+    });
+  }
+
   /// Stops delivery immediately, while [done] continues waiting for native exit.
   void cancel() {
     if (_finished) return;
     _cancelled = true;
+    _bodyTimeout?.cancel();
+    _bodyTimeout = null;
     final call = _call;
     if (call != null && _cancelling == null) {
       _cancelling = _cleanup('cancel native request', call.cancel);
@@ -307,19 +325,33 @@ class _RHttpStreamAttempt {
         nativeSucceeded = true;
       });
       final bodyDone = Completer<void>();
+      final bodyReceiveTimeout =
+          options.receiveTimeout != null &&
+              options.receiveTimeout! > Duration.zero
+          ? options.receiveTimeout
+          : null;
       // Do not propagate downstream pause/cancel to the native observation.
       // rhttp already eagerly reads the native body; pausing cannot backpressure
       // Rust and must not prevent shutdown from observing completion.
       subscription = call.body.listen(
         (data) {
-          if (!_cancelled) _body.add(data);
+          if (!_cancelled) {
+            if (bodyReceiveTimeout != null && _response.isCompleted) {
+              _resetBodyTimeout(bodyReceiveTimeout);
+            }
+            _body.add(data);
+          }
         },
         onError: (Object error, StackTrace stack) {
+          _bodyTimeout?.cancel();
           if (!_cancelled) {
             _body.addError(error, stack);
           }
         },
-        onDone: bodyDone.complete,
+        onDone: () {
+          _bodyTimeout?.cancel();
+          bodyDone.complete();
+        },
       );
       if (_cancelled) cancel();
       try {
@@ -334,6 +366,11 @@ class _RHttpStreamAttempt {
             onClose: cancel,
           ),
         );
+        if (bodyReceiveTimeout != null &&
+            !_cancelled &&
+            !bodyDone.isCompleted) {
+          _resetBodyTimeout(bodyReceiveTimeout);
+        }
       } catch (error, stack) {
         _response.completeError(error, stack);
         cancel();
@@ -349,6 +386,8 @@ class _RHttpStreamAttempt {
       if (!_response.isCompleted) _response.completeError(error, stack);
       cancel();
     } finally {
+      _bodyTimeout?.cancel();
+      _bodyTimeout = null;
       await nativeDone;
       await _cancelling;
       _finished = true;

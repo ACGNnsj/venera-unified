@@ -105,10 +105,10 @@ class _DeferredCrop extends ReaderWhiteBorderCrop {
   final results = <Completer<ui.Rect?>>[];
   int calls = 0;
   @override
-  Future<ui.Rect?> detect(ui.Image image, Object identity) {
+  Future<ui.Rect?> detect(ui.Image image, Object identity, {int? pageNumber}) {
     calls++;
     return results.isEmpty
-        ? super.detect(image, identity)
+        ? super.detect(image, identity, pageNumber: pageNumber)
         : results.removeAt(0).future;
   }
 }
@@ -434,55 +434,52 @@ void main() {
     },
   );
 
-  test(
-    'queued readbacks drain after cancellation, then resume and share cached bounds',
-    () async {
-      final pixels = await _decode(_page());
-      final reads = _Readbacks();
-      final image = _GatedImage(pixels, reads);
-      final work = ImageWork();
-      final crop = ReaderWhiteBorderCrop(work);
-      final tasks = <ImageWorkTask>[];
-      work.retainTasks((task) {
-        tasks.add(task);
-        return () {};
-      });
-      addTearDown(() async {
-        if (!reads.gate.isCompleted) reads.gate.complete();
-        crop.dispose();
-        await work.dispose();
-        pixels.dispose();
-      });
-      final first = crop.detect(image, 'a');
-      expect(identical(first, crop.detect(image, 'a')), isTrue);
-      final second = crop.detect(image, 'b');
-      await pumpEventQueue();
-      expect(reads.reads, 1);
-      expect(reads.clones, 2);
-      var drained = false;
-      final preparing = work.prepareForExit().then((release) {
-        drained = true;
-        return release;
-      });
-      await pumpEventQueue();
-      expect(drained, isFalse);
-      expect(reads.disposed, 0);
-      reads.gate.complete();
-      expect(await first, isNull);
-      expect(await second, isNull);
-      final release = await preparing;
-      expect(reads.disposed, 2);
-      expect(reads.reads, 1);
-      release();
-      final rect = await crop.detect(image, 'a');
-      expect(rect, const Rect.fromLTWH(8, 0, 82, 160));
-      expect(await crop.detect(image, 'a'), rect);
-      expect(tasks, hasLength(3));
-      expect(reads.reads, 2);
-      expect(reads.disposed, 3);
-      expect(pixels.debugDisposed, isFalse);
-    },
-  );
+  test('queued readbacks drain after cancellation, then resume and share cached bounds', () async {
+    final pixels = await _decode(_page());
+    final reads = _Readbacks();
+    final image = _GatedImage(pixels, reads);
+    final work = ImageWork();
+    final crop = ReaderWhiteBorderCrop(work);
+    final tasks = <ImageWorkTask>[];
+    work.retainTasks((task) {
+      tasks.add(task);
+      return () {};
+    });
+    addTearDown(() async {
+      if (!reads.gate.isCompleted) reads.gate.complete();
+      crop.dispose();
+      await work.dispose();
+      pixels.dispose();
+    });
+    final first = crop.detect(image, 'a');
+    expect(identical(first, crop.detect(image, 'a')), isTrue);
+    final second = crop.detect(image, 'b');
+    await pumpEventQueue();
+    expect(reads.reads, 1);
+    expect(reads.clones, 2);
+    var drained = false;
+    final preparing = work.prepareForExit().then((release) {
+      drained = true;
+      return release;
+    });
+    await pumpEventQueue();
+    expect(drained, isFalse);
+    expect(reads.disposed, 0);
+    reads.gate.complete();
+    expect(await first, isNull);
+    expect(await second, isNull);
+    final release = await preparing;
+    expect(reads.disposed, 2);
+    expect(reads.reads, 1);
+    release();
+    final rect = await crop.detect(image, 'a');
+    expect(rect, const Rect.fromLTWH(8, 0, 82, 160));
+    expect(await crop.detect(image, 'a'), rect);
+    expect(tasks, hasLength(3));
+    expect(reads.reads, 2);
+    expect(reads.disposed, 3);
+    expect(pixels.debugDisposed, isFalse);
+  });
 
   test(
     'disposing a crop owner waits for its retained readback to finish',
@@ -511,33 +508,29 @@ void main() {
     },
   );
 
-  test(
-    'crop preference defaults off and keeps global, device and comic precedence',
-    () {
-      expect(ReaderSettings.resolve(global: {}).cropWhiteBorders, isFalse);
-      expect(
-        ReaderSettings.resolve(
-          global: {'cropWhiteBorders': true},
-        ).cropWhiteBorders,
-        isTrue,
-      );
-      expect(
-        ReaderSettings.resolve(
-          global: {'cropWhiteBorders': true},
-          device: {'enabled': true, 'cropWhiteBorders': false},
-        ).cropWhiteBorders,
-        isFalse,
-      );
-      expect(
-        ReaderSettings.resolve(
-          global: {},
-          device: {'enabled': true, 'cropWhiteBorders': false},
-          comic: {'enabled': true, 'cropWhiteBorders': true},
-        ).cropWhiteBorders,
-        isTrue,
-      );
-    },
-  );
+  test('crop preference defaults off and keeps global, device and comic precedence', () {
+    expect(ReaderSettings.resolve(global: {}).cropWhiteBorders, isFalse);
+    expect(
+      ReaderSettings.resolve(global: {'cropWhiteBorders': true})
+          .cropWhiteBorders,
+      isTrue,
+    );
+    expect(
+      ReaderSettings.resolve(
+        global: {'cropWhiteBorders': true},
+        device: {'enabled': true, 'cropWhiteBorders': false},
+      ).cropWhiteBorders,
+      isFalse,
+    );
+    expect(
+      ReaderSettings.resolve(
+        global: {},
+        device: {'enabled': true, 'cropWhiteBorders': false},
+        comic: {'enabled': true, 'cropWhiteBorders': true},
+      ).cropWhiteBorders,
+      isTrue,
+    );
+  });
 
   testWidgets(
     'cropped geometry and pixels restore without another download or changed original',
