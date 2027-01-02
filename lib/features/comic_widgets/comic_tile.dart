@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/comic_cover_store.dart';
 import 'package:venera_unified/foundation/comic_type.dart';
@@ -35,26 +36,36 @@ part 'comic_tile_builders.dart';
 part 'comic_tile_modes.dart';
 part 'comic_tile_widgets.dart';
 
-typedef ComicPageBuilder =
-    Widget Function({
-      required String id,
-      required String sourceKey,
-      String? cover,
-      String? title,
-      int? heroID,
-      required bool useListCover,
-    });
+typedef ComicPageBuilder = Widget Function({
+  required String id,
+  required String sourceKey,
+  String? cover,
+  String? title,
+  int? heroID,
+  required bool useListCover,
+});
 
-typedef AddComicFavoriteHandler =
-    Future<void> Function(
-      BuildContext context,
-      List<Comic> comics, {
-      bool Function()? isCurrent,
-      VoidCallback? onAdded,
-    });
+typedef ComicEntryOpener = void Function({
+  BuildContext? context,
+  required String id,
+  required String sourceKey,
+  String? cover,
+  String? title,
+  int? heroID,
+  required bool useListCover,
+});
 
-typedef AddToCollectionHandler =
-    void Function(BuildContext context, List<Comic> comics);
+typedef AddComicFavoriteHandler = Future<void> Function(
+  BuildContext context,
+  List<Comic> comics, {
+  bool Function()? isCurrent,
+  VoidCallback? onAdded,
+});
+
+typedef AddToCollectionHandler = void Function(
+  BuildContext context,
+  List<Comic> comics,
+);
 
 typedef ComicTileStateResolver = ComicTileState Function(Comic comic);
 
@@ -67,8 +78,10 @@ typedef ComicWidgetListenerRegistrar = void Function(VoidCallback listener);
 typedef ComicFavoriteDisplayStateResolver =
     ComicFavoriteDisplayState Function();
 
-typedef ComicKeywordRuleEditor =
-    Future<void> Function(BuildContext context, KeywordRule rule);
+typedef ComicKeywordRuleEditor = Future<void> Function(
+  BuildContext context,
+  KeywordRule rule,
+);
 
 /// Resolves a collection's current cover facts for tile rendering, or null
 /// when the collection (or the backing store) is unavailable.
@@ -109,6 +122,8 @@ class ComicFavoriteDisplayState {
 
 ComicPageBuilder? _comicPageBuilder;
 
+ComicEntryOpener? _comicEntryOpener;
+
 AddComicFavoriteHandler? _addComicFavoriteHandler;
 
 AddToCollectionHandler? _addToCollectionHandler;
@@ -133,6 +148,7 @@ Listenable? _comicCollectionChanges;
 
 void configureComicWidgets({
   ComicPageBuilder? comicPageBuilder,
+  ComicEntryOpener? openEntry,
   AddComicFavoriteHandler? addFavorite,
   AddToCollectionHandler? addToCollection,
   ComicTileStateResolver? tileStateResolver,
@@ -146,6 +162,7 @@ void configureComicWidgets({
   Listenable? collectionChanges,
 }) {
   _comicPageBuilder = comicPageBuilder;
+  _comicEntryOpener = openEntry;
   _addComicFavoriteHandler = addFavorite;
   _addToCollectionHandler = addToCollection;
   _comicTileStateResolver = tileStateResolver;
@@ -221,6 +238,45 @@ void _openComicPage({
       heroID: heroID,
       useListCover: reuse,
     ),
+  );
+}
+
+void _openComicEntry({
+  BuildContext? context,
+  required String id,
+  required String sourceKey,
+  String? cover,
+  String? title,
+  int? heroID,
+  bool? useListCover,
+}) {
+  final opener = _comicEntryOpener;
+  if (opener != null) {
+    final reuse =
+        useListCover ??
+        (sourceKey != 'local' &&
+            cover != null &&
+            cover.isNotEmpty &&
+            !cover.startsWith('file://'));
+    opener(
+      context: context,
+      id: id,
+      sourceKey: sourceKey,
+      cover: cover,
+      title: title,
+      heroID: heroID,
+      useListCover: reuse,
+    );
+    return;
+  }
+  _openComicPage(
+    context: context,
+    id: id,
+    sourceKey: sourceKey,
+    cover: cover,
+    title: title,
+    heroID: heroID,
+    useListCover: useListCover,
   );
 }
 
@@ -426,7 +482,7 @@ class ComicTile extends StatelessWidget {
       onTap!();
       return;
     }
-    _openComicPage(
+    _openComicEntry(
       id: comic.id,
       sourceKey: comic.sourceKey,
       cover: comic.cover,

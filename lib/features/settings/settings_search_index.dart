@@ -150,6 +150,11 @@ final settingsSearchIndex = <SettingsSearchEntry>[
       '點擊區域',
     ],
   ),
+  const SettingsSearchEntry(
+    'Tap comics to read directly',
+    1,
+    keywords: ['direct', 'read', 'tap'],
+  ),
   SettingsSearchEntry(
     'Tap to turn Pages',
     1,

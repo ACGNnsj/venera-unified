@@ -55,6 +55,11 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
       reverse: _value(ReaderPreferences.reverseTapToTurnPages),
     );
     return [
+      if (widget.comicId == null)
+        SwitchSetting.preference(
+          title: 'Tap comics to read directly'.tl,
+          preference: AppPreferences.directOpenComic,
+        ).toSliver(),
       ReaderTapGridSetting(
         profile: gridProfile,
         defaultProfile: defaultGrid,

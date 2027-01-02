@@ -129,7 +129,7 @@ class _LocalComicsSummaryState extends State<LocalComicsSummary> {
                             openLocalComic(comic);
                             return;
                           }
-                          openComicPage(
+                          openComicFromEntry(
                             context,
                             id: comic.id,
                             sourceKey: comic.sourceKey,

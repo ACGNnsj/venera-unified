@@ -3,6 +3,7 @@ import 'dart:async';
 import 'reader_session_scope.dart';
 import 'reader_entry_loader.dart';
 import 'preparation_frame.dart';
+
 import 'package:venera_unified/network/request_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/loading.dart';
@@ -24,6 +25,7 @@ class ReaderWithLoading extends StatefulWidget {
     this.initialEp,
     this.initialEid,
     this.initialPage,
+    this.detailsBuilder,
   });
 
   final String id;
@@ -35,6 +37,8 @@ class ReaderWithLoading extends StatefulWidget {
   final String? initialEid;
 
   final int? initialPage;
+
+  final WidgetBuilder? detailsBuilder;
 
   @override
   State<ReaderWithLoading> createState() => _ReaderWithLoadingState();
@@ -88,10 +92,23 @@ class _ReaderWithLoadingState
   Widget buildLoading() => ReaderPreparationFrame(onBack: _requestBack);
 
   @override
-  Widget buildError() => ReaderPreparationFrame(
-    onBack: _requestBack,
-    child: NetworkError(message: error!, retry: retry, withAppbar: false),
-  );
+  Widget buildError() {
+    final details = widget.detailsBuilder;
+    return ReaderPreparationFrame(
+      onBack: _requestBack,
+      child: NetworkError(
+        message: error!,
+        retry: retry,
+        withAppbar: false,
+        action: details == null
+            ? null
+            : TextButton(
+                onPressed: () => context.toReplacement(() => details(context)),
+                child: Text('Details'.tl),
+              ),
+      ),
+    );
+  }
 
   @override
   Widget buildContent(BuildContext context, ReaderProps data) {
@@ -102,11 +119,18 @@ class _ReaderWithLoadingState
       chapters: data.chapters,
     );
     if (start.unresolved) {
+      final details = widget.detailsBuilder;
       return NetworkError(
         message: historyChapterUnavailableMessage.tl,
         retry: retry,
         action: TextButton(
-          onPressed: () => context.pop(),
+          onPressed: () {
+            if (details != null) {
+              context.toReplacement(() => details(context));
+            } else {
+              context.pop();
+            }
+          },
           child: Text("Select chapters".tl),
         ),
       );

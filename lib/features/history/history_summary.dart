@@ -140,7 +140,7 @@ class _HistorySummaryState extends State<HistorySummary> {
                         heroID: heroID,
                         gaplessPlayback: true,
                         onTap: () {
-                          openComicPage(
+                          openComicFromEntry(
                             context,
                             id: comic.id,
                             sourceKey: comic.sourceKey,

@@ -296,7 +296,7 @@ class SimpleComicTile extends StatelessWidget {
       onTap:
           onTap ??
           () {
-            _openComicPage(
+            _openComicEntry(
               context: context,
               id: comic.id,
               sourceKey: comic.sourceKey,
