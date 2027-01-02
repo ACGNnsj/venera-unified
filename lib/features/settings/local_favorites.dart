@@ -102,20 +102,37 @@ class _LocalFavoritesSettingsState
             ).toSliver(),
             ListenableBuilder(
               listenable: appdata.settings,
-              builder: (context, _) => ListTile(
-                title: SettingsHighlightedText(text: "Click favorite".tl),
-                trailing: Select(
-                  current: switch (FavoriteOpenAction.current) {
-                    FavoriteOpenAction.followDefault => "Follow default".tl,
-                    FavoriteOpenAction.details => "View Detail".tl,
-                    FavoriteOpenAction.read => "Read".tl,
-                  },
-                  values: ["Follow default".tl, "View Detail".tl, "Read".tl],
-                  onTap: (index) {
-                    final action = FavoriteOpenAction.values[index];
-                    saveSetting('favoriteOpenAction', action.save);
-                  },
-                ),
+              builder: (context, _) => LayoutBuilder(
+                builder: (context, constraints) {
+                  final selector = Select(
+                    current: switch (FavoriteOpenAction.current) {
+                      FavoriteOpenAction.followDefault => "Follow default".tl,
+                      FavoriteOpenAction.details => "View Detail".tl,
+                      FavoriteOpenAction.read => "Read".tl,
+                    },
+                    values: ["Follow default".tl, "View Detail".tl, "Read".tl],
+                    onTap: (index) {
+                      final action = FavoriteOpenAction.values[index];
+                      saveSetting('favoriteOpenAction', action.save);
+                    },
+                  );
+                  if (constraints.maxWidth < 450) {
+                    return ListTile(
+                      title: SettingsHighlightedText(text: "Click favorite".tl),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: selector,
+                        ),
+                      ),
+                    );
+                  }
+                  return ListTile(
+                    title: SettingsHighlightedText(text: "Click favorite".tl),
+                    trailing: selector,
+                  );
+                },
               ),
             ).toSliver(),
           ],
