@@ -17,8 +17,10 @@ import 'package:venera_unified/features/reader/image_position.dart';
 import 'package:venera_unified/features/reader/comic_image.dart';
 import 'package:venera_unified/features/reader/auto_reading.dart';
 import 'package:venera_unified/features/reader/waterfall_flow.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/image_provider/reader_image.dart';
+import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/features/reader/waterfall_controller.dart';
@@ -245,7 +247,12 @@ class ContinuousModeState extends State<ReaderContinuousView>
       () => cacheImages(currentPage, currentPage),
     );
     _bindCacheResume();
+    ImageTranslationService.instance.addListener(_onTranslationChanged);
     super.initState();
+  }
+
+  void _onTranslationChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -290,6 +297,7 @@ class ContinuousModeState extends State<ReaderContinuousView>
   @override
   void dispose() {
     _disposed = true;
+    ImageTranslationService.instance.removeListener(_onTranslationChanged);
     _whiteBorderCrop.dispose();
     _smoothGeneration++;
     _smoothPosition = null;

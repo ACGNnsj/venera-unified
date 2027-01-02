@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/application_update_service.dart';
 import 'package:venera_unified/foundation/application_update_completion.dart';
@@ -57,8 +58,25 @@ class ApplicationHost {
   bool _syncClosed = false;
   Future<void>? _coreClose;
   Future<void>? _attempt;
+  String? _closingStage;
+  final _closingStageListeners = <void Function(String?)>{};
 
   bool get isClosing => _closing;
+
+  String? get closingStage => _closingStage;
+
+  void Function() subscribeClosingStage(void Function(String?) listener) {
+    _closingStageListeners.add(listener);
+    return () => _closingStageListeners.remove(listener);
+  }
+
+  void _setClosingStage(String? stage) {
+    if (_closingStage == stage) return;
+    _closingStage = stage;
+    for (final listener in List.of(_closingStageListeners)) {
+      listener(stage);
+    }
+  }
 
   ApplicationMount attach({
     required void Function() stop,
@@ -101,11 +119,21 @@ class ApplicationHost {
 
   Future<void> _close() async {
     final failures = <ApplicationCloseDiagnostic>[];
+    final activeOwners = <String>[];
+    void publishActive() {
+      _setClosingStage(activeOwners.isEmpty ? null : activeOwners.join(', '));
+    }
+
     Future<void> attempt(String owner, Future<void> Function() action) async {
+      activeOwners.add(owner);
+      publishActive();
       try {
         await action();
       } catch (error, stack) {
         failures.add((owner: owner, error: error, stack: stack));
+      } finally {
+        activeOwners.remove(owner);
+        publishActive();
       }
     }
 
@@ -180,12 +208,10 @@ Future<void> closeApplicationMountBindings({
       if (closeStartupUpdates != null)
         (name: 'startup updates', close: closeStartupUpdates),
     ])
-      Future<void>.sync(owner.close).catchError((
-        Object error,
-        StackTrace stack,
-      ) {
-        failures.add((owner: owner.name, error: error, stack: stack));
-      }),
+      Future<void>.sync(owner.close)
+          .catchError((Object error, StackTrace stack) {
+            failures.add((owner: owner.name, error: error, stack: stack));
+          }),
   ]);
   if (failures.isNotEmpty) throw ApplicationCloseFailure(failures);
 }

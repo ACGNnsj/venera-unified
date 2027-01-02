@@ -317,3 +317,30 @@ Paint getPaint(Color color, [bool isAntiAlias = false]) => Paint()
   ..style = PaintingStyle.stroke
   ..isAntiAlias = isAntiAlias
   ..strokeWidth = 1;
+
+final _interactiveMountPattern = RegExp(r'^interactive mount (\d+)$');
+
+String _formatClosingStage(String? stage) {
+  if (stage == null || stage.isEmpty) return 'Preparing to close'.tl;
+  return stage
+      .split(', ')
+      .map((part) {
+        final mount = _interactiveMountPattern.firstMatch(part);
+        if (mount != null) {
+          return 'Closing window @n'.tlParams({'n': mount.group(1)!});
+        }
+        return switch (part) {
+          'selection tasks' => 'Closing selection tasks'.tl,
+          'source updates' => 'Stopping source updates'.tl,
+          'source installations' => 'Finishing source installations'.tl,
+          'application updates' => 'Stopping application updates'.tl,
+          'upgrade acknowledgment' => 'Finishing upgrade checks'.tl,
+          'window writes' => 'Saving window state'.tl,
+          'sync preparation' => 'Preparing sync exit'.tl,
+          'core producers' => 'Stopping background tasks'.tl,
+          'final persistence and stores' => 'Saving data and closing stores'.tl,
+          _ => part.tl,
+        };
+      })
+      .join(' · ');
+}

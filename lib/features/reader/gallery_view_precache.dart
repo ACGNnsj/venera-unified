@@ -45,7 +45,7 @@ extension _GalleryViewPrecache on GalleryModeState {
     if (index < 0 || index >= data.images.length) return;
     if (!_measuredImages.add(index)) return;
     final content = data.content;
-    final image = _displayImage(data.images[index]);
+    final image = _displayImage(data.images[index], imageNumber: index + 1);
     final stream = image.resolve(createLocalImageConfiguration(context));
     late final ImageStreamListener listener;
     listener = ImageStreamListener(

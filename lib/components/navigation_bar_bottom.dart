@@ -44,6 +44,11 @@ class _SingleBottomNaviWidgetState extends State<_SingleBottomNaviWidget>
   void didUpdateWidget(covariant _SingleBottomNaviWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.enabled != widget.enabled) {
+      if (AnimationPolicy.disabledOf(context)) {
+        controller.stop();
+        controller.value = widget.enabled ? 1 : 0;
+        return;
+      }
       // ①b 选中出字：淡入/淡出走上游弹簧（miuix :190-191）。
       if (widget.enabled) {
         controller.animateWith(

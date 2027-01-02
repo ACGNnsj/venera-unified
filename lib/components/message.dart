@@ -1,3 +1,4 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
 
 import 'dart:async';
@@ -116,7 +117,7 @@ class _ToastOverlay extends StatelessWidget {
     return Material(
       color: Theme.of(context).colorScheme.inverseSurface,
       borderRadius: BorderRadius.circular(8),
-      elevation: 2,
+      elevation: AnimationPolicy.disabledOf(context) ? 0 : 2,
       textStyle: ts.withColor(Theme.of(context).colorScheme.onInverseSurface),
       child: IconTheme(
         data: IconThemeData(
@@ -270,6 +271,9 @@ class _ScrollableSelectableText extends StatelessWidget {
 void showDialogMessage(BuildContext context, String title, String message) {
   showDialog(
     context: context,
+    animationStyle: AnimationPolicy.disabledOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (context) => ContentDialog(
       title: title,
       content: _ScrollableSelectableText(message, maxHeight: 360),
@@ -288,6 +292,9 @@ Future<void> showConfirmDialog({
 }) {
   return showDialog(
     context: context,
+    animationStyle: AnimationPolicy.disabledOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (context) => ContentDialog(
       title: title,
       content: Text(content).paddingHorizontal(16).paddingVertical(8),
@@ -618,13 +625,17 @@ class ContentDialog extends StatelessWidget {
     return Dialog(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(8),
-        side: context.brightness == Brightness.dark
+        side:
+            AnimationPolicy.disabledOf(context) ||
+                context.brightness == Brightness.dark
             ? BorderSide(color: context.colorScheme.outlineVariant)
             : BorderSide.none,
       ),
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      elevation: 2,
-      shadowColor: context.colorScheme.shadow,
+      elevation: AnimationPolicy.disabledOf(context) ? 0 : 2,
+      shadowColor: AnimationPolicy.disabledOf(context)
+          ? Colors.transparent
+          : context.colorScheme.shadow,
       backgroundColor: context.colorScheme.surface,
       child: MediaQuery.disableAnimationsOf(context)
           ? sizedContent
@@ -645,6 +656,9 @@ void showInfoDialog({
 }) {
   showDialog(
     context: context,
+    animationStyle: AnimationPolicy.disabledOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (context) {
       return ContentDialog(
         title: title,

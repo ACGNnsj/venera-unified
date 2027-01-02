@@ -7,6 +7,8 @@ import 'tv_input.dart';
 
 import 'package:venera_unified/features/reader/status_info.dart';
 import 'package:venera_unified/foundation/image_translation/translation_config.dart';
+import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/image_translation/translation_models.dart';
 import 'package:venera_unified/foundation/image_translation/translation_service.dart';
 import 'package:flutter/material.dart';
 import 'package:venera_unified/features/reader/progress_bar.dart';

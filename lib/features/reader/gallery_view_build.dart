@@ -1,14 +1,15 @@
 part of 'gallery_view.dart';
 
 extension _GalleryViewBuild on GalleryModeState {
-  // Preserve the legacy gallery contract: image processing receives the current
-  // display page, including for prefetch, rather than the source image index.
-  ReaderImageProvider _imageProvider(String key) {
+  // Preserve the legacy gallery contract: image processing retains the current
+  // display page, including for prefetch, while translation lookup uses the
+  // source image ordinal (imageNumber ?? page).
+  ReaderImageProvider _imageProvider(String key, {int? imageNumber}) {
     final translation = ReaderImageProvider.translationFor(
       sourceKey: data.sourceKey,
       cid: data.comicId,
       eid: data.chapterId,
-      page: page,
+      page: imageNumber ?? page,
     );
     return ReaderImageProvider(
       key,
@@ -27,8 +28,11 @@ extension _GalleryViewBuild on GalleryModeState {
     );
   }
 
-  ReaderDisplayImageProvider _displayImage(String key) =>
-      ReaderDisplayImageProvider(_imageProvider(key), widget.imageWork);
+  ReaderDisplayImageProvider _displayImage(String key, {int? imageNumber}) =>
+      ReaderDisplayImageProvider(
+        _imageProvider(key, imageNumber: imageNumber),
+        widget.imageWork,
+      );
 
   Widget _buildPhotoPage(BuildContext context, int index) {
     final decoration = BoxDecoration(color: context.colorScheme.surface);
@@ -89,7 +93,10 @@ extension _GalleryViewBuild on GalleryModeState {
             true;
         if (!hasSubtitles &&
             (data.layout.imagesPerPage == 1 || images.length == 1)) {
-          final image = _displayImage(data.images[images[0]]);
+          final image = _displayImage(
+            data.images[images[0]],
+            imageNumber: images[0] + 1,
+          );
           final photo = PhotoView(
             backgroundDecoration: decoration,
             filterQuality: FilterQuality.medium,
@@ -177,7 +184,7 @@ extension _GalleryViewBuild on GalleryModeState {
       child: CircularProgressIndicator(
         backgroundColor: context.colorScheme.surfaceContainerHigh,
         value: event == null || event.expectedTotalBytes == null
-            ? null
+            ? (AnimationPolicy.disabledOf(context) ? .5 : null)
             : event.cumulativeBytesLoaded / event.expectedTotalBytes!,
       ),
     );
@@ -223,7 +230,7 @@ extension _GalleryViewBuild on GalleryModeState {
             subtitleImage: (chapter: data.chapterId, imageKey: imageKey),
             width: double.infinity,
             height: double.infinity,
-            image: _displayImage(imageKey),
+            image: _displayImage(imageKey, imageNumber: number),
             showImageDimensions: data.showImageDimensions,
             fit: BoxFit.contain,
             alignment: alignment,
@@ -251,7 +258,7 @@ extension _GalleryViewBuild on GalleryModeState {
           Expanded(
             child: ComicImage(
               subtitleImage: (chapter: data.chapterId, imageKey: imageKey),
-              image: _displayImage(imageKey),
+              image: _displayImage(imageKey, imageNumber: number),
               showImageDimensions: data.showImageDimensions,
               fit: BoxFit.contain,
               onInit: (state) => imageStates[state] = number - 1,

@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:venera_unified/foundation/edge_back_gesture.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -20,6 +21,7 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
     super.barrierDismissible = false,
     this.enableIOSGesture = true,
     this.preventRebuild = true,
+    this.animationsDisabled,
   }) {
     assert(opaque);
   }
@@ -50,6 +52,16 @@ class AppPageRoute<T> extends PageRoute<T> with _AppRouteTransitionMixin {
 
   @override
   final bool preventRebuild;
+
+  final bool Function()? animationsDisabled;
+
+  @override
+  bool get animationsAreDisabled => animationsDisabled?.call() == true;
+
+  @override
+  bool canTransitionFrom(TransitionRoute<dynamic> previousRoute) {
+    return !animationsAreDisabled && super.canTransitionFrom(previousRoute);
+  }
 }
 
 mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
@@ -58,7 +70,19 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
   Widget buildContent(BuildContext context);
 
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 300);
+  Duration get transitionDuration =>
+      animationsAreDisabled ? Duration.zero : const Duration(milliseconds: 300);
+
+  @override
+  Duration get reverseTransitionDuration => transitionDuration;
+
+  bool get animationsAreDisabled;
+
+  @override
+  bool didPop(T? result) {
+    controller?.reverseDuration = reverseTransitionDuration;
+    return super.didPop(result);
+  }
 
   @override
   Color? get barrierColor => null;
@@ -121,6 +145,15 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    if (enableIOSGesture && App.isIOS) {
+      child = IOSBackGestureDetector(
+        gestureWidth: _kBackGestureWidth,
+        enabledCallback: () => _isPopGestureEnabled<T>(this),
+        onStartPopGesture: () => _startPopGesture(this),
+        child: child,
+      );
+    }
+    if (animationsAreDisabled) return child;
     PageTransitionsBuilder builder;
     if (App.isAndroid) {
       builder = PredictiveBackPageTransitionsBuilder();
@@ -133,14 +166,7 @@ mixin _AppRouteTransitionMixin<T> on PageRoute<T> {
       context,
       animation,
       secondaryAnimation,
-      enableIOSGesture && App.isIOS
-          ? IOSBackGestureDetector(
-              gestureWidth: _kBackGestureWidth,
-              enabledCallback: () => _isPopGestureEnabled<T>(this),
-              onStartPopGesture: () => _startPopGesture(this),
-              child: child,
-            )
-          : child,
+      child,
     );
   }
 

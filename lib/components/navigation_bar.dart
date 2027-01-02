@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 // ignore_for_file: deprecated_member_use
 import 'dart:async';
 import 'dart:collection';
@@ -5,6 +7,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+
+import 'navigation_bar_spring.dart';
+export 'navigation_bar_spring.dart';
+
 import 'package:flutter/services.dart';
 import 'package:window_manager/legacy.dart';
 import 'package:venera_unified/foundation/app.dart';
@@ -59,6 +65,7 @@ class NaviPane extends StatefulWidget {
     required this.paneItems,
     required this.paneActions,
     required this.pageBuilder,
+    this.pageIds,
     this.initialPage = 0,
     this.additionalObservers = const [],
     this.onPageChanged,
@@ -68,6 +75,9 @@ class NaviPane extends StatefulWidget {
   });
 
   final List<PaneItemEntry> paneItems;
+
+  /// Stable destination IDs corresponding to [paneItems].
+  final List<int>? pageIds;
 
   final List<PaneActionEntry> paneActions;
 
@@ -92,56 +102,6 @@ class NaviPane extends StatefulWidget {
 }
 
 typedef NaviItemTapListener = void Function(int);
-
-// ①b 画框药丸指示器常量：照抄 miuix VeneraDockedNavBar.kt。
-//
-// - base 78dp（:84）、拉伸 +26dp（:96）、药丸高 38 / 圆角 19（:126/:129）、
-//   阴影 3dp（:127）、描边 0.8dp（:140）、纵向偏移 8dp（:124）、
-//   两侧内距 8dp（:80）。
-// - 中心位移 spring：dampingRatio 0.76 + StiffnessMediumLow（:111-114）；
-//   拉伸两段：先 StiffnessHigh + NoBouncy 撑开（:97），再
-//   StiffnessMediumLow + 0.72 回弹（:102）；选中出字 12sp（:197）。
-// Compose stiffness 名换算成值：StiffnessHigh = 10000、StiffnessMedium = 1700、
-// StiffnessMediumLow = 400；damping 由 [springDamping] 从 ratio 反推。
-const dockedPillBaseWidth = 78.0;
-
-const dockedPillStretch = 26.0;
-
-const dockedPillHeight = 38.0;
-
-const dockedPillRadius = 19.0;
-
-const dockedPillTopOffset = 8.0;
-
-const dockedPillSidePadding = 8.0;
-
-/// 从 Compose 的 dampingRatio 反推 Flutter [SpringDescription] 的 damping。
-///
-/// Compose 与 Flutter 都用 mass = 1 的欠阻尼弹簧：
-/// damping = ratio * 2 * sqrt(stiffness)。
-double springDamping(double stiffness, double ratio) =>
-    ratio * 2 * math.sqrt(stiffness);
-
-/// 药丸中心横向位移的弹簧（miuix :111-114：0.76 + MediumLow）。
-SpringDescription get dockedPillCenterSpring => SpringDescription(
-  mass: 1,
-  stiffness: 400,
-  damping: springDamping(400, 0.76),
-);
-
-/// 拉伸前半程：高速撑开（miuix :97：High + NoBouncy）。
-SpringDescription get dockedPillStretchUpSpring => SpringDescription(
-  mass: 1,
-  stiffness: 10000,
-  damping: springDamping(10000, 1),
-);
-
-/// 拉伸后半程：平滑回弹（miuix :102：MediumLow + 0.72）。
-SpringDescription get dockedPillStretchDownSpring => SpringDescription(
-  mass: 1,
-  stiffness: 400,
-  damping: springDamping(400, 0.72),
-);
 
 /// 选中文字淡入（miuix :190：Medium；Compose spring 默认 ratio 1）。
 SpringDescription get dockedPillLabelInSpring => SpringDescription(
@@ -189,11 +149,32 @@ class NaviPaneState extends State<NaviPane>
   bool _windowMinimized = false;
   bool _snapOnRestore = false;
 
-  late int _currentPage = widget.initialPage;
+  late int _currentPage = _resolvePage(widget.initialPage);
+
+  int _pageIdAt(int index) => widget.pageIds?[index] ?? index;
+
+  bool hasPage(int page) {
+    for (var i = 0; i < widget.paneItems.length; i++) {
+      if (_pageIdAt(i) == page) return true;
+    }
+    return false;
+  }
+
+  int _resolvePage(int page) => hasPage(page) ? page : _pageIdAt(0);
+
+  int get _selectedIndex {
+    final ids = widget.pageIds;
+    if (ids == null) return currentPage.clamp(0, widget.paneItems.length - 1);
+    final idx = ids.indexOf(currentPage);
+    return idx >= 0 ? idx : 0;
+  }
+
+  PaneItemEntry get _currentItem => widget.paneItems[_selectedIndex];
 
   int get currentPage => _currentPage;
 
   set currentPage(int value) {
+    value = _resolvePage(value);
     if (value == _currentPage) return;
     _currentPage = value;
     widget.onPageChanged?.call(value);
@@ -229,6 +210,7 @@ class NaviPaneState extends State<NaviPane>
   }
 
   void updatePage(int index) {
+    index = _resolvePage(index);
     for (var listener in _naviItemTapListeners) {
       listener(index);
     }
@@ -269,6 +251,17 @@ class NaviPaneState extends State<NaviPane>
         );
       }
       widget.observer.addListener(onNavigatorStateChange);
+    }
+    final previous = _currentPage;
+    _currentPage = _resolvePage(_currentPage);
+    mainViewUpdateHandler?.call();
+    if (previous != _currentPage) {
+      final next = _currentPage;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && currentPage == next) {
+          widget.onPageChanged?.call(next);
+        }
+      });
     }
   }
 
@@ -320,7 +313,9 @@ class NaviPaneState extends State<NaviPane>
   void onRebuild(BuildContext context) {
     if (_windowMinimized) return;
     double target = targetFormContext(context);
-    if (animationTarget == null || _snapOnRestore) {
+    if (animationTarget == null ||
+        _snapOnRestore ||
+        AnimationPolicy.disabledOf(context)) {
       _snapOnRestore = false;
       controller.value = target;
       animationTarget = target;
@@ -454,7 +449,7 @@ class NaviPaneState extends State<NaviPane>
           children: [
             Expanded(
               child: Text(
-                widget.paneItems[currentPage].label,
+                _currentItem.label,
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -500,7 +495,7 @@ class NaviPaneState extends State<NaviPane>
                 // ①b 单药丸画在 cell 行之下。
                 Positioned.fill(
                   child: _DockedPillIndicator(
-                    selectedIndex: currentPage,
+                    selectedIndex: _selectedIndex,
                     tabCount: widget.paneItems.length,
                   ),
                 ),
@@ -510,12 +505,12 @@ class NaviPaneState extends State<NaviPane>
                   ) {
                     return Expanded(
                       child: _SingleBottomNaviWidget(
-                        enabled: currentPage == index,
+                        enabled: currentPage == _pageIdAt(index),
                         entry: widget.paneItems[index],
                         onTap: () {
-                          updatePage(index);
+                          updatePage(_pageIdAt(index));
                         },
-                        key: ValueKey(index),
+                        key: ValueKey(_pageIdAt(index)),
                       ),
                     );
                   }),
@@ -571,13 +566,13 @@ class NaviPaneState extends State<NaviPane>
                             (index) => _SideNaviWidget(
                               autofocus:
                                   TvNavigation.enabledOf(context) && index == 0,
-                              enabled: currentPage == index,
+                              enabled: currentPage == _pageIdAt(index),
                               entry: widget.paneItems[index],
                               showTitle: value == 3,
                               onTap: () {
-                                updatePage(index);
+                                updatePage(_pageIdAt(index));
                               },
-                              key: ValueKey(index),
+                              key: ValueKey(_pageIdAt(index)),
                             ),
                           ),
                         ),
@@ -645,7 +640,7 @@ class _SideNaviWidget extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: _navAnim(context, const Duration(milliseconds: 180)),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           constraints: const BoxConstraints(minHeight: 48),
           decoration: BoxDecoration(
@@ -688,7 +683,7 @@ class _PaneActionWidget extends StatelessWidget {
         onTap: entry.onTap,
         borderRadius: BorderRadius.circular(12),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
+          duration: _navAnim(context, const Duration(milliseconds: 180)),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           constraints: const BoxConstraints(minHeight: 48),
           child: showTitle
@@ -770,7 +765,7 @@ class _NaviMainViewState extends State<_NaviMainView> {
             context: context,
             removeTop: shouldShowAppBar,
             child: AnimatedSwitcher(
-              duration: fastAnimationDuration,
+              duration: _navAnim(context, fastAnimationDuration),
               layoutBuilder: tv
                   ? _tvPageLayout
                   : AnimatedSwitcher.defaultLayoutBuilder,
@@ -786,3 +781,6 @@ class _NaviMainViewState extends State<_NaviMainView> {
         : view;
   }
 }
+
+Duration _navAnim(BuildContext c, Duration d) =>
+    AnimationPolicy.durationOf(c, d);

@@ -3,6 +3,7 @@ import 'package:venera_unified/features/history/history_scope.dart';
 import 'package:venera_unified/features/local_comics/local_comics.dart';
 import 'package:venera_unified/features/reader/reader.dart';
 import 'package:venera_unified/routing/app_navigation.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
@@ -49,5 +50,6 @@ void openLocalComic(LocalComic comic) {
       author: comic.subtitle,
       tags: comic.tags,
     ),
+    animationsDisabled: readerMotionPreference(comic.id, comic.sourceKey),
   );
 }

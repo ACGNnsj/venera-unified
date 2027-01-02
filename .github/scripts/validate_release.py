@@ -79,11 +79,23 @@ def validate_windows_installer_metadata() -> None:
             ):
                 continue
             launch_entries += 1
+            working_dir = re.search(
+                r'(?:^|;)\s*WorkingDir:\s*"\{app\}"\s*(?:;|$)',
+                line,
+                re.IGNORECASE,
+            )
+            if working_dir is None:
+                fail(f'{path} must set WorkingDir: "{{app}}" on the post-install launch entry')
             flags = re.search(r"(?:^|;)\s*Flags:\s*([^;]+)", line, re.IGNORECASE)
-            if flags is None or not {"nowait", "postinstall", "skipifsilent"}.issubset(
-                flags.group(1).lower().split()
-            ):
-                fail(f"{path} must skip launching the app during silent installation")
+            if flags is None or not {
+                "nowait",
+                "postinstall",
+                "skipifsilent",
+                "shellexec",
+            }.issubset(flags.group(1).lower().split()):
+                fail(
+                    f"{path} must launch post-install via shellexec and skip launching during silent installation"
+                )
         if launch_entries != 1:
             fail(f"{path} must contain exactly one post-install app launch entry")
 

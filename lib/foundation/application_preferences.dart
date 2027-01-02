@@ -75,6 +75,15 @@ abstract final class AppPreferences {
     'volumeUpLongPressBack',
     false,
   );
+  // Per-entry navigation visibility overrides (entry name -> 'hidden').
+  static const navigationVisibility = StringMapPreference(
+    'navigationVisibility',
+  );
+  // Show a dedicated History tab in the primary navigation bar.
+  static const showHistoryNavigationEntry = BoolPreference(
+    'showHistoryNavigationEntry',
+    false,
+  );
   static const all = <Preference<Object>>[
     language,
     checkUpdateOnStart,
@@ -92,6 +101,8 @@ abstract final class AppPreferences {
     directOpenComic,
     interfaceVolumeKeys,
     volumeUpLongPressBack,
+    navigationVisibility,
+    showHistoryNavigationEntry,
   ];
 }
 
@@ -368,6 +379,11 @@ abstract final class FavoritePreferences {
     'viewDetail',
     ['viewDetail', 'read'],
   );
+  // Explicitly open details on favorite tap even when directOpenComic is enabled.
+  static const favoriteOpenDetails = BoolPreference(
+    'favoriteOpenDetails',
+    false,
+  );
   static const readLaterFolder = NullableStringPreference('readLaterFolder');
   static const followUpdatesFolder = NullableStringPreference(
     'followUpdatesFolder',
@@ -381,6 +397,7 @@ abstract final class FavoritePreferences {
     moveFavoriteAfterRead,
     quickFavorite,
     onClickFavorite,
+    favoriteOpenDetails,
     readLaterFolder,
     followUpdatesFolder,
   ];

@@ -14,6 +14,7 @@ import 'package:venera_unified/features/reader/images_host.dart';
 import 'package:venera_unified/features/reader/reading_session.dart';
 import 'package:venera_unified/features/reader/reader_session.dart';
 import 'package:venera_unified/foundation/image_work.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/reader_diagnostics.dart';
 
 import 'package:venera_unified/features/reader/history_writer.dart';
@@ -345,17 +346,21 @@ class ReaderState extends State<Reader>
               focusNode: focusNode,
               autofocus: true,
               onKeyEvent: onKeyEvent,
-              child: Overlay.wrap(
-                child: Material(
-                  color: Theme.of(context).colorScheme.surface,
-                  child: ReaderShellHost(
-                    reader: this,
-                    child: ReaderGestureHost(
+              child: AnimationPolicy(
+                listenable: appdata.settings,
+                animationsDisabled: readerMotionPreference(cid, type.sourceKey),
+                child: Overlay.wrap(
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surface,
+                    child: ReaderShellHost(
                       reader: this,
-                      child: ReaderImagesHost(
+                      child: ReaderGestureHost(
                         reader: this,
-                        key: Key(
-                          mode.isWaterfall ? mode.key : chapter.toString(),
+                        child: ReaderImagesHost(
+                          reader: this,
+                          key: Key(
+                            mode.isWaterfall ? mode.key : chapter.toString(),
+                          ),
                         ),
                       ),
                     ),

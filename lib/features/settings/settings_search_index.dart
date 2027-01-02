@@ -177,7 +177,7 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   ),
   const SettingsSearchEntry('Reader brightness', 1, keywords: ['brightness']),
   const SettingsSearchEntry(
-    'E-Ink display refresh',
+    'E-Ink display',
     1,
     keywords: ['e-ink', 'ghosting'],
   ),
@@ -404,6 +404,8 @@ final settingsSearchIndex = <SettingsSearchEntry>[
     3,
     keywords: ['home', 'layout', 'reorder', 'sections'],
   ),
+  const SettingsSearchEntry('Navigation entry management', 3),
+  const SettingsSearchEntry('Show history entry', 3),
 
   // --- 4: Local Favorites (local_favorites.dart) ---
   const SettingsSearchEntry('Show local favorites before network favorites', 4),

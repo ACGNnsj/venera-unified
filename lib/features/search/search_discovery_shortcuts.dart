@@ -5,6 +5,7 @@ import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/context.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/home_tabs.dart';
+import 'package:venera_unified/foundation/navigation_visibility.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 /// 搜索页顶部的可选快捷入口：去「发现」「分类」两个 Tab。
@@ -38,13 +39,18 @@ class _SearchDiscoveryShortcutsSliverState
     if (mounted) setState(() {});
   }
 
-  bool get enabled => GlobalPreferenceStore(
-    appdata.settings,
-  ).read(DiscoveryPreferences.searchDiscoveryShortcuts);
+  bool get enabled =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(DiscoveryPreferences.searchDiscoveryShortcuts);
 
   @override
   Widget build(BuildContext context) {
     if (!enabled) {
+      return const SliverToBoxAdapter(child: SizedBox.shrink());
+    }
+    final showExplore = isNavigationEntryVisible(NavigationEntry.explore);
+    final showCategories = isNavigationEntryVisible(NavigationEntry.categories);
+    if (!showExplore && !showCategories) {
       return const SliverToBoxAdapter(child: SizedBox.shrink());
     }
     return SliverToBoxAdapter(
@@ -52,23 +58,25 @@ class _SearchDiscoveryShortcutsSliverState
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
         child: Row(
           children: [
-            Expanded(
-              child: _entry(
-                context,
-                icon: Icons.explore_outlined,
-                label: 'Explore'.tl,
-                tab: HomeTabs.explore,
+            if (showExplore)
+              Expanded(
+                child: _entry(
+                  context,
+                  icon: Icons.explore_outlined,
+                  label: 'Explore'.tl,
+                  tab: HomeTabs.explore,
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _entry(
-                context,
-                icon: Icons.category_outlined,
-                label: 'Categories'.tl,
-                tab: HomeTabs.categories,
+            if (showExplore && showCategories) const SizedBox(width: 12),
+            if (showCategories)
+              Expanded(
+                child: _entry(
+                  context,
+                  icon: Icons.category_outlined,
+                  label: 'Categories'.tl,
+                  tab: HomeTabs.categories,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -120,7 +128,7 @@ class _SearchDiscoveryShortcutsSliverState
   /// （搜索页自己）弹回收起，再切 Tab，所以不会出现「搜索页还在、Tab 已经换了」。
   void openTab(BuildContext context, int tab) {
     final pane = context.findAncestorStateOfType<NaviPaneState>();
-    if (pane == null) {
+    if (pane == null || !pane.hasPage(tab)) {
       context.showMessage(message: 'Shortcut unavailable'.tl);
       return;
     }

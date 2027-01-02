@@ -1,4 +1,5 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -75,9 +76,8 @@ void main() {
         MaterialApp(
           theme: dark ? ThemeData.dark() : ThemeData.light(),
           builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: TextScaler.linear(scale)),
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
             child: child!,
           ),
           home: const Scaffold(body: LocalFavoritesSettings()),
@@ -182,7 +182,6 @@ void main() {
         ('Add new favorite to', 'End'),
         ('Move favorite after reading', 'None'),
         ('Quick Favorite', 'None'),
-        ('Click favorite', 'View Detail'),
       ]) {
         final item = find.widgetWithText(SelectSetting, title);
         await tester.scrollUntilVisible(
@@ -195,6 +194,19 @@ void main() {
           findsOneWidget,
         );
       }
+      final clickFavorite = find.widgetWithText(ListTile, 'Click favorite');
+      await tester.scrollUntilVisible(
+        clickFavorite,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.descendant(
+          of: clickFavorite,
+          matching: find.text('Follow default'),
+        ),
+        findsOneWidget,
+      );
       expect(jsonEncode(appdata.toJson()), before);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

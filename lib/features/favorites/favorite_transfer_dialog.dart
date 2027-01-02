@@ -1,9 +1,11 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/log.dart';
@@ -107,6 +109,7 @@ Future<void> _showFavoriteTransferDialog({
       isCurrent() &&
       currentDatabase();
 
+  final animationPolicy = AnimationPolicy.maybeOf(context);
   try {
     await owner.run<void>((operation) async {
       operation.checkActive();
@@ -310,6 +313,7 @@ Future<void> _showFavoriteTransferDialog({
         ),
         onDispose: finish,
         canDismiss: canDismiss,
+        animationPolicy: animationPolicy,
       );
       final release = owner.retainPresentation(() {
         try {

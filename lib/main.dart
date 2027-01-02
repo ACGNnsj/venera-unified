@@ -1,3 +1,4 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/features/history/image_favorites.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
 import 'package:venera_unified/features/history/history_scope.dart';
@@ -495,6 +496,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           child!,
           isFinalizing: () => widget.host.isClosing,
           finalize: (drain) => widget.host.close(drain: drain),
+          readClosingStage: () => widget.host.closingStage,
+          subscribeClosingStage: widget.host.subscribeClosingStage,
         ),
         home: const SizedBox.expand(),
       );
@@ -530,6 +533,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           title: AppProfile.current.applicationTitle,
           home: home,
           debugShowCheckedModeBanner: false,
+          themeAnimationDuration:
+              appdata.settings.getDeviceReaderSetting('eInkRefreshEnabled') ==
+                  true
+              ? Duration.zero
+              : kThemeAnimationDuration,
           theme: getTheme(primary, secondary, tertiary, Brightness.light),
           navigatorKey: appNavigation.rootNavigatorKey,
           navigatorObservers: [
@@ -654,6 +662,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   debugAction: reloadComicSourcesForDebug,
                   finalize: (drain) => this.widget.host.close(drain: drain),
                   isFinalizing: () => this.widget.host.isClosing,
+                  readClosingStage: () => this.widget.host.closingStage,
+                  subscribeClosingStage: this.widget.host.subscribeClosingStage,
                 );
               }
               widget = FollowUpdatesScope(
@@ -690,9 +700,17 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               return TvNavigation(
                 onBack: () => unawaited(_tvBack()),
                 child: _SystemUiProvider(
-                  Material(
-                    color: App.isLinux ? Colors.transparent : null,
-                    child: NightModeOverlay(child: widget),
+                  AnimationPolicy(
+                    listenable: appdata.settings,
+                    animationsDisabled: () =>
+                        appdata.settings.getDeviceReaderSetting(
+                          'eInkRefreshEnabled',
+                        ) ==
+                        true,
+                    child: Material(
+                      color: App.isLinux ? Colors.transparent : null,
+                      child: NightModeOverlay(child: widget),
+                    ),
                   ),
                 ),
               );

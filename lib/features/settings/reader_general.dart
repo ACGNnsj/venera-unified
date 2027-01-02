@@ -111,8 +111,8 @@ extension _ReaderSettingsGeneral on _ReaderSettingsState {
         onChanged: widget.onChanged,
       ).toSliver(),
       SwitchSetting.reader(
-        title: "E-Ink display refresh".tl,
-        subtitle: "Flash the screen after page changes to reduce ghosting on E-Ink displays. Only applies to Gallery modes."
+        title: "E-Ink display".tl,
+        subtitle: "Use a grayscale interface and reduce animations. Page flashes apply only in gallery modes."
             .tl,
         preference: ReaderPreferences.eInkRefreshEnabled,
         onChanged: () {

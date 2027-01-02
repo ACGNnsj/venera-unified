@@ -1,3 +1,4 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/components/file_save_task.dart';
 
 import 'dart:async';
@@ -175,9 +176,10 @@ abstract class LoadingState<T extends StatefulWidget, S extends Object>
 
   Widget buildLoading() {
     return Center(
-      child: const CircularProgressIndicator(strokeWidth: 2)
-          .fixWidth(32)
-          .fixHeight(32),
+      child: CircularProgressIndicator(
+        value: AnimationPolicy.disabledOf(context) ? 0.5 : null,
+        strokeWidth: 2,
+      ).fixWidth(32).fixHeight(32),
     );
   }
 
@@ -353,7 +355,9 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
 
   Widget buildLoading(BuildContext context) {
     return Center(
-      child: const CircularProgressIndicator().fixWidth(32).fixHeight(32),
+      child: CircularProgressIndicator(
+        value: AnimationPolicy.disabledOf(context) ? 0.5 : null,
+      ).fixWidth(32).fixHeight(32),
     );
   }
 
@@ -406,6 +410,21 @@ class _FiveDotLoadingAnimationState extends State<FiveDotLoadingAnimation>
       duration: const Duration(milliseconds: 1200),
       upperBound: 6,
     )..repeat(min: 0, max: 5.2, period: const Duration(milliseconds: 1200));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AnimationPolicy.disabledOf(context)) {
+      _controller.stop();
+      _controller.value = 0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(
+        min: 0,
+        max: 5.2,
+        period: const Duration(milliseconds: 1200),
+      );
+    }
   }
 
   @override
@@ -505,6 +524,10 @@ class _DelayedProgressIndicatorState extends State<DelayedProgressIndicator> {
     if (!_visible) {
       return const SizedBox.shrink();
     }
-    return const Center(child: CircularProgressIndicator());
+    return Center(
+      child: CircularProgressIndicator(
+        value: AnimationPolicy.disabledOf(context) ? 0.5 : null,
+      ),
+    );
   }
 }

@@ -37,7 +37,8 @@ class ValidateReleaseTests(unittest.TestCase):
         installer = (
             "[Setup]\nUninstallDisplayName={#MyAppName}\n[Run]\n"
             'Filename: "{app}\\{#MyAppExeName}"; '
-            "Flags: nowait postinstall skipifsilent\n"
+            'WorkingDir: "{app}"; '
+            "Flags: nowait postinstall skipifsilent shellexec\n"
         )
         for path in ("windows/build.iss", "windows/build_arm64.iss"):
             files[path] = installer

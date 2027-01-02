@@ -10,10 +10,13 @@ extension _ContinuousBuild on ContinuousModeState {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(
+              SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  value: AnimationPolicy.disabledOf(context) ? .5 : null,
+                ),
               ),
               const SizedBox(width: 12),
               Text('Loading next chapter'.tl),

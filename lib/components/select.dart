@@ -1,3 +1,5 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -9,6 +11,7 @@ import 'package:venera_unified/foundation/widget_utils.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/navigation_admission.dart';
+
 import 'window_selection_task.dart';
 import 'message.dart';
 
@@ -42,6 +45,9 @@ class Select extends StatelessWidget {
 
   Future<void> _openCustomMenu(BuildContext context) async {
     if (!NavigationAdmission.allows(context)) return;
+    final animationStyle = AnimationPolicy.disabledOf(context)
+        ? AnimationStyle.noAnimation
+        : null;
     final owner = WindowSelectionTask(menuOwnerContext ?? context);
     if (!owner.canPresent) return;
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -55,6 +61,7 @@ class Select extends StatelessWidget {
         late final ResourceDialogRoute<String> route;
         route = ResourceDialogRoute<String>(
           context: context,
+          animationStyle: animationStyle,
           themes: InheritedTheme.capture(from: context, to: navigator.context),
           barrierColor: Colors.black54,
           onDispose: () {
@@ -160,7 +167,10 @@ class Select extends StatelessWidget {
                 );
                 final menuMinWidth = math.min(size.width, menuMaxWidth);
                 showMenu(
-                  elevation: 3,
+                  popUpAnimationStyle: AnimationPolicy.disabledOf(context)
+                      ? AnimationStyle.noAnimation
+                      : null,
+                  elevation: AnimationPolicy.disabledOf(context) ? 0 : 3,
                   color: context.brightness == Brightness.light
                       ? const Color(0xFFF6F6F6)
                       : const Color(0xFF1E1E1E),
@@ -272,7 +282,7 @@ class _FilterChipFixedWidthState extends State<FilterChipFixedWidth> {
         onTap: () => widget.onSelected(true),
         borderRadius: const BorderRadius.all(Radius.circular(8)),
         child: AnimatedContainer(
-          duration: fastAnimationDuration,
+          duration: AnimationPolicy.durationOf(context, fastAnimationDuration),
           decoration: BoxDecoration(
             border: Border.all(color: Theme.of(context).colorScheme.outline),
             borderRadius: const BorderRadius.all(Radius.circular(8)),
@@ -302,7 +312,10 @@ class _FilterChipFixedWidthState extends State<FilterChipFixedWidth> {
       child: Stack(
         children: [
           AnimatedPositioned(
-            duration: fastAnimationDuration,
+            duration: AnimationPolicy.durationOf(
+              context,
+              fastAnimationDuration,
+            ),
             left: selected ? (iconSize + gap) : (iconSize + gap) / 2,
             child: widget.label,
           ),
@@ -382,6 +395,12 @@ class _AnimatedCheckIconState extends State<AnimatedCheckIcon>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (AnimationPolicy.disabledOf(context)) controller.value = 1;
+  }
+
+  @override
   void dispose() {
     controller.dispose();
     super.dispose();
@@ -410,7 +429,7 @@ class OptionChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
-      duration: fastAnimationDuration,
+      duration: AnimationPolicy.durationOf(context, fastAnimationDuration),
       decoration: BoxDecoration(
         color: isSelected
             ? context.colorScheme.secondaryContainer

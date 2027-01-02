@@ -1,6 +1,9 @@
+import 'package:venera_unified/foundation/animation_policy.dart';
+
 import 'dart:math' as math;
 
 import 'package:venera_unified/foundation/operation_failure.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -123,13 +126,21 @@ class FlyoutState extends State<Flyout> {
     var rect = renderBox.localToGlobal(Offset.zero) & renderBox.size;
     var navigator =
         widget.navigator ?? Navigator.of(context, rootNavigator: true);
+    final animationPolicy = AnimationPolicy.maybeOf(context);
+    final themes = InheritedTheme.capture(from: context, to: navigator.context);
     navigator.push(
       PageRouteBuilder(
         fullscreenDialog: true,
         barrierDismissible: true,
         opaque: false,
-        transitionDuration: fastAnimationDuration,
-        reverseTransitionDuration: fastAnimationDuration,
+        transitionDuration: AnimationPolicy.durationOf(
+          context,
+          fastAnimationDuration,
+        ),
+        reverseTransitionDuration: AnimationPolicy.durationOf(
+          context,
+          fastAnimationDuration,
+        ),
         pageBuilder: (context, animation, secondaryAnimation) {
           final media = MediaQuery.of(context);
           var left = rect.left;
@@ -184,11 +195,18 @@ class FlyoutState extends State<Flyout> {
                       navigator.maybePop();
                     }
                   },
-                  child: AnimatedBuilder(
-                    animation: animation,
-                    builder: (context, builder) {
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([
+                      animation,
+                      animationPolicy?.listenable,
+                    ]),
+                    builder: (context, child) {
                       return ColoredBox(
-                        color: Colors.black.toOpacity(0.3 * animation.value),
+                        color: Colors.black.toOpacity(
+                          animationPolicy?.animationsDisabled() == true
+                              ? 0
+                              : 0.3 * animation.value,
+                        ),
                       );
                     },
                   ),
@@ -212,7 +230,7 @@ class FlyoutState extends State<Flyout> {
                     alignment: rightAligned
                         ? Alignment.topRight
                         : Alignment.topLeft,
-                    child: widget.flyoutBuilder(context),
+                    child: themes.wrap(Builder(builder: widget.flyoutBuilder)),
                   ),
                 ),
               ),

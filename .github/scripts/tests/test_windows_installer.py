@@ -55,6 +55,19 @@ class WindowsInstallerTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.validate()
 
+    def test_rejects_missing_working_dir_or_shellexec(self):
+        for path, original in list(self.scripts.items()):
+            with self.subTest(path=path, case="missing_working_dir"):
+                self.scripts[path] = original.replace(' WorkingDir: "{app}";', "")
+                with self.assertRaises(SystemExit):
+                    self.validate()
+                self.scripts[path] = original
+            with self.subTest(path=path, case="missing_shellexec"):
+                self.scripts[path] = original.replace(" shellexec", "")
+                with self.assertRaises(SystemExit):
+                    self.validate()
+                self.scripts[path] = original
+
     def test_rejects_version_in_display_name(self):
         path = "windows/build.iss"
         self.scripts[path] = self.scripts[path].replace(

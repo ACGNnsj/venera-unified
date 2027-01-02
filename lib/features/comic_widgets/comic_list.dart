@@ -127,6 +127,8 @@ class _SliverGridComicsState extends State<SliverGridComics> {
       preferences.read(DiscoveryPreferences.showDetailedReadingProgress),
       preferences.read(DiscoveryPreferences.showUpdateStatusOnTile),
       preferences.read(FavoritePreferences.onClickFavorite),
+      preferences.read(FavoritePreferences.favoriteOpenDetails),
+      preferences.read(AppPreferences.directOpenComic),
       appdata.settings['language'],
       favorite.isGallery,
       favorite.galleryColumns,
@@ -176,9 +178,8 @@ class _SliverGridComicsState extends State<SliverGridComics> {
     if (oldWidget.keywordScope != widget.keywordScope ||
         (oldWidget.visibleComics == null) != (widget.visibleComics == null) ||
         input.length != _inputSnapshot.length ||
-        Iterable<int>.generate(
-          input.length,
-        ).any((index) => !identical(input[index], _inputSnapshot[index]))) {
+        Iterable<int>.generate(input.length)
+            .any((index) => !identical(input[index], _inputSnapshot[index]))) {
       if (widget.visibleComics == null) {
         _filter = KeywordFilter.fromSettings(appdata.settings);
       }
@@ -410,9 +411,8 @@ class _SliverGridComics extends StatelessWidget {
               : const Duration(milliseconds: 150),
           decoration: BoxDecoration(
             color: isSelected
-                ? Theme.of(
-                    context,
-                  ).colorScheme.secondaryContainer.toOpacity(0.72)
+                ? Theme.of(context).colorScheme.secondaryContainer
+                      .toOpacity(0.72)
                 : null,
             borderRadius: BorderRadius.circular(12),
           ),
@@ -690,9 +690,8 @@ class ComicListState extends State<ComicList> {
 
   @override
   Widget build(BuildContext context) {
-    final type = GlobalPreferenceStore(
-      appdata.settings,
-    ).read(DiscoveryPreferences.comicListDisplayMode);
+    final type = GlobalPreferenceStore(appdata.settings)
+        .read(DiscoveryPreferences.comicListDisplayMode);
     final result = type == 'paging' ? buildPagingMode() : buildContinuousMode();
     if (widget.buildFavoriteSelectionLeading == null) return result;
     return PopScope(
