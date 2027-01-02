@@ -1,14 +1,34 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/navigation_visibility.dart';
 
 void main() {
+  late Directory tempDir;
+  late Map<String, dynamic> previousSettings;
+
   setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('venera-nav-vis-test-');
+    App.dataPath = tempDir.path;
+    previousSettings = jsonDecode(
+      jsonEncode(appdata.toJson()['settings']),
+    ) as Map<String, dynamic>;
     final store = GlobalPreferenceStore(appdata.settings);
     store.write(AppPreferences.navigationVisibility, const <String, String>{});
     store.write(AppPreferences.showHistoryNavigationEntry, false);
+  });
+
+  tearDown(() async {
+    await appdata.saveData(false);
+    previousSettings.forEach((key, value) => appdata.settings[key] = value);
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
   });
 
   test(

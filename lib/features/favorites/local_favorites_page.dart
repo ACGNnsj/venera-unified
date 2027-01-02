@@ -2,7 +2,6 @@ import 'package:venera_unified/foundation/comic_open_settings.dart';
 import 'package:venera_unified/foundation/history_contract.dart';
 import 'package:venera_unified/foundation/history_store_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
-import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/components/file_save_task.dart';
 

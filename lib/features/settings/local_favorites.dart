@@ -1,4 +1,6 @@
 import 'package:venera_unified/components/select.dart';
+import 'package:venera_unified/components/settings_save_state.dart';
+import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/comic_open_settings.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
@@ -23,7 +25,8 @@ class LocalFavoritesSettings extends StatefulWidget {
   State<LocalFavoritesSettings> createState() => _LocalFavoritesSettingsState();
 }
 
-class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
+class _LocalFavoritesSettingsState
+    extends SettingsSaveState<LocalFavoritesSettings> {
   final _tasks = SettingsTaskPresenter();
   @override
   Widget build(BuildContext context) {
@@ -109,7 +112,8 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
                   },
                   values: ["Follow default".tl, "View Detail".tl, "Read".tl],
                   onTap: (index) {
-                    FavoriteOpenAction.values[index].save();
+                    final action = FavoriteOpenAction.values[index];
+                    saveSetting('favoriteOpenAction', action.save);
                   },
                 ),
               ),

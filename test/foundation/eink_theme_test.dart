@@ -57,7 +57,9 @@ void main() {
     final previousSettings = jsonDecode(
       jsonEncode(appdata.toJson()['settings']),
     ) as Map<String, dynamic>;
-    addTearDown(() => appdata.settings.replaceAll(previousSettings));
+    addTearDown(() {
+      previousSettings.forEach((key, value) => appdata.settings[key] = value);
+    });
     appdata.settings['deviceId'] = '';
     appdata.settings['deviceSpecificSettings'] = <String, dynamic>{};
     appdata.settings['eInkRefreshEnabled'] = false;

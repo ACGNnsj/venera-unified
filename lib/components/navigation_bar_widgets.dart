@@ -87,6 +87,13 @@ class _DockedPillIndicatorState extends State<_DockedPillIndicator>
   void didUpdateWidget(covariant _DockedPillIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.selectedIndex == widget.selectedIndex) return;
+    if (AnimationPolicy.disabledOf(context)) {
+      _center.stop();
+      _center.value = widget.selectedIndex.toDouble();
+      _stretch.stop();
+      _stretch.value = 0;
+      return;
+    }
     // 中心位移 + 拉伸两段，与 miuix LaunchedEffect :90-105 同序。
     // 快速连点时 animateWith 从当前值中断重起，与上游语义一致。
     _center.animateWith(
@@ -119,6 +126,7 @@ class _DockedPillIndicatorState extends State<_DockedPillIndicator>
     if (widget.tabCount <= 0) return const SizedBox.shrink();
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final colors = Theme.of(context).colorScheme;
+    final animationsDisabled = AnimationPolicy.disabledOf(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         return AnimatedBuilder(
@@ -151,14 +159,16 @@ class _DockedPillIndicatorState extends State<_DockedPillIndicator>
                             : colors.primary.withValues(alpha: 0.25),
                       ),
                       // Compose elevation 3dp 的近似：单层柔阴影。
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: isDark ? 0.35 : 0.08,
-                          ),
-                          blurRadius: 3,
-                        ),
-                      ],
+                      boxShadow: animationsDisabled
+                          ? const []
+                          : [
+                              BoxShadow(
+                                color: Colors.black.withValues(
+                                  alpha: isDark ? 0.35 : 0.08,
+                                ),
+                                blurRadius: 3,
+                              ),
+                            ],
                     ),
                   ),
                 ),

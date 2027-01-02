@@ -33,14 +33,13 @@ Map<String, String> _readVisibilityMap() =>
 bool _isRawVisible(Map<String, String> map, NavigationEntry entry) =>
     map[entry.name] != _hiddenMarker;
 
-/// Returns whether [entry] should be shown in the shell navigation.
-///
-/// Guarantees at least one primary destination remains visible (falling back to
-/// [NavigationEntry.home]) so [NaviPane] never renders an empty tab strip.
-bool isNavigationEntryVisible(NavigationEntry entry) {
-  final map = _readVisibilityMap();
+bool _isVisibleIn(
+  Map<String, String> map,
+  bool showHistory,
+  NavigationEntry entry,
+) {
   if (_isRawVisible(map, entry)) return true;
-  if (entry == NavigationEntry.home && !showHistoryNavigationEntry) {
+  if (entry == NavigationEntry.home && !showHistory) {
     final anyPrimary = primaryNavigationEntries.any(
       (candidate) => _isRawVisible(map, candidate),
     );
@@ -49,38 +48,53 @@ bool isNavigationEntryVisible(NavigationEntry entry) {
   return false;
 }
 
-/// Counts how many primary navigation destinations (including History when
-/// enabled) are currently visible.
-int visiblePrimaryDestinationCount() {
-  final map = _readVisibilityMap();
-  var count = showHistoryNavigationEntry ? 1 : 0;
+int _visiblePrimaryCountIn(Map<String, String> map, bool showHistory) {
+  var count = showHistory ? 1 : 0;
   for (final entry in primaryNavigationEntries) {
     if (_isRawVisible(map, entry)) count++;
   }
   return count;
 }
 
-/// Returns true when hiding [entry] is allowed without leaving the app with
-/// zero primary navigation destinations.
-bool canHideNavigationEntry(NavigationEntry entry) {
+bool _canHideIn(
+  Map<String, String> map,
+  bool showHistory,
+  NavigationEntry entry,
+) {
   if (!primaryNavigationEntries.contains(entry)) return true;
-  if (!isNavigationEntryVisible(entry)) return true;
-  return visiblePrimaryDestinationCount() > 1;
+  if (!_isVisibleIn(map, showHistory, entry)) return true;
+  return _visiblePrimaryCountIn(map, showHistory) > 1;
 }
 
-Future<bool> setNavigationEntryVisible(
-  NavigationEntry entry,
-  bool visible,
-) async {
-  if (!visible && !canHideNavigationEntry(entry)) return false;
-  final next = Map<String, String>.from(_readVisibilityMap());
-  if (visible) {
-    next.remove(entry.name);
-  } else {
-    next[entry.name] = _hiddenMarker;
-  }
-  GlobalPreferenceStore(appdata.settings)
-      .write(AppPreferences.navigationVisibility, next);
-  await appdata.saveData();
-  return true;
-}
+/// Returns whether [entry] should be shown in the shell navigation.
+///
+/// Guarantees at least one primary destination remains visible (falling back to
+/// [NavigationEntry.home]) so [NaviPane] never renders an empty tab strip.
+bool isNavigationEntryVisible(NavigationEntry entry) =>
+    _isVisibleIn(_readVisibilityMap(), showHistoryNavigationEntry, entry);
+
+/// Counts how many primary navigation destinations (including History when
+/// enabled) are currently visible.
+int visiblePrimaryDestinationCount() =>
+    _visiblePrimaryCountIn(_readVisibilityMap(), showHistoryNavigationEntry);
+
+/// Returns true when hiding [entry] is allowed without leaving the app with
+/// zero primary navigation destinations.
+bool canHideNavigationEntry(NavigationEntry entry) =>
+    _canHideIn(_readVisibilityMap(), showHistoryNavigationEntry, entry);
+
+Future<bool> setNavigationEntryVisible(NavigationEntry entry, bool visible) =>
+    appdata.updateSettings((settings) {
+      final store = GlobalPreferenceStore(settings);
+      final map = store.read(AppPreferences.navigationVisibility);
+      final showHistory = store.read(AppPreferences.showHistoryNavigationEntry);
+      if (!visible && !_canHideIn(map, showHistory, entry)) return false;
+      final next = Map<String, String>.from(map);
+      if (visible) {
+        next.remove(entry.name);
+      } else {
+        next[entry.name] = _hiddenMarker;
+      }
+      store.write(AppPreferences.navigationVisibility, next);
+      return true;
+    }, persistIfUnchanged: false);

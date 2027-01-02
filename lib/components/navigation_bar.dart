@@ -153,12 +153,14 @@ class NaviPaneState extends State<NaviPane>
 
   int _pageIdAt(int index) => widget.pageIds?[index] ?? index;
 
-  int _resolvePage(int page) {
+  bool hasPage(int page) {
     for (var i = 0; i < widget.paneItems.length; i++) {
-      if (_pageIdAt(i) == page) return page;
+      if (_pageIdAt(i) == page) return true;
     }
-    return _pageIdAt(0);
+    return false;
   }
+
+  int _resolvePage(int page) => hasPage(page) ? page : _pageIdAt(0);
 
   int get _selectedIndex {
     final ids = widget.pageIds;
@@ -250,11 +252,6 @@ class NaviPaneState extends State<NaviPane>
       }
       widget.observer.addListener(onNavigatorStateChange);
     }
-  }
-
-  @override
-  void didUpdateWidget(covariant NaviPane oldWidget) {
-    super.didUpdateWidget(oldWidget);
     final previous = _currentPage;
     _currentPage = _resolvePage(_currentPage);
     mainViewUpdateHandler?.call();

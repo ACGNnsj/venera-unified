@@ -1,15 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:venera_unified/components/appbar.dart';
 import 'package:venera_unified/components/scroll.dart';
+import 'package:venera_unified/components/settings_save_state.dart';
 import 'package:venera_unified/features/settings/setting_components.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/navigation_visibility.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
 
-class NavigationVisibilitySettings extends StatelessWidget {
+class NavigationVisibilitySettings extends StatefulWidget {
   const NavigationVisibilitySettings({super.key});
 
+  @override
+  State<NavigationVisibilitySettings> createState() =>
+      _NavigationVisibilitySettingsState();
+}
+
+class _NavigationVisibilitySettingsState
+    extends SettingsSaveState<NavigationVisibilitySettings> {
   Widget _entry(NavigationEntry entry, String title) {
     final visible = isNavigationEntryVisible(entry);
     final canToggle = !visible || canHideNavigationEntry(entry);
@@ -18,7 +26,12 @@ class NavigationVisibilitySettings extends StatelessWidget {
       title: Text(title.tl),
       value: visible,
       onChanged: canToggle
-          ? (next) => setNavigationEntryVisible(entry, next)
+          ? (next) {
+              saveSetting((
+                'navigationVisibility',
+                entry,
+              ), () => setNavigationEntryVisible(entry, next));
+            }
           : null,
     ).toSliver();
   }

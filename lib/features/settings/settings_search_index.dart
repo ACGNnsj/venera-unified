@@ -401,11 +401,11 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   ),
   const SettingsSearchEntry(
     'Home Page Layout',
-    'Navigation entry management',
-    'Show history entry',
     3,
     keywords: ['home', 'layout', 'reorder', 'sections'],
   ),
+  const SettingsSearchEntry('Navigation entry management', 3),
+  const SettingsSearchEntry('Show history entry', 3),
 
   // --- 4: Local Favorites (local_favorites.dart) ---
   const SettingsSearchEntry('Show local favorites before network favorites', 4),

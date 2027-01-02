@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/comic_open_settings.dart';
@@ -6,11 +10,27 @@ import 'package:venera_unified/foundation/comic_type.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 
 void main() {
+  late Directory tempDir;
+  late Map<String, dynamic> previousSettings;
+
   setUp(() {
+    tempDir = Directory.systemTemp.createTempSync('venera-comic-open-test-');
+    App.dataPath = tempDir.path;
+    previousSettings = jsonDecode(
+      jsonEncode(appdata.toJson()['settings']),
+    ) as Map<String, dynamic>;
     final store = GlobalPreferenceStore(appdata.settings);
     store.write(AppPreferences.directOpenComic, false);
     store.write(FavoritePreferences.onClickFavorite, 'viewDetail');
     store.write(FavoritePreferences.favoriteOpenDetails, false);
+  });
+
+  tearDown(() async {
+    await appdata.saveData(false);
+    previousSettings.forEach((key, value) => appdata.settings[key] = value);
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
   });
 
   test('followDefault follows global directOpenComic setting', () {

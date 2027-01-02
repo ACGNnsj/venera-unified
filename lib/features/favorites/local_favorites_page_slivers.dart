@@ -331,7 +331,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
               showAddToCollectionDialog(context, [c]);
             },
           ),
-          if (!FavoriteOpenAction.current.shouldRead(c.comicType))
+          if (!FavoriteOpenAction.current.shouldRead((c as FavoriteItem).type))
             MenuEntry(
               icon: Icons.menu_book_outlined,
               text: "Read".tl,
@@ -356,7 +356,9 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
         } else {
           final openContext = appNavigation.mainNavigatorKey?.currentContext;
           if (openContext == null) return;
-          final directRead = FavoriteOpenAction.current.shouldRead(c.comicType);
+          final directRead = FavoriteOpenAction.current.shouldRead(
+            (c as FavoriteItem).type,
+          );
           openComicFromEntry(
             openContext,
             id: c.id,

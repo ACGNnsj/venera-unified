@@ -56,16 +56,9 @@ class SideBarRoute<T> extends PopupRoute<T> {
       (isOwnerActive?.call() ?? true);
 
   @override
-  @override
   void install() {
     super.install();
     animationPolicy?.listenable.addListener(changedInternalState);
-  }
-
-  @override
-  void dispose() {
-    animationPolicy?.listenable.removeListener(changedInternalState);
-    super.dispose();
   }
 
   @override
@@ -88,6 +81,7 @@ class SideBarRoute<T> extends PopupRoute<T> {
 
   @override
   void dispose() {
+    animationPolicy?.listenable.removeListener(changedInternalState);
     try {
       onDispose?.call();
     } finally {

@@ -26,15 +26,14 @@ enum FavoriteOpenAction {
     };
   }
 
-  Future<void> save() {
-    final store = GlobalPreferenceStore(appdata.settings);
+  Future<void> save() => appdata.updateSettings((settings) {
+    final store = GlobalPreferenceStore(settings);
     store.write(
       FavoritePreferences.onClickFavorite,
       this == read ? 'read' : 'viewDetail',
     );
     store.write(FavoritePreferences.favoriteOpenDetails, this == details);
-    return appdata.saveData();
-  }
+  });
 
   bool shouldRead(ComicType type) {
     if (type == ComicType.local || this == followDefault) return readComicOnTap;
