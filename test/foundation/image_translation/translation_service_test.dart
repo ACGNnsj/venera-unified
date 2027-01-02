@@ -215,6 +215,91 @@ void main() {
         service.statusOf(key, config.mode),
         PageTranslationStatus.translated,
       );
+      final otherMode = config.mode == InpaintMode.smart
+          ? InpaintMode.patch
+          : InpaintMode.smart;
+      expect(service.statusOf(key, otherMode), PageTranslationStatus.idle);
     });
+
+    test(
+      'prepareForExit rejects new translations until recovery callback runs',
+      () async {
+        final service = ImageTranslationService.instance;
+        final config = TranslationConfig.of('cidExit', 'local');
+        final key = '${config.cachePrefix}cidExit@eExit@p1@';
+        final renderKey = ImageTranslationService.renderedKey(key, config.mode);
+        await CacheManager().writeCache(
+          renderKey,
+          Uint8List.fromList([1, 2, 3]),
+          const Duration(minutes: 5).inMilliseconds,
+        );
+        const chapter = TranslationChapterIdentity(
+          scopePrefix: 'pageTranslation@2@local@cidExit',
+          sourceKey: 'local',
+          comicId: 'cidExit',
+          chapterId: 'eExit',
+          sourceLang: 'auto',
+          targetLang: 'zh',
+        );
+
+        final resume = await service.prepareForExit();
+        addTearDown(resume);
+
+        var scheduledCalled = false;
+        service.schedule(
+          key,
+          'cidExit',
+          'local',
+          Uint8List.fromList([1]),
+          config,
+          () => scheduledCalled = true,
+          chapter: chapter,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(scheduledCalled, isFalse);
+
+        await expectLater(
+          service.translateOne(
+            key,
+            'cidExit@local',
+            Uint8List.fromList([1]),
+            config,
+            chapter: chapter,
+          ),
+          throwsA(isA<PipelineCanceled>()),
+        );
+        await expectLater(
+          service.translatePageGroup(
+            [
+              (
+                cacheKey: key,
+                legacyCacheKey: null,
+                imageBytes: Uint8List.fromList([1]),
+              ),
+            ],
+            'cidExit@local',
+            config,
+            chapter: chapter,
+          ),
+          throwsA(isA<PipelineCanceled>()),
+        );
+
+        resume();
+        resume();
+
+        final result = await service.translateOne(
+          key,
+          'cidExit@local',
+          Uint8List.fromList([1]),
+          config,
+          chapter: chapter,
+        );
+        expect(result, isTrue);
+        expect(
+          service.statusOf(key, config.mode),
+          PageTranslationStatus.translated,
+        );
+      },
+    );
   });
 }
