@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:venera_unified/components/appbar.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/translations.dart';
 
 /// Keeps an explicit exit available before a reader viewport is ready.
@@ -40,10 +41,13 @@ class ReaderPreparationFrame extends StatelessWidget {
           ),
           Expanded(
             child: child == null
-                ? const Center(
+                ? Center(
                     child: SizedBox.square(
                       dimension: 32,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: AnimationPolicy.disabledOf(context) ? .5 : null,
+                      ),
                     ),
                   )
                 : LayoutBuilder(

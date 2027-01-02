@@ -355,7 +355,9 @@ abstract class MultiPageLoadingState<T extends StatefulWidget, S extends Object>
 
   Widget buildLoading(BuildContext context) {
     return Center(
-      child: const CircularProgressIndicator().fixWidth(32).fixHeight(32),
+      child: CircularProgressIndicator(
+        value: AnimationPolicy.disabledOf(context) ? 0.5 : null,
+      ).fixWidth(32).fixHeight(32),
     );
   }
 
@@ -522,6 +524,10 @@ class _DelayedProgressIndicatorState extends State<DelayedProgressIndicator> {
     if (!_visible) {
       return const SizedBox.shrink();
     }
-    return const Center(child: CircularProgressIndicator());
+    return Center(
+      child: CircularProgressIndicator(
+        value: AnimationPolicy.disabledOf(context) ? 0.5 : null,
+      ),
+    );
   }
 }

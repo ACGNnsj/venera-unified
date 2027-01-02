@@ -1,4 +1,5 @@
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:venera_unified/components/button.dart';
 import 'package:venera_unified/components/message.dart';
 import 'package:venera_unified/components/pop_up_widget.dart';
 import 'package:venera_unified/components/window_selection_task.dart';
+import 'package:venera_unified/foundation/animation_policy.dart';
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/app_data_operations.dart';
 import 'package:venera_unified/foundation/context.dart';
@@ -13,6 +15,7 @@ import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/selection_operation.dart';
 import 'package:venera_unified/foundation/translations.dart';
 import 'package:venera_unified/foundation/widget_utils.dart';
+
 import 'favorite_folder_browser.dart';
 
 Future<void> sortFolders(
@@ -92,6 +95,7 @@ Future<void> _sortFolders(
       operation.checkActive();
       if (parentPopup?.isCurrent == false) throw const SelectionCancelled();
       checkDatabase();
+      final animationPolicy = AnimationPolicy.maybeOf(context);
       final ended = Completer<void>();
       late final PopUpWidget<void> popup;
       WindowSelectionTask? presentationOwner;
@@ -152,9 +156,9 @@ Future<void> _sortFolders(
                         },
                         builder: (helpContext) => ContentDialog(
                           title: "Reorder".tl,
-                          content: Text(
-                            "Long press and drag to reorder.".tl,
-                          ).paddingHorizontal(16).paddingVertical(8),
+                          content: Text("Long press and drag to reorder.".tl)
+                              .paddingHorizontal(16)
+                              .paddingVertical(8),
                           actions: [
                             Button.filled(
                               onPressed: () {
@@ -234,6 +238,7 @@ Future<void> _sortFolders(
           if (!ended.isCompleted) ended.complete();
         },
         canDismiss: canDismiss,
+        animationPolicy: animationPolicy,
       );
       await present(popup, ended);
       final order = [

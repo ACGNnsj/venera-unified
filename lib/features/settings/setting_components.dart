@@ -175,6 +175,14 @@ class SwitchSetting extends StatefulWidget {
 }
 
 class _SwitchSettingState extends _SettingState<SwitchSetting, bool> {
+  final _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
   @override
   SettingField<bool> get field => SettingField.reader(
     key: widget.settingKey,
@@ -196,6 +204,7 @@ class _SwitchSettingState extends _SettingState<SwitchSetting, bool> {
         subtitle: widget.subtitle == null ? null : Text(widget.subtitle!),
         trailing: Switch(
           key: AnimationPolicy.disabledOf(context) ? ValueKey(value) : null,
+          focusNode: _focusNode,
           value: value!,
           onChanged: change,
         ),

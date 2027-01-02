@@ -45,6 +45,9 @@ class Select extends StatelessWidget {
 
   Future<void> _openCustomMenu(BuildContext context) async {
     if (!NavigationAdmission.allows(context)) return;
+    final animationStyle = AnimationPolicy.disabledOf(context)
+        ? AnimationStyle.noAnimation
+        : null;
     final owner = WindowSelectionTask(menuOwnerContext ?? context);
     if (!owner.canPresent) return;
     final navigator = Navigator.of(context, rootNavigator: true);
@@ -58,6 +61,7 @@ class Select extends StatelessWidget {
         late final ResourceDialogRoute<String> route;
         route = ResourceDialogRoute<String>(
           context: context,
+          animationStyle: animationStyle,
           themes: InheritedTheme.capture(from: context, to: navigator.context),
           barrierColor: Colors.black54,
           onDispose: () {

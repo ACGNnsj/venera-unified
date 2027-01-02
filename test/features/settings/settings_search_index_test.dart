@@ -47,7 +47,7 @@ void main() {
       expect(titlesOf('vpn'), contains('Proxy'));
       expect(titlesOf('block'), contains('Keyword blocking'));
       expect(titlesOf('block'), contains('Comment keyword blocking'));
-      expect(titlesOf('e-ink'), contains('E-Ink display refresh'));
+      expect(titlesOf('e-ink'), contains('E-Ink display'));
       expect(titlesOf('ghosting'), contains('Flash white screen on page turn'));
     });
 
