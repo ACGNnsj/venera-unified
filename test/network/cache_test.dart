@@ -124,13 +124,15 @@ void main() {
 
       // Direct case-sensitive header maps with colliding cache-time keys keep
       // 'no' sticky (fail closed) and prevent caching the response.
-      final collidingOptions =
-          RequestOptions(path: uri.toString(), method: 'GET')
-            ..headers = <String, dynamic>{
-              'Cache-Time': 'no',
-              'cache-time': 'long',
-              'authorization': 'Bearer other',
-            };
+      final collidingOptions = _CaseSensitiveRequestOptions(
+        path: uri.toString(),
+        method: 'GET',
+        rawHeaders: <String, dynamic>{
+          'Cache-Time': 'no',
+          'cache-time': 'long',
+          'authorization': 'Bearer other',
+        },
+      );
       await interceptor.onRequest(
         collidingOptions,
         RequestInterceptorHandler(),
@@ -166,4 +168,17 @@ class _StaticAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+}
+
+class _CaseSensitiveRequestOptions extends RequestOptions {
+  _CaseSensitiveRequestOptions({
+    required super.path,
+    required super.method,
+    required Map<String, dynamic> rawHeaders,
+  }) : _rawHeaders = rawHeaders;
+
+  final Map<String, dynamic> _rawHeaders;
+
+  @override
+  Map<String, dynamic> get headers => _rawHeaders;
 }
