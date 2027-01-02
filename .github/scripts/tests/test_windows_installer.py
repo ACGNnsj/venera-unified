@@ -67,6 +67,11 @@ class WindowsInstallerTest(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     self.validate()
                 self.scripts[path] = original
+            with self.subTest(path=path, case="missing_runasoriginaluser"):
+                self.scripts[path] = original.replace(" runasoriginaluser", "")
+                with self.assertRaises(SystemExit):
+                    self.validate()
+                self.scripts[path] = original
 
     def test_rejects_version_in_display_name(self):
         path = "windows/build.iss"

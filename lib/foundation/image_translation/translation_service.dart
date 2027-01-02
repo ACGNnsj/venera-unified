@@ -281,8 +281,9 @@ class ImageTranslationService with ChangeNotifier {
   /// so a whole comic — or a single chapter — can be invalidated with one prefix
   /// delete (see [CacheManager.deleteByPrefix]).
   static String comicScopePrefix(String? sourceKey, String cid) {
-    var prefix = TranslationConfig.of(cid, sourceKey).cachePrefix;
-    return '$prefix$sourceKey@$cid@';
+    final scopeKey = sourceKey ?? 'local';
+    var prefix = TranslationConfig.of(cid, scopeKey).cachePrefix;
+    return '$prefix$scopeKey@$cid@';
   }
 
   /// Prefix covering every cached page of one chapter.

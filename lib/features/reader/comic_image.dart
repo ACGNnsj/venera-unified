@@ -14,6 +14,7 @@ import 'package:venera_unified/features/reader/display_image_provider.dart';
 import 'package:venera_unified/foundation/image_provider/reader_image.dart';
 import 'package:venera_unified/foundation/image_size_probe.dart';
 import 'package:venera_unified/foundation/translations.dart';
+
 import 'image_dimensions.dart';
 import 'image_retry.dart';
 import 'anime4k_shader.dart';
@@ -51,6 +52,7 @@ class ComicImage extends StatefulWidget {
     this.showImageDimensions = false,
     this.whiteBorderCrop,
     this.cropIdentity,
+    this.cropPageNumber,
     Map<String, String>? headers,
     int? cacheWidth,
     int? cacheHeight,
@@ -105,6 +107,8 @@ class ComicImage extends StatefulWidget {
 
   final Object? cropIdentity;
 
+  final int? cropPageNumber;
+
   final void Function(State<ComicImage> state)? onInit;
 
   final void Function(State<ComicImage> state)? onDispose;
@@ -157,6 +161,8 @@ class ComicImageState extends State<ComicImage>
   int _cropGeneration = 0;
 
   bool _cropPending = false;
+
+  int? _appliedCropRevision;
 
   AutoReadingImageState get autoReadingImageState =>
       _lastException != null && !retryPending
@@ -312,9 +318,11 @@ class ComicImageState extends State<ComicImage>
       _resolveImage();
     }
     if (widget.whiteBorderCrop != oldWidget.whiteBorderCrop ||
-        widget.cropIdentity != oldWidget.cropIdentity) {
+        widget.cropIdentity != oldWidget.cropIdentity ||
+        widget.cropPageNumber != oldWidget.cropPageNumber) {
       oldWidget.whiteBorderCrop?.removeListener(_requestCrop);
       widget.whiteBorderCrop?.addListener(_requestCrop);
+      _appliedCropRevision = null;
       _cropGeneration++;
       _cropPending = false;
       _cropRect = null;
@@ -466,6 +474,13 @@ class ComicImageState extends State<ComicImage>
         ? completer as ImageDecodeInfo
         : null;
     final decodeIdentity = decoded?.decodeIdentity;
+    if (crop != null &&
+        _appliedCropRevision != null &&
+        _appliedCropRevision != crop.cropRevision) {
+      _cropGeneration++;
+      _cropPending = false;
+      _cropRect = null;
+    }
     if (!mounted ||
         crop == null ||
         image == null ||
@@ -478,11 +493,12 @@ class ComicImageState extends State<ComicImage>
     }
     final generation = ++_cropGeneration;
     final retryRevision = crop.retryRevision;
+    _appliedCropRevision = crop.cropRevision;
     _cropPending = true;
     final result = crop.detect(image, (
       widget.cropIdentity ?? widget.image,
       decodeIdentity,
-    ));
+    ), pageNumber: widget.cropPageNumber);
     Future<ui.Rect?>.value(result).then((rect) {
       if (!mounted ||
           generation != _cropGeneration ||

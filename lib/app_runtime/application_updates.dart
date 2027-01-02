@@ -13,15 +13,21 @@ import 'package:venera_unified/network/request_scope.dart';
 ApplicationUpdateService createApplicationUpdates() => ApplicationUpdateService(
   // Public release metadata needs network preferences, not application cookies
   // or an interactive Cloudflare interceptor.
-  createClient: () => Dio()..httpClientAdapter = RHttpAdapter(),
+  createClient: () => Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 30),
+      sendTimeout: const Duration(seconds: 30),
+    ),
+  )..httpClientAdapter = RHttpAdapter(),
   currentVersion: () => App.version,
   enabled: AppProfile.current.applicationUpdatesEnabled,
   forHarmonyOS: App.isHarmonyOS,
   forAndroidTv: AppProfile.current.isTv,
   reminder: ApplicationUpdateReminder(
-    enabled: () => GlobalPreferenceStore(
-      appdata.settings,
-    ).read(AppPreferences.checkUpdateOnStart),
+    enabled: () =>
+        GlobalPreferenceStore(appdata.settings)
+            .read(AppPreferences.checkUpdateOnStart),
     readDate: () {
       final value = appdata.implicitData['lastApplicationUpdateReminderDate'];
       return value is String ? value : null;
@@ -51,8 +57,8 @@ StartupUpdateCheck createStartupUpdateCheck({
   checkSources: () async {
     await sources.checkUpdates();
   },
-  applicationCheckEnabled: () => GlobalPreferenceStore(
-    appdata.settings,
-  ).read(AppPreferences.checkUpdateOnStart),
+  applicationCheckEnabled: () =>
+      GlobalPreferenceStore(appdata.settings)
+          .read(AppPreferences.checkUpdateOnStart),
   checkApplication: checkApplication,
 );

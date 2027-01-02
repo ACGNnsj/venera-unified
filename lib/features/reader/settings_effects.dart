@@ -99,6 +99,7 @@ class ReaderSettingsRequest {
 Iterable<ReaderSettingEffect> readerSettingEffects(String key) sync* {
   if (key == ReaderBorderCrop.overrideKey) {
     yield ReaderSettingEffect.rebuildShell;
+    yield ReaderSettingEffect.rebuildReader;
     return;
   }
   if (key == ReaderPreferences.readerBrightness.key ||

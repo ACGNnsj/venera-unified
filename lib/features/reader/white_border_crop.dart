@@ -96,23 +96,30 @@ class ReaderWhiteBorderCrop extends ChangeNotifier {
   bool _disposed = false;
   bool _waitingForSlot = false;
   int _retryRevision = 0;
+  int _cropRevision = 0;
 
   /// A declined/cancelled scan can retry after a slot or admission returns,
   /// including when the notification precedes its pending completion.
   int get retryRevision => _retryRevision;
 
-  /// Manual crop bypasses detection entirely; the caller's identity is treated
-  /// as the page number for alternating sides. Auto/native detection is unchanged.
+  /// Incremented whenever the active crop settings change via [setCrop].
+  int get cropRevision => _cropRevision;
+
+  /// Manual crop bypasses detection entirely; [pageNumber] (or an `int`
+  /// [identity]) selects the page for alternating sides.
   void setCrop(ReaderBorderCrop crop) {
     _crop = crop;
+    _cropRevision++;
     _cache.clear();
     notifyListeners();
   }
 
-  Future<ui.Rect?> detect(ui.Image image, Object identity) {
+  Future<ui.Rect?> detect(ui.Image image, Object identity, {int? pageNumber}) {
     if (_disposed) return Future.value();
     if (_crop.mode == ReaderBorderCropMode.manual) {
-      final insets = _crop.insetsForPage(identity is int ? identity : 0);
+      final insets = _crop.insetsForPage(
+        pageNumber ?? (identity is int ? identity : 0),
+      );
       return SynchronousFuture(
         borderCropRect(
           width: image.width,

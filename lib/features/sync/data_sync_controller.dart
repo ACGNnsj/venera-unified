@@ -1,5 +1,7 @@
 import 'package:venera_unified/network/request_scope.dart';
+
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:venera_unified/foundation/background_keepalive.dart';
 import 'package:venera_unified/foundation/translations.dart';
@@ -9,6 +11,7 @@ import 'package:venera_unified/foundation/log.dart';
 import 'package:venera_unified/foundation/res.dart';
 import 'package:venera_unified/network/webdav.dart';
 import 'package:uuid/uuid.dart';
+
 import 'data_sync_commit.dart';
 import 'data_sync_operation.dart';
 import 'data_sync_snapshot.dart';
@@ -241,16 +244,14 @@ class DataSyncController with ChangeNotifier {
     if (!hasPendingChanges) {
       _syncPreferences.pending = true;
       unawaited(
-        Future<void>.sync(_persistState).catchError((
-          Object error,
-          StackTrace stack,
-        ) {
-          Log.error('Data Sync persistence', error, stack);
-          if (!_disposed) {
-            _lastError = error.toString();
-            notifyListeners();
-          }
-        }),
+        Future<void>.sync(_persistState)
+            .catchError((Object error, StackTrace stack) {
+              Log.error('Data Sync persistence', error, stack);
+              if (!_disposed) {
+                _lastError = error.toString();
+                notifyListeners();
+              }
+            }),
       );
     }
     if (_started &&
@@ -754,13 +755,22 @@ class DataSyncController with ChangeNotifier {
     return _exitPreparation = _prepareForExit(release);
   }
 
+  static const _exitTransferGraceTimeout = Duration(seconds: 15);
+
   Future<VoidCallback> _prepareForExit(VoidCallback release) async {
     try {
       await _drainRecoveryPreparation();
       final configuring = _configurationDone;
       if (configuring != null) await configuring.future;
-      while (_activeTask != null || _pendingTask != null) {
-        await (_pendingTask ?? _activeTask!);
+      final cancelTimer = Timer(_exitTransferGraceTimeout, () {
+        _transferScope?.cancel();
+      });
+      try {
+        while (_activeTask != null || _pendingTask != null) {
+          await (_pendingTask ?? _activeTask!);
+        }
+      } finally {
+        cancelTimer.cancel();
       }
       await flushPersistence();
       return release;

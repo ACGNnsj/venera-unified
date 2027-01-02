@@ -52,12 +52,11 @@ class RHttpStreamCall {
   final Future<void> Function() cancel;
 }
 
-typedef RHttpStreamCallFactory =
-    Future<RHttpStreamCall> Function(
-      RequestOptions options,
-      rhttp.ClientSettings settings,
-      Stream<Uint8List>? upload,
-    );
+typedef RHttpStreamCallFactory = Future<RHttpStreamCall> Function(
+  RequestOptions options,
+  rhttp.ClientSettings settings,
+  Stream<Uint8List>? upload,
+);
 
 /// Owns a streaming request independently of Dio's early cancellation result.
 class RHttpStreamRequest {
@@ -130,11 +129,16 @@ class RHttpStreamRequest {
         var retry = false;
         ({Object error, StackTrace stack})? failure;
         try {
+          final configuredReceiveTimeout =
+              options.receiveTimeout != null &&
+                  options.receiveTimeout! > Duration.zero
+              ? options.receiveTimeout
+              : null;
           final headerTimeout = isFallback
               ? imageHttp3HeaderTimeout(options, configured)
               : allowImageHttp3Fallback && options.method.toUpperCase() == 'GET'
               ? imageResponseHeaderTimeout(options)
-              : null;
+              : configuredReceiveTimeout;
           final response = await (headerTimeout == null
               ? attempt.response
               : attempt.response.timeout(
@@ -148,7 +152,9 @@ class RHttpStreamRequest {
                       : DioException.receiveTimeout(
                           timeout: headerTimeout,
                           requestOptions: options,
-                          error: 'Image response headers timed out',
+                          error: allowImageHttp3Fallback
+                              ? 'Image response headers timed out'
+                              : 'Response headers timed out',
                         ),
                 ));
           if (_cancelled) throw _cancelError();
