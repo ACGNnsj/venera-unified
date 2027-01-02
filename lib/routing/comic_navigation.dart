@@ -103,7 +103,7 @@ Future<T?> openComicFromEntry<T>(
   int? heroID,
   int? initialPage,
   bool useListCover = false,
-  bool directRead = false,
+  bool? directRead,
 }) {
   if (sourceKey == 'local') {
     final local = LocalManager().find(id, ComicType.local);
@@ -126,7 +126,7 @@ Future<T?> openComicFromEntry<T>(
   }
   final directOpenEnabled = GlobalPreferenceStore(appdata.settings)
       .read(AppPreferences.directOpenComic);
-  final shouldDirectRead = directRead || directOpenEnabled;
+  final shouldDirectRead = directRead ?? directOpenEnabled;
   if (!shouldDirectRead) {
     return openComicPage<T>(
       context,

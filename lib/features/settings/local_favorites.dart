@@ -1,3 +1,5 @@
+import 'package:venera_unified/components/select.dart';
+import 'package:venera_unified/foundation/comic_open_settings.dart';
 import 'package:venera_unified/features/favorites/favorites_scope.dart';
 import 'package:venera_unified/features/settings/settings_search_scope.dart';
 import 'package:venera_unified/features/favorites/favorites_manager.dart';
@@ -59,9 +61,8 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
             SelectSetting.preference(
               title: "Quick Favorite".tl,
               preference: FavoritePreferences.quickFavorite,
-              help:
-                  "Long press on the favorite button to quickly add to this folder"
-                      .tl,
+              help: "Long press on the favorite button to quickly add to this folder"
+                  .tl,
               optionTranslation: {
                 for (var e in tree.flattened) e.name: tree.label(e.name),
               },
@@ -96,13 +97,22 @@ class _LocalFavoritesSettingsState extends State<LocalFavoritesSettings> {
               },
               actionTitle: 'Delete'.tl,
             ).toSliver(),
-            SelectSetting.preference(
-              title: "Click favorite".tl,
-              preference: FavoritePreferences.onClickFavorite,
-              optionTranslation: {
-                "viewDetail": "View Detail".tl,
-                "read": "Read".tl,
-              },
+            ListenableBuilder(
+              listenable: appdata.settings,
+              builder: (context, _) => ListTile(
+                title: SettingsHighlightedText(text: "Click favorite".tl),
+                trailing: Select(
+                  current: switch (FavoriteOpenAction.current) {
+                    FavoriteOpenAction.followDefault => "Follow default".tl,
+                    FavoriteOpenAction.details => "View Detail".tl,
+                    FavoriteOpenAction.read => "Read".tl,
+                  },
+                  values: ["Follow default".tl, "View Detail".tl, "Read".tl],
+                  onTap: (index) {
+                    FavoriteOpenAction.values[index].save();
+                  },
+                ),
+              ),
             ).toSliver(),
           ],
         );

@@ -379,6 +379,11 @@ abstract final class FavoritePreferences {
     'viewDetail',
     ['viewDetail', 'read'],
   );
+  // Explicitly open details on favorite tap even when directOpenComic is enabled.
+  static const favoriteOpenDetails = BoolPreference(
+    'favoriteOpenDetails',
+    false,
+  );
   static const readLaterFolder = NullableStringPreference('readLaterFolder');
   static const followUpdatesFolder = NullableStringPreference(
     'followUpdatesFolder',
@@ -392,6 +397,7 @@ abstract final class FavoritePreferences {
     moveFavoriteAfterRead,
     quickFavorite,
     onClickFavorite,
+    favoriteOpenDetails,
     readLaterFolder,
     followUpdatesFolder,
   ];

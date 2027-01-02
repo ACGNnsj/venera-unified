@@ -1251,6 +1251,7 @@
     "foundation/comic_cover_store.dart",
     "foundation/comic_descriptor.dart",
     "foundation/comic_layout.dart",
+    "foundation/comic_open_settings.dart",
     "foundation/comic_type.dart",
     "foundation/comment_body.dart",
     "foundation/comment_interaction.dart",

@@ -5106,7 +5106,7 @@
     "When layout is unknown": "형식을 알 수 없을 때",
     "Default reading mode": "기본 읽기 모드",
     "Used when there are too few images or their proportions are mixed.": "이미지가 너무 적거나 가로세로 비율이 일정하지 않을 때 사용합니다.",
-    "Follow default": "기본 설정 따르기",
+    "Follow default": "기본값 따름",
     "Reading mode for this comic": "이 만화의 읽기 모드",
     "Currently using: @mode": "현재 사용 중: @mode",
     "Paged comic": "페이지형",
