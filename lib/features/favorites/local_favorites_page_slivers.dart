@@ -1,4 +1,3 @@
-import 'package:venera_unified/foundation/comic_open_settings.dart';
 part of 'local_favorites_page.dart';
 
 extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
@@ -357,9 +356,7 @@ extension _LocalFavoritesSlivers on _LocalFavoritesPageState {
         } else {
           final openContext = appNavigation.mainNavigatorKey?.currentContext;
           if (openContext == null) return;
-          final directRead = FavoriteOpenAction.current.shouldRead(
-            c.comicType,
-          );
+          final directRead = FavoriteOpenAction.current.shouldRead(c.comicType);
           openComicFromEntry(
             openContext,
             id: c.id,
