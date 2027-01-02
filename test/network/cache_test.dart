@@ -122,16 +122,28 @@ void main() {
       );
       expect(manager.getCache(uri), isNull);
 
-      // Colliding cache-time headers keep 'no' sticky (fail closed).
-      await dio.get<String>(
-        uri.toString(),
-        options: Options(
-          headers: {
-            'Cache-Time': 'no',
-            'cache-time': 'long',
-            'authorization': 'Bearer other',
-          },
+      // Direct case-sensitive header maps with colliding cache-time keys keep
+      // 'no' sticky (fail closed) and prevent caching the response.
+      final collidingOptions =
+          RequestOptions(path: uri.toString(), method: 'GET')
+            ..headers = <String, dynamic>{
+              'Cache-Time': 'no',
+              'cache-time': 'long',
+              'authorization': 'Bearer other',
+            };
+      await interceptor.onRequest(
+        collidingOptions,
+        RequestInterceptorHandler(),
+      );
+      expect(collidingOptions.headers.containsKey('Cache-Time'), isFalse);
+      expect(collidingOptions.headers.containsKey('cache-time'), isFalse);
+      interceptor.onResponse(
+        Response<String>(
+          requestOptions: collidingOptions,
+          data: 'fresh-response',
+          statusCode: 200,
         ),
+        ResponseInterceptorHandler(),
       );
       expect(manager.getCache(uri), isNull);
     },
