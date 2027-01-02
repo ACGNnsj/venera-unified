@@ -65,6 +65,16 @@ abstract final class AppPreferences {
   static const secureWindow = BoolPreference('secureWindow', false);
   // Tap ordinary comic cards to resume reading directly instead of opening details.
   static const directOpenComic = BoolPreference('directOpenComic', false);
+  // Scroll non-reader interfaces with Android hardware volume keys.
+  static const interfaceVolumeKeys = BoolPreference(
+    'interfaceVolumeKeys',
+    false,
+  );
+  // Hold Volume Up to navigate back while interface volume scrolling is on.
+  static const volumeUpLongPressBack = BoolPreference(
+    'volumeUpLongPressBack',
+    false,
+  );
   static const all = <Preference<Object>>[
     language,
     checkUpdateOnStart,
@@ -80,6 +90,8 @@ abstract final class AppPreferences {
     sourceContentLevels,
     secureWindow,
     directOpenComic,
+    interfaceVolumeKeys,
+    volumeUpLongPressBack,
   ];
 }
 

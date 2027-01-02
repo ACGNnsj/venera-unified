@@ -402,6 +402,19 @@ class _ReaderSettingsState extends SettingsSaveState<ReaderSettings> {
             isEnabledSpecificSettings: isEnabledSpecificSettings,
             useDeviceSpecificSettings: useDeviceSpecificSettings,
           ),
+          if (App.isAndroid && widget.comicId == null) ...[
+            SwitchSetting.preference(
+              title: 'Scroll interface with volume keys'.tl,
+              preference: AppPreferences.interfaceVolumeKeys,
+              onChanged: () => setState(() {}),
+            ).toSliver(),
+            if (GlobalPreferenceStore(appdata.settings)
+                .read(AppPreferences.interfaceVolumeKeys))
+              SwitchSetting.preference(
+                title: 'Hold Volume Up to go back'.tl,
+                preference: AppPreferences.volumeUpLongPressBack,
+              ).toSliver(),
+          ],
           if (App.isAndroid)
             SwitchSetting.reader(
               title: 'Turn page by volume keys'.tl,

@@ -1,5 +1,7 @@
 import 'package:venera_unified/foundation/app.dart';
 import 'package:venera_unified/foundation/appdata.dart';
+import 'package:venera_unified/foundation/application_preferences.dart';
+import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/launcher_icon.dart';
 import 'package:venera_unified/foundation/reader_preference_store.dart';
 import 'package:venera_unified/foundation/reader_preferences.dart';
@@ -292,6 +294,21 @@ final settingsSearchIndex = <SettingsSearchEntry>[
   const SettingsSearchEntry('Page margin size', 1, keywords: ['margin']),
   const SettingsSearchEntry('Split dual pages', 1),
   const SettingsSearchEntry('Swap split dual page order', 1),
+  SettingsSearchEntry(
+    'Scroll interface with volume keys',
+    1,
+    keywords: const ['volume', 'scroll'],
+    visible: () => App.isAndroid,
+  ),
+  SettingsSearchEntry(
+    'Hold Volume Up to go back',
+    1,
+    keywords: const ['volume', 'back'],
+    visible: () =>
+        App.isAndroid &&
+        GlobalPreferenceStore(appdata.settings)
+            .read(AppPreferences.interfaceVolumeKeys),
+  ),
   SettingsSearchEntry(
     'Turn page by volume keys',
     1,

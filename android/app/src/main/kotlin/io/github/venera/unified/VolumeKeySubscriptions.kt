@@ -2,11 +2,20 @@ package io.github.venera.unified
 
 /** Activity/engine-owned tokens. All calls run on the Android main thread. */
 internal class VolumeKeySubscriptions {
-    private val tokens = linkedSetOf<String>()
+    private val tokens = linkedMapOf<String, Boolean>()
 
-    fun listen(token: String) {
+    val isActive: Boolean
+        get() = tokens.isNotEmpty()
+
+    val longPressUpBack: Boolean
+        get() = tokens.values.lastOrNull() == true
+
+    fun listen(token: String, longPressUpBack: Boolean = false) {
         require(token.isNotBlank()) { "A volume subscription token is required" }
-        tokens.add(token)
+        // Duplicate listen must not steal ownership from a newer token.
+        if (!tokens.containsKey(token)) {
+            tokens[token] = longPressUpBack
+        }
     }
 
     fun cancel(token: String) {
@@ -14,7 +23,7 @@ internal class VolumeKeySubscriptions {
     }
 
     fun dispatch(value: Int, send: (String, Int) -> Unit): Boolean {
-        val token = tokens.lastOrNull() ?: return false
+        val token = tokens.keys.lastOrNull() ?: return false
         send(token, value)
         return true
     }

@@ -31,6 +31,7 @@ import 'package:venera_unified/foundation/app_shortcuts.dart';
 import 'package:venera_unified/foundation/global_preference_store.dart';
 import 'package:venera_unified/foundation/application_preferences.dart';
 import 'package:venera_unified/foundation/translations.dart';
+import 'package:venera_unified/foundation/volume_navigation.dart';
 
 import 'dart:async';
 
@@ -241,6 +242,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ).check(silent: true, delay: const Duration(seconds: 2));
     },
   );
+
+  final _volumeNavigationObserver = VolumeNavigationObserver();
 
   void _cancelStartupUpdates() {
     _startupUpdates.cancel();
@@ -529,7 +532,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           debugShowCheckedModeBanner: false,
           theme: getTheme(primary, secondary, tertiary, Brightness.light),
           navigatorKey: appNavigation.rootNavigatorKey,
-          navigatorObservers: [_updateCompletion.rootObserver],
+          navigatorObservers: [
+            _updateCompletion.rootObserver,
+            _volumeNavigationObserver,
+          ],
           darkTheme: getTheme(primary, secondary, tertiary, Brightness.dark),
           themeMode: switch (GlobalPreferenceStore(appdata.settings)
               .appearance
@@ -600,6 +606,22 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                 ),
               );
               widget = ReaderPlatformEffectsScope(child: OverlayWidget(widget));
+              if (App.isAndroid) {
+                widget = ListenableBuilder(
+                  listenable: appdata.settings,
+                  builder: (context, child) {
+                    final store = GlobalPreferenceStore(appdata.settings);
+                    return VolumeKeyScrollScope(
+                      enabled: store.read(AppPreferences.interfaceVolumeKeys),
+                      longPressUpBack: store.read(
+                        AppPreferences.volumeUpLongPressBack,
+                      ),
+                      child: child!,
+                    );
+                  },
+                  child: widget,
+                );
+              }
               if (App.isDesktop) {
                 widget = WindowFrame(
                   Shortcuts(

@@ -26,6 +26,8 @@ const appDataDeviceOnlyFields = {
   'keyboardShortcuts',
   'tvLowMemoryMode',
   'imageTranslationAcceleration',
+  'interfaceVolumeKeys',
+  'volumeUpLongPressBack',
 };
 
 const appDataOptionalArchiveFields = {'backupWebdav', 'backupWebdavPath'};

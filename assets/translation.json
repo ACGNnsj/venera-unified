@@ -1903,7 +1903,9 @@
     "Available modes vary by device and model. Some steps may still use the CPU. Online translation and text removal are unchanged.": "可用模式因设备和模型而异，部分步骤仍可能使用 CPU。在线翻译与文字擦除不受影响。",
     "Tries hardware acceleration on this device, verifies accuracy against the CPU, and falls back to the CPU if needed. The first run may take longer.": "优先尝试本机硬件加速并与 CPU 结果校验精度，不一致或不可用时自动回退至 CPU。首次运行可能稍慢。",
     "Could not open VS Code. Opening the built-in editor instead.": "无法打开 VS Code，已使用内置编辑器。",
-    "Tap comics to read directly": "点击漫画直接阅读"
+    "Tap comics to read directly": "点击漫画直接阅读",
+    "Scroll interface with volume keys": "音量键滚动界面",
+    "Hold Volume Up to go back": "长按音量上键返回"
   },
   "zh_TW": {
     "Venera Unified updated": "Venera Unified 已更新",
@@ -3809,7 +3811,9 @@
     "Available modes vary by device and model. Some steps may still use the CPU. Online translation and text removal are unchanged.": "可用模式因裝置與模型而異，部分步驟仍可能使用 CPU。線上翻譯與文字擦除不受影響。",
     "Tries hardware acceleration on this device, verifies accuracy against the CPU, and falls back to the CPU if needed. The first run may take longer.": "優先嘗試本機硬體加速並與 CPU 結果校驗精度，不一致或不可用時自動回退至 CPU。首次執行可能稍慢。",
     "Could not open VS Code. Opening the built-in editor instead.": "無法開啟 VS Code，已使用內建編輯器。",
-    "Tap comics to read directly": "點擊漫畫直接閱讀"
+    "Tap comics to read directly": "點擊漫畫直接閱讀",
+    "Scroll interface with volume keys": "音量鍵捲動介面",
+    "Hold Volume Up to go back": "長按音量上鍵返回"
   },
   "ko_KR": {
     "Venera Unified updated": "Venera Unified가 업데이트되었습니다",
@@ -5715,6 +5719,8 @@
     "Available modes vary by device and model. Some steps may still use the CPU. Online translation and text removal are unchanged.": "사용 가능한 모드는 기기와 모델에 따라 다르며 일부 단계는 여전히 CPU를 사용할 수 있습니다. 온라인 번역과 텍스트 제거는 변경되지 않습니다.",
     "Tries hardware acceleration on this device, verifies accuracy against the CPU, and falls back to the CPU if needed. The first run may take longer.": "이 기기에서 하드웨어 가속을 우선 시도하고 CPU와 정확도를 비교한 뒤 필요하면 CPU로 폴백합니다. 첫 실행은 더 오래 걸릴 수 있습니다.",
     "Could not open VS Code. Opening the built-in editor instead.": "VS Code를 열 수 없어 내장 편집기를 엽니다.",
-    "Tap comics to read directly": "만화 탭하여 바로 읽기"
+    "Tap comics to read directly": "만화 탭하여 바로 읽기",
+    "Scroll interface with volume keys": "음량 버튼으로 화면 스크롤",
+    "Hold Volume Up to go back": "음량 높이기 길게 눌러 뒤로가기"
   }
 }
